@@ -95,6 +95,16 @@ describe("security headers", () => {
 		expect(global.get("X-Frame-Options")).toBe("DENY");
 	});
 
+	test("Strict-Transport-Security pins HTTPS for at least a year", () => {
+		const valor = global.get("Strict-Transport-Security") ?? "";
+		const edad = Number(/max-age=(\d+)/.exec(valor)?.[1] ?? 0);
+		expect(edad).toBeGreaterThanOrEqual(31536000);
+	});
+
+	test("X-Content-Type-Options is nosniff", () => {
+		expect(global.get("X-Content-Type-Options")).toBe("nosniff");
+	});
+
 	test("Referrer-Policy does not leak full URLs cross-origin", () => {
 		expect(global.get("Referrer-Policy")).toBe(
 			"strict-origin-when-cross-origin",
