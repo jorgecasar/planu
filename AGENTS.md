@@ -462,7 +462,7 @@ instante actual y un dato fijo dejaría de enseñar lo que viene a enseñar.
 Los puertos no son los de por defecto: Firestore usa el **8181** y Hosting el
 **5050**, porque en macOS el 5000 lo ocupa el receptor AirPlay del sistema y el
 8080 suele estar cogido. Están en `firebase.json` y replicados en
-`src/infrastructure/firebase/config.ts`; si cambias uno, cambia el otro.
+`src/infrastructure/config.ts`; si cambias uno, cambia el otro.
 
 Las variables de entorno viven en `.env.local` **en la raíz del monorepo**, no
 en `apps/web`. Por eso `vite.config.ts` fija `envDir`: sin ello Vite las busca

@@ -30,11 +30,11 @@ import {
 } from "../../application/ports/analytics.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { appConsent } from "../../domain/consent.js";
+import { DATABASE_ID, EMULATORS, firebaseConfig } from "../config.js";
 import { createAccountDataAdapter } from "./account-data-adapter.js";
 import { createAccountExportAdapter } from "./account-export-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
-import { DATABASE_ID, EMULATORS, firebaseConfig } from "./config.js";
 import { FirebaseEventRepository } from "./event-repository.js";
 import { EventsController } from "./events-controller.js";
 import { FirebaseImageStore } from "./image-store.js";

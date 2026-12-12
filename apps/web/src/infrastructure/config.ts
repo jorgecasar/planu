@@ -1,4 +1,18 @@
-import type { FirebaseOptions } from "firebase/app";
+/**
+ * The client configuration the Firebase SDK expects, declared here so this
+ * file does not import the SDK and stays outside the Firebase boundary. It is
+ * structurally the same as `FirebaseOptions` from `firebase/app`, so it can be
+ * handed straight to `initializeApp`.
+ */
+export interface FirebaseClientConfig {
+	apiKey?: string;
+	authDomain?: string;
+	projectId?: string;
+	storageBucket?: string;
+	messagingSenderId?: string;
+	appId?: string;
+	measurementId?: string;
+}
 
 /**
  * This project's Firestore database is NOT the `(default)` one.
@@ -16,7 +30,7 @@ export const DATABASE_ID = "planu";
  * They are not secrets —they travel in the client bundle— but they are not
  * versioned so that each environment points to its own project.
  */
-export const firebaseConfig: FirebaseOptions = {
+export const firebaseConfig: FirebaseClientConfig = {
 	apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
 	authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
 	projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
