@@ -261,8 +261,12 @@ const importaFirebase = (fichero: string): boolean =>
  * by an entry added to the list.
  *
  * HU-447 adds the `AccountExportPort` adapter and its test, from 22 to 24.
+ *
+ * HU-479 moves `config.ts` out of `firebase/` to `infrastructure/config.ts`:
+ * it only needed the `FirebaseOptions` type, now declared locally, so it no
+ * longer counts as coupled. From 24 to 23.
  */
-const TOPE_ACOPLADOS = 24;
+const TOPE_ACOPLADOS = 23;
 
 const TODOS = ficherosBajo(SRC);
 const LISTA = eximen().flatMap((o) => o.includes);

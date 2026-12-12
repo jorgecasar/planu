@@ -34,7 +34,7 @@ import {
 	analyticsContext,
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
-import { firebaseConfig } from "./config.js";
+import { firebaseConfig } from "../config.js";
 import {
 	initializeFirebase,
 	loadDataServices,
