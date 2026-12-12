@@ -1,6 +1,6 @@
 {
-  "kj_version": "5.33.0",
-  "generated_at": "2026-11-22T18:25:18.311Z",
+  "kj_version": "5.53.0",
+  "generated_at": "2026-12-12T23:43:14.477Z",
   "generation": {
     "profile": "standard",
     "cmds": {
@@ -8,7 +8,14 @@
       "testSkippedByCi": true
     },
     "baseBranch": "main",
-    "commitConvention": "project"
+    "commitConvention": "project",
+    "bodySha256": {
+      "pre-commit": "1464fbf787aaa7a95560be0a6d2c1a732af8324e474e1c1281c72995f4567bf6",
+      "prepare-commit-msg": "512e318ea978f08b0affcc141a852f995aadc86403983fc18e7cb82cabd8201b",
+      "commit-msg": "f31a1cbe7bf9ab1d25a192638f6989405aec391af7bb9775c271136172bda655",
+      "pre-push": "e00817240d78e9d98f2077ccbd6456f54e85179d65c53779c762246efece374a",
+      "post-merge": "505929256173f50ec6c73c32a95ddb29afb936889978b859371f4cc6de013f4d"
+    }
   },
   "who": {
     "gh": "jorgecasar",
@@ -21,28 +28,28 @@
     },
     {
       "file": ".claude/settings.local.json",
-      "sha256": "4dad861a3bbbe4c5b03dd92bcb75255f5007a1011daf8cf0ff28ffddd677bf43",
+      "sha256": "480213266c3afe2833742d350720ad9abbadc4f17922555dbe273df6c31e0226",
       "local": true
     },
     {
       "file": ".github/workflows/ci.yml",
-      "sha256": "f796d7a684122977d18c274669d8a5ae85085b7c7c3198b2586d67c2e9db93e3"
+      "sha256": "6a742014ef593361e8408d30a5da4e2863ffc976a67e465b153e814d415c5012"
     },
     {
       "file": ".github/workflows/kj-no-ai-attribution.yml",
-      "sha256": "4f0e98f51608ed68fb855f8876b4714e1ecd9a07344b517c88bb3bba6884bdea"
+      "sha256": "3039d017f8be94fe3eb875cc0e0f1b26c5e9cb5d772eca376da277c0e90df6ba"
     },
     {
       "file": ".github/workflows/kj-quality.yml",
-      "sha256": "d30d505ef4a927ea5fa0e3189519d7d159dae188a43b42153c0eb3cd0099a7cc"
+      "sha256": "2ee08519dcca439e0e9ad4d3a4949885797888a785d57dc236d774b10bfe5234"
     },
     {
       "file": ".github/workflows/kj-secrets.yml",
-      "sha256": "cd2a48d071646b40dbdf3fec88845cfc11afe519248c6589c72457ca78270dbf"
+      "sha256": "f63a83c2e71cb37b04a9d5ed239b2b71d28c5c00cf178871735353207c7d68a5"
     },
     {
       "file": ".github/workflows/kj-verdicts.yml",
-      "sha256": "22a7ce81ee5df66413bdc66a5a1e6349f04e76c6d6cc1f9af31cba939a163b79"
+      "sha256": "bd651347c33bdb32ad9357cf5dcd7f32c00f0c407a5a3e3cda17b507d3664e74"
     },
     {
       "file": ".karajan/hooks/commit-msg",
@@ -50,7 +57,7 @@
     },
     {
       "file": ".karajan/hooks/post-merge",
-      "sha256": "fe01565c613e6ef410ae8efb97628da7c22ac1fd72be2e2dae2a2531f2bd7c88"
+      "sha256": "419b4def5af5aa82c392320d00f085ab3f0b92f2b31451671c7b204e57907d48"
     },
     {
       "file": ".karajan/hooks/pre-commit",
@@ -58,11 +65,26 @@
     },
     {
       "file": ".karajan/hooks/pre-push",
-      "sha256": "66535df0f9a46d7d80c91996e8ef5386a19e278ecfdbeb70900a268df6fdc334"
+      "sha256": "39b37ac7f6a23b27bdb2e1af8746c909e5ad9e9f14be175fcabd1cfb85cb8f5b"
     },
     {
       "file": ".karajan/hooks/prepare-commit-msg",
-      "sha256": "e61d46c11e9b7928aa168a1f9a2081203df9a9fa236e41b39ba1fba240ab08ef"
+      "sha256": "6ecb44d2f0d9ac9d392aed85cc0bae5255d814058a241f1d576a0ce6107b6f06"
     }
-  ]
+  ],
+  "signature": {
+    "cid": "65bfa9b47a46a2bbd5b9571212cf8d65",
+    "nonce": "3efc0c75f2f5a904eddbfe38265ee12d",
+    "project": "jorgecasar/planu",
+    "filesHash": "90037d3a571d7b47cd53f511470c17b40c69e2c25acd30210a6939629c379cb5",
+    "v": 2,
+    "kjVersion": "5.53.0",
+    "issuedMs": 1797118968245,
+    "expiresMs": 1797119118245,
+    "type": "webauthn",
+    "credentialId": "7DAqkaLoc1yKn4yjU7vD7w",
+    "authenticatorData": "rXNnteqvZsxVFoAzmjFmd-OrJ0TSokRWHcqrVw7x-rQdAAAAAA",
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiZG1DejI2YXZHbnBnMVdkSl9JTWVZS1dzc0tYLTdZc1NIX3lhNUt4NzFYNCIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlLCJvdGhlcl9rZXlzX2Nhbl9iZV9hZGRlZF9oZXJlIjoiZG8gbm90IGNvbXBhcmUgY2xpZW50RGF0YUpTT04gYWdhaW5zdCBhIHRlbXBsYXRlLiBTZWUgaHR0cHM6Ly9nb28uZ2wveWFiUGV4In0",
+    "signature": "MEUCIQC2juqc4hiInFnilVkLByaniBi1u9iKxkVWXTse_wXlYAIgB86K_jY6kbBVqmZv61zBCVyHRddFH4BP1kk2giWFF1A"
+  }
 }
