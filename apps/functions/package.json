@@ -19,7 +19,7 @@
 		"firebase-functions": "^7.4.0"
 	},
 	"devDependencies": {
-		"@tsconfig/strictest": "^2.0.8",
+		"@tsconfig/strictest": "^2.0.9",
 		"typescript": "^5.9.3",
 		"vitest": "^4.0.15"
 	}
