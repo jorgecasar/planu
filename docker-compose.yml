@@ -1,0 +1,45 @@
+# Local deployment of planu: `docker compose up -d --build` -> http://localhost:3100/app
+# Everything is bound to 127.0.0.1: the emulators have no authentication.
+services:
+  emulators:
+    build: .
+    image: planu:local
+    container_name: planu-emulators
+    command: ["sh", "docker/emulators.sh"]
+    restart: unless-stopped
+    stop_grace_period: 40s          # time to export the emulator data on exit
+    ports:
+      - "127.0.0.1:9099:9099"       # Auth
+      - "127.0.0.1:8181:8181"       # Firestore
+      - "127.0.0.1:9199:9199"       # Storage
+      - "127.0.0.1:4001:4001"       # Emulator UI
+    volumes:
+      - planu-emulator-data:/home/node/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8181/ >/dev/null && curl -fsS http://127.0.0.1:9099/ >/dev/null && curl -sS -o /dev/null http://127.0.0.1:9199/ && curl -fsS -o /dev/null http://127.0.0.1:4001/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    image: planu:local
+    container_name: planu-web
+    restart: unless-stopped
+    depends_on:
+      emulators:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3100:3000"
+    environment:
+      # Dummy values: the app talks to the emulators, which accept any key.
+      VITE_FIREBASE_API_KEY: demo-local-key
+      VITE_FIREBASE_AUTH_DOMAIN: localhost
+      VITE_FIREBASE_PROJECT_ID: planu-app
+      VITE_FIREBASE_STORAGE_BUCKET: planu-app.appspot.com
+      VITE_FIREBASE_MESSAGING_SENDER_ID: "0"
+      VITE_FIREBASE_APP_ID: 1:0:web:local
+      VITE_AI_CLOUD_FALLBACK: "false"
+
+volumes:
+  planu-emulator-data:
