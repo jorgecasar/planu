@@ -705,7 +705,7 @@ Todo desarrollo sigue las seis fases de
 | Construir | `/build` | Una rodaja fina cada vez: implementar, probar, verificar, commitear |
 | Verificar | `/test` | Los tests son la prueba, con evidencia de ejecución real |
 | Revisar | `/review` | Puerta de calidad, seguridad y rendimiento antes de fusionar |
-| Publicar | `/ship` | Despliegue con reversión y observación |
+| Publicar | `/launch` | Despliegue con reversión y observación |
 
 Más `/webperf` —medir antes de optimizar— y `/code-simplify`.
 
@@ -724,7 +724,7 @@ fiablemente, y ni un dedo más.**
 
 - **Maker ≠ checker.** Quien escribe no juzga: un modelo se aprueba a sí mismo
   con demasiada facilidad. Aquí eso significa subagentes distintos —`/review` y
-  `/ship` ya lanzan `code-reviewer`, `security-auditor` y `test-engineer`.
+  `/launch` ya lanzan `code-reviewer`, `security-auditor` y `test-engineer`.
 - **Loops cortos**, de tres a diez pasos, para que un error no se esconda.
 - **Luces encendidas** —con persona delante— en seguridad, reglas de Firestore,
   migraciones, facturación y cualquier cosa de radio de impacto grande.
@@ -829,12 +829,12 @@ los instala; se copiaron a mano desde `addyosmani/agent-skills`).
 | `/test` | Flujo TDD; para bugs, patrón Prove-It |
 | `/review` | Review en cinco ejes: corrección, legibilidad, arquitectura, seguridad, rendimiento |
 | `/code-simplify` | Reducir complejidad sin cambiar comportamiento |
-| `/ship` | Checklist de prelanzamiento y decisión go/no-go |
+| `/launch` | Checklist de prelanzamiento y decisión go/no-go |
 | `/webperf` | Auditoría de rendimiento web |
 
 ### Subagentes
 
-En `.claude/agents/`, también versionados. **No son opcionales:** `/ship` lanza
+En `.claude/agents/`, también versionados. **No son opcionales:** `/launch` lanza
 `code-reviewer`, `security-auditor` y `test-engineer` en paralelo, y `/webperf`
 usa `web-performance-auditor`. Sin ellos esos dos comandos quedan degradados.
 
