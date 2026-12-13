@@ -265,8 +265,15 @@ const importaFirebase = (fichero: string): boolean =>
  * HU-479 moves `config.ts` out of `firebase/` to `infrastructure/config.ts`:
  * it only needed the `FirebaseOptions` type, now declared locally, so it no
  * longer counts as coupled. From 24 to 23.
+ *
+ * HU-542 (App Check) raises it from 23 to 24: `ai-model-adapter.ts` now starts
+ * App Check before building the cloud model, and its new
+ * `ai-model-adapter.test.ts` mocks `firebase/app-check` and `firebase/ai` with
+ * `vi.mock` and a type-only import of `FirebaseApp`, so it lands on this list
+ * like its siblings. Same place, same reason: inside
+ * `infrastructure/firebase/**`, never a new exemption elsewhere.
  */
-const TOPE_ACOPLADOS = 23;
+const TOPE_ACOPLADOS = 24;
 
 const TODOS = ficherosBajo(SRC);
 const LISTA = eximen().flatMap((o) => o.includes);

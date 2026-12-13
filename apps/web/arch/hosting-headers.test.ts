@@ -76,6 +76,17 @@ describe("Content-Security-Policy", () => {
 		}
 	});
 
+	test("reCAPTCHA, which App Check uses, is allowed from Google's own origins only", () => {
+		expect(directivas.get("script-src")).toEqual(
+			expect.arrayContaining([
+				"https://www.google.com/recaptcha/",
+				"https://www.gstatic.com/recaptcha/",
+			]),
+		);
+		expect(directivas.get("frame-src")).toContain("https://www.google.com");
+		expect(directivas.get("connect-src")).toContain("https://www.google.com");
+	});
+
 	test("object-src is 'none'", () => {
 		expect(directivas.get("object-src")).toEqual(["'none'"]);
 	});
