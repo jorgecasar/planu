@@ -190,7 +190,7 @@ function features(): TemplateResult {
 						"share-nodes",
 						msg("Viewer or editor, you choose"),
 						msg(
-							"Invite someone by email and decide whether they only look or can edit too. They need a planu account and accept the invitation, and you can take their access away whenever you like.",
+							"Invite someone by email and decide whether they only look or can edit too. They don't need an account yet: the invitation waits 30 days for them to sign up and accept it, and you can take their access away whenever you like.",
 						),
 						{
 							src: msg("/assets/landing/share-en.webp"),
