@@ -63,6 +63,42 @@ test("the share dialog traps Tab, closes on Escape and returns focus to the card
 	await expect.poll(() => focusPath(page)).toContain("planu-event-card");
 });
 
+test("the event editor traps Tab, closes on Escape and returns focus to its opener", async ({
+	page,
+}) => {
+	const email = newEmail();
+	await createVerifiedAccount(page, email);
+	await signIn(page, email);
+	await page.getByRole("button", { name: "New event" }).click();
+	await expect(page.getByLabel("Title")).toBeVisible();
+	await expect.poll(() => focusPath(page)).toContain("planu-event-editor");
+	await expectTabStaysIn(page, "planu-event-editor");
+	await page.keyboard.press("Escape");
+	await expect(page.getByLabel("Title")).toBeHidden();
+	await expect(page.getByRole("button", { name: "New event" })).toBeFocused();
+});
+
+test("the delete-event dialog traps Tab, closes on Escape and returns focus to the card", async ({
+	page,
+}) => {
+	const email = newEmail();
+	await createVerifiedAccount(page, email);
+	await signIn(page, email);
+	await page.getByRole("button", { name: "New event" }).click();
+	await page.getByLabel("Title").fill("Delete probe");
+	await page.getByLabel("Description").fill("About focus");
+	await page.getByLabel("Location").fill("Madrid");
+	await page.getByRole("button", { name: "Save event" }).click();
+	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await cardAction(page, "Delete");
+	await expect(page.getByText(/This permanently deletes/)).toBeVisible();
+	await expect.poll(() => focusPath(page)).toContain("planu-event-card");
+	await expectTabStaysIn(page, "planu-event-card");
+	await page.keyboard.press("Escape");
+	await expect(page.getByText(/This permanently deletes/)).toBeHidden();
+	await expect.poll(() => focusPath(page)).toContain("planu-event-card");
+});
+
 test("the delete-account dialog traps Tab, closes on Escape and returns focus to its button", async ({
 	page,
 }) => {
