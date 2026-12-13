@@ -548,7 +548,10 @@ service cloud.firestore {
 
     // Offers to an email with no account yet (ADR 0012): no uid to address an
     // eventInvites document to. The id `{eventId}_{emailHash}` needs no query
-    // and holds one offer per address. No expiry: retention is undecided.
+    // and holds one offer per address. An offer expires (HU-434): the client
+    // sets `expiresAt` to createdAt + OFFER_TTL_DAYS (30), the rules cap it at
+    // that plus a day of clock slack, an expired one is unreadable to the
+    // invitee, and a Firestore TTL policy on `expiresAt` deletes it.
     match /eventInvitesByEmail/{inviteId} {
 
       function isSender() {
@@ -568,7 +571,7 @@ service cloud.firestore {
       function isValidOffer(d) {
         return d.keys().hasOnly(['eventId', 'eventTitle', 'inviteeEmail',
                                  'invitedBy', 'invitedByName', 'role',
-                                 'createdAt', 'emailHash'])
+                                 'createdAt', 'emailHash', 'expiresAt'])
             && d.eventId is string && d.eventId.size() <= 128
             && d.eventTitle is string && d.eventTitle.size() <= 200
             && d.inviteeEmail is string && d.inviteeEmail.size() <= 320
@@ -581,7 +584,20 @@ service cloud.firestore {
             // stay readable and deletable, but cannot be re-created.
             && d.emailHash is string
             && d.emailHash == emailHash(d.inviteeEmail)
-            && inviteId == d.eventId + '_' + emailHash(d.inviteeEmail);
+            && inviteId == d.eventId + '_' + emailHash(d.inviteeEmail)
+            && d.expiresAt is timestamp
+            && d.expiresAt > request.time
+            && d.expiresAt <= request.time + duration.value(31, 'd');
+      }
+
+      // An offer past its date is dead to the invitee even before the TTL
+      // sweep removes it (that can lag by a day or more). One without the
+      // field, made before HU-434, fails the comparison, so it counts as
+      // expired. Applied to `get` and `delete` (so a claim, which deletes the
+      // offer in its own batch, is refused). Not to `list`: a query cannot
+      // prove a bound against `request.time`, so a list may still show it.
+      function isLive() {
+        return resource.data.expiresAt > request.time;
       }
 
       // Whoever holds the address, verified. Registering with someone else's
@@ -591,7 +607,8 @@ service cloud.firestore {
             && isVerified()
             && request.auth.token.email is string
             && emailHash(resource.data.inviteeEmail)
-                 == emailHash(request.auth.token.email);
+                 == emailHash(request.auth.token.email)
+            && isLive();
       }
 
       // A missing id is readable only if it ends in the caller's own hash, so

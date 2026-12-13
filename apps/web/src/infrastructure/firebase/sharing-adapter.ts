@@ -21,6 +21,7 @@ import {
 	runTransaction,
 	serverTimestamp,
 	setDoc,
+	Timestamp,
 	updateDoc,
 	where,
 	writeBatch,
@@ -35,6 +36,10 @@ import type {
 	ReceivedInvite,
 	SharingPort,
 } from "../../application/ports/sharing.js";
+import {
+	isOfferExpired,
+	offerExpiresAt,
+} from "../../domain/email-offer-expiry.js";
 import type { EventRole } from "../../domain/event.js";
 import {
 	INVITES_COLLECTION,
@@ -235,6 +240,8 @@ export function createSharingAdapter(
 					invitedByName: offer.invitedByName,
 					role: offer.role,
 					createdAt: serverTimestamp(),
+					// The offer lapses (HU-434): the rules cap it, a TTL policy deletes it.
+					expiresAt: Timestamp.fromMillis(offerExpiresAt(Date.now())),
 				});
 
 			// The rules allow no update and hide a missing offer even from its
@@ -334,6 +341,12 @@ export function createSharingAdapter(
 			let claimed = 0;
 			for (const offer of offers.docs) {
 				const data = offer.data();
+				// The rules refuse to spend an expired offer; skip it rather than
+				// let its batch fail. The TTL policy removes it in time.
+				const expiresAt = data["expiresAt"] as
+					| { toMillis(): number }
+					| undefined;
+				if (isOfferExpired(expiresAt?.toMillis(), Date.now())) continue;
 				const eventId = String(data["eventId"] ?? "");
 				const batch = writeBatch(firestore);
 				batch.delete(offer.ref);
