@@ -5,6 +5,9 @@ const addBreadcrumb = vi.fn();
 vi.mock("@sentry/browser", () => ({ captureException, addBreadcrumb }));
 
 const { recordBackgroundWrite } = await import("./index.js");
+// The first dynamic import of the (mocked) SDK is the slow one, about a second
+// with Sentry 11. Paying it here keeps the first `waitFor` below its limit.
+await import("@sentry/browser");
 
 describe("recordBackgroundWrite()", () => {
 	beforeEach(() => {
