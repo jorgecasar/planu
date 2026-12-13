@@ -32,6 +32,7 @@ test("sin sombra propia, con la región viva vacía desde el principio", async (
 test("envía por el puerto que recibe, lo anuncia y enfoca el reintento", async () => {
 	const changeEmail = vi.fn().mockResolvedValue(undefined);
 	const el = await mount({
+		sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
 		refreshEmailVerification: vi.fn().mockResolvedValue(USER),
 		changeEmail,
 	});
@@ -61,6 +62,7 @@ test("envía por el puerto que recibe, lo anuncia y enfoca el reintento", async 
 
 test("un error no sobrevive a cancelar y volver a abrir", async () => {
 	const el = await mount({
+		sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
 		refreshEmailVerification: vi.fn().mockResolvedValue(USER),
 		changeEmail: vi.fn().mockRejectedValue(new Error("network")),
 		updateDisplayName: vi.fn(),

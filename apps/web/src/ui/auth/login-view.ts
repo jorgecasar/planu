@@ -7,7 +7,7 @@ import "@awesome.me/webawesome/dist/components/tab-group/tab-group.js";
 import "@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js";
 import "@awesome.me/webawesome/dist/components/tab/tab.js";
 import { consume } from "@lit/context";
-import { msg } from "@lit/localize";
+import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { sessionContext } from "../../application/context.js";
@@ -17,6 +17,7 @@ import {
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
 import type { SessionPort } from "../../application/ports/session.js";
+import { requestPasswordReset } from "../../application/request-password-reset.js";
 import { signIn } from "../../application/sign-in.js";
 import { signInWithGoogle } from "../../application/sign-in-with-google.js";
 import { signUp } from "../../application/sign-up.js";
@@ -30,6 +31,9 @@ import { type LoginNotice, takeLoginNotice } from "./login-notice.js";
 
 /** Long enough for screen readers to register the empty live region. */
 const NOTICE_DELAY_MS = 250;
+
+/** Same wait as the verification resend: the provider throttles past it. */
+const RESET_COOLDOWN_MS = 60_000;
 
 type FormName = "signin" | "signup";
 
@@ -79,6 +83,10 @@ export class PlanuLoginView extends LitElement {
 			color: var(--wa-color-danger-on-quiet);
 		}
 
+		.forgot {
+			align-self: flex-start;
+		}
+
 		.providers {
 			display: flex;
 			flex-direction: column;
@@ -97,8 +105,11 @@ export class PlanuLoginView extends LitElement {
 	@state() private error = "";
 	@state() private busy = false;
 	@state() private notice: LoginNotice | undefined;
+	@state() private resetSent = false;
+	@state() private resetCooldown = 0;
 
 	#noticeTimer: ReturnType<typeof setTimeout> | undefined;
+	#cooldownTimer: ReturnType<typeof setInterval> | undefined;
 	#initialTab: FormName = "signin";
 
 	override connectedCallback(): void {
@@ -118,6 +129,7 @@ export class PlanuLoginView extends LitElement {
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
 		clearTimeout(this.#noticeTimer);
+		clearInterval(this.#cooldownTimer);
 	}
 
 	/** Field the error belongs to; none leaves it a notice above the form. */
@@ -128,7 +140,16 @@ export class PlanuLoginView extends LitElement {
 			<wa-card>
 				<h1 slot="header">planu</h1>
 
-				<div role="status">${this.#renderNotice()}</div>
+				<div role="status">
+					${this.#renderNotice()}
+					${
+						this.resetSent
+							? html`<wa-callout variant="success">
+								${msg("If an account exists for that address, we've sent a link to reset your password.")}
+							</wa-callout>`
+							: nothing
+					}
+				</div>
 
 				${
 					this.error && !this.errorAt
@@ -161,6 +182,19 @@ export class PlanuLoginView extends LitElement {
 							>${this.#errorHint("signin", "password")}</wa-input>
 							<wa-button type="submit" variant="brand" ?disabled=${this.busy}>
 								${this.busy ? msg("Signing in…") : msg("Sign in")}
+							</wa-button>
+							<wa-button
+								class="forgot"
+								appearance="plain"
+								size="s"
+								?disabled=${this.busy || this.resetCooldown > 0}
+								@click=${this.#onForgot}
+							>
+								${
+									this.resetCooldown > 0
+										? msg(str`Resend in ${this.resetCooldown} s`)
+										: msg("Forgot your password?")
+								}
 							</wa-button>
 						</form>
 					</wa-tab-panel>
@@ -307,6 +341,49 @@ export class PlanuLoginView extends LitElement {
 		void this.#submit(event, "signup", (values, session) =>
 			signUp(session, this.analytics, values),
 		);
+	}
+
+	/** Reads the email already typed in the sign-in form; no new field. */
+	async #onForgot(event: Event): Promise<void> {
+		const { session } = this;
+		if (!session) return;
+		const form = (event.target as HTMLElement).closest("form");
+		const email = form?.querySelector<HTMLInputElement>('[name="email"]');
+
+		this.error = "";
+		this.errorAt = null;
+		this.resetSent = false;
+		this.busy = true;
+		try {
+			await requestPasswordReset(session, { email: email?.value ?? "" });
+			this.resetSent = true;
+			this.#startCooldown();
+		} catch (cause) {
+			// The link stays enabled: the person can retry right away.
+			this.error = authErrorMessage(cause);
+			const field = authErrorField(cause);
+			this.errorAt = field ? { form: "signin", field } : null;
+		} finally {
+			this.busy = false;
+		}
+		if (!this.errorAt) return;
+		await this.updateComplete;
+		email?.focus();
+	}
+
+	/** Counts down from the deadline: timers drift in background tabs. */
+	#startCooldown(): void {
+		const deadline = Date.now() + RESET_COOLDOWN_MS;
+		const update = () => {
+			this.resetCooldown = Math.max(
+				0,
+				Math.ceil((deadline - Date.now()) / 1000),
+			);
+			if (this.resetCooldown === 0) clearInterval(this.#cooldownTimer);
+		};
+		clearInterval(this.#cooldownTimer);
+		update();
+		this.#cooldownTimer = setInterval(update, 1000);
 	}
 
 	#onGoogle(): void {

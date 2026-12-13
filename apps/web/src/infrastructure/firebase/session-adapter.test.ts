@@ -3,6 +3,7 @@ import {
 	deleteUser,
 	reload,
 	sendEmailVerification,
+	sendPasswordResetEmail,
 	updateProfile,
 	verifyBeforeUpdateEmail,
 } from "firebase/auth";
@@ -20,6 +21,7 @@ vi.mock("firebase/auth", async (importOriginal) => ({
 	...(await importOriginal<typeof import("firebase/auth")>()),
 	verifyBeforeUpdateEmail: vi.fn(),
 	sendEmailVerification: vi.fn(),
+	sendPasswordResetEmail: vi.fn(),
 	updateProfile: vi.fn(),
 	reload: vi.fn(),
 	deleteUser: vi.fn(),
@@ -342,6 +344,43 @@ test("refreshEmailVerification() traduce el fallo del proveedor a SessionError",
 	} as never);
 
 	const error = await adapter.refreshEmailVerification().catch((e) => e);
+
+	expect(error).toBeInstanceOf(SessionError);
+	expect(error.code).toBe("network-error");
+	expect(error.message).not.toContain("SECRET_TRACE");
+});
+
+test("sendPasswordResetEmail() sends to the auth instance and resolves", async () => {
+	const auth = { currentUser: null } as never;
+	vi.mocked(sendPasswordResetEmail).mockResolvedValueOnce(undefined);
+
+	await new FirebaseSessionAdapter(auth).sendPasswordResetEmail(
+		"ana@example.com",
+	);
+
+	expect(sendPasswordResetEmail).toHaveBeenCalledWith(auth, "ana@example.com");
+});
+
+test("sendPasswordResetEmail() resolves for an unknown account, so it can't enumerate emails", async () => {
+	vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(
+		new FirebaseError("auth/user-not-found", ""),
+	);
+
+	await expect(
+		new FirebaseSessionAdapter({} as never).sendPasswordResetEmail(
+			"nadie@example.com",
+		),
+	).resolves.toBeUndefined();
+});
+
+test("sendPasswordResetEmail() translates other failures without leaking the raw message", async () => {
+	vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(
+		new FirebaseError("auth/network-request-failed", "SECRET_TRACE"),
+	);
+
+	const error = await new FirebaseSessionAdapter({} as never)
+		.sendPasswordResetEmail("ana@example.com")
+		.catch((e) => e);
 
 	expect(error).toBeInstanceOf(SessionError);
 	expect(error.code).toBe("network-error");
