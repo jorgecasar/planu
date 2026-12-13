@@ -63,7 +63,7 @@ export async function startErrorTracking(): Promise<void> {
 		breadcrumbsIntegration,
 		dedupeIntegration,
 		functionToStringIntegration,
-		inboundFiltersIntegration,
+		eventFiltersIntegration,
 	} = await import("@sentry/browser");
 
 	init({
@@ -87,7 +87,7 @@ export async function startErrorTracking(): Promise<void> {
 			breadcrumbsIntegration(),
 			dedupeIntegration(),
 			functionToStringIntegration(),
-			inboundFiltersIntegration(),
+			eventFiltersIntegration(),
 		],
 	});
 
