@@ -162,7 +162,6 @@ test("el modo resuelto es el que recibe quien construye el modelo", async () => 
 });
 
 test("un fallo al leer el claim de premium no rompe la resolución del modo", async () => {
-	vi.stubEnv("VITE_AI_CLOUD_FALLBACK", "true");
 	try {
 		const model = fakeModel();
 		const claims: TokenClaims = {
@@ -183,17 +182,38 @@ test("un fallo al leer el claim de premium no rompe la resolución del modo", as
 	}
 });
 
-test("sin la nube abierta, no se llega ni a mirar el claim de premium", async () => {
-	const model = fakeModel();
-	const getIdTokenResult = vi.fn();
+test("con el claim premium el modelo se construye con la nube como respaldo", async () => {
+	let recibido: string | undefined;
 	const session = createAiModelSession({
-		getUser: () => ({ getIdTokenResult }),
-		buildModel: async () => model,
+		getUser: () => ({
+			getIdTokenResult: async () => ({ claims: { premium: true } }),
+		}),
+		buildModel: async (mode) => {
+			recibido = mode;
+			return fakeModel();
+		},
 	});
 
 	await session.generate([{ text: "x" }]);
 
-	expect(getIdTokenResult).not.toHaveBeenCalled();
+	expect(recibido).toBe("prefer_on_device");
+});
+
+test("un claim premium que no es exactamente true no abre la nube", async () => {
+	let recibido: string | undefined;
+	const session = createAiModelSession({
+		getUser: () => ({
+			getIdTokenResult: async () => ({ claims: { premium: "true" } }),
+		}),
+		buildModel: async (mode) => {
+			recibido = mode;
+			return fakeModel();
+		},
+	});
+
+	await session.generate([{ text: "x" }]);
+
+	expect(recibido).toBe("only_on_device");
 });
 
 // --- Wired to the ports -----------------------------------------------------
@@ -237,7 +257,6 @@ test("el puerto recibe el modo resuelto y la petición tal cual", async () => {
 });
 
 test("puerto y usuario se leen al construir, no al crear la sesión", async () => {
-	vi.stubEnv("VITE_AI_CLOUD_FALLBACK", "true");
 	try {
 		let aiModel: AiModelPort | undefined;
 		const getIdTokenResult = vi.fn(async () => ({ claims: {} }));

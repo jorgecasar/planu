@@ -316,7 +316,7 @@ unitario, y todo recorrido de usuario tiene e2e.
    de la propia fase 1 de este proyecto, que sí tienen `userId` pero no
    `memberIds`, tienen el mismo problema, y su backfill sigue sin entregarse.
 2. **App Check.** Requiere elegir proveedor de atestación y habilitar Blaze. Es
-   requisito de bloqueo antes de poner `VITE_AI_CLOUD_FALLBACK=true` y, desde
+   requisito de bloqueo antes de abrir la nube a más cuentas que las dos con el claim `premium` y, desde
    noviembre de 2026, antes de usar Firebase AI Logic en la nube en absoluto.
 3. **Recuperación de contraseña.** Sigue sin `sendPasswordResetEmail`: quien
    olvide su clave se queda sin autoservicio.
