@@ -17,9 +17,9 @@ export interface ReferenceDeps {
  * made. Everything is read at the moment it runs and keyed by the verified
  * uid, so a second run on a clean account does nothing.
  *
- * Tombstones (ADR 0015) that name the account are left alone: what to do with
- * them is the owner's decision, still open (#413); HU-433 deliberately does
- * not remove them.
+ * Tombstones (ADR 0015) that name the account in other people's events are
+ * deleted too (owner decision of 2026-12-13, #413, data minimisation): they
+ * are invitations received by the account, so the same sweep removes them.
  */
 export async function sweepReferences(
 	uid: string,
@@ -95,17 +95,14 @@ async function deleteInvitations(
 	firestore: Firestore,
 	uid: string,
 ): Promise<void> {
+	// Received invitations include the "removed" tombstones (ADR 0015).
 	const [received, sent] = await Promise.all([
 		firestore.collection("eventInvites").where("inviteeUid", "==", uid).get(),
 		firestore.collection("eventInvites").where("invitedBy", "==", uid).get(),
 	]);
 	const doomed = new Map<string, FirebaseFirestore.DocumentReference>();
 	for (const invite of sent.docs) doomed.set(invite.ref.path, invite.ref);
-	for (const invite of received.docs) {
-		if (invite.get("status") !== "removed") {
-			doomed.set(invite.ref.path, invite.ref);
-		}
-	}
+	for (const invite of received.docs) doomed.set(invite.ref.path, invite.ref);
 	await Promise.all([...doomed.values()].map((ref) => ref.delete()));
 }
 

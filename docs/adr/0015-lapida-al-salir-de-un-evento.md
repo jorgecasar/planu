@@ -73,6 +73,18 @@ borrado de su cuenta llega a término. Lo comprueba un test de reglas.
 - Expulsar y salir cuestan una lectura más: el evento, para conocer al dueño
   que nombra la lápida.
 
+## Enmienda 2026-12-13: el borrado de cuenta borra las lápidas
+
+Decisión del responsable del producto (#413). El barrido de referencias
+(`sweepReferences`) borra ahora las lápidas que nombran a la cuenta borrada en
+eventos ajenos: son invitaciones recibidas por esa cuenta. Se mantienen las
+lápidas de otras personas y los miembros del evento, y una segunda ejecución
+no cambia nada. Motivo: minimización de datos; conservar un uid muerto sin
+plazo no es coherente con el texto de privacidad. Sustituye lo dicho arriba
+sobre que el borrado de cuenta no toca las lápidas y la retención seudónima de
+la sección Consecuencias. Las reglas no cambian: el borrado lo hace el
+servidor con el SDK de administración.
+
 ## Residuales abiertos
 
 Pendientes de decisión del responsable del producto; no se implementa
