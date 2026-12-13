@@ -105,6 +105,31 @@ test("the role selector is described by one line naming both roles (GH-270)", as
 	expect(select.shadowRoot?.getElementById(describedBy ?? "")).toBe(hint);
 });
 
+test('the role selector keeps room to show a whole role name, not "Lect"', async () => {
+	const el = document.createElement("planu-share-dialog");
+	Object.assign(el, {
+		user: OWNER,
+		sharing: fakeSharing(async () => null),
+		event: EVENT,
+		open: true,
+	});
+	document.body.append(el);
+	const select = await vi.waitFor(() => {
+		const found = el.shadowRoot?.querySelector<
+			HTMLElement & { updateComplete: Promise<unknown> }
+		>("wa-select[name=role]");
+		if (!found) throw new Error("No role selector yet");
+		return found;
+	});
+	await select.updateComplete;
+
+	// The hint is long and the column is sized to its content: without a floor the
+	// select shrank to about 100px and showed "Lect" (landing screenshot, #579).
+	expect(
+		Number.parseFloat(getComputedStyle(select).minInlineSize),
+	).toBeGreaterThanOrEqual(140);
+});
+
 test("an address with an account is invited by uid", async () => {
 	const bea = { uid: "bea-uid", displayName: "", photoURL: "" };
 	const sharing = fakeSharing(async () => bea);
