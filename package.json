@@ -36,8 +36,8 @@
 		"node": ">=24"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.4.6",
-		"@commitlint/cli": "^20.2.0",
+		"@biomejs/biome": "2.5.8",
+		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
 		"esbuild": "^0.28.2",
 		"firebase-admin": "^13.10.0",
