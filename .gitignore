@@ -35,6 +35,7 @@ playwright-report/
 # capturas se escriben junto al fuente, así que sin esto cualquier test que
 # falle una vez ensucia `git status` y acaba colándose en un `git add -A`.
 apps/web/.vitest-attachments/
+apps/web/.vitest/
 **/__screenshots__/
 
 # Estado local de herramientas de agente, no del proyecto.
