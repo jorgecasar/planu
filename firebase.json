@@ -3,6 +3,9 @@
 		"public": "dist",
 		"ignore": ["firebase.json", "**/.*", "**/node_modules/**", "**/*.map"],
 		"predeploy": ["npm run build:landing"],
+		"i18n": {
+			"root": "/localized"
+		},
 		"rewrites": [
 			{
 				"source": "/app",

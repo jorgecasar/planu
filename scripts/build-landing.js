@@ -4,7 +4,8 @@
  * Prerrenderiza la landing a HTML estático, un fichero por idioma, con
  * `@lit-labs/ssr`. Lee `fonts.css` y `landing.css`, los minifica y los mete en
  * línea en la plantilla; escribe `dist/index.html` para el idioma de origen y
- * `dist/localized/{locale}/index.html` para los demás.
+ * `dist/{locale}/index.html` para los demás, más una copia en
+ * `dist/localized/{locale}/` que Hosting i18n sirve en `/` por Accept-Language.
  *
  * Corre con `npm run build:landing`, después de `vite build`.
  */
@@ -50,6 +51,9 @@ const FONTS_DEST = resolve(DIST, "fonts");
  * enterarse en Lighthouse tres despliegues después.
  */
 const HTML_BUDGET_BYTES = 24 * 1024;
+
+/** `hosting.i18n.root` de firebase.json, sin barras; un test de arch lo cruza. */
+const I18N_ROOT = "localized";
 
 /** Open Graph wants language_TERRITORY; one entry per served language. */
 const OG_LOCALES = { en: "en_US", es: "es_ES" };
@@ -331,12 +335,21 @@ async function buildLanding() {
 		}
 
 		// Cada idioma se escribe donde el `hreflang` del propio HTML promete que
-		// está, y el de origen además en la raíz como `x-default`. Antes sólo se
-		// escribía `localized/{locale}/`, así que las tres URLs anunciadas a los
-		// buscadores —`/`, `/en/` y `/es/`— eran 404.
-		const targets = [resolve(DIST, locale, fileName)];
+		// está, y el de origen además en la raíz como `x-default`. Los demás van
+		// además a `dist/localized/{locale}/` —la `hosting.i18n.root` de
+		// `firebase.json`—: Hosting sirve esa copia en `/` a quien pide ese idioma
+		// por `Accept-Language`, y cae a `dist/index.html` (inglés) si no hay
+		// coincidencia. La copia es idéntica a `/{locale}/`, y su canonical
+		// apunta a `/{locale}/`: es la URL propia del idioma (ADR 0023).
+		const own = resolve(DIST, locale, fileName);
+		const targets = [{ file: own, canonicalOf: own }];
 		if (locale === sourceLocale) {
-			targets.push(resolve(DIST, fileName));
+			targets.push({ file: resolve(DIST, fileName), canonicalOf: undefined });
+		} else {
+			targets.push({
+				file: resolve(DIST, I18N_ROOT, locale, fileName),
+				canonicalOf: own,
+			});
 		}
 
 		html = stripLitMarkers(html);
@@ -351,11 +364,14 @@ async function buildLanding() {
 		}
 
 		const written = [];
-		for (const target of targets) {
+		for (const { file: target, canonicalOf } of targets) {
 			// Self-referencing canonical: the page names the URL it is served at, so
 			// `/` and `/en/` each stay indexable rather than one collapsing into the
 			// other, in line with the hreflang pair.
-			const pagePath = `/${relative(DIST, target)}`.replace(/index\.html$/, "");
+			const pagePath = `/${relative(DIST, canonicalOf ?? target)}`.replace(
+				/index\.html$/,
+				"",
+			);
 			const canonical = `<link rel="canonical" href="${SITE_ORIGIN}${pagePath}" />`;
 			// og:locale of this language plus an alternate for each of the others.
 			const ogLocales = [
