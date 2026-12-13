@@ -12,9 +12,11 @@ const arrayRemoveMock = vi.fn((uid: string) => ({ arrayRemove: uid }));
 const collectionMock = vi.fn((_db: unknown, name: string) => ({ path: name }));
 const deleteDocMock = vi.fn();
 const deleteFieldMock = vi.fn(() => "DELETE_FIELD");
-const docMock = vi.fn((_db: unknown, name: string, id: string) => ({
-	path: `${name}/${id}`,
-}));
+const docMock = vi.fn((_db: unknown, name?: string, id?: string) =>
+	id === undefined
+		? { path: `${name}/new-id`, id: "new-id" }
+		: { path: `${name}/${id}` },
+);
 const getCountFromServerMock = vi.fn();
 const getDocsMock = vi.fn();
 const queryMock = vi.fn((source: unknown, ...clauses: unknown[]) => ({
@@ -30,7 +32,20 @@ const whereMock = vi.fn((field: string, op: string, value: unknown) => ({
 	value,
 }));
 const fromDateMock = vi.fn((date: Date) => ({ toDate: () => date }));
-const getDocMock = vi.fn(async () => ({ data: () => ({ userId: "owner-1" }) }));
+const getDocMock = vi.fn(async () => ({
+	data: () => ({ userId: "owner-1" }) as Record<string, unknown> | undefined,
+}));
+// ADR 0020: the counter moves in a transaction that reads it and writes it
+// together with the event, so two quick writes do not read the same value.
+const tx = {
+	get: vi.fn((_ref: unknown) => getDocMock()),
+	set: vi.fn(),
+	delete: vi.fn(),
+};
+const runTransactionMock = vi.fn(
+	async (_db: unknown, update: (t: typeof tx) => Promise<unknown>) =>
+		update(tx),
+);
 const batch = {
 	update: vi.fn(),
 	set: vi.fn(),
@@ -49,6 +64,7 @@ vi.mock("firebase/firestore", () => ({
 	getDoc: getDocMock,
 	getDocs: getDocsMock,
 	query: queryMock,
+	runTransaction: runTransactionMock,
 	serverTimestamp: serverTimestampMock,
 	setDoc: setDocMock,
 	Timestamp: { fromDate: fromDateMock },
@@ -124,6 +140,16 @@ describe("FirebaseEventRepository", () => {
 
 	beforeEach(() => {
 		addDocMock.mockReset().mockResolvedValue({ id: "new-id" });
+		batch.set.mockClear();
+		batch.commit.mockReset().mockResolvedValue(undefined);
+		tx.get.mockClear();
+		tx.set.mockClear();
+		tx.delete.mockClear();
+		runTransactionMock.mockClear();
+		// No counter yet (no `events` field): a first event.
+		getDocMock
+			.mockReset()
+			.mockResolvedValue({ data: () => ({ userId: "owner-1" }) });
 		getCountFromServerMock.mockReset();
 		setDocMock.mockReset().mockResolvedValue(undefined);
 		deleteDocMock.mockReset().mockResolvedValue(undefined);
@@ -142,14 +168,14 @@ describe("FirebaseEventRepository", () => {
 
 		expect(getCountFromServerMock).not.toHaveBeenCalled();
 		expect(queryMock).not.toHaveBeenCalled();
-		expect(addDocMock).toHaveBeenCalledOnce();
+		expect(runTransactionMock).toHaveBeenCalledOnce();
 		expect(created).toEqual({ id: "new-id" });
 	});
 
 	test("create() escribe al dueño como único miembro, sin invitados", async () => {
 		await repository.create(BASE_VALUES, "owner-1");
 
-		expect(addDocMock).toHaveBeenCalledWith(
+		expect(tx.set).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({
 				userId: "owner-1",
@@ -158,6 +184,19 @@ describe("FirebaseEventRepository", () => {
 				createdAt: "SERVER_TIMESTAMP",
 			}),
 		);
+	});
+
+	test("create() lee y sube el contador del dueño en una transacción (ADR 0020)", async () => {
+		getDocMock.mockResolvedValue({ data: () => ({ events: 7 }) });
+
+		await repository.create(BASE_VALUES, "owner-1");
+
+		expect(tx.get).toHaveBeenCalledWith({ path: "userQuotas/owner-1" });
+		expect(tx.set).toHaveBeenCalledWith(
+			{ path: "userQuotas/owner-1" },
+			{ events: 8, lastEventId: "new-id" },
+		);
+		expect(runTransactionMock).toHaveBeenCalledOnce();
 	});
 
 	test("update() no toca userId, memberIds ni roles: sólo contenido, con merge", async () => {
@@ -183,14 +222,29 @@ describe("FirebaseEventRepository", () => {
 
 		beforeEach(() => {
 			batch.delete.mockClear();
+			batch.set.mockClear();
 			batch.commit.mockReset().mockResolvedValue(undefined);
 			getDocsMock.mockReset().mockResolvedValue({ docs: [] });
 		});
 
-		test("borra el documento del evento", async () => {
+		test("borra el documento del evento, sin tocar un contador a cero", async () => {
 			await repository.delete("event-1", "owner-1");
 
-			expect(deleteDocMock).toHaveBeenCalledWith({ path: "events/event-1" });
+			expect(tx.delete).toHaveBeenCalledWith({ path: "events/event-1" });
+			expect(tx.set).not.toHaveBeenCalled();
+		});
+
+		test("con contador, borra y lo baja en uno en la misma transacción (ADR 0020)", async () => {
+			getDocMock.mockResolvedValue({ data: () => ({ events: 3 }) });
+
+			await repository.delete("event-1", "owner-1");
+
+			expect(tx.delete).toHaveBeenCalledWith({ path: "events/event-1" });
+			expect(tx.set).toHaveBeenCalledWith(
+				expect.objectContaining({ path: "userQuotas/owner-1" }),
+				{ events: 2, lastEventId: "event-1" },
+			);
+			expect(deleteDocMock).not.toHaveBeenCalled();
 		});
 
 		test("lista invitaciones y ofertas por invitedBy y eventId, después de borrar el evento", async () => {
@@ -207,7 +261,7 @@ describe("FirebaseEventRepository", () => {
 					{ field: "eventId", op: "==", value: "event-1" },
 				]);
 			}
-			expect(deleteDocMock.mock.invocationCallOrder[0]).toBeLessThan(
+			expect(runTransactionMock.mock.invocationCallOrder[0]).toBeLessThan(
 				getDocsMock.mock.invocationCallOrder[0] ?? 0,
 			);
 		});
@@ -249,7 +303,7 @@ describe("FirebaseEventRepository", () => {
 		});
 
 		test("si falla el borrado del evento, se propaga y no se limpia nada", async () => {
-			deleteDocMock.mockRejectedValue(new Error("denied"));
+			runTransactionMock.mockRejectedValueOnce(new Error("denied"));
 
 			await expect(repository.delete("event-1", "owner-1")).rejects.toThrow(
 				"denied",

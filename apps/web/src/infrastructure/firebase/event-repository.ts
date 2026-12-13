@@ -1,14 +1,13 @@
 import {
-	addDoc,
 	arrayRemove,
 	collection,
-	deleteDoc,
 	deleteField,
 	doc,
 	type Firestore,
 	getDoc,
 	getDocs,
 	query,
+	runTransaction,
 	serverTimestamp,
 	setDoc,
 	Timestamp,
@@ -26,6 +25,7 @@ import {
 	inviteTombstone,
 } from "../firestore-schema/invitations.js";
 import { PENDING_INVITES_BY_EMAIL_COLLECTION } from "../firestore-schema/user-directory.js";
+import { USER_QUOTAS_COLLECTION } from "../firestore-schema/user-quota.js";
 
 /** Firestore caps a batch at 500 writes; stay well under it. */
 const DELETE_BATCH_SIZE = 450;
@@ -53,6 +53,12 @@ export function toContent(values: PlanuEvent) {
  * The only event-repository adapter the editor and views use: they know
  * `EventRepositoryPort`, not `Firestore`.
  */
+/** The counter's value; a missing document or field counts as zero. */
+function eventsHeld(snapshot: { data(): Record<string, unknown> | undefined }) {
+	const events = snapshot.data()?.["events"];
+	return typeof events === "number" ? events : 0;
+}
+
 export class FirebaseEventRepository implements EventRepositoryPort {
 	readonly #firestore: Firestore;
 
@@ -63,14 +69,29 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 	async create(values: PlanuEvent, ownerUid: string): Promise<CreatedEvent> {
 		// An event is born with its creator as sole member and no guests: the
 		// rules reject any other way of starting.
-		const created = await addDoc(collection(this.#firestore, "events"), {
-			...toContent(values),
-			userId: ownerUid,
-			memberIds: [ownerUid],
-			roles: {},
-			createdAt: serverTimestamp(),
+		//
+		// ADR 0020: the owner's counter goes up by one in the same transaction.
+		// It reads the counter and writes the new value with the event, so two
+		// quick writes do not read the same number: Firestore retries the one
+		// that lost, which a batch built on a stale read would not.
+		const quota = this.#quotaRef(ownerUid);
+		const ref = doc(collection(this.#firestore, "events"));
+		await runTransaction(this.#firestore, async (tx) => {
+			const held = eventsHeld(await tx.get(quota));
+			tx.set(ref, {
+				...toContent(values),
+				userId: ownerUid,
+				memberIds: [ownerUid],
+				roles: {},
+				createdAt: serverTimestamp(),
+			});
+			tx.set(quota, { events: held + 1, lastEventId: ref.id });
 		});
-		return { id: created.id };
+		return { id: ref.id };
+	}
+
+	#quotaRef(ownerUid: string) {
+		return doc(this.#firestore, USER_QUOTAS_COLLECTION, ownerUid);
 	}
 
 	async update(id: string, values: PlanuEvent): Promise<void> {
@@ -84,7 +105,15 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 	}
 
 	async delete(id: string, ownerUid: string): Promise<void> {
-		await deleteDoc(doc(this.#firestore, "events", id));
+		// ADR 0020: free the slot in the same transaction. A counter at zero means
+		// a legacy event that was never counted, which has nothing to give back.
+		const quota = this.#quotaRef(ownerUid);
+		const eventRef = doc(this.#firestore, "events", id);
+		await runTransaction(this.#firestore, async (tx) => {
+			const held = eventsHeld(await tx.get(quota));
+			tx.delete(eventRef);
+			if (held > 0) tx.set(quota, { events: held - 1, lastEventId: id });
+		});
 		// Cleanup runs after the event is gone, never in the same batch: the rules
 		// let the owner delete invitations and offers only once the event no longer
 		// exists. The event is already deleted, so a failure here must not reject

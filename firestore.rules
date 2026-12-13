@@ -9,6 +9,22 @@ service cloud.firestore {
       return request.auth.token.email_verified == true;
     }
 
+    // ADR 0020: the most events one account may hold at once. Provisional,
+    // and the only place the number lives on the rules side (the client keeps
+    // its own copy in infrastructure/firestore-schema/user-quota.ts).
+    function maxEvents() {
+      return 500;
+    }
+
+    function quotaPath(ownerUid) {
+      return /databases/$(database)/documents/userQuotas/$(ownerUid);
+    }
+
+    // The counter's value before the write; a missing document counts as 0.
+    function eventsBefore(ownerUid) {
+      return exists(quotaPath(ownerUid)) ? get(quotaPath(ownerUid)).data.events : 0;
+    }
+
     match /events/{eventId} {
 
       function isSignedIn() {
@@ -286,7 +302,14 @@ service cloud.firestore {
                     && isValidEvent()
                     && request.resource.data.userId == uid()
                     && request.resource.data.memberIds == [uid()]
-                    && request.resource.data.roles.keys().size() == 0;
+                    && request.resource.data.roles.keys().size() == 0
+                    // ADR 0020: the same batch moves the owner's counter up by
+                    // one, naming this event. The counter's own rule refuses
+                    // to go past the cap.
+                    && existsAfter(quotaPath(uid()))
+                    && getAfter(quotaPath(uid())).data.events
+                         == eventsBefore(uid()) + 1
+                    && getAfter(quotaPath(uid())).data.lastEventId == eventId;
 
       // Gates all four paths at once, leaving included.
       allow update: if isVerified()
@@ -667,6 +690,55 @@ service cloud.firestore {
     // Firebase Auth exposes no directory to clients, so each user publishes
     // their own entry keyed by the hash of their email. See
     // docs/adr/0007-client-side-user-directory.md.
+    // ADR 0020: how many events an account holds, so that one account cannot
+    // write without limit. Rules cannot count a collection, so the count is a
+    // document that only moves together with an event: up by one when the
+    // event named in `lastEventId` is created in the same batch, down by one
+    // when it is deleted in the same batch. Anything else is denied, which is
+    // what stops an owner from resetting it.
+    match /userQuotas/{quotaUid} {
+
+      function isSelf() {
+        return request.auth != null && request.auth.uid == quotaUid;
+      }
+
+      function eventPath(id) {
+        return /databases/$(database)/documents/events/$(id);
+      }
+
+      function movesWithAnEvent() {
+        let d = request.resource.data;
+        let before = resource == null ? 0 : resource.data.events;
+        return (d.events == before + 1
+                && d.events <= maxEvents()
+                && !exists(eventPath(d.lastEventId))
+                && existsAfter(eventPath(d.lastEventId))
+                && getAfter(eventPath(d.lastEventId)).data.userId == quotaUid)
+            || (d.events == before - 1
+                && d.events >= 0
+                && exists(eventPath(d.lastEventId))
+                && get(eventPath(d.lastEventId)).data.userId == quotaUid
+                && !existsAfter(eventPath(d.lastEventId)));
+      }
+
+      allow get: if isSelf();
+      allow list: if false;
+      allow create, update: if isSelf()
+                            && isVerified()
+                            && request.resource.data.keys()
+                                 .hasOnly(['events', 'lastEventId'])
+                            && request.resource.data.keys()
+                                 .hasAll(['events', 'lastEventId'])
+                            && request.resource.data.events is int
+                            && request.resource.data.lastEventId is string
+                            && request.resource.data.lastEventId.size() <= 128
+                            && movesWithAnEvent();
+      // Only at zero. Erasing it while it counts events would reset the count
+      // and with it the cap. The account's deletion removes it on the server
+      // (`sweepOwnedData`), which the rules do not apply to.
+      allow delete: if isSelf() && resource.data.events == 0;
+    }
+
     match /userDirectory/{emailHash} {
 
       // The document is tied to the token's email, and only if it is
