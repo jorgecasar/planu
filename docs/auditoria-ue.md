@@ -21,7 +21,7 @@ comentario de código y no se ha probado en un navegador está marcado.
 | Área | Estado |
 |---|---|
 | Consentimiento y cookies | Bien en el código; un comentario desactualizado (#546) |
-| Textos de privacidad | Honestos pero incompletos; faltan datos que decide un responsable |
+| Textos de privacidad | Honestos pero incompletos; contacto corregido (#548); faltan datos que decide un responsable |
 | Derechos de las personas | Acceso/portabilidad, rectificación y supresión funcionan |
 | Retención | Hay plazos reales sin publicar y tres huecos (#539, #540, #541) |
 | Minimización | Correcta, con una excepción documentable (correo del invitado) |
@@ -54,9 +54,15 @@ hace el código y se declara a sí misma «no un abogado». Lo que **no** contie
 - **Legal:** identidad del responsable (nombre y domicilio), bases jurídicas,
   lista de derechos y cómo ejercerlos, derecho a reclamar ante la AEPD,
   transferencias fuera de la UE (Google, Sentry), plazos de conservación y
-  tratamiento de menores. El correo de contacto es `hello@planu.app`: el dominio
-  tiene registros MX de Zoho; **no está verificado** que el buzón funcione
-  (lo comprueba el responsable).
+  tratamiento de menores.
+- **Técnico, #548 (corregido el 2026-12-13):** la landing y los textos legales
+  publicaban `hello@planu.app`, pero ese dominio **no es de planu** (tiene correo
+  de otra persona), así que lo que escribieran los usuarios, incluidas las
+  peticiones de derechos, no llegaba al responsable. Ahora el contacto es una
+  constante (`ui/landing/contact.ts`) con el correo del responsable, hasta que
+  haya dominio propio; un test e2e impide que ninguna página apunte a
+  `planu.app`. Queda `planu.app` como dominio del `UID` de los `.ics`, que no
+  es un buzón.
 - **Técnico, #539:** la página afirma recoger «lo que realmente se recoge», pero
   no dice que una **oferta por correo guarda el correo del invitado en claro**
   durante 30 días (reglas y `OFFER_TTL_DAYS`), ni qué guarda el registro de
@@ -156,6 +162,7 @@ accesibilidad (#456), que espera el correo de contacto del responsable.
 | #544 | Recuperación de contraseña |
 | #545 | Imágenes de portada accesibles sin sesión |
 | #546 | Comentario desactualizado del banner |
+| #548 | El contacto público apuntaba a un dominio ajeno (corregido) |
 
 ## Para la revisión legal (#438)
 

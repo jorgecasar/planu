@@ -220,6 +220,26 @@ const LEGAL_PAGES = [
 	"/es/terms.html",
 ];
 
+// The contact address is the only way to exercise data rights, so it must
+// reach the owner. `planu.app` is not ours (HU-548): no page may point there.
+// Replace this with the real domain's address when there is one.
+const CONTACT = "jorge.casar@gmail.com";
+
+for (const path of ["/", "/en/", "/es/", ...LEGAL_PAGES]) {
+	test(`${path} publica un contacto que llega al responsable`, async ({
+		page,
+	}) => {
+		await page.goto(path);
+
+		const hrefs = await page
+			.locator("a[href^='mailto:']")
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("href")));
+		expect(hrefs.length).toBeGreaterThan(0);
+		for (const href of hrefs) expect(href).toBe(`mailto:${CONTACT}`);
+		await expect(page.locator("body")).not.toContainText("planu.app");
+	});
+}
+
 for (const path of ["/en/", "/es/"]) {
 	test(`${path} no carga más JavaScript que el JSON-LD`, async ({ page }) => {
 		await page.goto(path);

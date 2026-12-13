@@ -1,5 +1,6 @@
 import { msg } from "@lit/localize";
 import { html, nothing, type TemplateResult } from "lit";
+import { CONTACT_EMAIL } from "./contact.js";
 import { cookiesNotice, copyrightNotice } from "./legal.js";
 
 /**
@@ -365,7 +366,7 @@ function footer(): TemplateResult {
 				<span aria-hidden="true">·</span>
 				<a href="${base}/terms.html">${msg("Terms")}</a>
 				<span aria-hidden="true">·</span>
-				<a href="mailto:hello@planu.app">${msg("Contact")}</a>
+				<a href="mailto:${CONTACT_EMAIL}">${msg("Contact")}</a>
 			</div>
 			<p class="wa-font-size-xs wa-color-text-quiet">${copyrightNotice()}</p>
 			${cookiesNotice()}
