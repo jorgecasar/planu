@@ -51,7 +51,13 @@ describe("setPremium", () => {
 		});
 
 		expect(uid).toBe("uid-1");
-		const [lookup, update] = fetchImpl.mock.calls;
+		const callAt = (index: number) => {
+			const call = fetchImpl.mock.calls[index];
+			if (!call) throw new Error(`fetch call ${index} is missing`);
+			return call;
+		};
+		const lookup = callAt(0);
+		const update = callAt(1);
 		expect(lookup[0]).toContain("/projects/planu-app/accounts:lookup");
 		expect(JSON.parse(lookup[1].body)).toEqual({ email: ["a@example.com"] });
 		expect(lookup[1].headers["x-goog-user-project"]).toBe("planu-app");
