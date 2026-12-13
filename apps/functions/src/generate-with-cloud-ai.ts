@@ -3,10 +3,12 @@ import { HttpsError } from "firebase-functions/v2/https";
 
 /**
  * The model, pinned on purpose: changing it is a reviewed diff, never a
- * configuration drift. Served by Vertex AI in europe-west1 (checked
- * 2026-12-13; `gemini-3.5-flash-lite` answered 404 there).
+ * configuration drift. Served by Vertex AI through the EU multi-region
+ * endpoint (see gemini-vertex.ts). Checked 2026-12-13: `gemini-2.5-flash-lite`
+ * and the regional europe-* endpoints answer 404 now; `gemini-3.1-flash-lite`
+ * answers 200 on `eu`.
  */
-export const CLOUD_AI_MODEL = "gemini-2.5-flash-lite";
+export const CLOUD_AI_MODEL = "gemini-3.1-flash-lite";
 
 /** Cloud generations per account per UTC day (ADR 0021). */
 export const DAILY_CAP = 50;

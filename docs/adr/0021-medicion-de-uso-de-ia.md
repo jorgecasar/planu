@@ -27,3 +27,7 @@ El precio cambia y su tabla debe verificarse en la fuente oficial (el de Vertex 
 
 - Sin facturación por usuario: medición y tope de abuso.
 - Las generaciones en el dispositivo no se cuentan: contarlas exigiría que el cliente informara al servidor de un hecho que no toca la nube, y ese contador sería falseable y un riesgo de privacidad sin beneficio claro. Queda fuera de esta decisión.
+
+## Enmienda 2026-12-13: modelo y endpoint
+
+`gemini-2.5-flash-lite` y los endpoints regionales de Vertex AI en Europa devuelven 404 (comprobado el 2026-12-13 con una petición mínima a cada combinación). La función sigue en europe-west1, pero llama al modelo `gemini-3.1-flash-lite` por el endpoint multirregión `eu` (`aiplatform.eu.rep.googleapis.com`), que mantiene el tratamiento en la UE. Precio (0,25 USD de entrada y 1,50 de salida por millón de tokens) tomado del anuncio de Google y de catálogos de terceros, **sin verificar** en la tabla oficial de Vertex: se contrasta con la primera factura de Cloud Billing. Los registros antiguos conservan su modelo y se valoran con su propia fila de la tabla.

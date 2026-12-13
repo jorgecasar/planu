@@ -207,7 +207,7 @@ describe("generation", () => {
 			d,
 		);
 
-		expect(CLOUD_AI_MODEL).toBe("gemini-2.5-flash-lite");
+		expect(CLOUD_AI_MODEL).toBe("gemini-3.1-flash-lite");
 		expect(d.gemini.generate).toHaveBeenCalledWith({
 			model: CLOUD_AI_MODEL,
 			parts: ok.parts,

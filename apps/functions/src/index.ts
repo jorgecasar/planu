@@ -60,7 +60,6 @@ export const generateWithCloudAi = onCall(
 		handleCloudAiRequest(request, {
 			gemini: createVertexGemini({
 				project: process.env["GCLOUD_PROJECT"] ?? "planu-app",
-				location: FUNCTIONS_REGION,
 			}),
 			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
 		}),
