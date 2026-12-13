@@ -1307,3 +1307,40 @@ test("la imagen del hero existe, con las medidas que declara y sin recorte inesp
 	const bytes = (await response.body()).length;
 	expect(bytes).toBeLessThan(60 * 1024);
 });
+
+// ADR 0023: `/` follows Accept-Language through Hosting i18n, which a static
+// server cannot do. What it CAN check is that the per-language URLs stay the
+// canonical ones, and that the language link and hreflang still point at them.
+for (const [path, otherPath, otherLang] of [
+	["/", "/es/", "es"],
+	["/en/", "/es/", "es"],
+	["/es/", "/en/", "en"],
+] as const) {
+	test(`${path} enlaza al otro idioma y anuncia /es/ y /en/ con hreflang`, async ({
+		page,
+	}) => {
+		await page.goto(path);
+		const link = page.locator(`header a[hreflang="${otherLang}"]`);
+		await expect(link).toHaveAttribute("href", otherPath);
+		for (const [lang, href] of [
+			["es", `${SITE}/es/`],
+			["en", `${SITE}/en/`],
+			["x-default", `${SITE}/`],
+		]) {
+			await expect(
+				page.locator(`link[rel="alternate"][hreflang="${lang}"]`),
+			).toHaveAttribute("href", href as string);
+		}
+		await link.click();
+		await expect(page).toHaveURL(new RegExp(`${otherPath}$`));
+		await expect(page.locator("html")).toHaveAttribute("lang", otherLang);
+	});
+}
+
+test("la copia de i18n de Hosting declara /es/ como canonical", async ({
+	request,
+}) => {
+	const html = await (await request.get("/localized/es/")).text();
+	expect(html).toContain(`rel="canonical" href="${SITE}/es/"`);
+	expect(html).toContain('<html lang="es"');
+});
