@@ -81,7 +81,8 @@ La base de Firestore **no** es la `(default)`: se llama `planu`.
 ## Despliegue
 
 **Automático.** Un push a `main` que pase la verificación despliega hosting,
-reglas e índices, y sube los source maps a Sentry.
+reglas e índices y la función `onAccountDeleted` (la barrida que limpia los
+datos de una cuenta borrada), y sube los source maps a Sentry.
 
 No hay entornos de preproducción ni canales de preview: la aplicación no está
 lanzada y no hay usuarios reales que proteger. El día que los haya habrá que
@@ -92,7 +93,12 @@ A mano, si hace falta:
 ```bash
 firebase deploy --only hosting                  # compila antes, vía predeploy
 firebase deploy --only firestore,storage        # reglas e índices
+firebase deploy --only functions --force        # la primera vez, ver abajo
 ```
+
+La función tiene `retry: true`: Firebase exige `--force` la primera vez que se
+crea una función con política de reintento, porque en CI no hay a quién
+preguntar. Una vez creada, los despliegues de CI pasan sin él.
 
 Un despliegue manual **no** sube source maps: el interruptor es `SENTRY_UPLOAD`
 y sólo lo pone CI. Ver [`docs/adr/0004`](docs/adr/0004-despliegue-continuo.md).
