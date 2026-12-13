@@ -23,6 +23,14 @@ export interface ModelPrice {
 }
 
 export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
+	"gemini-3.1-flash-lite": {
+		currency: "USD",
+		inputPerMillion: 0.25,
+		outputPerMillion: 1.5,
+		source:
+			"Google's launch announcement of Gemini 3.1 Flash-Lite and third-party catalogues, 2026-12-13: the official Vertex AI pricing table was not read, unverified",
+		verified: false,
+	},
 	"gemini-2.5-flash-lite": {
 		currency: "USD",
 		inputPerMillion: 0.1,

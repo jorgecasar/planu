@@ -1,0 +1,17 @@
+import { expect, it } from "vitest";
+import { CLOUD_AI_LOCATION, vertexClientOptions } from "./gemini-vertex.js";
+
+it("calls Vertex AI through the EU multi-region endpoint, with no API key", () => {
+	const options = vertexClientOptions("planu-app");
+
+	expect(options.vertexai).toBe(true);
+	expect(options.project).toBe("planu-app");
+	expect(options.location).toBe(CLOUD_AI_LOCATION);
+	expect(options.location).toBe("eu");
+	// Regional endpoints answer 404 for the current Gemini models; the `eu`
+	// multi-region endpoint keeps processing in the EU (checked 2026-12-13).
+	expect(options.httpOptions.baseUrl).toBe(
+		"https://aiplatform.eu.rep.googleapis.com/",
+	);
+	expect(JSON.stringify(options)).not.toMatch(/apiKey/i);
+});

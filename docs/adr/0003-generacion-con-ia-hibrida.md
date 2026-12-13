@@ -133,3 +133,7 @@ El propietario decidió abrir la nube **sin** el respaldo del SDK:
 - App Check, antes del SDK, se inicia ahora en el adaptador de la función (carga perezosa; sin `VITE_APP_CHECK_SITE_KEY` la nube no se abre).
 
 Esto sustituye lo dicho en «Decisión» sobre el modo `PREFER_ON_DEVICE` y «Cloud Functions» como descartadas para la nube: la función existe, pero sólo para quien ya no tiene alternativa local.
+
+## Enmienda 2026-12-13: modelo y endpoint de la nube
+
+Ver la enmienda de la misma fecha en [0021](0021-medicion-de-uso-de-ia.md): el modelo fijado pasa a `gemini-3.1-flash-lite`, llamado por el endpoint multirregión `eu` de Vertex AI, porque el anterior y los endpoints regionales ya no responden. La política de uso (primero el dispositivo, nube solo con el reclamo `premium`) no cambia.
