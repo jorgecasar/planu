@@ -16,6 +16,7 @@ import { type ListingState, listingState } from "../../domain/listing-state.js";
 import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
 import { buildAgenda } from "../calendar/agenda-days.js";
+import { cloudReachable } from "./ai-model-session.js";
 import "../calendar/agenda-view.js";
 import "../calendar/calendar-view.js";
 
@@ -62,6 +63,10 @@ import "./event-filters.js";
 import "./event-groups.js";
 import "../sharing/invitations-inbox.js";
 
+import {
+	type CloudAiPort,
+	cloudAiContext,
+} from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange } from "./event-filters.js";
@@ -190,6 +195,9 @@ export class PlanuEventsView extends LitElement {
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
+	@consume({ context: cloudAiContext, subscribe: true })
+	private cloudAi: CloudAiPort | undefined;
+
 	@state() private searchTerm = "";
 	@state() private range: DateRange = {};
 	@state() private ownership: OwnershipFilter = "all";
@@ -245,7 +253,11 @@ export class PlanuEventsView extends LitElement {
 	 * never rejects: it turns any failure into `undefined`.
 	 */
 	private async refreshAiAvailability(): Promise<void> {
-		const available = canOffer(await checkAvailability());
+		// The device first; the cloud only keeps the feature on offer for a
+		// premium account whose device has no built-in AI.
+		const available =
+			canOffer(await checkAvailability()) ||
+			(await cloudReachable(this.user, this.cloudAi !== undefined));
 		if (this.isConnected) this.aiAvailable = available;
 	}
 

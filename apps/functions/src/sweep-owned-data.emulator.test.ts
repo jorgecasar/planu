@@ -24,7 +24,31 @@ async function seed(uid: string): Promise<void> {
 		.collection("userQuotas")
 		.doc(uid)
 		.set({ events: 3, lastEventId: `${uid}-event` });
+	await firestore
+		.collection("aiUsage")
+		.doc(`${uid}-usage`)
+		.set({ userId: uid, model: "m", totalTokenCount: 15 });
+	await firestore
+		.collection("aiUsage")
+		.doc(`modern-${uid.slice(0, 4)}`)
+		.set({ userId: uid, model: "m", totalTokenCount: 7 });
+	await firestore
+		.collection("aiQuota")
+		.doc(`${uid}_20261213`)
+		.set({ userId: uid, day: "20261213", count: 2 });
 	await bucket.file(`events/${uid}/cover.png`).save("png");
+}
+
+async function aiUsageIds(): Promise<string[]> {
+	return (await firestore.collection("aiUsage").get()).docs.map((d) => d.id);
+}
+
+async function usageOwner(uid: string): Promise<string | undefined> {
+	const record = await firestore
+		.collection("aiUsage")
+		.doc(`${uid}-usage`)
+		.get();
+	return record.data()?.["userId"];
 }
 
 async function counterOf(uid: string): Promise<boolean> {
@@ -48,6 +72,12 @@ describe("sweepOwnedData", () => {
 	beforeEach(async () => {
 		await sweepOwnedData(GONE, { firestore, bucket });
 		await sweepOwnedData(STAYS, { firestore, bucket });
+		// Anonymised records outlive the sweep by design: start each test clean.
+		for (const name of ["aiUsage", "aiQuota"]) {
+			for (const doc of (await firestore.collection(name).get()).docs) {
+				await doc.ref.delete();
+			}
+		}
 		await seed(GONE);
 		await seed(STAYS);
 	});
@@ -62,6 +92,38 @@ describe("sweepOwnedData", () => {
 		expect(await eventsOf(GONE)).toBe(0);
 		expect(await imagesOf(GONE)).toBe(0);
 		expect(await counterOf(GONE)).toBe(false);
+	});
+
+	it("anonymises the AI usage records instead of deleting them, and no id keeps the uid", async () => {
+		await sweepOwnedData(GONE, { firestore, bucket });
+
+		// The legacy record had the uid in its id: it was rewritten under another.
+		expect(await usageOwner(GONE)).toBeUndefined();
+		expect((await aiUsageIds()).filter((id) => id.includes(GONE))).toEqual([]);
+		const gone = (await firestore.collection("aiUsage").get()).docs.filter(
+			(d) => d.data()["userId"] === "deleted",
+		);
+		expect(
+			gone.map((d) => d.data()["totalTokenCount"]).sort((a, b) => a - b),
+		).toEqual([7, 15]);
+		expect(gone.every((d) => d.data()["model"] === "m")).toBe(true);
+		expect(await usageOwner(STAYS)).toBe(STAYS);
+	});
+
+	it("is idempotent for the AI usage records", async () => {
+		await sweepOwnedData(GONE, { firestore, bucket });
+		const before = (await aiUsageIds()).sort();
+		await sweepOwnedData(GONE, { firestore, bucket });
+		expect((await aiUsageIds()).sort()).toEqual(before);
+	});
+
+	it("deletes the per-day cap counters of the account only", async () => {
+		await sweepOwnedData(GONE, { firestore, bucket });
+
+		const left = (await firestore.collection("aiQuota").get()).docs.map(
+			(d) => d.id,
+		);
+		expect(left).toEqual([`${STAYS}_20261213`]);
 	});
 
 	it("leaves the data of every other account alone", async () => {

@@ -24,6 +24,10 @@ import {
 	analyticsContext,
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
+import {
+	type CloudAiPort,
+	cloudAiContext,
+} from "../../application/ports/cloud-ai.js";
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
@@ -41,6 +45,7 @@ import {
 } from "../../domain/event.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
+import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { tagChipStyles } from "./tag-styles.js";
@@ -105,6 +110,9 @@ export class PlanuEventEditor extends LitElement {
 
 	@consume({ context: aiModelContext, subscribe: true })
 	private aiModel: AiModelPort | undefined;
+
+	@consume({ context: cloudAiContext, subscribe: true })
+	private cloudAi: CloudAiPort | undefined;
 
 	@consume({ context: eventRepositoryContext, subscribe: true })
 	private eventRepository: EventRepositoryPort | undefined;
@@ -208,7 +216,9 @@ export class PlanuEventEditor extends LitElement {
 	 * next —a download that finishes, for example—.
 	 */
 	async #refreshAiAvailability(): Promise<void> {
-		this.aiAvailable = canOffer(await checkAvailability());
+		this.aiAvailable =
+			canOffer(await checkAvailability()) ||
+			(await cloudReachable(this.user, this.cloudAi !== undefined));
 	}
 
 	override render() {

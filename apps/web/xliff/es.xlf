@@ -1438,6 +1438,10 @@
   <source>Español</source>
         <target>English</target>
 </trans-unit>
+<trans-unit id="s43fa258987732dea">
+  <source>Anonymised AI usage records — the model, the token counts and the date of each cloud generation — are kept to size the service; once your account is deleted they no longer identify it.</source>
+        <target>Los registros anonimizados de uso de IA —el modelo, el número de tokens y la fecha de cada generación en la nube— se conservan para dimensionar el servicio; una vez borrada tu cuenta ya no la identifican.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
