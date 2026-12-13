@@ -753,6 +753,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Audit trail of administrative actions (ADR 0025): server only, append
+    // only from the admin SDK. Uids and a short email hash, never an email.
+    match /adminAudit/{auditId} {
+      allow read, write: if false;
+    }
+
     match /userDirectory/{emailHash} {
 
       // The document is tied to the token's email, and only if it is

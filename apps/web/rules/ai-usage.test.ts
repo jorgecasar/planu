@@ -88,6 +88,23 @@ describe("aiUsage", () => {
 		await assertFails(deleteDoc(doc(db(), "aiQuota/u1_20261213")));
 	});
 
+	test("nobody touches the admin audit trail, not even an admin", async () => {
+		await env.withSecurityRulesDisabled((ctx) =>
+			setDoc(doc(ctx.firestore(), "adminAudit/a1"), { actorUid: "x" }),
+		);
+		const adminDb = env.authenticatedContext(ME, { admin: true }).firestore();
+		await assertFails(getDoc(doc(adminDb, "adminAudit/a1")));
+		await assertFails(getDocs(collection(adminDb, "adminAudit")));
+		await assertFails(
+			addDoc(collection(adminDb, "adminAudit"), { actorUid: ME }),
+		);
+		await assertFails(
+			updateDoc(doc(adminDb, "adminAudit/a1"), { actorUid: ME }),
+		);
+		await assertFails(deleteDoc(doc(adminDb, "adminAudit/a1")));
+		await assertFails(getDoc(doc(db(), "adminAudit/a1")));
+	});
+
 	test("the admin SDK path (rules disabled) can still write it", async () => {
 		await assertSucceeds(seed());
 	});

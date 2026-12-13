@@ -530,7 +530,7 @@ Para saber dónde se resolvió una generación, mira
 
 Los precios viven en **una sola tabla**, `src/domain/ai-pricing.ts` (USD, con
 `verified`); todo importe que se muestre es una **estimación** y en USD, sin
-convertir. El precio de Vertex no está verificado. Informe de uso y coste:
+convertir (`apps/functions/src/ai-pricing.ts` es una copia vigilada por un test). El precio de Vertex no está verificado. Informe de uso y coste:
 `node scripts/ai-usage-report.js` ([`docs/adr/0024`](docs/adr/0024-informe-de-uso-y-coste-de-ia.md)).
 
 ## Despliegue
@@ -856,3 +856,9 @@ claude mcp add chrome-devtools --scope local -- npx chrome-devtools-mcp@latest
 
 Reinicia Claude Code después de tocar skills, comandos, subagentes o MCP: se
 cargan al arrancar la sesión.
+
+El panel de administración ([`docs/adr/0025`](docs/adr/0025-panel-de-administracion.md))
+vive en dos callables (`adminSetPremium`, `adminAiUsage`) que exigen App Check y el
+claim `admin`, y cada cambio deja un registro en `adminAudit` sin correos en
+claro. El claim `admin` sólo se concede con `scripts/set-admin.js`; ninguna
+callable lo toca. No guardes ni registres correos en claro.
