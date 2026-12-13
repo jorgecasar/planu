@@ -528,6 +528,11 @@ tests; no la dupliques en los componentes.
 Para saber dónde se resolvió una generación, mira
 `response.inferenceSource`: el modo es una preferencia, no una garantía.
 
+Los precios viven en **una sola tabla**, `src/domain/ai-pricing.ts` (USD, con
+`verified`); todo importe que se muestre es una **estimación** y en USD, sin
+convertir. El precio de Vertex no está verificado. Informe de uso y coste:
+`node scripts/ai-usage-report.js` ([`docs/adr/0024`](docs/adr/0024-informe-de-uso-y-coste-de-ia.md)).
+
 ## Despliegue
 
 **Un push a `main` que pase la verificación despliega.** Hosting, reglas e

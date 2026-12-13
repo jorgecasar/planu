@@ -1220,6 +1220,52 @@ test("un evento generado por la IA quita el bloque, rellena el formulario y avis
 	el.remove();
 });
 
+test("una generación en la nube muestra tokens y coste estimado; en el dispositivo no", async () => {
+	const el = await mount((editor) => {
+		setState(editor, "aiAvailable", true);
+		editor.open = true;
+	});
+
+	aiBlock(el)?.dispatchEvent(
+		new CustomEvent("planu-event-generated", {
+			detail: {
+				event: { title: "Feria del libro" },
+				source: "in_cloud",
+				usage: {
+					model: "gemini-2.5-flash-lite",
+					promptTokenCount: 1000,
+					candidatesTokenCount: 234,
+					totalTokenCount: 1234,
+				},
+			},
+		}),
+	);
+	await el.updateComplete;
+
+	const line = el.shadowRoot?.querySelector("[data-ai-usage]");
+	expect(line?.textContent).toContain("1,234 tokens");
+	expect(line?.textContent).toContain("(estimate)");
+	expect(line?.getAttribute("role")).toBe("status");
+
+	el.open = false;
+	await el.updateComplete;
+	el.open = true;
+	await el.updateComplete;
+	expect(el.shadowRoot?.querySelector("[data-ai-usage]")).toBeNull();
+
+	setState(el, "aiBlockDismissed", false);
+	await el.updateComplete;
+	aiBlock(el)?.dispatchEvent(
+		new CustomEvent("planu-event-generated", {
+			detail: { event: { title: "Otra" }, source: "on_device" },
+		}),
+	);
+	await el.updateComplete;
+	expect(el.shadowRoot?.querySelector("[data-ai-usage]")).toBeNull();
+
+	el.remove();
+});
+
 test("reabrir el editor para un evento nuevo tras un descarte vuelve a mostrar el bloque", async () => {
 	// `aiBlockDismissed` se resetea en el mismo bloque de `willUpdate()` que
 	// ya resetea `tagDraft`, `error`, etc. al abrir.

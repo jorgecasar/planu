@@ -26,6 +26,7 @@ import {
 } from "../../application/ports/analytics.js";
 import {
 	type CloudAiPort,
+	type CloudAiUsage,
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
@@ -34,6 +35,7 @@ import type { SessionUser } from "../../application/ports/session.js";
 import { saveEvent } from "../../application/save-event.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import {
+	describeCloudUsage,
 	describeInferenceSource,
 	type InferenceSourceName,
 } from "../../domain/ai-policy.js";
@@ -43,6 +45,7 @@ import {
 	type PlanuEvent,
 	type StoredEvent,
 } from "../../domain/event.js";
+import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
@@ -87,6 +90,9 @@ export class PlanuEventEditor extends LitElement {
 
 	/** Where the generation resolved, to tell the user about it. */
 	@property({ attribute: false }) draftSource: InferenceSourceName | undefined;
+
+	/** Tokens the server counted for a cloud generation; never set on device. */
+	@state() private draftUsage: CloudAiUsage | undefined;
 
 	/**
 	 * Whether `draft` is T33's sample event and not something the AI
@@ -248,6 +254,13 @@ export class PlanuEventEditor extends LitElement {
 										: html`${describeInferenceSource(this.draftSource)}.
 											${msg("Review the details before saving.")}`
 								}
+								${
+									this.draftSource === "in_cloud" && this.draftUsage
+										? html`<small data-ai-usage role="status"
+												>${describeCloudUsage(this.draftUsage, getLocale())}</small
+											>`
+										: nothing
+								}
 							</wa-callout>`
 						: nothing
 				}
@@ -364,9 +377,11 @@ export class PlanuEventEditor extends LitElement {
 	 * close it is needed.
 	 */
 	async #onAiGenerated(domEvent: Event): Promise<void> {
-		const { event, source } = (domEvent as CustomEvent<GeneratedDraft>).detail;
+		const { event, source, usage } = (domEvent as CustomEvent<GeneratedDraft>)
+			.detail;
 		this.draft = event;
 		this.draftSource = source;
+		this.draftUsage = usage;
 		await this.#focusTitle();
 	}
 
@@ -496,6 +511,7 @@ export class PlanuEventEditor extends LitElement {
 		// the parent's binding does.
 		this.draft = undefined;
 		this.draftSource = undefined;
+		this.draftUsage = undefined;
 		this.dispatchEvent(new CustomEvent("planu-editor-close"));
 	}
 }

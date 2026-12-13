@@ -1470,6 +1470,14 @@
   <source>The AI service is not responding right now. Try again in a few minutes or create the event by hand.</source>
         <target>El servicio de IA no responde ahora mismo. Inténtalo en unos minutos o crea el evento a mano.</target>
 </trans-unit>
+<trans-unit id="s328900b326ff73f9">
+  <source><x id="0" equiv-text="${tokens}"/> tokens</source>
+        <target><x id="0" equiv-text="${tokens}"/> tokens</target>
+</trans-unit>
+<trans-unit id="s40a0d7d6a751369b">
+  <source><x id="0" equiv-text="${tokens}"/> tokens · <x id="1" equiv-text="${shown}"/> (estimate)</source>
+        <target><x id="0" equiv-text="${tokens}"/> tokens · <x id="1" equiv-text="${shown}"/> (estimación)</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
