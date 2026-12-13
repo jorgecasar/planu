@@ -1118,10 +1118,6 @@
   <source>Viewer or editor, you choose</source>
         <target>Lector o editor, tú eliges</target>
 </trans-unit>
-<trans-unit id="s5e8b94955f95bb41">
-  <source>Invite someone by email and decide whether they only look or can edit too. They need a planu account and accept the invitation, and you can take their access away whenever you like.</source>
-        <target>Invita por correo y decide si cada persona solo mira o también puede editar. Necesita una cuenta de planu y acepta la invitación, y puedes quitarle el acceso cuando quieras.</target>
-</trans-unit>
 <trans-unit id="sb1a545473055d686">
   <source>From a poster or a text to an event</source>
         <target>De un cartel o un texto al evento</target>
@@ -1329,6 +1325,10 @@
 <trans-unit id="sea8219eb78faded0">
   <source>We could not prepare your data. Try again.</source>
   <target>No hemos podido preparar tus datos. Inténtalo de nuevo.</target>
+</trans-unit>
+<trans-unit id="s130621ac4de5ec56">
+  <source>Invite someone by email and decide whether they only look or can edit too. They don't need an account yet: the invitation waits 30 days for them to sign up and accept it, and you can take their access away whenever you like.</source>
+        <target>Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que se registre y la acepte, y puedes quitarle el acceso cuando quieras.</target>
 </trans-unit>
 </body>
 </file>

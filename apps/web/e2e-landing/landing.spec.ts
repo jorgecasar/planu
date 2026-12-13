@@ -70,15 +70,15 @@ test("la raíz es la landing, no la aplicación", async ({ page }) => {
 const SHARING_COPY = [
 	{
 		path: "/en/",
-		old: "They get access instantly",
+		old: "They need a planu account",
 		current:
-			"Invite someone by email and decide whether they only look or can edit too. They need a planu account and accept the invitation, and you can take their access away whenever you like.",
+			"Invite someone by email and decide whether they only look or can edit too. They don't need an account yet: the invitation waits 30 days for them to sign up and accept it, and you can take their access away whenever you like.",
 	},
 	{
 		path: "/es/",
-		old: "acceso al instante",
+		old: "Necesita una cuenta de planu",
 		current:
-			"Invita por correo y decide si cada persona solo mira o también puede editar. Necesita una cuenta de planu y acepta la invitación, y puedes quitarle el acceso cuando quieras.",
+			"Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que se registre y la acepte, y puedes quitarle el acceso cuando quieras.",
 	},
 ];
 
@@ -86,8 +86,9 @@ for (const { path, old, current } of SHARING_COPY) {
 	test(`${path} no promete invitaciones que la app no cumple`, async ({
 		page,
 	}) => {
-		// The old copy promised instant access and signup links; invitations are
-		// accepted, and nothing is sent by email (ADR 0012).
+		// The copy must not promise instant access or signup links: an invitation
+		// is accepted, nothing is sent by email, and an offer to an address with no
+		// account waits 30 days (ADR 0012, HU-434).
 		await page.goto(path);
 		await expect(page.getByText(current)).toHaveCount(1);
 		await expect(page.getByText(old)).toHaveCount(0);
