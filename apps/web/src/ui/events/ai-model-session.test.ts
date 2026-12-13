@@ -263,3 +263,143 @@ test("puerto y usuario se leen al construir, no al crear la sesión", async () =
 		vi.unstubAllEnvs();
 	}
 });
+
+const cloudResponse = {
+	text: () => "{}",
+	inferenceSource: "in_cloud",
+	usageMetadata: {
+		promptTokenCount: 10,
+		candidatesTokenCount: 5,
+		totalTokenCount: 15,
+	},
+};
+
+test("reports the usage of a cloud generation", async () => {
+	const onUsage = vi.fn();
+	const session = createAiModelSession({
+		...baseOptions(async () =>
+			fakeModel({ generateContent: async () => ({ response: cloudResponse }) }),
+		),
+		onUsage,
+	});
+
+	await session.generate([{ text: "hola" }]);
+
+	expect(onUsage).toHaveBeenCalledWith(
+		expect.objectContaining({
+			model: "gemini-2.5-flash-lite",
+			promptTokenCount: 10,
+			candidatesTokenCount: 5,
+			totalTokenCount: 15,
+			durationMs: expect.any(Number),
+		}),
+		undefined,
+	);
+});
+
+test("does not report an on-device generation", async () => {
+	const onUsage = vi.fn();
+	const session = createAiModelSession({
+		...baseOptions(async () => fakeModel()),
+		onUsage,
+	});
+
+	await session.generate([{ text: "hola" }]);
+
+	expect(onUsage).not.toHaveBeenCalled();
+});
+
+test("a failing or rejecting usage report never breaks the generation", async () => {
+	const generate = async () => ({ response: cloudResponse });
+	for (const onUsage of [
+		() => {
+			throw new Error("boom");
+		},
+		async () => {
+			throw new Error("boom");
+		},
+	]) {
+		const session = createAiModelSession({
+			...baseOptions(async () => fakeModel({ generateContent: generate })),
+			onUsage,
+		});
+		await expect(session.generate([{ text: "hola" }])).resolves.toMatchObject({
+			source: "in_cloud",
+		});
+	}
+});
+
+test("the port session records cloud usage under the user's uid", async () => {
+	const record = vi.fn(async () => {});
+	const session = createPortModelSession({
+		getAiModel: () => ({
+			build: async () =>
+				fakeModel({
+					generateContent: async () => ({ response: cloudResponse }),
+				}),
+		}),
+		getUser: () => ({ uid: "u1" }) as SessionUser,
+		request: { inputs: ["text"], responseConstraint: {} },
+		onInferenceMode: () => {},
+		getAiUsage: () => ({ record }),
+	});
+
+	await session.generate([{ text: "hola" }]);
+
+	expect(record).toHaveBeenCalledWith(
+		expect.objectContaining({ userId: "u1", totalTokenCount: 15 }),
+	);
+});
+
+test("the port session does not fail when recording rejects", async () => {
+	const session = createPortModelSession({
+		getAiModel: () => ({
+			build: async () =>
+				fakeModel({
+					generateContent: async () => ({ response: cloudResponse }),
+				}),
+		}),
+		getUser: () => ({ uid: "u1" }) as SessionUser,
+		request: { inputs: ["text"], responseConstraint: {} },
+		onInferenceMode: () => {},
+		getAiUsage: () => ({
+			record: async () => {
+				throw new Error("denied");
+			},
+		}),
+	});
+
+	await expect(session.generate([{ text: "x" }])).resolves.toMatchObject({
+		source: "in_cloud",
+	});
+});
+
+test("the usage is recorded for the user who started the generation, not whoever is signed in when it ends", async () => {
+	const record = vi.fn(async () => {});
+	let current = { uid: "u1" } as SessionUser;
+	const session = createPortModelSession({
+		getAiModel: () => ({
+			build: async () =>
+				fakeModel({
+					generateContent: async () => {
+						// The account changes while the request is in flight.
+						current = { uid: "u2" } as SessionUser;
+						return { response: cloudResponse };
+					},
+				}),
+		}),
+		getUser: () => current,
+		request: { inputs: ["text"], responseConstraint: {} },
+		onInferenceMode: () => {},
+		getAiUsage: () => ({ record }),
+	});
+
+	await session.generate([{ text: "hola" }]);
+
+	expect(record).toHaveBeenCalledWith(
+		expect.objectContaining({ userId: "u1" }),
+	);
+	expect(record).not.toHaveBeenCalledWith(
+		expect.objectContaining({ userId: "u2" }),
+	);
+});

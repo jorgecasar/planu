@@ -12,7 +12,18 @@ export interface ModelLike {
 	// is needed, which is the only one ever sent.
 	generateContent(input: {
 		contents: Array<{ role: "user"; parts: EventPart[] }>;
-	}): Promise<{ response: { text(): string; inferenceSource?: string } }>;
+	}): Promise<{
+		response: {
+			text(): string;
+			inferenceSource?: string;
+			modelVersion?: string;
+			usageMetadata?: {
+				promptTokenCount?: number;
+				candidatesTokenCount?: number;
+				totalTokenCount?: number;
+			};
+		};
+	}>;
 }
 
 /**

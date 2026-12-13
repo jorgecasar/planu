@@ -29,12 +29,14 @@ import type {
 	EventPart,
 	ModelLike,
 } from "../../application/ports/ai-model.js";
+import type { AiUsagePort } from "../../application/ports/ai-usage.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
 	type InferenceModeName,
 	type InferenceSourceName,
 	resolveInferenceMode,
 } from "../../domain/ai-policy.js";
+import { type AiUsage, toAiUsage } from "../../domain/ai-usage.js";
 
 /**
  * The minimum a user session needs: the premium claim. Duck typing instead
@@ -67,6 +69,21 @@ export interface AiModelSessionOptions {
 	buildModel: (mode: InferenceModeName) => Promise<ModelLike>;
 	/** Told the resolved mode; useful for not over-promising privacy. */
 	onInferenceMode?: (mode: InferenceModeName) => void;
+	/**
+	 * Told what each cloud generation consumed (never on-device ones). Fire and
+	 * forget: it cannot fail or delay the generation, even if it throws or
+	 * returns a rejected promise.
+	 */
+	onUsage?: (
+		usage: Omit<AiUsage, "userId">,
+		owner: string | undefined,
+	) => void | Promise<void>;
+	/**
+	 * Who is asking, read when the generation STARTS: the account can change
+	 * while the request is in flight, and its usage belongs to the one that
+	 * asked.
+	 */
+	getOwnerId?: () => string | undefined;
 }
 
 export interface AiModelSession {
@@ -128,6 +145,21 @@ export function createAiModelSession(
 		return modelPromise;
 	}
 
+	function reportUsage(
+		response: Awaited<ReturnType<ModelLike["generateContent"]>>["response"],
+		durationMs: number,
+		owner: string | undefined,
+	): void {
+		if (!options.onUsage) return;
+		try {
+			const usage = toAiUsage({ response, durationMs });
+			if (!usage) return;
+			void Promise.resolve(options.onUsage(usage, owner)).catch(() => {});
+		} catch {
+			// Metering must never break a generation.
+		}
+	}
+
 	return {
 		async warmUp(onProgress) {
 			warmupPromise ??= (async () => {
@@ -143,10 +175,13 @@ export function createAiModelSession(
 		},
 
 		async generate(parts) {
+			const owner = options.getOwnerId?.();
 			const built = await model();
+			const startedAt = performance.now();
 			const result = await built.generateContent({
 				contents: [{ role: "user", parts }],
 			});
+			reportUsage(result.response, performance.now() - startedAt, owner);
 			return {
 				text: result.response.text(),
 				source: result.response.inferenceSource as
@@ -178,6 +213,8 @@ export interface PortModelSessionOptions {
 	/** Everything the port needs besides the resolved mode. */
 	request: Omit<AiModelRequest, "mode">;
 	onInferenceMode: (mode: InferenceModeName) => void;
+	/** Where cloud usage is recorded; absent means it is not metered. */
+	getAiUsage?: () => AiUsagePort | undefined;
 }
 
 /**
@@ -197,5 +234,11 @@ export function createPortModelSession(
 			return aiModel.build({ mode, ...options.request });
 		},
 		onInferenceMode: options.onInferenceMode,
+		getOwnerId: () => options.getUser()?.uid,
+		onUsage: async (usage, owner) => {
+			const port = options.getAiUsage?.();
+			if (!owner || !port) return;
+			await port.record({ userId: owner, ...usage });
+		},
 	});
 }

@@ -16,6 +16,10 @@ import {
 	aiModelContext,
 } from "../../application/ports/ai-model.js";
 import {
+	type AiUsagePort,
+	aiUsageContext,
+} from "../../application/ports/ai-usage.js";
+import {
 	type AnalyticsPort,
 	analyticsContext,
 	noopAnalytics,
@@ -87,6 +91,9 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	@consume({ context: aiModelContext, subscribe: true })
 	private aiModel: AiModelPort | undefined;
+
+	@consume({ context: aiUsageContext, subscribe: true })
+	private aiUsage: AiUsagePort | undefined;
 
 	@consume({ context: imageStoreContext, subscribe: true })
 	private imageStore: ImageStorePort | undefined;
@@ -302,6 +309,7 @@ export class PlanuAiEventGenerator extends LitElement {
 		this.#modelSession ??= createPortModelSession({
 			getAiModel: () => this.aiModel,
 			getUser: () => this.user,
+			getAiUsage: () => this.aiUsage,
 			request: {
 				inputs: ["text", "image"],
 				responseConstraint: RESPONSE_JSON_SCHEMA,

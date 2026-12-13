@@ -24,6 +24,7 @@ import {
 import { accountDataContext } from "../../application/ports/account-data.js";
 import { accountExportContext } from "../../application/ports/account-export.js";
 import { aiModelContext } from "../../application/ports/ai-model.js";
+import { aiUsageContext } from "../../application/ports/ai-usage.js";
 import {
 	analyticsContext,
 	noopAnalytics,
@@ -34,6 +35,7 @@ import { DATABASE_ID, EMULATORS, firebaseConfig } from "../config.js";
 import { createAccountDataAdapter } from "./account-data-adapter.js";
 import { createAccountExportAdapter } from "./account-export-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
+import { createAiUsageAdapter } from "./ai-usage-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
 import { FirebaseEventRepository } from "./event-repository.js";
 import { EventsController } from "./events-controller.js";
@@ -201,6 +203,8 @@ export class PlanuFirebaseProvider extends LitElement {
 		initialValue: noopAnalytics,
 	});
 
+	readonly #aiUsage = new ContextProvider(this, { context: aiUsageContext });
+
 	readonly #eventRepository = new ContextProvider(this, {
 		context: eventRepositoryContext,
 	});
@@ -310,6 +314,7 @@ export class PlanuFirebaseProvider extends LitElement {
 			const { firestore, storage } = await loadDataServices(this.#core.app);
 			this.#eventRepository.setValue(new FirebaseEventRepository(firestore));
 			this.#imageStore.setValue(new FirebaseImageStore(storage));
+			this.#aiUsage.setValue(createAiUsageAdapter(firestore));
 			this.#accountData.setValue(createAccountDataAdapter(firestore, storage));
 			this.#accountExport.setValue(
 				createAccountExportAdapter(

@@ -265,8 +265,12 @@ const importaFirebase = (fichero: string): boolean =>
  * HU-479 moves `config.ts` out of `firebase/` to `infrastructure/config.ts`:
  * it only needed the `FirebaseOptions` type, now declared locally, so it no
  * longer counts as coupled. From 24 to 23.
+ *
+ * HU-555 (2026-12-13) adds the `AiUsagePort` adapter and its test, from 23 to
+ * 25. Both live in `infrastructure/firebase/`, the place where `firebase/*` is
+ * meant to live; no entry was added to the exemption list.
  */
-const TOPE_ACOPLADOS = 23;
+const TOPE_ACOPLADOS = 25;
 
 const TODOS = ficherosBajo(SRC);
 const LISTA = eximen().flatMap((o) => o.includes);

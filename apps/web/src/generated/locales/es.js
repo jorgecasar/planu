@@ -113,6 +113,7 @@ export const templates = {
 	s42a990504619e987: `Escribir a mano`,
 	s42e8b326fcbd98d0: `Añade los detalles a mano para empezar.`,
 	s43ee793f9bdbe68f: `Si algo no te funciona, cuéntanos qué intentabas hacer y qué te lo impidió: `,
+	s43fa258987732dea: `Los registros anonimizados de uso de IA —el modelo, el número de tokens y la fecha de cada generación en la nube— se conservan para dimensionar el servicio; una vez borrada tu cuenta ya no la identifican.`,
 	s44a7e8d208ea8c86: `El foco del teclado es visible y la aplicación tiene un enlace de salto al contenido principal.`,
 	s452841348c6529c5: `Generar desde el texto`,
 	s457d59d649765619: `Saltar al contenido principal`,

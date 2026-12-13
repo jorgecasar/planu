@@ -739,6 +739,36 @@ service cloud.firestore {
       allow delete: if isSelf() && resource.data.events == 0;
     }
 
+    // ADR 0021: one document per cloud AI generation, tokens only. Clients may
+    // create their own and nothing else: no read, update or delete. The server
+    // anonymises them (userId -> 'deleted') when the account is deleted.
+    match /aiUsage/{usageId} {
+
+      function isCount(v) {
+        return v is int && v >= 0;
+      }
+
+      allow get, list, update, delete: if false;
+      allow create: if request.auth != null
+                    && request.resource.data.keys()
+                         .hasOnly(['userId', 'model', 'promptTokenCount',
+                                   'candidatesTokenCount', 'totalTokenCount',
+                                   'durationMs', 'createdAt'])
+                    && request.resource.data.keys()
+                         .hasAll(['userId', 'model', 'promptTokenCount',
+                                  'candidatesTokenCount', 'totalTokenCount',
+                                  'durationMs', 'createdAt'])
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.model is string
+                    && request.resource.data.model.size() > 0
+                    && request.resource.data.model.size() <= 128
+                    && isCount(request.resource.data.promptTokenCount)
+                    && isCount(request.resource.data.candidatesTokenCount)
+                    && isCount(request.resource.data.totalTokenCount)
+                    && isCount(request.resource.data.durationMs)
+                    && request.resource.data.createdAt == request.time;
+    }
+
     match /userDirectory/{emailHash} {
 
       // The document is tied to the token's email, and only if it is

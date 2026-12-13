@@ -24,7 +24,19 @@ async function seed(uid: string): Promise<void> {
 		.collection("userQuotas")
 		.doc(uid)
 		.set({ events: 3, lastEventId: `${uid}-event` });
+	await firestore
+		.collection("aiUsage")
+		.doc(`${uid}-usage`)
+		.set({ userId: uid, model: "m", totalTokenCount: 15 });
 	await bucket.file(`events/${uid}/cover.png`).save("png");
+}
+
+async function usageOwner(uid: string): Promise<string | undefined> {
+	const record = await firestore
+		.collection("aiUsage")
+		.doc(`${uid}-usage`)
+		.get();
+	return record.data()?.["userId"];
 }
 
 async function counterOf(uid: string): Promise<boolean> {
@@ -62,6 +74,18 @@ describe("sweepOwnedData", () => {
 		expect(await eventsOf(GONE)).toBe(0);
 		expect(await imagesOf(GONE)).toBe(0);
 		expect(await counterOf(GONE)).toBe(false);
+	});
+
+	it("anonymises the AI usage records instead of deleting them", async () => {
+		await sweepOwnedData(GONE, { firestore, bucket });
+
+		expect(await usageOwner(GONE)).toBe("deleted");
+		const kept = await firestore
+			.collection("aiUsage")
+			.doc(`${GONE}-usage`)
+			.get();
+		expect(kept.data()).toMatchObject({ model: "m", totalTokenCount: 15 });
+		expect(await usageOwner(STAYS)).toBe(STAYS);
 	});
 
 	it("leaves the data of every other account alone", async () => {
