@@ -43,7 +43,6 @@ services:
       VITE_FIREBASE_STORAGE_BUCKET: planu-app.appspot.com
       VITE_FIREBASE_MESSAGING_SENDER_ID: "0"
       VITE_FIREBASE_APP_ID: 1:0:web:local
-      VITE_AI_CLOUD_FALLBACK: "false"
 
 volumes:
   planu-emulator-data:

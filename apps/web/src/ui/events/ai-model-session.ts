@@ -100,11 +100,9 @@ export function createAiModelSession(
 	let warmupPromise: Promise<void> | undefined;
 
 	async function inferenceMode(): Promise<InferenceModeName> {
-		const cloudEnabled = import.meta.env.VITE_AI_CLOUD_FALLBACK === "true";
-
 		let premium = false;
 		const user = options.getUser();
-		if (cloudEnabled && user) {
+		if (user) {
 			try {
 				const token = await user.getIdTokenResult();
 				premium = token.claims["premium"] === true;
@@ -113,7 +111,7 @@ export function createAiModelSession(
 			}
 		}
 
-		const mode = resolveInferenceMode({ cloudEnabled, premium });
+		const mode = resolveInferenceMode({ premium });
 		options.onInferenceMode?.(mode);
 		return mode;
 	}

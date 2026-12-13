@@ -3,7 +3,7 @@
  *
  * On-device inference is free: the model is already in the browser and the
  * image never leaves the machine. Cloud inference bills per token, so it is
- * not open to everyone by default.
+ * open only to the accounts that hold the `premium` claim.
  *
  * There is no polyfill involved. The Prompt API's polyfill was evaluated and
  * discarded because it requires carrying a Gemini or OpenAI key on the
@@ -19,35 +19,25 @@ export type InferenceModeName = "only_on_device" | "prefer_on_device";
 export type InferenceSourceName = "on_device" | "in_cloud";
 
 export interface AiPolicyInput {
-	/** Global switch: if it is off, nobody uses the cloud. */
-	cloudEnabled: boolean;
-	/** Whether the account has the right to the cloud. */
+	/**
+	 * Whether the account has the right to the cloud: the `premium` custom
+	 * claim, granted from the server by an administrator and revocable.
+	 */
 	premium: boolean;
 }
 
 /**
- * Code-level lock over the cloud.
+ * The cloud is open per account, never for everyone: the `premium` claim is
+ * the only key. Omitting `inCloudParams` would not close anything (the SDK
+ * fills in `gemini-2.5-flash-lite` on its own), so who may reach the cloud is
+ * decided here and nowhere else.
  *
- * Omitting `inCloudParams` does **not** close anything: the SDK fills it in
- * on its own with `gemini-2.5-flash-lite`. So the only way to make reopening
- * the cloud a reviewable diff, rather than an environment variable changed
- * in the pipeline, is this constant. Removing it also requires configuring
- * App Check: without it, anyone with Firebase's public configuration can
- * call the model directly.
- */
-const CLOUD_LOCKED = true;
-
-/**
  * `only_on_device` fails when there is no built-in AI, and that is the
  * correct behaviour for an account with no right to the cloud: better to say
  * the feature is unavailable than to generate a bill behind its back.
  */
 export function resolveInferenceMode(input: AiPolicyInput): InferenceModeName {
-	if (CLOUD_LOCKED) return "only_on_device";
-
-	return input.cloudEnabled && input.premium
-		? "prefer_on_device"
-		: "only_on_device";
+	return input.premium ? "prefer_on_device" : "only_on_device";
 }
 
 /** Text for the user about where the generation was resolved. */

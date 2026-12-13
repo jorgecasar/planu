@@ -1,31 +1,13 @@
 import { expect, test } from "vitest";
 import { describeInferenceSource, resolveInferenceMode } from "./ai-policy.js";
 
-test("el candado de código gana sobre cualquier configuración", () => {
-	// While CLOUD_LOCKED is set, neither the environment variable nor the
-	// premium claim opens the cloud: a code change is required, which is the point.
-	expect(resolveInferenceMode({ cloudEnabled: true, premium: true })).toBe(
-		"only_on_device",
-	);
+test("con el claim premium se usa la nube cuando el dispositivo no puede", () => {
+	expect(resolveInferenceMode({ premium: true })).toBe("prefer_on_device");
 });
 
-test("sin premium se queda en el dispositivo aunque la nube esté abierta", () => {
+test("sin premium se queda en el dispositivo", () => {
 	// It is the difference between "unavailable" and an unexpected bill.
-	expect(resolveInferenceMode({ cloudEnabled: true, premium: false })).toBe(
-		"only_on_device",
-	);
-});
-
-test("el interruptor global manda sobre el premium", () => {
-	expect(resolveInferenceMode({ cloudEnabled: false, premium: true })).toBe(
-		"only_on_device",
-	);
-});
-
-test("por defecto nadie gasta: sin nube ni premium, sólo dispositivo", () => {
-	expect(resolveInferenceMode({ cloudEnabled: false, premium: false })).toBe(
-		"only_on_device",
-	);
+	expect(resolveInferenceMode({ premium: false })).toBe("only_on_device");
 });
 
 test("describe dónde se resolvió la generación", () => {

@@ -82,12 +82,18 @@ Cualquier cosa fuera de ahí lanza en vez de resolverse por otra vía.
 
 La ejecución en el dispositivo es gratis; la de la nube factura por token. Por
 eso el modo no está fijado en el código: lo resuelve `src/events/ai-policy.ts`
-a partir de dos condiciones que deben cumplirse **ambas**.
+a partir del claim `premium` en el token del usuario.
 
-1. `VITE_AI_CLOUD_FALLBACK=true`, un interruptor global de despliegue.
-2. El claim `premium` en el token del usuario.
+> **Enmienda (diciembre de 2026).** Se quitó el interruptor global
+> `VITE_AI_CLOUD_FALLBACK` y la constante `CLOUD_LOCKED`: el despliegue lo fija
+> el workflow sellado y dos llaves no aportaban nada a un control que ya es por
+> cuenta. El claim se concede y se revoca desde el servidor con
+> `scripts/set-premium.js`. App Check (#542, reCAPTCHA Enterprise) atestigua la
+> app antes de construir el modelo en la nube; sin su clave
+> (`VITE_APP_CHECK_SITE_KEY`) la nube queda cerrada. El límite de gasto es la
+> alerta de presupuesto.
 
-Sin las dos, el modo es `only_on_device`: la función existe si el navegador
+Sin el claim, el modo es `only_on_device`: la función existe si el navegador
 trae IA integrada y, si no, se informa de que no está disponible. Es
 deliberado — **es preferible decir que algo no se puede hacer a generar una
 factura a espaldas del usuario**.

@@ -520,9 +520,9 @@ instante.
 ## Coste de la IA
 
 La inferencia en el dispositivo es gratis; la de la nube factura por token, así
-que **está cerrada por defecto**. Se abre sólo si se cumplen las dos:
-`VITE_AI_CLOUD_FALLBACK=true` en el despliegue **y** el claim `premium` en el
-token del usuario. La lógica está en `src/domain/ai-policy.ts`, aislada y con
+que **sólo se abre a las cuentas con el claim `premium`** en el token, que se
+concede y se revoca desde el servidor (`scripts/set-premium.js`). Ya no hay
+interruptor global en el despliegue. La lógica está en `src/domain/ai-policy.ts`, aislada y con
 tests; no la dupliques en los componentes.
 
 Para saber dónde se resolvió una generación, mira
