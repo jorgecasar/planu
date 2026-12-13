@@ -14,6 +14,7 @@ import {
 	doc,
 	serverTimestamp,
 	setDoc,
+	Timestamp,
 	updateDoc,
 	writeBatch,
 } from "firebase/firestore";
@@ -37,9 +38,13 @@ const anOffer = (role = "viewer") => ({
 	invitedBy: OWNER,
 	invitedByName: "Ana",
 	role,
+	expiresAt: Timestamp.fromMillis(Date.now() + 30 * 24 * 60 * 60 * 1000),
 });
+// A direct invitation never expires; only an offer to an email does.
+const withoutExpiry = ({ expiresAt: _, ...rest }: Record<string, unknown>) =>
+	rest;
 const anInvite = (role = "viewer") => ({
-	...anOffer(role),
+	...withoutExpiry(anOffer(role)),
 	inviteeUid: GUEST,
 	status: "pending",
 	createdAt: serverTimestamp(),

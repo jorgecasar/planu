@@ -1,5 +1,5 @@
 import type { Firestore } from "firebase/firestore";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SessionUser } from "../../application/ports/session.js";
 
 /** Never dereferenced for real: every SDK call this adapter makes is mocked. */
@@ -39,6 +39,7 @@ vi.mock("firebase/firestore", () => ({
 	updateDoc: updateDocMock,
 	onSnapshot: onSnapshotMock,
 	serverTimestamp: () => "SERVER_TIME",
+	Timestamp: { fromMillis: (millis: number) => ({ millis }) },
 	arrayUnion: (value: string) => ({ arrayUnion: value }),
 	writeBatch: () => ({
 		update: batchUpdateMock,
@@ -206,9 +207,17 @@ describe("offerInviteByEmail()", () => {
 		role: "viewer" as const,
 	};
 
+	const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
+
 	beforeEach(() => {
 		setDocMock.mockReset();
 		deleteDocMock.mockReset();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(NOW);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
 	});
 
 	async function offerPath() {
@@ -228,6 +237,7 @@ describe("offerInviteByEmail()", () => {
 				inviteeEmail: "newcomer@example.com",
 				emailHash: await directory.emailHash("newcomer@example.com"),
 				createdAt: "SERVER_TIME",
+				expiresAt: { millis: NOW + 30 * 24 * 60 * 60 * 1000 },
 			},
 		);
 		expect(deleteDocMock).not.toHaveBeenCalled();
@@ -647,6 +657,8 @@ describe("claimPendingOffers()", () => {
 			invitedBy: "owner-uid",
 			invitedByName: "Owner",
 			role: "editor",
+			// Live by default: an offer past its date is skipped.
+			expiresAt: { toMillis: () => Date.now() + 60_000 },
 			...extra,
 		}),
 	});
@@ -678,6 +690,25 @@ describe("claimPendingOffers()", () => {
 			clauses: [
 				["emailHash", "==", await directory.emailHash("ana@example.com")],
 			],
+		});
+	});
+
+	test("skips an offer past its expiry, or with none, and claims the live ones", async () => {
+		const future = { toMillis: () => Date.now() + 60_000 };
+		const past = { toMillis: () => Date.now() - 60_000 };
+		getDocsMock.mockResolvedValue({
+			docs: [
+				offerRow("live", { expiresAt: future }),
+				offerRow("old", { expiresAt: past }),
+				offerRow("legacy", { expiresAt: undefined }),
+			],
+		});
+
+		await expect(adapter.claimPendingOffers(USER)).resolves.toBe(1);
+
+		expect(batchSetMock).toHaveBeenCalledOnce();
+		expect(batchDeleteMock).toHaveBeenCalledExactlyOnceWith({
+			path: "eventInvitesByEmail/live_hash",
 		});
 	});
 

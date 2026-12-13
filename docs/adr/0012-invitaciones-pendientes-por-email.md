@@ -161,3 +161,22 @@ futura — no se resuelve en esta decisión.
   lo aproveche) y un tope compartido de invitaciones
   (`eventInvites` + `eventInvitesByEmail`) por evento — mismo comportamiento
   ya aceptado hoy en `eventInvites`.
+
+## Enmienda (2026-12-13, HU-434): la oferta caduca a los 30 días
+
+El responsable decidió que una oferta por email caduca a los **30 días**. Antes
+no caducaba ("retention is undecided"): el hash del email de un invitado que
+nunca se registraba quedaba guardado sin límite.
+
+- La oferta lleva `expiresAt`. El cliente lo fija con una única constante,
+  `OFFER_TTL_DAYS` (`apps/web/src/domain/email-offer-expiry.ts`).
+- Las reglas lo exigen al crear (futuro y como mucho 31 días: el periodo más
+  un día de margen de reloj), y el invitado no puede leer ni gastar una oferta
+  caducada. El `list` por hash puede seguir mostrándola, porque una consulta no
+  puede demostrar una cota contra `request.time`; el cliente la salta y el
+  reclamo, que la borra en su lote, es lo que las reglas deniegan.
+- El borrado lo hace una política TTL de Firestore sobre `expiresAt`
+  (`firestore.indexes.json`). El TTL puede tardar hasta unas 24 horas tras la
+  fecha, de ahí que las reglas no dependan de él.
+- Una oferta anterior, sin `expiresAt`, cuenta como caducada. No se
+  migraron: la app no está lanzada.

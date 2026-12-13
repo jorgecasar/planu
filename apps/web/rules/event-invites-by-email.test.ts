@@ -33,6 +33,10 @@ const OWNER = "owner";
 const STRANGER = "stranger";
 const EMAIL = "newcomer@example.com";
 
+const DAY = 24 * 60 * 60 * 1000;
+// The client picks the period (OFFER_TTL_DAYS); the rules only cap it.
+const in_ = (days: number) => Timestamp.fromMillis(Date.now() + days * DAY);
+
 const hash = (email: string) =>
 	createHash("sha256").update(email.toLowerCase()).digest("hex");
 const pathOf = (email = EMAIL, eventId = "an-event") =>
@@ -52,6 +56,7 @@ const anOffer = (extra: Record<string, unknown> = {}) =>
 			invitedByName: "Ana",
 			role: "viewer",
 			createdAt: serverTimestamp(),
+			expiresAt: in_(30),
 			...extra,
 		}).filter(([, v]) => v !== undefined),
 	);
@@ -91,6 +96,47 @@ const as = (uid: string, email_verified = true) =>
 	env.authenticatedContext(uid, { email_verified }).firestore();
 const offer = (db = as(OWNER), extra = {}, path = pathOf()) =>
 	setDoc(doc(db, path), anOffer(extra));
+
+describe("an offer expires (HU-434)", () => {
+	test("an offer without an expiry, or with one in the past, is refused", async () => {
+		await assertFails(offer(as(OWNER), { expiresAt: undefined }));
+		await assertFails(offer(as(OWNER), { expiresAt: in_(-1) }));
+	});
+
+	test("an expiry beyond the period plus a day of slack is refused", async () => {
+		await assertSucceeds(offer(as(OWNER), { expiresAt: in_(30) }));
+		await assertFails(
+			offer(as(OWNER), { expiresAt: in_(60) }, pathOf("far@example.com")),
+		);
+		await assertFails(offer(as(OWNER), { expiresAt: "soon" }));
+	});
+
+	test("the invitee cannot read, or spend by claiming, an offer once it has expired", async () => {
+		const gone = "gone@example.com";
+		await env.withSecurityRulesDisabled(async (ctx) => {
+			await setDoc(
+				doc(ctx.firestore(), pathOf(gone)),
+				anOffer({ inviteeEmail: gone, expiresAt: in_(-1) }),
+			);
+		});
+		const guest = env
+			.authenticatedContext("guest", { email: gone, email_verified: true })
+			.firestore();
+		await assertFails(getDoc(doc(guest, pathOf(gone))));
+		// The claim deletes the offer in its own batch: refused when expired.
+		await assertFails(deleteDoc(doc(guest, pathOf(gone))));
+	});
+
+	test("the sender can still revoke an expired offer", async () => {
+		await env.withSecurityRulesDisabled(async (ctx) => {
+			await setDoc(
+				doc(ctx.firestore(), pathOf("old@example.com")),
+				anOffer({ inviteeEmail: "old@example.com", expiresAt: in_(-1) }),
+			);
+		});
+		await assertSucceeds(deleteDoc(doc(as(OWNER), pathOf("old@example.com"))));
+	});
+});
 
 describe("offering an event to an email", () => {
 	test("the verified owner offers their own event, case-insensitively", async () => {
