@@ -1,9 +1,16 @@
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { logger } from "firebase-functions";
 import { onCall } from "firebase-functions/v2/https";
 import { onUserDeleted } from "firebase-functions/v2/identity";
+import { handleAdminAiUsage } from "./admin-ai-usage.js";
+import { handleAdminSetPremium } from "./admin-set-premium.js";
+import {
+	createFirestoreAuditStore,
+	createFirestoreUsageReader,
+} from "./firestore-admin-stores.js";
 import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
@@ -56,5 +63,48 @@ export const generateWithCloudAi = onCall(
 				location: FUNCTIONS_REGION,
 			}),
 			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
+		}),
+);
+
+/** Claims of an account as they are NOW, not as the token says (ADR 0025). */
+const currentClaims = async (uid: string) =>
+	(await getAuth(app).getUser(uid)).customClaims ?? undefined;
+
+/**
+ * Grants or revokes `premium` by email (ADR 0025). App Check enforced; the
+ * `admin` claim, the input and the audit record are handled in
+ * `handleAdminSetPremium`. The email is never logged.
+ */
+export const adminSetPremium = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) =>
+		handleAdminSetPremium(request, {
+			accounts: {
+				async getUserByEmail(email) {
+					try {
+						const user = await getAuth(app).getUserByEmail(email);
+						return { uid: user.uid, customClaims: user.customClaims };
+					} catch (error) {
+						if ((error as { code?: string }).code === "auth/user-not-found") {
+							return undefined;
+						}
+						throw error;
+					}
+				},
+				getClaims: currentClaims,
+				setClaims: (uid, claims) =>
+					getAuth(app).setCustomUserClaims(uid, claims),
+			},
+			audit: createFirestoreAuditStore(getFirestore(app, "planu")),
+		}),
+);
+
+/** Per-user AI usage and estimated cost for administrators (ADR 0025). */
+export const adminAiUsage = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) =>
+		handleAdminAiUsage(request, {
+			usage: createFirestoreUsageReader(getFirestore(app, "planu")),
+			getClaims: currentClaims,
 		}),
 );

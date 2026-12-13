@@ -36,6 +36,18 @@ async function seed(uid: string): Promise<void> {
 		.collection("aiQuota")
 		.doc(`${uid}_20261213`)
 		.set({ userId: uid, day: "20261213", count: 2 });
+	await firestore.collection("adminAudit").doc(`${uid}-granted`).set({
+		actorUid: "an-admin",
+		action: "grant_premium",
+		targetUid: uid,
+		targetEmailHash: "abc123",
+	});
+	await firestore.collection("adminAudit").doc(`${uid}-acted`).set({
+		actorUid: uid,
+		action: "revoke_premium",
+		targetUid: "someone",
+		targetEmailHash: "def456",
+	});
 	await bucket.file(`events/${uid}/cover.png`).save("png");
 }
 
@@ -73,7 +85,7 @@ describe("sweepOwnedData", () => {
 		await sweepOwnedData(GONE, { firestore, bucket });
 		await sweepOwnedData(STAYS, { firestore, bucket });
 		// Anonymised records outlive the sweep by design: start each test clean.
-		for (const name of ["aiUsage", "aiQuota"]) {
+		for (const name of ["aiUsage", "aiQuota", "adminAudit"]) {
 			for (const doc of (await firestore.collection(name).get()).docs) {
 				await doc.ref.delete();
 			}
@@ -115,6 +127,27 @@ describe("sweepOwnedData", () => {
 		const before = (await aiUsageIds()).sort();
 		await sweepOwnedData(GONE, { firestore, bucket });
 		expect((await aiUsageIds()).sort()).toEqual(before);
+	});
+
+	it("anonymises the admin audit records that name the account, and only those", async () => {
+		await sweepOwnedData(GONE, { firestore, bucket });
+
+		const read = async (id: string) =>
+			(await firestore.collection("adminAudit").doc(id).get()).data();
+		expect(await read(`${GONE}-granted`)).toEqual({
+			actorUid: "an-admin",
+			action: "grant_premium",
+			targetUid: "deleted",
+		});
+		expect(await read(`${GONE}-acted`)).toMatchObject({
+			actorUid: "deleted",
+			targetUid: "someone",
+			targetEmailHash: "def456",
+		});
+		expect((await read(`${STAYS}-granted`))?.["targetUid"]).toBe(STAYS);
+		// Idempotent.
+		await sweepOwnedData(GONE, { firestore, bucket });
+		expect((await read(`${GONE}-granted`))?.["targetUid"]).toBe("deleted");
 	});
 
 	it("deletes the per-day cap counters of the account only", async () => {

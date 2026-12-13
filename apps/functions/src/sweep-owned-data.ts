@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 
 /** The one thing the sweep needs from a Storage bucket. */
 export interface SweepBucket {
@@ -73,8 +73,30 @@ export async function sweepOwnedData(
 	const quotaDeletions = Promise.all(
 		quotas.docs.map((quota) => writer.delete(quota.ref)),
 	);
+	// Admin audit records (ADR 0025): anonymised like the usage records. As
+	// the target the account loses its uid and the hash of its email; as the
+	// actor (a deleted admin) only the uid. Once rewritten they stop matching.
+	const asTarget = await firestore
+		.collection("adminAudit")
+		.where("targetUid", "==", uid)
+		.get();
+	const asActor = await firestore
+		.collection("adminAudit")
+		.where("actorUid", "==", uid)
+		.get();
+	const audits = Promise.all([
+		...asTarget.docs.map((record) =>
+			writer.update(record.ref, {
+				targetUid: "deleted",
+				targetEmailHash: FieldValue.delete(),
+			}),
+		),
+		...asActor.docs.map((record) =>
+			writer.update(record.ref, { actorUid: "deleted" }),
+		),
+	]);
 	await writer.close();
-	await Promise.all([deletions, counter, anonymised, quotaDeletions]);
+	await Promise.all([deletions, counter, anonymised, quotaDeletions, audits]);
 
 	// The trailing slash keeps `events/ab/` out of the sweep of `events/a/`.
 	await bucket.deleteFiles({ prefix: `events/${uid}/`, force: true });
