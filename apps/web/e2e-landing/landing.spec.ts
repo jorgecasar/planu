@@ -214,10 +214,13 @@ const SITE = "https://planu-app.web.app";
 const LEGAL_PAGES = [
 	"/privacy.html",
 	"/terms.html",
+	"/accessibility.html",
 	"/en/privacy.html",
 	"/en/terms.html",
+	"/en/accessibility.html",
 	"/es/privacy.html",
 	"/es/terms.html",
+	"/es/accessibility.html",
 ];
 
 // The contact address is the only way to exercise data rights, so it must
@@ -417,6 +420,21 @@ test("cada idioma enlaza sus propios legales, y las páginas existen (T30)", asy
 		.getAttribute("href");
 	expect(esHref).toBe("/es/privacy.html");
 	expect((await request.get(esHref ?? "")).status()).toBe(200);
+
+	// HU-456: the accessibility statement is linked from the same footer.
+	await page.goto("/");
+	const enA11y = await page
+		.getByRole("link", { name: "Accessibility", exact: true })
+		.getAttribute("href");
+	expect(enA11y).toBe("/accessibility.html");
+	expect((await request.get(enA11y ?? "")).status()).toBe(200);
+
+	await page.goto("/es/");
+	const esA11y = await page
+		.getByRole("link", { name: "Accesibilidad", exact: true })
+		.getAttribute("href");
+	expect(esA11y).toBe("/es/accessibility.html");
+	expect((await request.get(esA11y ?? "")).status()).toBe(200);
 });
 
 test("privacy.html y terms.html responden 200 en los dos idiomas y no se indexan", async ({
@@ -425,8 +443,10 @@ test("privacy.html y terms.html responden 200 en los dos idiomas y no se indexan
 	for (const path of [
 		"/privacy.html",
 		"/terms.html",
+		"/accessibility.html",
 		"/es/privacy.html",
 		"/es/terms.html",
+		"/es/accessibility.html",
 	]) {
 		const response = await request.get(path);
 		expect(response.status(), path).toBe(200);
@@ -451,6 +471,36 @@ test("las páginas legales en español tienen su título traducido, no el inglé
 
 	await page.goto("/es/terms.html");
 	await expect(page).toHaveTitle("Términos de servicio — planu");
+
+	await page.goto("/es/accessibility.html");
+	await expect(page).toHaveTitle("Declaración de accesibilidad — planu");
+});
+
+test("accessibility.html es honesta: declara el objetivo, lo verificado y lo que no", async ({
+	page,
+}) => {
+	await page.goto("/accessibility.html");
+	await expect(page).toHaveTitle("Accessibility Statement — planu");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Accessibility Statement",
+	);
+	const body = page.locator("main");
+	await expect(body).toContainText("WCAG 2.2");
+	await expect(body).toContainText("axe-core");
+	await expect(body).toContainText("No external manual audit");
+	await expect(body).toContainText("screen readers");
+	await expect(body).toContainText("accessible name");
+	await expect(body).toContainText("not reviewed by a lawyer");
+	await expect(
+		body.locator(`a[href="mailto:${CONTACT}"]`).first(),
+	).toBeVisible();
+
+	await page.goto("/es/accessibility.html");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Declaración de accesibilidad",
+	);
+	await expect(page.locator("main")).toContainText("WCAG 2.2");
+	await expect(page.locator("main")).toContainText("lectores de pantalla");
 });
 
 test("privacy.html describe el tratamiento real, no un texto genérico", async ({
@@ -518,7 +568,12 @@ test("el aviso de cookies está en toda página de la landing, no sólo en priva
 	// El aviso dice que Analytics guarda su identificador sólo tras aceptar
 	// (ADR 0017) y no puede vivir detrás de un enlace que nadie tiene por qué
 	// seguir.
-	for (const path of ["/", "/privacy.html", "/terms.html"]) {
+	for (const path of [
+		"/",
+		"/privacy.html",
+		"/terms.html",
+		"/accessibility.html",
+	]) {
 		await page.goto(path);
 		// El aviso vive en el pie, así que se ancla ahí y no a cualquier mención
 		// de Firebase Analytics en la página — privacy.html también la nombra en
@@ -536,10 +591,10 @@ test("el aviso de cookies está en toda página de la landing, no sólo en priva
 	}
 });
 
-test("privacy.html y terms.html no tienen violaciones de accesibilidad", async ({
+test("las páginas legales no tienen violaciones de accesibilidad", async ({
 	page,
 }) => {
-	for (const path of ["/privacy.html", "/terms.html"]) {
+	for (const path of ["/privacy.html", "/terms.html", "/accessibility.html"]) {
 		await page.goto(path);
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
@@ -588,12 +643,15 @@ test("las clases del marcado tienen estilos detrás", async ({ page }) => {
 		"/",
 		"/privacy.html",
 		"/terms.html",
+		"/accessibility.html",
 		"/en/",
 		"/en/privacy.html",
 		"/en/terms.html",
+		"/en/accessibility.html",
 		"/es/",
 		"/es/privacy.html",
 		"/es/terms.html",
+		"/es/accessibility.html",
 	];
 
 	// Toda clase `wa-*` del marcado debe casar con alguna regla de la hoja de
@@ -682,7 +740,11 @@ test("cada familia se descarga una sola vez y los encabezados no van en falsa ne
 test("los encabezados de las páginas legales tampoco van en falsa negrita", async ({
 	page,
 }) => {
-	for (const ruta of ["/en/privacy.html", "/en/terms.html"]) {
+	for (const ruta of [
+		"/en/privacy.html",
+		"/en/terms.html",
+		"/en/accessibility.html",
+	]) {
 		await page.goto(ruta);
 		const pesos = await page
 			.locator("h1, h2, h3")

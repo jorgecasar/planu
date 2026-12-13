@@ -366,6 +366,8 @@ function footer(): TemplateResult {
 				<span aria-hidden="true">·</span>
 				<a href="${base}/terms.html">${msg("Terms")}</a>
 				<span aria-hidden="true">·</span>
+				<a href="${base}/accessibility.html">${msg("Accessibility")}</a>
+				<span aria-hidden="true">·</span>
 				<a href="mailto:${CONTACT_EMAIL}">${msg("Contact")}</a>
 			</div>
 			<p class="wa-font-size-xs wa-color-text-quiet">${copyrightNotice()}</p>
