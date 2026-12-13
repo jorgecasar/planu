@@ -26,7 +26,7 @@
 		"@lit/localize": "^0.12.2",
 		"@lit/task": "^1.0.3",
 		"@sentry/browser": "^10.70.0",
-		"firebase": "^12.17.1",
+		"firebase": "^13.5.0",
 		"lit": "^3.3.2",
 		"zod": "^4.4.3"
 	},
