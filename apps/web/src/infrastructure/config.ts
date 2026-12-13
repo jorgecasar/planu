@@ -21,6 +21,14 @@ export interface FirebaseClientConfig {
 export const DATABASE_ID = "planu";
 
 /**
+ * Public site key of the reCAPTCHA Enterprise key App Check uses to attest the
+ * web app (project planu-app, domains planu-app.web.app, planu-app.firebaseapp.com
+ * and localhost). It is not a secret: it travels in the page, like the Firebase
+ * configuration, so it lives in code and not in the sealed deploy workflow.
+ */
+export const APP_CHECK_SITE_KEY = "6Ld7mEYuAAAAAIbjrLkAzPWyBawmFy3URASkX5uJ";
+
+/**
  * Client configuration, read from .env.local (not versioned).
  *
  * The values are obtained with:
