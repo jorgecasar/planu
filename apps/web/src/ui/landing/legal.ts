@@ -133,6 +133,11 @@ export function privacyPage(): TemplateResult {
 					"To invite someone by email, your device turns that email into a fingerprint (a one-way hash) and looks it up against a directory every user publishes to — never a list of raw emails. Whoever you invite sees your name and photo, never your email address, and you see theirs the same way.",
 				)}
 			</p>
+			<p>
+				${msg(
+					"If the person you invite has no planu account yet, we keep a pending offer with their email address as you typed it (not hashed), your name and the event title, so they can accept once they sign up. It expires after 30 days and is then deleted automatically; you can withdraw it earlier.",
+				)}
+			</p>
 
 			<h2>${msg("Event cover images")}</h2>
 			<p>
@@ -173,6 +178,11 @@ export function privacyPage(): TemplateResult {
 			<p>
 				${msg(
 					"You can delete your account yourself from your profile page. After that, an automatic clean-up removes the events you created and their images, your sharing memberships and invitations, and your profile and directory entry. If anything is left, write to the address below and we will remove it by hand.",
+				)}
+			</p>
+			<p>
+				${msg(
+					"Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. A record that you were removed from someone else's event can remain, tied to an account id that no longer exists; how long it stays is still to be decided. We keep no backups of the database.",
 				)}
 			</p>
 
