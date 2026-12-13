@@ -237,3 +237,89 @@ test("an error no field caused stays a notice above the form", async () => {
 	);
 	expect(view.error("signin", "password")).toBe("");
 });
+
+// --- Password recovery (HU-544) ----------------------------------------------
+
+const NEUTRAL =
+	"If an account exists for that address, we've sent a link to reset your password.";
+
+function forgot(view: Awaited<ReturnType<typeof mountWith>>): HTMLElement {
+	return view.el.shadowRoot?.querySelector(".forgot") as HTMLElement;
+}
+
+test("forgot password sends the link and shows a neutral message", async () => {
+	const sendPasswordResetEmail = vi.fn().mockResolvedValue(undefined);
+	const view = await mountWith({ sendPasswordResetEmail });
+	await view.fill("signin", { email: "a@example.com" });
+
+	forgot(view).click();
+
+	await vi.waitFor(() => expect(status(view.el)).toContain(NEUTRAL));
+	expect(sendPasswordResetEmail).toHaveBeenCalledWith("a@example.com");
+});
+
+test("the neutral message is identical for any address, so it reveals nothing", async () => {
+	// The adapter resolves for unknown accounts; the view can't tell them apart.
+	const view = await mountWith({
+		sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+	});
+	await view.fill("signin", { email: "nobody@example.com" });
+
+	forgot(view).click();
+
+	await vi.waitFor(() => expect(status(view.el)).toContain(NEUTRAL));
+});
+
+test("forgot password with an invalid email points at the email field and sends nothing", async () => {
+	const sendPasswordResetEmail = vi.fn();
+	const view = await mountWith({ sendPasswordResetEmail });
+	await view.fill("signin", { email: "nope" });
+
+	forgot(view).click();
+
+	await vi.waitFor(() =>
+		expect(view.error("signin", "email")).toBe("Enter a valid email address."),
+	);
+	expect(sendPasswordResetEmail).not.toHaveBeenCalled();
+});
+
+test("a failed send says why and the link stays available to retry", async () => {
+	const sendPasswordResetEmail = vi
+		.fn()
+		.mockRejectedValueOnce(new SessionError("network-error"))
+		.mockResolvedValueOnce(undefined);
+	const view = await mountWith({ sendPasswordResetEmail });
+	await view.fill("signin", { email: "a@example.com" });
+
+	forgot(view).click();
+	await vi.waitFor(() =>
+		expect(view.callout()?.textContent).toContain("Network error"),
+	);
+	expect(forgot(view).hasAttribute("disabled")).toBe(false);
+
+	forgot(view).click();
+	await vi.waitFor(() => expect(status(view.el)).toContain(NEUTRAL));
+	expect(view.callout()?.getAttribute("variant")).not.toBe("danger");
+});
+
+test("after sending, the link is disabled with a countdown, like the verification resend", async () => {
+	const sendPasswordResetEmail = vi.fn().mockResolvedValue(undefined);
+	const view = await mountWith({ sendPasswordResetEmail });
+	await view.fill("signin", { email: "a@example.com" });
+	vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+
+	try {
+		forgot(view).click();
+		await vi.advanceTimersByTimeAsync(0);
+		await view.el.updateComplete;
+		expect(forgot(view).hasAttribute("disabled")).toBe(true);
+		expect(forgot(view).textContent).toContain("Resend in 60 s");
+
+		await vi.advanceTimersByTimeAsync(60_000);
+		await view.el.updateComplete;
+		expect(forgot(view).hasAttribute("disabled")).toBe(false);
+		expect(forgot(view).textContent).toContain("Forgot your password?");
+	} finally {
+		vi.useRealTimers();
+	}
+});

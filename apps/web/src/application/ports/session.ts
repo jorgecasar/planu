@@ -48,6 +48,15 @@ export interface SessionPort {
 	signIn(email: string, password: string): Promise<void>;
 
 	/**
+	 * Emails a password reset link. Resolves identically whether or not an
+	 * account exists for `email` — the adapter swallows "user not found" —
+	 * so the result can't be used to find out which addresses are
+	 * registered. Rejects with `SessionError` for everything else
+	 * (`"invalid-email"`, `"too-many-requests"`, `"network-error"`…).
+	 */
+	sendPasswordResetEmail(email: string): Promise<void>;
+
+	/**
 	 * Proves the session is fresh enough for a sensitive operation.
 	 *
 	 * `password` is required and used only when `SessionUser.provider` is

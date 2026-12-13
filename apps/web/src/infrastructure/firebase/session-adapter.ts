@@ -9,6 +9,7 @@ import {
 	reauthenticateWithCredential,
 	reload,
 	sendEmailVerification,
+	sendPasswordResetEmail,
 	signInWithEmailAndPassword,
 	signInWithPopup,
 	type User,
@@ -257,6 +258,21 @@ export class FirebaseSessionAdapter implements SessionPort {
 		try {
 			await sendEmailVerification(user);
 		} catch (cause) {
+			throw toSessionError(cause);
+		}
+	}
+
+	async sendPasswordResetEmail(email: string): Promise<void> {
+		try {
+			await sendPasswordResetEmail(this.#auth, email);
+		} catch (cause) {
+			// Same outcome as success: the caller must not learn whether the
+			// address has an account.
+			if (
+				cause instanceof FirebaseError &&
+				cause.code === "auth/user-not-found"
+			)
+				return;
 			throw toSessionError(cause);
 		}
 	}

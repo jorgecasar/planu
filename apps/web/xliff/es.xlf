@@ -1330,6 +1330,18 @@
   <source>Invite someone by email and decide whether they only look or can edit too. They don't need an account yet: the invitation waits 30 days for them to sign up and accept it, and you can take their access away whenever you like.</source>
         <target>Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que se registre y la acepte, y puedes quitarle el acceso cuando quieras.</target>
 </trans-unit>
+<trans-unit id="s8822e69491ddcd8d">
+  <source>If an account exists for that address, we've sent a link to reset your password.</source>
+        <target>Si existe una cuenta con esa dirección, te hemos enviado un enlace para restablecer tu contraseña.</target>
+</trans-unit>
+<trans-unit id="s8a68781a1ba7e54e">
+  <source>Resend in <x id="0" equiv-text="${this.resetCooldown}"/> s</source>
+        <target>Reenviar en <x id="0" equiv-text="${this.resetCooldown}"/> s</target>
+</trans-unit>
+<trans-unit id="s7d44a141de0e2c9b">
+  <source>Forgot your password?</source>
+        <target>¿Has olvidado tu contraseña?</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

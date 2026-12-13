@@ -15,6 +15,7 @@ function fakeSession(refreshed: SessionUser | null = USER): SessionPort {
 		signInWithGoogle: vi.fn(),
 		signOut: vi.fn(),
 		sendVerificationEmail: vi.fn(),
+		sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
 		refreshEmailVerification: vi.fn().mockResolvedValue(refreshed),
 		reauthenticate: vi.fn().mockResolvedValue(undefined),
 		deleteAccount: vi.fn().mockResolvedValue(undefined),
