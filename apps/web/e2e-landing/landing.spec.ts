@@ -762,7 +762,7 @@ test("el hero se pinta con la tipografía y el color de la marca", async ({
 		return { fontFamily: c.fontFamily, fontSize: c.fontSize };
 	});
 
-	expect(estilo.fontFamily).toContain("Belleza");
+	expect(estilo.fontFamily).toContain("Fredoka");
 	// El tamaño por defecto de un h1 es 32px; el token `3xl` es mayor.
 	expect(Number.parseFloat(estilo.fontSize)).toBeGreaterThan(32);
 });
@@ -778,16 +778,16 @@ test("cada familia se descarga una sola vez y los encabezados no van en falsa ne
 	await page.goto("/en/");
 	await page.evaluate(() => document.fonts.ready);
 
-	expect(fuentes.filter((f) => f.startsWith("belleza"))).toEqual([
-		"belleza-latin-400.woff2",
+	expect(fuentes.filter((f) => f.startsWith("fredoka"))).toEqual([
+		"fredoka-latin.woff2",
 	]);
-	expect(fuentes.filter((f) => f.startsWith("alegreya"))).toHaveLength(1);
-	// Belleza only exists at 400: any other weight is painted as fake bold.
+	expect(fuentes.filter((f) => f.startsWith("nunito"))).toHaveLength(1);
+	// Fredoka is variable 400-700: headings use the 600 of the theme token.
 	const pesos = await page
 		.locator("h1, h2, h3")
 		.evaluateAll((els) => els.map((el) => getComputedStyle(el).fontWeight));
 	expect(pesos.length).toBeGreaterThan(0);
-	expect(new Set(pesos)).toEqual(new Set(["400"]));
+	expect(new Set(pesos)).toEqual(new Set(["600"]));
 });
 
 test("los encabezados de las páginas legales tampoco van en falsa negrita", async ({
@@ -803,7 +803,7 @@ test("los encabezados de las páginas legales tampoco van en falsa negrita", asy
 			.locator("h1, h2, h3")
 			.evaluateAll((els) => els.map((el) => getComputedStyle(el).fontWeight));
 		expect(pesos.length).toBeGreaterThan(0);
-		expect(new Set(pesos), ruta).toEqual(new Set(["400"]));
+		expect(new Set(pesos), ruta).toEqual(new Set(["600"]));
 	}
 });
 
@@ -840,7 +840,7 @@ test("los botones de llamada a la acción se pintan como botones", async ({
 	const primario = await estilo("Create your account");
 	expect(primario.display).toBe("flex");
 	expect(primario.decoration).toBe("none");
-	// Indigo de la marca, no el fondo transparente de un enlace suelto.
+	// Coral de la marca, no el fondo transparente de un enlace suelto.
 	expect(primario.background).toBe(marca.fill);
 	// `wa-size-l`: el tamaño grande.
 	expect(Number.parseFloat(primario.size)).toBeGreaterThan(16);

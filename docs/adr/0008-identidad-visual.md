@@ -1,5 +1,7 @@
 # ADR 0008: Identidad visual — adopción de la paleta del blueprint
 
+> **Superado en parte por el [ADR 0022](0022-identidad-juego-sereno.md)**: la paleta (indigo), las tipografías (Belleza, Alegreya) y el logotipo de este ADR se sustituyen por la dirección C «Juego sereno». Siguen vigentes la hoja de tema única compartida por landing y app, `font-display: swap` y la autoalojación de las fuentes.
+
 ## Contexto
 
 El prototipo original (`docs/blueprint.md`) definía:

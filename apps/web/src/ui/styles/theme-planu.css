@@ -1,4 +1,4 @@
-/* Web Awesome theme `wa-theme-planu` (ADR 0008): indigo #3F51B5, Belleza + Alegreya. */
+/* Web Awesome theme `wa-theme-planu` (ADR 0022): direction C "Juego sereno", coral + ciruela, Fredoka + Nunito. */
 /* Same shape as the stock themes: tokens live in @layer wa-theme, scoped by class. */
 /* It extends the default theme, which supplies every token not named here. */
 @import "@awesome.me/webawesome/dist/styles/themes/default.css";
@@ -8,40 +8,55 @@
 	.wa-theme-planu.wa-light,
 	.wa-theme-planu .wa-light,
 	.wa-light .wa-theme-planu {
-		--wa-color-brand-fill-loud: #3f51b5;
-		--wa-color-brand-fill-normal: #303f9f;
-		--wa-color-brand-fill-quiet: #e8eaf6;
+		--wa-color-brand-fill-loud: #c8402b;
+		--wa-color-brand-fill-normal: #a93221;
+		--wa-color-brand-fill-quiet: #ffe6df;
 		--wa-color-brand-on-loud: #ffffff;
-		--wa-color-brand-on-quiet: #1a237e;
-		--wa-color-brand-border-normal: #3f51b5;
-		--wa-color-brand-border-loud: #283593;
+		--wa-color-brand-on-quiet: #8f2616;
+		--wa-color-brand-border-normal: #c8402b;
+		--wa-color-brand-border-loud: #8f2616;
+		--wa-color-surface-default: #fff9f2;
+		--wa-color-surface-raised: #ffffff;
+		--wa-color-text-normal: #2b1f3a;
+		--wa-color-text-quiet: #5b4f6c;
+		--wa-color-text-link: #a93221;
+		--wa-focus-ring-color: #5b3e96;
 	}
 
-	/* Dark brand values chosen for AA contrast; do not lighten. */
+	/* Dark brand values chosen for AA contrast; do not lighten. The loud fill is a
+	   light coral, so its label is near-black ink, not white. */
 	.wa-theme-planu.wa-dark,
 	.wa-theme-planu .wa-dark,
 	.wa-dark .wa-theme-planu {
-		--wa-color-brand-fill-loud: #5c6bc0;
-		--wa-color-brand-fill-normal: #5968c2;
-		--wa-color-brand-fill-quiet: #283593;
-		--wa-color-brand-on-loud: #ffffff;
-		--wa-color-brand-on-quiet: #e8eaf6;
-		--wa-color-brand-border-normal: #5c6bc0;
-		--wa-color-brand-border-loud: #7986cb;
+		--wa-color-brand-fill-loud: #ff8a70;
+		--wa-color-brand-fill-normal: #ffa48f;
+		--wa-color-brand-fill-quiet: #4a1e17;
+		--wa-color-brand-on-loud: #2a0d07;
+		--wa-color-brand-on-quiet: #ffd9d0;
+		--wa-color-brand-border-normal: #ff8a70;
+		--wa-color-brand-border-loud: #ffa48f;
+		--wa-color-surface-default: #1a1220;
+		--wa-color-surface-raised: #261c30;
+		--wa-color-text-normal: #fbf1e8;
+		--wa-color-text-quiet: #c5b8d3;
+		--wa-color-text-link: #ff8a70;
+		--wa-focus-ring-color: #bba5f4;
 	}
 
 	.wa-theme-planu {
-		--wa-font-family-heading: "Belleza", system-ui, sans-serif;
-		--wa-font-family-body: "Alegreya", Georgia, serif;
-		/* Belleza ships one weight; any other weight on a heading is fake bold. */
-		--wa-font-weight-heading: 400;
+		--wa-font-family-heading: "Fredoka", system-ui, sans-serif;
+		--wa-font-family-body: "Nunito", system-ui, sans-serif;
+		/* Fredoka is variable (400-700); headings use 600. */
+		--wa-font-weight-heading: 600;
 		--wa-font-family-mono:
 			ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 		--wa-space-scale: 1.125;
-		--wa-border-radius-scale: 1.25;
+		--wa-border-radius-scale: 1.6;
 	}
 }
 
-/* Contrast of the brand pairs above is computed, not quoted, by
- * ui/styles/theme-contrast.test.ts (4.5:1 for text, 3:1 for UI), light and dark.
- * Do not copy ratios into this comment: they go stale (the old 4.52 did). */
+/* Contrast of the brand, surface, text and focus pairs above is computed, not
+ * quoted, by ui/styles/theme-contrast.test.ts (4.5:1 for text, 3:1 for UI),
+ * light and dark. Yolk #ffb020 and sky #6ec1ee fail as text on paper: they are
+ * decorative only and have no token here. Do not copy ratios into this comment:
+ * they go stale. */

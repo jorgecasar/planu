@@ -134,6 +134,13 @@ export class PlanuEventsView extends LitElement {
       white-space: nowrap;
     }
 
+    /* Nunito runs wider than the old Alegreya: when the label and the
+       control no longer fit on one line the control wraps under the label and
+       takes the whole row, instead of clipping its value. */
+    .view-row > wa-select::part(form-control-input) {
+      flex-basis: calc(var(--sort-chars, 20) * 1ch + 4rem);
+    }
+
     /*
      * As wide as its longest option, not a fixed 14rem: "Fecha, lo más
      * próximo primero" was cut mid-word. The extra covers the padding and

@@ -356,7 +356,7 @@ Web Awesome (`scripts/build-landing.js`).
 **Dentro de la aplicación, `native.css` y `utilities.css` llegan a cada shadow
 root por `ui/styles/web-awesome.ts`.** `main.ts` los carga en el documento, pero una
 hoja del documento no atraviesa un shadow root, y toda la interfaz vive dentro de
-uno: sin el módulo, los títulos no piden `--wa-font-family-heading` —y Belleza
+uno: sin el módulo, los títulos no piden `--wa-font-family-heading` —y Fredoka
 no llega a descargarse—, los enlaces salen en el azul del navegador, el
 `<input type=file>` en Arial y `wa-stack` no apila nada. Web Awesome no documenta
 una vía propia para esto. Todo componente con shadow root pone `webAwesomeStyles`
@@ -399,7 +399,7 @@ acceso, antes y después:
 - **Títulos, aceptado.** Pasan a los tamaños y al interlineado de `native.css`:
   el h1 del acceso de 32 a 41 px, el h2 de la ficha de perfil de 24 a 32 px, h3
   de las tarjetas con la misma familia pero interlineado condensado. Peso 600, que
-  con las caras de Belleza (400 y 700) resuelve a 700.
+  con la cara variable de Fredoka (400 a 700) resuelve a 600.
 - **`text-wrap`, aceptado.** `balance` en títulos y `pretty` en párrafos.
 - **Formularios, aceptado.** Un `<input>` que sigue a su `<label>` gana
   `margin-block-start: 0.5em` (los campos de fichero).

@@ -39,7 +39,7 @@ Estado a 23 de noviembre de 2026, sobre el HTML que genera
 
 - `og.png` (1200 x 630) tiene ya origen: `scripts/generate-og.js` lo renderiza
   con el Chromium de Playwright a partir de `apps/web/public/logo.svg`, las
-  tipografías autoalojadas (Belleza, Alegreya) y los colores del tema planu.
+  tipografías autoalojadas (Fredoka, Nunito) y los colores del tema planu.
   No añade dependencias.
 - Es un marcador de posición construido con la identidad actual: la decisión de
   marca (HU-428) sigue pendiente y no se ha inventado ningún aspecto nuevo.

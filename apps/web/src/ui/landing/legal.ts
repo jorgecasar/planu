@@ -78,7 +78,7 @@ function legalPageShell(title: string, body: TemplateResult): TemplateResult {
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
 				<title><!--TITLE_PLACEHOLDER--></title>
 				<meta name="robots" content="noindex" />
-				<link rel="icon" href="/logo.svg" type="image/svg+xml" />
+				<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 				<!--CANONICAL_PLACEHOLDER-->
 				<link rel="stylesheet" href="__WA_STYLESHEET__" />
 				<style><!--INLINE_CSS_PLACEHOLDER--></style>
