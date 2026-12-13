@@ -243,7 +243,7 @@ jobs:
       - name: Desplegar
         run: |
           npx firebase deploy \
-            --only hosting,firestore,storage \
+            --only hosting,functions,firestore,storage \
             --project planu-app \
             --message "${{ github.sha }}"
 
