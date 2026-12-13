@@ -1,5 +1,6 @@
 import type { FirebaseApp } from "firebase/app";
 import type { AiModelPort } from "../../application/ports/ai-model.js";
+import { toSdkParts } from "../ai-parts.js";
 
 /**
  * `AiModelPort` over Firebase AI Logic in hybrid mode. No `inCloudParams`
@@ -14,7 +15,7 @@ export function createAiModelAdapter(app: FirebaseApp): AiModelPort {
 				"firebase/ai"
 			);
 			const ai = getAI(app, { backend: new GoogleAIBackend() });
-			return getGenerativeModel(ai, {
+			const model = getGenerativeModel(ai, {
 				mode,
 				onDeviceParams: {
 					createOptions: {
@@ -23,6 +24,17 @@ export function createAiModelAdapter(app: FirebaseApp): AiModelPort {
 					promptOptions: { responseConstraint },
 				},
 			});
+			return {
+				initializeDeviceModel: (onProgress) =>
+					model.initializeDeviceModel(onProgress),
+				generateContent: ({ contents }) =>
+					model.generateContent({
+						contents: contents.map(({ role, parts }) => ({
+							role,
+							parts: toSdkParts(parts),
+						})),
+					}),
+			};
 		},
 	};
 }
