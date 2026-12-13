@@ -11,10 +11,9 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
 
 /**
  * Asks, once, whether planu may send error reports and measure usage and
- * speed. Sentry (`infrastructure/firebase/observability.ts`) and analytics
- * (`analytics-adapter.ts`) wait for "granted". Firebase Performance does not
- * yet: HU-439 puts it behind the same gate, and the banner must not be shown
- * before that lands.
+ * speed. Sentry and Firebase Performance (`startObservability()` in
+ * `infrastructure/firebase/observability.ts`, through `gateByConsent`) and
+ * analytics (`analytics-adapter.ts`) all wait for "granted".
  *
  * Accept and refuse weigh the same, nothing is pre-selected, and it is a
  * region, not a dialog. It shows only while undecided; `clear()` brings it back.
