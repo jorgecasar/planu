@@ -29,7 +29,10 @@ import type {
 	EventPart,
 	ModelLike,
 } from "../../application/ports/ai-model.js";
-import type { CloudAiPort } from "../../application/ports/cloud-ai.js";
+import type {
+	CloudAiPort,
+	CloudAiUsage,
+} from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
 	canOffer,
@@ -58,6 +61,8 @@ export interface GeneratedResponse {
 	text: string;
 	/** The SDK says where it ended up running; the mode is only a preference. */
 	source: InferenceSourceName | undefined;
+	/** What the server counted: only present for a generation in the cloud. */
+	usage?: CloudAiUsage;
 }
 
 export interface AiModelSessionOptions {
@@ -195,7 +200,7 @@ export function createAiModelSession(
 						? { responseSchema: options.responseSchema }
 						: {}),
 				});
-				return { text: answer.text, source: "in_cloud" };
+				return { text: answer.text, source: "in_cloud", usage: answer.usage };
 			}
 			const built = await model();
 			const result = await built.generateContent({

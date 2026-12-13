@@ -22,6 +22,7 @@ import {
 } from "../../application/ports/analytics.js";
 import {
 	type CloudAiPort,
+	type CloudAiUsage,
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
@@ -56,11 +57,27 @@ import {
 	MAX_TEXT_LENGTH,
 } from "./generate-from-text.js";
 
+function addUsage(
+	total: CloudAiUsage | undefined,
+	next: CloudAiUsage,
+): CloudAiUsage {
+	if (!total) return next;
+	return {
+		model: next.model,
+		promptTokenCount: total.promptTokenCount + next.promptTokenCount,
+		candidatesTokenCount:
+			total.candidatesTokenCount + next.candidatesTokenCount,
+		totalTokenCount: total.totalTokenCount + next.totalTokenCount,
+	};
+}
+
 /** What the generator hands off to the editor. */
 export interface GeneratedDraft {
 	event: Partial<PlanuEvent>;
 	/** Where it was resolved: useful for the user and for watching the spend. */
 	source: InferenceSourceName | undefined;
+	/** Cloud generations only: tokens counted by the server (ADR 0021). */
+	usage?: CloudAiUsage;
 }
 
 /**
@@ -404,9 +421,12 @@ export class PlanuAiEventGenerator extends LitElement {
 			const session = this.#session();
 
 			let source: InferenceSourceName | undefined;
+			let usage: CloudAiUsage | undefined;
 			const generated = await extract(async (parts) => {
 				const response = await session.generate(parts);
 				source = response.source;
+				// Every call that reached the cloud was paid for: they add up.
+				if (response.usage) usage = addUsage(usage, response.usage);
 				return response.text;
 			});
 
@@ -428,6 +448,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			this.#emit({
 				event: imageUrl ? { ...generated, imageUrl } : generated,
 				source,
+				...(usage ? { usage } : {}),
 			});
 			this.analytics.trackAiUsed({ fromImage: on === "image" });
 		} catch (cause) {

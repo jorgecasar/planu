@@ -227,7 +227,11 @@ test("a premium account whose device has no built-in AI uses the cloud", async (
 
 	const result = await session.generate([{ text: "hola" }]);
 
-	expect(result).toEqual({ text: cloudAnswer.text, source: "in_cloud" });
+	expect(result).toEqual({
+		text: cloudAnswer.text,
+		source: "in_cloud",
+		usage: cloudAnswer.usage,
+	});
 	expect(generate).toHaveBeenCalledWith({
 		parts: [{ text: "hola" }],
 		responseSchema: { type: "object" },
