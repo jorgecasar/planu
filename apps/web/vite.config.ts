@@ -113,7 +113,7 @@ export default defineConfig(({ mode }) => {
 		},
 		build: {
 			target: "es2022",
-			rollupOptions: {
+			rolldownOptions: {
 				input: fileURLToPath(new URL("./app.html", import.meta.url)),
 			},
 			// "hidden": se generan pero el bundle no los referencia y no se
@@ -132,8 +132,8 @@ export default defineConfig(({ mode }) => {
 				"firebase/storage",
 				"zod",
 			],
-			esbuildOptions: {
-				target: "es2022",
+			rolldownOptions: {
+				transform: { target: "es2022" },
 			},
 		},
 		test: {
