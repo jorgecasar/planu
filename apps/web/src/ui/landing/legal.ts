@@ -57,6 +57,8 @@ function legalFooter(): TemplateResult {
 				<span aria-hidden="true">·</span>
 				<a href="${base}/terms.html">${msg("Terms")}</a>
 				<span aria-hidden="true">·</span>
+				<a href="${base}/accessibility.html">${msg("Accessibility")}</a>
+				<span aria-hidden="true">·</span>
 				<a href="mailto:${CONTACT_EMAIL}">${msg("Contact")}</a>
 			</div>
 			<p class="wa-font-size-xs wa-color-text-quiet">
@@ -239,6 +241,99 @@ export function termsPage(): TemplateResult {
 			<p>
 				${msg(
 					"This page is an honest description of the product's terms, written by the people who built it — not a lawyer, and not a substitute for one.",
+				)}
+			</p>
+		`,
+	);
+}
+
+/**
+ * Declaración de accesibilidad (HU-456).
+ *
+ * Sólo afirma lo que se puede comprobar en el repositorio: el objetivo es
+ * WCAG 2.2 AA; lo verificado son las pruebas automáticas de axe-core, los
+ * contrastes AA de los temas claro y oscuro, el foco visible y el enlace de
+ * salto; lo no verificado (auditoría externa, lectores de pantalla con
+ * personas) se dice como tal, igual que los fallos conocidos de
+ * `docs/revision-diseno-2.md`. Texto BORRADOR, como el resto de páginas
+ * legales.
+ */
+export function accessibilityPage(): TemplateResult {
+	return legalPageShell(
+		msg("Accessibility Statement"),
+		html`
+			<p>
+				${msg(
+					"We want planu to be usable by as many people as possible. This page says what we aim for, what we have actually checked, what we have not, and what we know is still wrong. It is a draft, not reviewed by a lawyer.",
+				)}
+			</p>
+
+			<h2>${msg("Our target")}</h2>
+			<p>
+				${msg(
+					"The target is level AA of WCAG 2.2, the Web Content Accessibility Guidelines. It is a target, not a claim that planu fully conforms to it.",
+				)}
+			</p>
+
+			<h2>${msg("What we have verified")}</h2>
+			<ul>
+				<li>
+					${msg(
+						"The axe-core automated checker reports zero violations in every reachable state of the app, as recorded in our second design review (docs/revision-diseno-2.md).",
+					)}
+				</li>
+				<li>
+					${msg(
+						"The colour contrast of the light and dark themes meets AA, and an automated test (theme-contrast.test.ts) keeps it that way.",
+					)}
+				</li>
+				<li>
+					${msg(
+						"Keyboard focus is visible, and the app has a skip link to jump to the main content.",
+					)}
+				</li>
+			</ul>
+
+			<h2>${msg("What we have not verified")}</h2>
+			<ul>
+				<li>
+					${msg(
+						"No external manual audit has been done. Automated tools find only part of the possible problems.",
+					)}
+				</li>
+				<li>
+					${msg(
+						"Nobody has tested planu with screen readers: no person has used it with one, so we cannot say how it sounds.",
+					)}
+				</li>
+			</ul>
+
+			<h2>${msg("Known gaps")}</h2>
+			<ul>
+				<li>
+					${msg(
+						"The menu button on each event card has no accessible name, so assistive technology cannot say what it does.",
+					)}
+				</li>
+				<li>
+					${msg(
+						"Native browser validation messages appear only in English, whatever language you chose for planu.",
+					)}
+				</li>
+			</ul>
+
+			<h2>${msg("Report a barrier")}</h2>
+			<p>
+				${msg(
+					"If something does not work for you, tell us what you were trying to do and what got in the way: ",
+				)}
+				<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.
+			</p>
+
+			<h2>${msg("Not legal advice")}</h2>
+			<p>
+				${msg(
+					"This page is an honest description of the state of accessibility of the product, written by the people who built it — not a lawyer, and not a substitute for one.",
 				)}
 			</p>
 		`,

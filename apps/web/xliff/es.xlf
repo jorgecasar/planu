@@ -1342,6 +1342,78 @@
   <source>Forgot your password?</source>
         <target>¿Has olvidado tu contraseña?</target>
 </trans-unit>
+<trans-unit id="s11fdceabe7befeff">
+  <source>Accessibility</source>
+  <target>Accesibilidad</target>
+</trans-unit>
+<trans-unit id="s06b04b0c4983026e">
+  <source>Accessibility Statement</source>
+  <target>Declaración de accesibilidad</target>
+</trans-unit>
+<trans-unit id="s79264c8d3e68a06d">
+  <source>We want planu to be usable by as many people as possible. This page says what we aim for, what we have actually checked, what we have not, and what we know is still wrong. It is a draft, not reviewed by a lawyer.</source>
+  <target>Queremos que planu pueda usarlo el mayor número de personas posible. Esta página dice a qué aspiramos, qué hemos comprobado de verdad, qué no y qué sabemos que sigue mal. Es un borrador, no revisado por un abogado.</target>
+</trans-unit>
+<trans-unit id="s88e0719c31d84ede">
+  <source>Our target</source>
+  <target>Nuestro objetivo</target>
+</trans-unit>
+<trans-unit id="saa2dc29d0d0d2083">
+  <source>What we have verified</source>
+  <target>Lo que hemos verificado</target>
+</trans-unit>
+<trans-unit id="s873db83420b2d3e9">
+  <source>The axe-core automated checker reports zero violations in every reachable state of the app, as recorded in our second design review (docs/revision-diseno-2.md).</source>
+  <target>El verificador automático axe-core no informa de ninguna violación en ningún estado alcanzable de la aplicación, según consta en nuestra segunda revisión de diseño (docs/revision-diseno-2.md).</target>
+</trans-unit>
+<trans-unit id="s3940705c01aac24a">
+  <source>The colour contrast of the light and dark themes meets AA, and an automated test (theme-contrast.test.ts) keeps it that way.</source>
+  <target>El contraste de color de los temas claro y oscuro cumple AA, y una prueba automática (theme-contrast.test.ts) lo mantiene así.</target>
+</trans-unit>
+<trans-unit id="s44a7e8d208ea8c86">
+  <source>Keyboard focus is visible, and the app has a skip link to jump to the main content.</source>
+  <target>El foco del teclado es visible y la aplicación tiene un enlace de salto al contenido principal.</target>
+</trans-unit>
+<trans-unit id="sbe5ee3555da54184">
+  <source>What we have not verified</source>
+  <target>Lo que no hemos verificado</target>
+</trans-unit>
+<trans-unit id="seb59aeb9429aad8e">
+  <source>No external manual audit has been done. Automated tools find only part of the possible problems.</source>
+  <target>No se ha hecho ninguna auditoría manual externa. Las herramientas automáticas solo encuentran una parte de los problemas posibles.</target>
+</trans-unit>
+<trans-unit id="sb79ce4073c1856ac">
+  <source>Nobody has tested planu with screen readers: no person has used it with one, so we cannot say how it sounds.</source>
+  <target>Nadie ha probado planu con lectores de pantalla: ninguna persona lo ha usado con uno, así que no podemos decir cómo suena.</target>
+</trans-unit>
+<trans-unit id="s88922f3a9439ecc1">
+  <source>Known gaps</source>
+  <target>Fallos conocidos</target>
+</trans-unit>
+<trans-unit id="s1bbf80d7f8e87bee">
+  <source>The menu button on each event card has no accessible name, so assistive technology cannot say what it does.</source>
+  <target>El botón de menú de cada tarjeta de evento no tiene nombre accesible, así que las tecnologías de apoyo no pueden decir qué hace.</target>
+</trans-unit>
+<trans-unit id="s5a6fd27c1300438d">
+  <source>Native browser validation messages appear only in English, whatever language you chose for planu.</source>
+  <target>Los mensajes de validación nativos del navegador aparecen solo en inglés, sea cual sea el idioma que elijas en planu.</target>
+</trans-unit>
+<trans-unit id="s31db7a159ef41ca3">
+  <source>Report a barrier</source>
+  <target>Informar de una barrera</target>
+</trans-unit>
+<trans-unit id="s43ee793f9bdbe68f">
+  <source>If something does not work for you, tell us what you were trying to do and what got in the way: </source>
+  <target>Si algo no te funciona, cuéntanos qué intentabas hacer y qué te lo impidió: </target>
+</trans-unit>
+<trans-unit id="s6b5c54c7b06801e4">
+  <source>This page is an honest description of the state of accessibility of the product, written by the people who built it — not a lawyer, and not a substitute for one.</source>
+  <target>Esta página es una descripción honesta del estado de accesibilidad del producto, escrita por quienes lo construyeron: no es un abogado ni sustituye a uno.</target>
+</trans-unit>
+<trans-unit id="sa29c9980923deba2">
+  <source>The target is level AA of WCAG 2.2, the Web Content Accessibility Guidelines. It is a target, not a claim that planu fully conforms to it.</source>
+  <target>El objetivo es el nivel AA de WCAG 2.2, las Pautas de Accesibilidad para el Contenido Web. Es un objetivo, no una afirmación de que planu lo cumpla por completo.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

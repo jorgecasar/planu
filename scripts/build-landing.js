@@ -247,7 +247,7 @@ async function buildLanding() {
 		landingDescription,
 		SITE_ORIGIN,
 	} = await import(resolve(ROOT, "dist/landing.js"));
-	const { privacyPage, termsPage } = await import(
+	const { privacyPage, termsPage, accessibilityPage } = await import(
 		resolve(ROOT, "dist/legal.js")
 	);
 	// Compilado, no importado en crudo: importar un `.ts` sólo funciona en Node
@@ -429,6 +429,20 @@ async function buildLanding() {
 				fileName: "terms.html",
 				extraReplacements: [
 					["<!--TITLE_PLACEHOLDER-->", `${msg("Terms of Service")} — planu`],
+				],
+			})),
+		);
+
+		writtenPages.push(
+			...(await renderAndWrite({
+				locale,
+				template: accessibilityPage(),
+				fileName: "accessibility.html",
+				extraReplacements: [
+					[
+						"<!--TITLE_PLACEHOLDER-->",
+						`${msg("Accessibility Statement")} — planu`,
+					],
 				],
 			})),
 		);
