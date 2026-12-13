@@ -1,5 +1,5 @@
 {
-  "$comment": "Modelo de datos real de Firestore, en el mismo formato de JSON Schema que traía el fichero original del prototipo (julio 2025), pero con contenido verificado contra apps/web/src/domain/event.ts, apps/web/src/sharing/*.ts y firestore.rules a fecha 2026-08-22. El fichero original estaba obsoleto: describía sólo la colección `events` de la fase 1, con formas que las reglas vigentes ya no aceptan (lectura pública, sin `memberIds`).",
+  "$comment": "Modelo de datos real de Firestore, en el mismo formato de JSON Schema que traía el fichero original del prototipo (julio 2025), pero con contenido verificado contra apps/web/src/domain/event.ts, apps/web/src/infrastructure/firestore-schema/*.ts y firestore.rules a fecha 2026-12-13. El fichero original estaba obsoleto: describía sólo la colección `events` de la fase 1, con formas que las reglas vigentes ya no aceptan (lectura pública, sin `memberIds`).",
   "entities": {
     "Event": {
       "$schema": "http://json-schema.org/draft-07/schema",
@@ -82,7 +82,7 @@
     "EventInvite": {
       "$schema": "http://json-schema.org/draft-07/schema",
       "title": "EventInvite",
-      "description": "An offer to join an event as a guest, kept as a record once accepted or declined (docs/spec-invitation-activity.md). Either side may delete it in any status, and deleting an account erases every invite it sent or received (docs/adr/0013-borrado-de-invitaciones-con-la-cuenta.md).",
+      "description": "An offer to join an event as a guest, kept as a record once accepted or declined (docs/spec-invitation-activity.md). Status is pending, accepted or declined; when a guest leaves or is removed, the document is replaced by a `removed` tombstone (docs/adr/0015-lapida-al-salir-de-un-evento.md) that holds only eventId, inviteeUid, invitedBy, status and decidedAt. Either side may delete it in any status, except that the invitee cannot delete a tombstone while its event exists. Deleting an account erases every invite it sent or received (docs/adr/0013-borrado-de-invitaciones-con-la-cuenta.md).",
       "type": "object",
       "properties": {
         "eventId": {
@@ -118,9 +118,23 @@
           "type": "string",
           "enum": ["viewer", "editor"],
           "description": "The role the invitee will get in the event's `roles` map once they accept."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "removed"],
+          "description": "Lifecycle state. A create is always `pending`. `removed` is only written as a tombstone (see the entity description), never by isValidInvite."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server time, set on create. Absent from a tombstone." },
+        "decidedAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Null until the invitee decides; a server timestamp afterwards. On a tombstone, the time the guest left."
         }
       },
-      "required": ["eventId", "eventTitle", "inviteeUid", "invitedBy", "role"],
+      "required": ["eventId", "inviteeUid", "invitedBy", "status", "decidedAt"],
+      "if": { "properties": { "status": { "enum": ["pending", "accepted", "declined"] } } },
+      "then": { "required": ["eventTitle", "role", "createdAt"] },
+      "else": { "properties": { "decidedAt": { "type": "string" } } },
       "$comment": "Document id is `{eventId}_{inviteeUid}` (see inviteId() in apps/web/src/infrastructure/firestore-schema/invitations.ts), so one event can hold at most one pending invitation per person, and the accept rule can look it up without a query."
     },
     "DirectoryEntry": {
@@ -144,7 +158,7 @@
     "PendingInviteByEmail": {
       "$schema": "http://json-schema.org/draft-07/schema",
       "title": "PendingInviteByEmail",
-      "description": "An offer to join an event made to an email with no account yet (docs/adr/0012-invitaciones-pendientes-por-email.md). Never updated: re-offering deletes and recreates it. No expiry yet; erased with the sender's account.",
+      "description": "An offer to join an event made to an email with no account yet (docs/adr/0012-invitaciones-pendientes-por-email.md). Never updated: re-offering deletes and recreates it. Expires: `expiresAt` is required, at most 31 days ahead (the client uses 30), and an expired offer is dead to the invitee before the TTL sweep removes it (HU-434). Erased with the sender's account.",
       "type": "object",
       "properties": {
         "eventId": { "type": "string", "maxLength": 128 },
@@ -161,9 +175,14 @@
         "emailHash": {
           "type": "string",
           "description": "sha256 of the lowercased inviteeEmail, the value the invitee lists by (GH-280). Required on create and the rules require it to match. Offers stored before it was required may lack it: they stay readable and deletable but cannot be re-created."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Required on create, later than now and at most 31 days ahead. Offers made before HU-434 lack it and count as expired."
         }
       },
-      "required": ["eventId", "eventTitle", "inviteeEmail", "invitedBy", "role", "createdAt", "emailHash"],
+      "required": ["eventId", "eventTitle", "inviteeEmail", "invitedBy", "role", "createdAt", "emailHash", "expiresAt"],
       "$comment": "Document id is `{eventId}_{sha256(lowercased email)}`, the same hash userDirectory uses."
     },
     "PublicProfile": {
@@ -181,11 +200,32 @@
       },
       "required": ["displayName", "photoURL"],
       "$comment": "Document id is the user's own uid. Also cannot be listed; a member of a shared event resolves the other guests' uids one get() at a time."
+    },
+    "UserQuota": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "UserQuota",
+      "description": "The per-account event counter that bounds how many events one account can write (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Events the account holds. Moves by exactly one, in the same batch as the event it counts."
+        },
+        "lastEventId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "The event created or deleted in the batch that moved the counter; the rule checks it against the event's existence and owner."
+        }
+      },
+      "required": ["events", "lastEventId"],
+      "$comment": "Document id is the user's own uid. Source: apps/web/src/infrastructure/firestore-schema/user-quota.ts."
     }
   },
   "auth": {
     "providers": ["password", "google"],
-    "$comment": "Email/password (createUserWithEmailAndPassword, signInWithEmailAndPassword) and Google (signInWithPopup + GoogleAuthProvider). No anonymous auth, unlike the prototype this file used to describe. No sendPasswordResetEmail either — see SPEC.md's open questions."
+    "$comment": "Email/password (createUserWithEmailAndPassword, signInWithEmailAndPassword) and Google (signInWithPopup + GoogleAuthProvider). No anonymous auth, unlike the prototype this file used to describe. Password reset by email is supported (sendPasswordResetEmail, in infrastructure/firebase/session-adapter.ts). Writes need a verified email (docs/adr/0011-verificacion-de-email-obligatoria.md)."
   },
   "firestore": {
     "database": "planu",
@@ -193,7 +233,7 @@
       {
         "path": "/events/{eventId}",
         "definition": {
-          "description": "One document per event. Read by its owner and every invited guest (memberIds, array-contains); written by its owner (any field) or by an editor guest (content fields only, never membership or ownership).",
+          "description": "One document per event. Read by its owner and every invited guest (memberIds, array-contains), with a verified email; written by its owner (any field) or by an editor guest (content fields only, never membership or ownership), also with a verified email. A create must move the owner's userQuotas counter up by one in the same batch (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
           "entityName": "Event",
           "schema": { "$ref": "#/entities/Event" }
         }
@@ -201,7 +241,7 @@
       {
         "path": "/eventInvites/{inviteId}",
         "definition": {
-          "description": "One invite per (event, invitee) pair, kept as a record once decided. Readable by the owner who sent it and the invitee it names; created and updated by the event's owner, or created by the invitee redeeming an offer by email, copied from it; deleted in any status by either side, and erased with either side's account (docs/adr/0013-borrado-de-invitaciones-con-la-cuenta.md).",
+          "description": "One invite per (event, invitee) pair, kept as a record once decided. Readable by the owner who sent it and the invitee it names; created and updated by the event's verified owner, or created by the invitee redeeming an offer by email, copied from it; the invitee also updates it to decide, and either party writes the `removed` tombstone in the batch that takes the invitee out of the event; deleted in any status by either side except the invitee's own tombstone while the event exists, and erased with either side's account (docs/adr/0013-borrado-de-invitaciones-con-la-cuenta.md).",
           "entityName": "EventInvite",
           "schema": { "$ref": "#/entities/EventInvite" }
         }
@@ -225,9 +265,17 @@
       {
         "path": "/userProfiles/{uid}",
         "definition": {
-          "description": "Lets a guest list show a name and photo instead of a bare uid. Written only by that uid; readable by any signed-in user by exact id, never listable.",
+          "description": "Lets a guest list show a name and photo instead of a bare uid. Written only by that uid; readable by any signed-in user with a verified email by exact id, never listable; writes also need a verified email.",
           "entityName": "PublicProfile",
           "schema": { "$ref": "#/entities/PublicProfile" }
+        }
+      },
+      {
+        "path": "/userQuotas/{uid}",
+        "definition": {
+          "description": "How many events an account holds, capped at 500 (MAX_EVENTS_PER_USER). Rules cannot count a collection, so the count only moves together with an event: up by one when the event named in lastEventId is created in the same batch, down by one when it is deleted in the same batch. Read only by its own uid, never listable, written only by its own verified uid, and deletable only at zero (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
+          "entityName": "UserQuota",
+          "schema": { "$ref": "#/entities/UserQuota" }
         }
       }
     ],
