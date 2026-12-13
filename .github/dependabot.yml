@@ -4,10 +4,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 1
+    # Minor and patch updates arrive as one PR. Major updates stay out of the
+    # group, so a breaking one cannot hold the safe ones back; each arrives alone.
+    open-pull-requests-limit: 5
     groups:
-      npm-all:
+      npm-minor-patch:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
