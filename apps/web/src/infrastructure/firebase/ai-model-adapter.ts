@@ -16,7 +16,12 @@ const appCheckStarts = new WeakMap<FirebaseApp, Promise<void>>();
  * the cloud model should pay for. In development a debug token stands in for
  * the attestation, which localhost cannot do.
  */
-function startAppCheck(app: FirebaseApp): Promise<void> {
+function startAppCheck(app: FirebaseApp, siteKey: string): Promise<void> {
+	if (!siteKey) {
+		return Promise.reject(
+			new Error("App Check is not configured: the cloud model stays closed"),
+		);
+	}
 	const existing = appCheckStarts.get(app);
 	if (existing) return existing;
 
@@ -30,7 +35,7 @@ function startAppCheck(app: FirebaseApp): Promise<void> {
 			"firebase/app-check"
 		);
 		initializeAppCheck(app, {
-			provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
+			provider: new ReCaptchaEnterpriseProvider(siteKey),
 			isTokenAutoRefreshEnabled: true,
 		});
 	})();
@@ -43,12 +48,17 @@ function startAppCheck(app: FirebaseApp): Promise<void> {
  * `AiModelPort` over Firebase AI Logic in hybrid mode. No `inCloudParams`
  * on purpose: see `createAiModelSession()`.
  */
-export function createAiModelAdapter(app: FirebaseApp): AiModelPort {
+export function createAiModelAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+): AiModelPort {
 	return {
 		async build({ mode, inputs, responseConstraint }) {
 			// Dynamic import: the AI SDK weighs hundreds of kB and most sessions
 			// never use it. It must not be part of the startup bundle.
-			await startAppCheck(app);
+			// Only a cloud-capable mode calls Google's servers: nothing to attest
+			// when the model runs on the device.
+			if (mode !== "only_on_device") await startAppCheck(app, siteKey);
 			const { getAI, getGenerativeModel, GoogleAIBackend } = await import(
 				"firebase/ai"
 			);

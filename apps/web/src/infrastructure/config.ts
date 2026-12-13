@@ -22,11 +22,14 @@ export const DATABASE_ID = "planu";
 
 /**
  * Public site key of the reCAPTCHA Enterprise key App Check uses to attest the
- * web app (project planu-app, domains planu-app.web.app, planu-app.firebaseapp.com
- * and localhost). It is not a secret: it travels in the page, like the Firebase
- * configuration, so it lives in code and not in the sealed deploy workflow.
+ * web app (project planu-app, domains planu-app.web.app,
+ * planu-app.firebaseapp.com and localhost). Not a secret, but it follows the
+ * rest of the client configuration: it comes from the environment (the
+ * `VITE_APP_CHECK_SITE_KEY` repository variable in the deploy), not from code.
+ * Empty means App Check is not configured, and the cloud model stays closed.
  */
-export const APP_CHECK_SITE_KEY = "6Ld7mEYuAAAAAIbjrLkAzPWyBawmFy3URASkX5uJ";
+export const APP_CHECK_SITE_KEY: string =
+	(import.meta.env["VITE_APP_CHECK_SITE_KEY"] as string | undefined) ?? "";
 
 /**
  * Client configuration, read from .env.local (not versioned).

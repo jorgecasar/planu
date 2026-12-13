@@ -22,7 +22,7 @@ vi.mock("firebase/app-check", () => ({
 vi.mock("firebase/ai", () => ({ getAI, getGenerativeModel, GoogleAIBackend }));
 
 const { createAiModelAdapter } = await import("./ai-model-adapter.js");
-const { APP_CHECK_SITE_KEY } = await import("../config.js");
+vi.mock("../config.js", () => ({ APP_CHECK_SITE_KEY: "6Lfake-site-key" }));
 
 const app = { name: "[DEFAULT]" } as FirebaseApp;
 const request = {
@@ -40,7 +40,7 @@ beforeEach(() => {
 test("App Check queda inicializado antes de pedir el modelo, con la clave pública del proyecto", async () => {
 	await createAiModelAdapter(app).build(request);
 
-	expect(ReCaptchaEnterpriseProvider).toHaveBeenCalledWith(APP_CHECK_SITE_KEY);
+	expect(ReCaptchaEnterpriseProvider).toHaveBeenCalledWith("6Lfake-site-key");
 	expect(initializeAppCheck).toHaveBeenCalledWith(
 		app,
 		expect.objectContaining({ isTokenAutoRefreshEnabled: true }),
@@ -88,6 +88,18 @@ test("si la inicialización falla se puede reintentar", async () => {
 	expect(initializeAppCheck).toHaveBeenCalledTimes(2);
 });
 
-test("la clave del sitio es la de reCAPTCHA Enterprise de planu", () => {
-	expect(APP_CHECK_SITE_KEY).toMatch(/^6L[\w-]{38}$/);
+test("en el dispositivo no se arranca App Check: no hay llamada a la nube que atestiguar", async () => {
+	await createAiModelAdapter({ name: "device" } as FirebaseApp).build({
+		...request,
+		mode: "only_on_device",
+	});
+
+	expect(initializeAppCheck).not.toHaveBeenCalled();
+});
+
+test("sin clave del sitio la nube no se abre: falla cerrado, no sin atestación", async () => {
+	const adapter = createAiModelAdapter({ name: "nokey" } as FirebaseApp, "");
+
+	await expect(adapter.build(request)).rejects.toThrow(/App Check/);
+	expect(getAI).not.toHaveBeenCalled();
 });
