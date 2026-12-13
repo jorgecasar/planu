@@ -158,6 +158,35 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
+  # HU-405: the functions workspace is built and tested on every PR, without
+  # deploying. Until now a broken function only showed up in the deploy job.
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @planu/functions
+      - run: npm run typecheck --workspace @planu/functions
+      - run: npm test --workspace @planu/functions
+
+  # HU-436: dependency audit. Production dependencies only, and only high and
+  # critical advisories, so a moderate one in a dev tool cannot block a PR.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm audit --omit=dev --audit-level=high
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
