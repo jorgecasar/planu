@@ -20,7 +20,15 @@ async function seed(uid: string): Promise<void> {
 		.collection("events")
 		.doc(`${uid}-event`)
 		.set({ userId: uid, title: "An event" });
+	await firestore
+		.collection("userQuotas")
+		.doc(uid)
+		.set({ events: 3, lastEventId: `${uid}-event` });
 	await bucket.file(`events/${uid}/cover.png`).save("png");
+}
+
+async function counterOf(uid: string): Promise<boolean> {
+	return (await firestore.collection("userQuotas").doc(uid).get()).exists;
 }
 
 async function eventsOf(uid: string): Promise<number> {
@@ -48,11 +56,12 @@ describe("sweepOwnedData", () => {
 		await deleteApp(app);
 	});
 
-	it("deletes the events and the images of the deleted account", async () => {
+	it("deletes the events, the images and the write counter of the deleted account", async () => {
 		await sweepOwnedData(GONE, { firestore, bucket });
 
 		expect(await eventsOf(GONE)).toBe(0);
 		expect(await imagesOf(GONE)).toBe(0);
+		expect(await counterOf(GONE)).toBe(false);
 	});
 
 	it("leaves the data of every other account alone", async () => {
@@ -60,6 +69,7 @@ describe("sweepOwnedData", () => {
 
 		expect(await eventsOf(STAYS)).toBe(1);
 		expect(await imagesOf(STAYS)).toBe(1);
+		expect(await counterOf(STAYS)).toBe(true);
 	});
 
 	it("catches what was written after an earlier listing", async () => {

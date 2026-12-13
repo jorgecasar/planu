@@ -6,8 +6,8 @@ import {
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
-	addDoc,
 	arrayUnion,
+	type CollectionReference,
 	collection,
 	deleteDoc,
 	doc,
@@ -36,6 +36,31 @@ const VIEWER = "viewer-uid";
 const EDITOR = "editor-uid";
 
 let env: RulesTestEnvironment;
+
+/**
+ * `addDoc` as the client creates an event since ADR 0020: the event and the
+ * owner's counter, one more than it was, in the same batch. Every test of the
+ * event's shape goes through it so a denial still means the shape, not the
+ * missing counter. The cap itself is tested in write-quota.test.ts.
+ */
+async function addDoc(
+	events: CollectionReference,
+	data: { [key: string]: unknown },
+) {
+	const db = events.firestore;
+	const quota = doc(db, "userQuotas", String(data["userId"]));
+	// A denied read (someone else's counter) counts as no counter.
+	const before = await getDoc(quota).then(
+		(s) => Number(s.data()?.["events"] ?? 0),
+		() => 0,
+	);
+	const ref = doc(events);
+	const batch = writeBatch(db);
+	batch.set(ref, data);
+	batch.set(quota, { events: before + 1, lastEventId: ref.id });
+	await batch.commit();
+	return ref;
+}
 
 const anEvent = (userId: string, extra: Record<string, unknown> = {}) => ({
 	title: "Concierto de verano",

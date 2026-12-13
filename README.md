@@ -110,7 +110,8 @@ Con honestidad, porque afecta a quien lo use:
 - **App Check sin configurar.** Es requisito antes de abrir la IA en la nube.
 - **Sin recuperación de contraseña.** Quien olvide la suya se queda fuera.
 - **El acceso con Google no se ha probado** de punta a punta.
-- **Sin cuota de escritura por usuario ni alerta de facturación.** Las reglas
-  impiden leer lo ajeno, no que una cuenta escriba sin límite.
+- **Cuota de escritura parcial y sin alerta de facturación.** Los eventos
+  tienen un tope por cuenta ([ADR 0020](docs/adr/0020-cuota-de-escritura-por-usuario.md),
+  propuesto); invitaciones, ofertas por email e imágenes siguen sin límite.
 - Las imágenes se sirven con una URL que lleva un token: quien la tenga accede
   sin sesión. El texto del evento sí lo protegen las reglas.

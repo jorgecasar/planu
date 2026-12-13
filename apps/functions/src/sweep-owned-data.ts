@@ -11,7 +11,8 @@ export interface SweepDeps {
 }
 
 /**
- * Deletes what a deleted account left behind that it owned: its events and
+ * Deletes what a deleted account left behind that it owned: its events, its
+ * write counter and
  * everything under `events/{uid}/` in Storage. It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
  * second run on a clean account finds nothing and does nothing.
@@ -36,8 +37,11 @@ export async function sweepOwnedData(
 	const deletions = Promise.all(
 		owned.docs.map((event) => writer.delete(event.ref)),
 	);
+	// The write counter (ADR 0020). The rules let its owner erase it only at
+	// zero, so the account's deletion removes it here, whatever it counts.
+	const counter = writer.delete(firestore.collection("userQuotas").doc(uid));
 	await writer.close();
-	await deletions;
+	await Promise.all([deletions, counter]);
 
 	// The trailing slash keeps `events/ab/` out of the sweep of `events/a/`.
 	await bucket.deleteFiles({ prefix: `events/${uid}/`, force: true });
