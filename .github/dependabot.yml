@@ -16,6 +16,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 1
+    # kj harden pins these two in the sealed kj-*.yml workflows (checkout v5,
+    # setup-node v6), so a bump here would break the seal and the next harden
+    # would undo it. ci.yml and kj-quality.yml are already on v7.
+    ignore:
+      - dependency-name: "actions/checkout"
+      - dependency-name: "actions/setup-node"
     groups:
       actions-all:
         patterns: ["*"]
