@@ -1,6 +1,6 @@
 {
   "kj_version": "5.53.0",
-  "generated_at": "2026-12-13T10:08:35.625Z",
+  "generated_at": "2026-12-13T19:47:39.720Z",
   "generation": {
     "profile": "standard",
     "cmds": {
@@ -33,7 +33,7 @@
     },
     {
       "file": ".github/workflows/ci.yml",
-      "sha256": "de31b1485cdae0b7aa7e7ad363241edf7bedf672cdd4212b56759b69566360a6"
+      "sha256": "efcb4a01d155ff3994fa3e10c6aba0eab7b5f3f12af3a797dd4cb46d8b4e9149"
     },
     {
       "file": ".github/workflows/kj-no-ai-attribution.yml",
@@ -73,18 +73,18 @@
     }
   ],
   "signature": {
-    "cid": "d0486516e6b3251890a30a162ec11143",
-    "nonce": "61f696879a5420e65fca2bba053b7d9d",
+    "cid": "f818b07d3531d6d5928cbc1799aad33c",
+    "nonce": "f1503d04ac1f4fcddb07efbe31347719",
     "project": "jorgecasar/planu",
-    "filesHash": "98ee13f45f52465d4dcdb7fd8a8b02ca475fd6a625caa73bc6bc2849b4713a58",
+    "filesHash": "11134fbc5c33ff962dc668bf8daed1599ecd433e1784a80449d9c6f82aa97fac",
     "v": 2,
     "kjVersion": "5.53.0",
-    "issuedMs": 1797156490473,
-    "expiresMs": 1797156640473,
+    "issuedMs": 1797191247416,
+    "expiresMs": 1797191397416,
     "type": "webauthn",
     "credentialId": "7DAqkaLoc1yKn4yjU7vD7w",
     "authenticatorData": "rXNnteqvZsxVFoAzmjFmd-OrJ0TSokRWHcqrVw7x-rQdAAAAAA",
-    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiYkdMU1pnQnRTaThBUTVlUWw0TUpVQTliNE5nblVBX0M2Q3hIb1pMUkxHRSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlLCJvdGhlcl9rZXlzX2Nhbl9iZV9hZGRlZF9oZXJlIjoiZG8gbm90IGNvbXBhcmUgY2xpZW50RGF0YUpTT04gYWdhaW5zdCBhIHRlbXBsYXRlLiBTZWUgaHR0cHM6Ly9nb28uZ2wveWFiUGV4In0",
-    "signature": "MEUCIQCuN37z-5-sJal43FN3R8Dmux_uFCiD0dfx8-tFXwJ7AAIgfaa1tbAFm-nk_5_bkADVJl17TfkhBkm-byZXxiDPuJA"
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiSnRrNWRLV19kNU1jTVhaVWpGcnIwMVZWbDlDNjl2QlEwM2REMF9WRjIzayIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+    "signature": "MEQCIE3VTLLIC2D9u3TqniIYEfcn9GT27x6jQxUik-2wU5mlAiB0bKv7CkqcBDnvrKIYxmPx05bYZ0cAxCs8V6nta69VeQ"
   }
 }
