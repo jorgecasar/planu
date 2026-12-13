@@ -1,4 +1,5 @@
 import { createContext } from "@lit/context";
+import type { AiFailureReason } from "../../domain/ai-failure.js";
 import type { EventPart } from "./ai-model.js";
 
 export interface CloudAiUsage {
@@ -24,3 +25,16 @@ export interface CloudAiPort {
 export const cloudAiContext = createContext<CloudAiPort | undefined>(
 	Symbol("planu-cloud-ai"),
 );
+
+/**
+ * A cloud generation failure with a stable `reason` for the UI. The original
+ * error is kept as `cause`, so nothing is swallowed.
+ */
+export class CloudAiError extends Error {
+	readonly reason: AiFailureReason;
+	constructor(reason: AiFailureReason, options: { cause: unknown }) {
+		super(`Cloud AI failed: ${reason}`, options);
+		this.name = "CloudAiError";
+		this.reason = reason;
+	}
+}

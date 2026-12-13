@@ -30,6 +30,7 @@ vi.mock("firebase/functions", () => ({ getFunctions, httpsCallable }));
 vi.mock("../config.js", () => ({ APP_CHECK_SITE_KEY: "6Lfake-site-key" }));
 
 const { createCloudAiAdapter } = await import("./cloud-ai-adapter.js");
+const { CloudAiError } = await import("../../application/ports/cloud-ai.js");
 
 const app = { name: "[DEFAULT]" } as FirebaseApp;
 const input = { parts: [{ text: "hola" }], responseSchema: { type: "object" } };
@@ -105,9 +106,9 @@ test("if starting App Check fails it can be retried", async () => {
 	});
 	const adapter = createCloudAiAdapter({ name: "retry" } as FirebaseApp);
 
-	await expect(adapter.generate(input)).rejects.toThrow(
-		"recaptcha unavailable",
-	);
+	await expect(adapter.generate(input)).rejects.toMatchObject({
+		cause: { message: "recaptcha unavailable" },
+	});
 	await expect(adapter.generate(input)).resolves.toBeDefined();
 	expect(initializeAppCheck).toHaveBeenCalledTimes(2);
 });
@@ -116,6 +117,46 @@ test("without a site key the cloud stays closed: fail closed, no unattested call
 	callable.mockClear();
 	const adapter = createCloudAiAdapter({ name: "nokey" } as FirebaseApp, "");
 
-	await expect(adapter.generate(input)).rejects.toThrow(/App Check/);
+	await expect(adapter.generate(input)).rejects.toMatchObject({
+		reason: "app-check",
+		cause: { message: expect.stringMatching(/App Check/) },
+	});
 	expect(callable).not.toHaveBeenCalled();
+});
+
+test.each([
+	["functions/unauthenticated", "signed-out"],
+	["functions/permission-denied", "not-allowed"],
+	["functions/resource-exhausted", "daily-cap"],
+	["functions/invalid-argument", "too-large"],
+	["functions/internal", "service"],
+])(
+	"a %s failure keeps the original error and carries reason %s",
+	async (code, reason) => {
+		const original = Object.assign(new Error("server said no"), { code });
+		callable.mockRejectedValueOnce(original);
+
+		const error = await createCloudAiAdapter({
+			name: `r-${code}`,
+		} as FirebaseApp)
+			.generate(input)
+			.catch((e: unknown) => e);
+
+		expect(error).toBeInstanceOf(CloudAiError);
+		expect(error).toMatchObject({ reason, cause: original });
+	},
+);
+
+test("a failed fetch while offline is reported as offline", async () => {
+	const original = new TypeError("Failed to fetch");
+	callable.mockRejectedValueOnce(original);
+	vi.stubGlobal("navigator", { onLine: false });
+	try {
+		const error = await createCloudAiAdapter({ name: "off" } as FirebaseApp)
+			.generate(input)
+			.catch((e: unknown) => e);
+		expect(error).toMatchObject({ reason: "offline", cause: original });
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });

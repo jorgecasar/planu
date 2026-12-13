@@ -432,6 +432,9 @@ export class PlanuAiEventGenerator extends LitElement {
 			this.analytics.trackAiUsed({ fromImage: on === "image" });
 		} catch (cause) {
 			if (this.#disposed) return;
+			// The person sees a friendly message; the owner reads the real one
+			// here. Sentry is gated by consent, so the console is the sure channel.
+			console.error("AI generation failed", cause);
 			this.error = explainFailure({
 				cause,
 				unreadable,
