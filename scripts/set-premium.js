@@ -3,44 +3,75 @@
  * use cloud AI (src/domain/ai-policy.ts). Run by an administrator, never from
  * the browser: the client cannot give itself the claim.
  *
- *   node scripts/set-premium.js person@example.com          grant
- *   node scripts/set-premium.js person@example.com --revoke revoke
+ *   PLANU_ACCESS_TOKEN=$(gcloud auth print-access-token) \
+ *     node scripts/set-premium.js person@example.com            grant
+ *   ... node scripts/set-premium.js person@example.com --revoke revoke
  *
- * Uses Application Default Credentials of project planu-app, or the access
- * token in PLANU_ACCESS_TOKEN (`gcloud auth print-access-token`) when set. The account has
- * to exist already (it must have signed in once). The claim reaches the
- * browser when the token refreshes: signing in again, or within an hour.
+ * It uses the Identity Toolkit REST API with the token of the administrator's
+ * `gcloud` session and the project as quota project: the Admin SDK does not
+ * send that header, so a user token is refused with 403. The account has to
+ * exist already (it must have signed in once). The claim reaches the browser
+ * when the token refreshes: signing in again, or within an hour.
  */
-import { applicationDefault, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { pathToFileURL } from "node:url";
 
-const [email, flag] = process.argv.slice(2);
-if (!email || !email.includes("@") || (flag && flag !== "--revoke")) {
-	console.error("Usage: node scripts/set-premium.js <email> [--revoke]");
-	process.exit(2);
+const PROJECT = "planu-app";
+const BASE = `https://identitytoolkit.googleapis.com/v1/projects/${PROJECT}`;
+
+/** The account's claims JSON with `premium` set or removed, others kept. */
+export function mergePremium(customAttributes, grant) {
+	const claims = JSON.parse(customAttributes || "{}");
+	if (grant) claims.premium = true;
+	else delete claims.premium;
+	return JSON.stringify(claims);
 }
 
-initializeApp({
-	credential: process.env.PLANU_ACCESS_TOKEN
-		? {
-				getAccessToken: async () => ({
-					access_token: process.env.PLANU_ACCESS_TOKEN,
-					expires_in: 3000,
-				}),
-			}
-		: applicationDefault(),
-	projectId: "planu-app",
-});
-
-const auth = getAuth();
-const user = await auth.getUserByEmail(email);
-const claims = { ...(user.customClaims ?? {}) };
-if (flag === "--revoke") {
-	delete claims.premium;
-} else {
-	claims.premium = true;
+async function call(fetchImpl, token, path, body) {
+	const response = await fetchImpl(`${BASE}/${path}`, {
+		method: "POST",
+		headers: {
+			Authorization: `Bearer ${token}`,
+			"x-goog-user-project": PROJECT,
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(body),
+	});
+	const text = await response.text();
+	if (!response.ok) {
+		throw new Error(`${path} failed: ${response.status} ${text.slice(0, 200)}`);
+	}
+	return JSON.parse(text);
 }
-await auth.setCustomUserClaims(user.uid, claims);
-console.log(
-	`${flag === "--revoke" ? "Revoked" : "Granted"} premium for uid ${user.uid}`,
-);
+
+/** Returns the uid of the account that was changed. */
+export async function setPremium({ email, revoke, token, fetchImpl = fetch }) {
+	const found = await call(fetchImpl, token, "accounts:lookup", {
+		email: [email],
+	});
+	const user = found.users?.[0];
+	if (!user) {
+		throw new Error(
+			`No account for ${email}: it has to exist, so the person must have signed in once`,
+		);
+	}
+	await call(fetchImpl, token, "accounts:update", {
+		localId: user.localId,
+		customAttributes: mergePremium(user.customAttributes, !revoke),
+	});
+	return user.localId;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+	const [email, flag] = process.argv.slice(2);
+	const token = process.env.PLANU_ACCESS_TOKEN;
+	if (!email?.includes("@") || (flag && flag !== "--revoke") || !token) {
+		console.error(
+			"Usage: PLANU_ACCESS_TOKEN=$(gcloud auth print-access-token) node scripts/set-premium.js <email> [--revoke]",
+		);
+		process.exit(2);
+	}
+	const uid = await setPremium({ email, revoke: flag === "--revoke", token });
+	console.log(
+		`${flag === "--revoke" ? "Revoked" : "Granted"} premium for uid ${uid}`,
+	);
+}
