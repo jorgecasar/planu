@@ -39,7 +39,7 @@
 		"@tsconfig/strictest": "^2.0.8",
 		"@vitest/browser": "^4.0.15",
 		"@vitest/browser-playwright": "^4.0.15",
-		"@vitest/coverage-v8": "^4.0.15",
+		"@vitest/coverage-v8": "^5.1.2",
 		"axe-core": "^4.11.1",
 		"lit-analyzer": "^2.0.3",
 		"playwright": "^1.57.0",
