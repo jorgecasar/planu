@@ -70,14 +70,34 @@ describe("sweepReferences", () => {
 		expect(await exists("eventInvites/unrelated")).toBe(true);
 	});
 
-	it("leaves the tombstones that name the account, pending a decision", async () => {
+	it("deletes the tombstones that name the account and keeps the rest", async () => {
 		await firestore
-			.doc("eventInvites/tombstone")
-			.set({ inviteeUid: GONE, invitedBy: OWNER, status: "removed" });
+			.doc("events/e1")
+			.set({ userId: OWNER, memberIds: [OWNER, OTHER] });
+		await firestore.doc(`eventInvites/e1_${GONE}`).set({
+			eventId: "e1",
+			inviteeUid: GONE,
+			invitedBy: OWNER,
+			status: "removed",
+		});
+		await firestore.doc(`eventInvites/e1_${OTHER}x`).set({
+			eventId: "e1",
+			inviteeUid: `${OTHER}x`,
+			invitedBy: OWNER,
+			status: "removed",
+		});
 
 		await sweepReferences(GONE, { firestore });
 
-		expect(await exists("eventInvites/tombstone")).toBe(true);
+		expect(await exists(`eventInvites/e1_${GONE}`)).toBe(false);
+		expect(await exists(`eventInvites/e1_${OTHER}x`)).toBe(true);
+		expect((await firestore.doc("events/e1").get()).get("memberIds")).toEqual([
+			OWNER,
+			OTHER,
+		]);
+
+		await sweepReferences(GONE, { firestore });
+		expect(await exists(`eventInvites/e1_${OTHER}x`)).toBe(true);
 	});
 
 	it("deletes the email offers the account made", async () => {

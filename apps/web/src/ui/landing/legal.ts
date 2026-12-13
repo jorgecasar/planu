@@ -182,7 +182,7 @@ export function privacyPage(): TemplateResult {
 			</p>
 			<p>
 				${msg(
-					"Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. A record that you were removed from someone else's event can remain, tied to an account id that no longer exists; how long it stays is still to be decided. We keep no backups of the database.",
+					"Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. We keep no backups of the database.",
 				)}
 			</p>
 			<p>
