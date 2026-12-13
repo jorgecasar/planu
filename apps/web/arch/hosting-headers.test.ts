@@ -87,6 +87,14 @@ describe("Content-Security-Policy", () => {
 		expect(directivas.get("connect-src")).toContain("https://www.google.com");
 	});
 
+	test("the cloud AI callable's own origin is allowed to connect, and no wildcard on Cloud Functions", () => {
+		const connect = directivas.get("connect-src") ?? [];
+		expect(connect).toContain(
+			"https://europe-west1-planu-app.cloudfunctions.net",
+		);
+		expect(connect).not.toContain("https://*.cloudfunctions.net");
+	});
+
 	test("object-src is 'none'", () => {
 		expect(directivas.get("object-src")).toEqual(["'none'"]);
 	});
