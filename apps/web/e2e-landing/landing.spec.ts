@@ -256,13 +256,13 @@ const RETENTION_COPY = [
 		path: "/en/privacy.html",
 		offer:
 			"If the person you invite has no planu account yet, we keep a pending offer with their email address as you typed it (not hashed), your name and the event title, so they can accept once they sign up. It expires after 30 days and is then deleted automatically; you can withdraw it earlier.",
-		left: "Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. A record that you were removed from someone else's event can remain, tied to an account id that no longer exists; how long it stays is still to be decided. We keep no backups of the database.",
+		left: "Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. We keep no backups of the database.",
 	},
 	{
 		path: "/es/privacy.html",
 		offer:
 			"Si la persona a la que invitas aún no tiene cuenta en planu, guardamos una oferta pendiente con su correo tal como lo escribiste (sin cifrar), tu nombre y el título del evento, para que pueda aceptarla cuando se registre. Caduca a los 30 días y se borra sola; puedes retirarla antes.",
-		left: "Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. Un registro de que te quitaron de un evento ajeno puede permanecer, ligado a un identificador de cuenta que ya no existe; cuánto tiempo falta por decidir. No guardamos copias de seguridad de la base de datos.",
+		left: "Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. No guardamos copias de seguridad de la base de datos.",
 	},
 ];
 

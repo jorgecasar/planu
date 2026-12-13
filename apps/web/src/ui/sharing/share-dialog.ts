@@ -48,7 +48,7 @@ export class PlanuShareDialog extends LitElement {
 		css`
 		form {
 			display: grid;
-			grid-template-columns: 1fr auto auto;
+			grid-template-columns: minmax(0, 1fr) 9rem auto;
 			align-items: start;
 			gap: var(--wa-space-s);
 			margin-block-end: var(--wa-space-l);
@@ -58,6 +58,12 @@ export class PlanuShareDialog extends LitElement {
 		   aligns to the top and the button is pushed down past the labels. */
 		form > wa-button {
 			margin-block-start: var(--wa-space-xl);
+		}
+
+		/* The column is sized to its content and the role hint is long, so without a
+		   floor the select shrank until it read "Lect". 9rem keeps "Lector". */
+		wa-select[name="role"] {
+			min-inline-size: 9rem;
 		}
 
 		/* The three fields drop to their own rows before the email input gets too
