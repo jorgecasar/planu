@@ -1,6 +1,6 @@
 # 0017 · Analítica en las páginas públicas, tras consentimiento
 
-- **Fecha:** 2026-11-15 · **Estado:** propuesto; pendiente de decisión del responsable y de revisión legal
+- **Fecha:** 2026-11-15 · **Estado:** aceptado en principio por el responsable (2026-12-13); no se activa hasta que la revisión legal (#438) lo apruebe. La medición se planifica en #531
 - **Enmienda:** [0009](0009-analitica-de-activacion.md) (el 0009 sigue vigente en lo que no toca este ADR; no se reescribe) · **Complementa:** la spec de la landing, [`spec-landing-registro.md`](../spec-landing-registro.md), secciones 7, 8 y 17 · **Issue:** GH-271 (por confirmar: puede abrirse una issue propia para la rodaja de medición)
 
 Todo lo marcado **«verificar»** no se ha comprobado en el código ni en un
