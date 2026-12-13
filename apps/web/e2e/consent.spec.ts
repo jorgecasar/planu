@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures.js";
+import { atEachViewport, expectNoViolations } from "./tests/axe.js";
 
 const CONSENT_ENTRY = "planu-analytics-consent";
 
@@ -17,8 +17,9 @@ test("a first visit offers the privacy choice and passes axe", async ({
 		region.getByRole("button", { name: "Do not allow", exact: true }),
 	).toBeVisible();
 
-	const results = await new AxeBuilder({ page }).analyze();
-	expect(results.violations).toEqual([]);
+	await atEachViewport(page, (name) =>
+		expectNoViolations(page, `consent ${name}`),
+	);
 });
 
 test("refusing stores the decision, hides the banner and keeps it hidden on reload", async ({
