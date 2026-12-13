@@ -2,8 +2,9 @@
  * Who can fall back to AI in the cloud.
  *
  * On-device inference is free: the model is already in the browser and the
- * image never leaves the machine. Cloud inference bills per token, so it is
- * open only to the accounts that hold the `premium` claim.
+ * image never leaves the machine, so it is always tried first. Cloud inference
+ * bills per token, so it is open only to the accounts that hold the `premium`
+ * claim, and only when the device cannot do it.
  *
  * There is no polyfill involved. The Prompt API's polyfill was evaluated and
  * discarded because it requires carrying a Gemini or OpenAI key on the
@@ -12,10 +13,14 @@
 
 import { msg } from "@lit/localize";
 
-/** `InferenceMode` values from the SDK, without importing the SDK here. */
-export type InferenceModeName = "only_on_device" | "prefer_on_device";
+/**
+ * The only `InferenceMode` the SDK is ever built with. The SDK's own cloud
+ * fallback is not used: cloud generations go through the callable function
+ * `generateWithCloudAi` (ADR 0003), so what the SDK does is always on-device.
+ */
+export type InferenceModeName = "only_on_device";
 
-/** Where it ended up running, as reported by the SDK. */
+/** Where it ended up running. */
 export type InferenceSourceName = "on_device" | "in_cloud";
 
 export interface AiPolicyInput {
@@ -26,18 +31,18 @@ export interface AiPolicyInput {
 	premium: boolean;
 }
 
+/** The SDK never reaches the cloud, whoever asks. */
+export function resolveInferenceMode(): InferenceModeName {
+	return "only_on_device";
+}
+
 /**
- * The cloud is open per account, never for everyone: the `premium` claim is
- * the only key. Omitting `inCloudParams` would not close anything (the SDK
- * fills in `gemini-2.5-flash-lite` on its own), so who may reach the cloud is
- * decided here and nowhere else.
- *
- * `only_on_device` fails when there is no built-in AI, and that is the
- * correct behaviour for an account with no right to the cloud: better to say
- * the feature is unavailable than to generate a bill behind its back.
+ * Whether the account may call the cloud function, once the device has shown
+ * it cannot do it. The `premium` claim is the only key; the function checks it
+ * again on the server, so this only avoids a call that would be refused.
  */
-export function resolveInferenceMode(input: AiPolicyInput): InferenceModeName {
-	return input.premium ? "prefer_on_device" : "only_on_device";
+export function mayUseCloud(input: AiPolicyInput): boolean {
+	return input.premium;
 }
 
 /** Text for the user about where the generation was resolved. */

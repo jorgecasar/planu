@@ -29,12 +29,20 @@ import type {
 	EventPart,
 	ModelLike,
 } from "../../application/ports/ai-model.js";
+import type { CloudAiPort } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
+import {
+	canOffer,
+	checkAvailability as checkDeviceAvailability,
+	type ModelAvailability,
+} from "../../domain/ai-availability.js";
 import {
 	type InferenceModeName,
 	type InferenceSourceName,
+	mayUseCloud,
 	resolveInferenceMode,
 } from "../../domain/ai-policy.js";
+import { prepareImagesForCloud } from "./downscale-image.js";
 
 /**
  * The minimum a user session needs: the premium claim. Duck typing instead
@@ -67,6 +75,22 @@ export interface AiModelSessionOptions {
 	buildModel: (mode: InferenceModeName) => Promise<ModelLike>;
 	/** Told the resolved mode; useful for not over-promising privacy. */
 	onInferenceMode?: (mode: InferenceModeName) => void;
+	/**
+	 * The cloud function, the last resort (ADR 0003): used only when the device
+	 * has no built-in AI AND the account holds the premium claim. Absent means
+	 * there is no cloud.
+	 */
+	cloud?: Pick<CloudAiPort, "generate">;
+	/** Whether the cloud can be reached right now; absent means it can. */
+	cloudAvailable?: () => boolean;
+	/** JSON schema the cloud answer must follow. */
+	responseSchema?: object;
+	/** Told where each generation is about to run, before it starts. */
+	onRoute?: (route: InferenceSourceName) => void;
+	/** Overridable for tests; the browser's answer by default. */
+	checkAvailability?: () => Promise<ModelAvailability | undefined>;
+	/** Downscales images before they leave the device. Overridable for tests. */
+	prepareParts?: (parts: EventPart[]) => Promise<EventPart[]>;
 }
 
 export interface AiModelSession {
@@ -99,21 +123,42 @@ export function createAiModelSession(
 	/** Same as `modelPromise`: memoised, but not on failure. */
 	let warmupPromise: Promise<void> | undefined;
 
+	/** The SDK is always on the device: the mode does not depend on the account. */
 	async function inferenceMode(): Promise<InferenceModeName> {
-		let premium = false;
-		const user = options.getUser();
-		if (user) {
-			try {
-				const token = await user.getIdTokenResult();
-				premium = token.claims["premium"] === true;
-			} catch {
-				premium = false;
-			}
-		}
-
-		const mode = resolveInferenceMode({ premium });
+		const mode = resolveInferenceMode();
 		options.onInferenceMode?.(mode);
 		return mode;
+	}
+
+	async function isPremium(): Promise<boolean> {
+		const user = options.getUser();
+		if (!user) return false;
+		try {
+			const token = await user.getIdTokenResult();
+			return mayUseCloud({ premium: token.claims["premium"] === true });
+		} catch {
+			return false;
+		}
+	}
+
+	/**
+	 * On-device first, always. The cloud only when there is a cloud, the
+	 * account is premium and the device cannot do it at all.
+	 */
+	async function route(): Promise<InferenceSourceName> {
+		let chosen: InferenceSourceName = "on_device";
+		if (
+			options.cloud &&
+			(options.cloudAvailable?.() ?? true) &&
+			(await isPremium())
+		) {
+			const availability = await (
+				options.checkAvailability ?? checkDeviceAvailability
+			)();
+			if (!canOffer(availability)) chosen = "in_cloud";
+		}
+		options.onRoute?.(chosen);
+		return chosen;
 	}
 
 	function model(): Promise<ModelLike> {
@@ -129,6 +174,8 @@ export function createAiModelSession(
 	return {
 		async warmUp(onProgress) {
 			warmupPromise ??= (async () => {
+				// Nothing to download if the cloud is going to answer.
+				if ((await route()) === "in_cloud") return;
 				const built = await model();
 				await built.initializeDeviceModel((progress) => {
 					onProgress(progress * 100);
@@ -141,6 +188,15 @@ export function createAiModelSession(
 		},
 
 		async generate(parts) {
+			if (options.cloud && (await route()) === "in_cloud") {
+				const answer = await options.cloud.generate({
+					parts: await (options.prepareParts ?? prepareImagesForCloud)(parts),
+					...(options.responseSchema
+						? { responseSchema: options.responseSchema }
+						: {}),
+				});
+				return { text: answer.text, source: "in_cloud" };
+			}
 			const built = await model();
 			const result = await built.generateContent({
 				contents: [{ role: "user", parts }],
@@ -168,6 +224,25 @@ export function claimsOf(
 	return getIdTokenResult ? { getIdTokenResult } : null;
 }
 
+/**
+ * Whether the cloud could answer for this account: there is a cloud port and
+ * the premium claim is held. Lets the entry points keep offering AI on a
+ * device that has none of its own, so the cloud is reachable at all.
+ */
+export async function cloudReachable(
+	user: SessionUser | null | undefined,
+	hasCloudPort: boolean,
+): Promise<boolean> {
+	const claims = claimsOf(user);
+	if (!hasCloudPort || !claims) return false;
+	try {
+		const token = await claims.getIdTokenResult();
+		return mayUseCloud({ premium: token.claims["premium"] === true });
+	} catch {
+		return false;
+	}
+}
+
 export interface PortModelSessionOptions {
 	/** Read on every build, so a port provided later is still picked up. */
 	getAiModel: () => AiModelPort | undefined;
@@ -175,7 +250,12 @@ export interface PortModelSessionOptions {
 	getUser: () => SessionUser | null | undefined;
 	/** Everything the port needs besides the resolved mode. */
 	request: Omit<AiModelRequest, "mode">;
-	onInferenceMode: (mode: InferenceModeName) => void;
+	onInferenceMode?: (mode: InferenceModeName) => void;
+	/** Read on every generation, like the port above. */
+	getCloudAi?: () => CloudAiPort | undefined;
+	/** Where it is about to run: what the user is promised while they wait. */
+	onRoute?: (route: InferenceSourceName) => void;
+	checkAvailability?: () => Promise<ModelAvailability | undefined>;
 }
 
 /**
@@ -186,6 +266,7 @@ export interface PortModelSessionOptions {
 export function createPortModelSession(
 	options: PortModelSessionOptions,
 ): AiModelSession {
+	const { getCloudAi } = options;
 	return createAiModelSession({
 		getUser: () => claimsOf(options.getUser()),
 		// Only reached with the port set: every entry point checks it first.
@@ -194,6 +275,28 @@ export function createPortModelSession(
 			if (!aiModel) throw new Error("AiModelPort not provided");
 			return aiModel.build({ mode, ...options.request });
 		},
-		onInferenceMode: options.onInferenceMode,
+		...(options.onInferenceMode
+			? { onInferenceMode: options.onInferenceMode }
+			: {}),
+		...(options.onRoute ? { onRoute: options.onRoute } : {}),
+		...(options.checkAvailability
+			? { checkAvailability: options.checkAvailability }
+			: {}),
+		...(options.request.responseConstraint
+			? { responseSchema: options.request.responseConstraint }
+			: {}),
+		// Late-bound: the port may be provided after the session exists.
+		...(getCloudAi
+			? {
+					cloudAvailable: () => getCloudAi() !== undefined,
+					cloud: {
+						generate: async (input) => {
+							const cloud = getCloudAi();
+							if (!cloud) throw new Error("CloudAiPort not provided");
+							return cloud.generate(input);
+						},
+					},
+				}
+			: {}),
 	});
 }

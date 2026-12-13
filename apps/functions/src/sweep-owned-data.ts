@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 
 /** The one thing the sweep needs from a Storage bucket. */
@@ -12,7 +13,7 @@ export interface SweepDeps {
 
 /**
  * Deletes what a deleted account left behind that it owned: its events, its
- * write counter and
+ * write counter (and anonymises its AI usage records) and
  * everything under `events/{uid}/` in Storage. It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
  * second run on a clean account finds nothing and does nothing.
@@ -40,8 +41,40 @@ export async function sweepOwnedData(
 	// The write counter (ADR 0020). The rules let its owner erase it only at
 	// zero, so the account's deletion removes it here, whatever it counts.
 	const counter = writer.delete(firestore.collection("userQuotas").doc(uid));
+	// AI usage records (ADR 0021) are anonymised, not deleted: the totals that
+	// size the service stay, but they stop identifying the account. Once
+	// rewritten they no longer match the query, so a rerun finds nothing. An id
+	// that carries the uid (legacy records) would still identify the account,
+	// so such a record is rewritten under a new id: a hash of the old one, so a
+	// rerun after a crash between the write and the delete converges.
+	const usage = await firestore
+		.collection("aiUsage")
+		.where("userId", "==", uid)
+		.get();
+	const anonymised = Promise.all(
+		usage.docs.map((record) => {
+			if (!record.id.includes(uid)) {
+				return writer.update(record.ref, { userId: "deleted" });
+			}
+			const renamed = firestore
+				.collection("aiUsage")
+				.doc(createHash("sha256").update(record.id).digest("hex").slice(0, 20));
+			return Promise.all([
+				writer.set(renamed, { ...record.data(), userId: "deleted" }),
+				writer.delete(record.ref),
+			]);
+		}),
+	);
+	// The per-day cap counters (`aiQuota`) are only useful to their owner.
+	const quotas = await firestore
+		.collection("aiQuota")
+		.where("userId", "==", uid)
+		.get();
+	const quotaDeletions = Promise.all(
+		quotas.docs.map((quota) => writer.delete(quota.ref)),
+	);
 	await writer.close();
-	await Promise.all([deletions, counter]);
+	await Promise.all([deletions, counter, anonymised, quotaDeletions]);
 
 	// The trailing slash keeps `events/ab/` out of the sweep of `events/a/`.
 	await bucket.deleteFiles({ prefix: `events/${uid}/`, force: true });

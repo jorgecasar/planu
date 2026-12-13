@@ -121,3 +121,15 @@ vigilar cuando se abra la nube.
 - La lógica de extracción no conoce al SDK: recibe una función
   `(parts) => Promise<string>`. El adaptador vive en el componente, de modo que
   cambiar de proveedor no toca la lógica ni sus tests.
+
+## Enmienda 2026-12-13 (GH-571): la nube pasa por una función callable
+
+El propietario decidió abrir la nube **sin** el respaldo del SDK:
+
+- **En el dispositivo primero, siempre.** El SDK de Firebase AI Logic se construye **siempre** en modo `only_on_device`; su fallback a la nube no se usa. Todo lo que puede hacerse en el navegador se hace allí (modelo integrado, reducción y recompresión de imágenes antes de cualquier subida, validación y normalización de fechas sin modelo).
+- **La nube es el último recurso:** sólo cuando el dispositivo no tiene IA integrada **y** la cuenta tiene el claim `premium`, el cliente llama a la función callable `generateWithCloudAi` (gen2, europe-west1). `ai-policy.ts` sigue decidiendo quién puede llegar a la nube, no el modo del SDK.
+- **La función** exige sesión, claim `premium` y App Check; valida la entrada (texto e imágenes JPEG/PNG/WebP, tope de ~4 MB); aplica un tope diario por cuenta; llama a Gemini `gemini-2.5-flash-lite` en **Vertex AI europe-west1** con credenciales por defecto de la aplicación (sin clave de API) y escribe el registro de uso en el servidor ([0021](0021-medicion-de-uso-de-ia.md)).
+- **Imágenes:** el cliente las reduce a 1280 px de lado largo y las recomprime a JPEG 0,8 antes de enviarlas; no se sube nada más.
+- App Check, antes del SDK, se inicia ahora en el adaptador de la función (carga perezosa; sin `VITE_APP_CHECK_SITE_KEY` la nube no se abre).
+
+Esto sustituye lo dicho en «Decisión» sobre el modo `PREFER_ON_DEVICE` y «Cloud Functions» como descartadas para la nube: la función existe, pero sólo para quien ya no tiene alternativa local.

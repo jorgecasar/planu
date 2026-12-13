@@ -272,8 +272,14 @@ const importaFirebase = (fichero: string): boolean =>
  * `vi.mock` and a type-only import of `FirebaseApp`, so it lands on this list
  * like its siblings. Same place, same reason: inside
  * `infrastructure/firebase/**`, never a new exemption elsewhere.
+ *
+ * HU-571 (2026-12-13) raises it from 24 to 26: the `CloudAiPort` adapter
+ * (`cloud-ai-adapter.ts`, which now owns the App Check start and calls
+ * `firebase/functions`) and its test (`vi.mock` of the SDK). Both live in
+ * `infrastructure/firebase/`, where `firebase/*` is meant to live; no entry
+ * was added to the exemption list.
  */
-const TOPE_ACOPLADOS = 24;
+const TOPE_ACOPLADOS = 26;
 
 const TODOS = ficherosBajo(SRC);
 const LISTA = eximen().flatMap((o) => o.includes);

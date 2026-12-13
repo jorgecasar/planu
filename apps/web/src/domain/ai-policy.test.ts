@@ -1,13 +1,20 @@
 import { expect, test } from "vitest";
-import { describeInferenceSource, resolveInferenceMode } from "./ai-policy.js";
+import {
+	describeInferenceSource,
+	mayUseCloud,
+	resolveInferenceMode,
+} from "./ai-policy.js";
 
-test("con el claim premium se usa la nube cuando el dispositivo no puede", () => {
-	expect(resolveInferenceMode({ premium: true })).toBe("prefer_on_device");
+test("the SDK always runs on the device, premium or not", () => {
+	// The SDK's own cloud fallback is not used any more (ADR 0003): the cloud
+	// goes through our callable function.
+	expect(resolveInferenceMode()).toBe("only_on_device");
 });
 
-test("sin premium se queda en el dispositivo", () => {
+test("only the premium claim may reach the cloud function", () => {
+	expect(mayUseCloud({ premium: true })).toBe(true);
 	// It is the difference between "unavailable" and an unexpected bill.
-	expect(resolveInferenceMode({ premium: false })).toBe("only_on_device");
+	expect(mayUseCloud({ premium: false })).toBe(false);
 });
 
 test("describe dónde se resolvió la generación", () => {

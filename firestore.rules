@@ -739,6 +739,20 @@ service cloud.firestore {
       allow delete: if isSelf() && resource.data.events == 0;
     }
 
+    // ADR 0021: one document per cloud AI generation, tokens only. Written by
+    // the `generateWithCloudAi` function with the admin SDK, which bypasses
+    // these rules; clients have no access at all. The sweep anonymises them
+    // (userId -> 'deleted') when the account is deleted.
+    match /aiUsage/{usageId} {
+      allow read, write: if false;
+    }
+
+    // The per-user, per-UTC-day counter behind the daily cap of the same
+    // function: server only, swept when the account is deleted.
+    match /aiQuota/{quotaId} {
+      allow read, write: if false;
+    }
+
     match /userDirectory/{emailHash} {
 
       // The document is tied to the token's email, and only if it is

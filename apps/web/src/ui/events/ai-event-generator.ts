@@ -20,6 +20,10 @@ import {
 	analyticsContext,
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
+import {
+	type CloudAiPort,
+	cloudAiContext,
+} from "../../application/ports/cloud-ai.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
@@ -87,6 +91,9 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	@consume({ context: aiModelContext, subscribe: true })
 	private aiModel: AiModelPort | undefined;
+
+	@consume({ context: cloudAiContext, subscribe: true })
+	private cloudAi: CloudAiPort | undefined;
 
 	@consume({ context: imageStoreContext, subscribe: true })
 	private imageStore: ImageStorePort | undefined;
@@ -308,9 +315,10 @@ export class PlanuAiEventGenerator extends LitElement {
 			},
 			// What's promised to the user while they wait comes from here, not
 			// from an assumption written into the template.
-			onInferenceMode: (mode) => {
-				this.onDevice = mode === "only_on_device";
+			onRoute: (route) => {
+				this.onDevice = route === "on_device";
 			},
+			getCloudAi: () => this.cloudAi,
 		});
 		return this.#modelSession;
 	}

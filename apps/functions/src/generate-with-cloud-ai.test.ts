@@ -1,0 +1,309 @@
+import { HttpsError } from "firebase-functions/v2/https";
+import { describe, expect, it, type Mock, vi } from "vitest";
+import {
+	CLOUD_AI_MODEL,
+	DAILY_CAP,
+	type GenerateDeps,
+	handleCloudAiRequest,
+	MAX_PAYLOAD_BYTES,
+	startOfUtcDay,
+} from "./generate-with-cloud-ai.js";
+
+const NOW = new Date("2026-12-13T15:30:00Z");
+const premium = { uid: "u1", token: { premium: true } };
+
+function deps(over: Partial<GenerateDeps> = {}): GenerateDeps {
+	return {
+		gemini: {
+			generate: vi.fn(async () => ({
+				text: '{"title":"Cena"}',
+				usage: {
+					promptTokenCount: 10,
+					candidatesTokenCount: 5,
+					totalTokenCount: 15,
+				},
+			})),
+		},
+		usage: {
+			reserve: vi.fn(async () => true),
+			release: vi.fn(async () => {}),
+			record: vi.fn(async () => {}),
+		},
+		now: () => NOW,
+		...over,
+	};
+}
+
+const ok = { parts: [{ text: "hola" }] };
+
+async function code(promise: Promise<unknown>): Promise<string | undefined> {
+	try {
+		await promise;
+	} catch (error) {
+		return error instanceof HttpsError ? error.code : "other";
+	}
+	return undefined;
+}
+
+describe("who may call", () => {
+	it("rejects an unauthenticated call", async () => {
+		const d = deps();
+		expect(await code(handleCloudAiRequest({ data: ok }, d))).toBe(
+			"unauthenticated",
+		);
+		expect(d.gemini.generate).not.toHaveBeenCalled();
+	});
+
+	it("rejects an account without the premium claim", async () => {
+		const d = deps();
+		for (const token of [{}, { premium: "true" }, { premium: false }]) {
+			expect(
+				await code(
+					handleCloudAiRequest({ auth: { uid: "u1", token }, data: ok }, d),
+				),
+			).toBe("permission-denied");
+		}
+		expect(d.gemini.generate).not.toHaveBeenCalled();
+	});
+});
+
+describe("input validation", () => {
+	const call = (data: unknown) =>
+		code(handleCloudAiRequest({ auth: premium, data }, deps()));
+
+	it("rejects anything that is not parts of text or image", async () => {
+		for (const data of [
+			null,
+			"x",
+			{},
+			{ parts: [] },
+			{ parts: "x" },
+			{ parts: [{}] },
+			{ parts: [{ text: 5 }] },
+			{ parts: [{ inlineData: { mimeType: "image/png" } }] },
+			{ parts: [{ text: "a", extra: 1 }] },
+		]) {
+			expect(await call(data)).toBe("invalid-argument");
+		}
+	});
+
+	it("only accepts jpeg, png and webp images", async () => {
+		const image = (mimeType: string) => ({
+			parts: [{ inlineData: { mimeType, data: "AAAA" } }],
+		});
+		for (const type of ["image/jpeg", "image/png", "image/webp"]) {
+			expect(await call(image(type))).toBeUndefined();
+		}
+		for (const type of ["image/gif", "application/pdf", "text/html"]) {
+			expect(await call(image(type))).toBe("invalid-argument");
+		}
+	});
+
+	it("rejects a payload over the cap", async () => {
+		const big = "A".repeat(MAX_PAYLOAD_BYTES + 1);
+		const bigImage = "A".repeat(Math.ceil((MAX_PAYLOAD_BYTES * 4) / 3) + 8);
+		expect(
+			await call({
+				parts: [{ inlineData: { mimeType: "image/png", data: bigImage } }],
+			}),
+		).toBe("invalid-argument");
+		expect(await call({ parts: [{ text: big }] })).toBe("invalid-argument");
+	});
+
+	it("accepts a response schema only as an object", async () => {
+		expect(await call({ ...ok, responseSchema: { type: "object" } })).toBe(
+			undefined,
+		);
+		for (const responseSchema of ["x", 3, [], null]) {
+			expect(await call({ ...ok, responseSchema })).toBe("invalid-argument");
+		}
+	});
+});
+
+describe("daily cap", () => {
+	it("reserves a slot for the user and the UTC day before the model is called", async () => {
+		const d = deps();
+		await handleCloudAiRequest({ auth: premium, data: ok }, d);
+		expect(d.usage.reserve).toHaveBeenCalledWith("u1", "20261213", DAILY_CAP);
+		expect((d.usage.reserve as Mock).mock.invocationCallOrder[0]).toBeLessThan(
+			(d.gemini.generate as Mock).mock.invocationCallOrder[0] ?? 0,
+		);
+	});
+
+	it("rejects with resource-exhausted when no slot is left, before calling the model", async () => {
+		const d = deps({
+			usage: {
+				reserve: vi.fn(async () => false),
+				release: vi.fn(async () => {}),
+				record: vi.fn(async () => {}),
+			},
+		});
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
+		).toBe("resource-exhausted");
+		expect(d.gemini.generate).not.toHaveBeenCalled();
+		expect(d.usage.release).not.toHaveBeenCalled();
+	});
+
+	it("releases the slot when the model fails", async () => {
+		const d = deps({
+			gemini: {
+				generate: vi.fn(async () => {
+					throw new Error("vertex down");
+				}),
+			},
+		});
+		await code(handleCloudAiRequest({ auth: premium, data: ok }, d));
+		expect(d.usage.release).toHaveBeenCalledWith("u1", "20261213");
+	});
+
+	it("does not reserve for an invalid request", async () => {
+		const d = deps();
+		await code(handleCloudAiRequest({ auth: premium, data: {} }, d));
+		expect(d.usage.reserve).not.toHaveBeenCalled();
+	});
+
+	it("concurrent requests never exceed the cap", async () => {
+		let used = 0;
+		const d = deps({
+			usage: {
+				// Atomic like the Firestore transaction: no await between check and increment.
+				reserve: vi.fn(async (_u: string, _d: string, cap: number) => {
+					await Promise.resolve();
+					if (used >= cap) return false;
+					used++;
+					return true;
+				}),
+				release: vi.fn(async () => {
+					used--;
+				}),
+				record: vi.fn(async () => {}),
+			},
+		});
+		const results = await Promise.allSettled(
+			Array.from({ length: DAILY_CAP + 20 }, () =>
+				handleCloudAiRequest({ auth: premium, data: ok }, d),
+			),
+		);
+		expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(
+			DAILY_CAP,
+		);
+		expect(d.gemini.generate).toHaveBeenCalledTimes(DAILY_CAP);
+	});
+
+	it("startOfUtcDay truncates to 00:00 UTC", () => {
+		expect(startOfUtcDay(new Date("2026-12-13T23:59:59Z"))).toEqual(
+			new Date("2026-12-13T00:00:00Z"),
+		);
+	});
+});
+
+describe("generation", () => {
+	it("calls the pinned model and returns text and usage", async () => {
+		const d = deps();
+		const schema = { type: "object" };
+		const result = await handleCloudAiRequest(
+			{ auth: premium, data: { ...ok, responseSchema: schema } },
+			d,
+		);
+
+		expect(CLOUD_AI_MODEL).toBe("gemini-2.5-flash-lite");
+		expect(d.gemini.generate).toHaveBeenCalledWith({
+			model: CLOUD_AI_MODEL,
+			parts: ok.parts,
+			responseSchema: schema,
+		});
+		expect(result).toEqual({
+			text: '{"title":"Cena"}',
+			usage: {
+				model: CLOUD_AI_MODEL,
+				promptTokenCount: 10,
+				candidatesTokenCount: 5,
+				totalTokenCount: 15,
+			},
+		});
+	});
+
+	it("records the usage with the verified uid, never one from the input", async () => {
+		const d = deps();
+		await handleCloudAiRequest(
+			{ auth: premium, data: { ...ok, userId: "attacker" } },
+			d,
+		);
+		expect(d.usage.record).toHaveBeenCalledWith({
+			userId: "u1",
+			model: CLOUD_AI_MODEL,
+			promptTokenCount: 10,
+			candidatesTokenCount: 5,
+			totalTokenCount: 15,
+			durationMs: expect.any(Number),
+		});
+	});
+
+	it("does not record a call whose model failed, and reports an internal error", async () => {
+		const d = deps({
+			gemini: {
+				generate: vi.fn(async () => {
+					throw new Error("vertex down");
+				}),
+			},
+		});
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
+		).toBe("internal");
+		expect(d.usage.record).not.toHaveBeenCalled();
+	});
+
+	it("still answers when the usage record cannot be written, and the reservation held", async () => {
+		// The slot was taken before the call and is not given back: a failing
+		// usage write cannot be used to get around the daily cap.
+		const d = deps({
+			usage: {
+				reserve: vi.fn(async () => true),
+				release: vi.fn(async () => {}),
+				record: vi.fn(async () => {
+					throw new Error("firestore down");
+				}),
+			},
+		});
+		await expect(
+			handleCloudAiRequest({ auth: premium, data: ok }, d),
+		).resolves.toMatchObject({ text: '{"title":"Cena"}' });
+		expect(d.usage.reserve).toHaveBeenCalledTimes(1);
+		expect(d.usage.release).not.toHaveBeenCalled();
+	});
+});
+
+describe("payload accounting", () => {
+	it("counts text in UTF-8 bytes, not characters", async () => {
+		// 3-byte characters: under the cap by length, over it by bytes.
+		const text = "€".repeat(Math.floor(MAX_PAYLOAD_BYTES / 3) + 1);
+		expect(text.length).toBeLessThan(MAX_PAYLOAD_BYTES);
+		expect(
+			await code(
+				handleCloudAiRequest(
+					{ auth: premium, data: { parts: [{ text }] } },
+					deps(),
+				),
+			),
+		).toBe("invalid-argument");
+	});
+
+	it("counts an image by its decoded size, not its base64 length", async () => {
+		// Base64 of exactly the cap in decoded bytes is under; 4/3 longer as text.
+		const decoded = MAX_PAYLOAD_BYTES - 3;
+		const data = Buffer.alloc(decoded).toString("base64");
+		expect(data.length).toBeGreaterThan(MAX_PAYLOAD_BYTES);
+		expect(
+			await code(
+				handleCloudAiRequest(
+					{
+						auth: premium,
+						data: { parts: [{ inlineData: { mimeType: "image/png", data } }] },
+					},
+					deps(),
+				),
+			),
+		).toBeUndefined();
+	});
+});
