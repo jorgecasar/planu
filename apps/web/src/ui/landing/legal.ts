@@ -1,5 +1,6 @@
 import { msg, str } from "@lit/localize";
 import { html, type TemplateResult } from "lit";
+import { CONTACT_EMAIL } from "./contact.js";
 
 /**
  * Privacidad, términos y aviso de cookies (T30).
@@ -56,7 +57,7 @@ function legalFooter(): TemplateResult {
 				<span aria-hidden="true">·</span>
 				<a href="${base}/terms.html">${msg("Terms")}</a>
 				<span aria-hidden="true">·</span>
-				<a href="mailto:hello@planu.app">${msg("Contact")}</a>
+				<a href="mailto:${CONTACT_EMAIL}">${msg("Contact")}</a>
 			</div>
 			<p class="wa-font-size-xs wa-color-text-quiet">
 				${copyrightNotice()}
@@ -176,7 +177,7 @@ export function privacyPage(): TemplateResult {
 			<h2>${msg("Who to contact")}</h2>
 			<p>
 				${msg("Questions about any of this: ")}
-				<a href="mailto:hello@planu.app">hello@planu.app</a>.
+				<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.
 			</p>
 
 			<h2>${msg("Not legal advice")}</h2>
@@ -231,7 +232,7 @@ export function termsPage(): TemplateResult {
 			<h2>${msg("Who to contact")}</h2>
 			<p>
 				${msg("Questions about these terms: ")}
-				<a href="mailto:hello@planu.app">hello@planu.app</a>.
+				<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.
 			</p>
 
 			<h2>${msg("Not legal advice")}</h2>
