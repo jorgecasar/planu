@@ -1,15 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="planu">
 	<title>planu</title>
 	<!--
-		Un día marcado sobre una hoja de calendario: es lo que hace la aplicación.
-		Indigo #3f51b5 del ADR 0008, el mismo valor que el token de marca
-		brand-fill-loud. Sin texto: el logotipo se usa a 16 px como favicon y ahí
-		no se leería.
+		Dirección C «Juego sereno» (ADR 0022): un ticket inclinado con muescas, una
+		perforación de puntos y una sonrisa; tres confetis fuera. Colores de los
+		tokens de marca (coral #c8402b, papel #fff9f2); en oscuro, coral claro.
+		Los confetis son decorativos: el ticket lleva el contraste.
 	-->
-	<rect width="64" height="64" rx="14" fill="#3f51b5"/>
-	<rect x="14" y="17" width="36" height="33" rx="4" fill="#ffffff"/>
-	<rect x="14" y="17" width="36" height="9" rx="4" fill="#e8eaf6"/>
-	<rect x="21" y="12" width="4" height="9" rx="2" fill="#1a237e"/>
-	<rect x="39" y="12" width="4" height="9" rx="2" fill="#1a237e"/>
-	<circle cx="32" cy="38" r="7" fill="#3f51b5"/>
+	<style>
+		.t{fill:#c8402b}.d{fill:none;stroke:#fff9f2;stroke-width:3;stroke-linecap:round}
+		@media (prefers-color-scheme:dark){.t{fill:#ff8a70}.d{stroke:#1a1220}}
+	</style>
+	<g transform="rotate(-8 32 32)">
+		<path class="t" d="M20 12H44A12 12 0 0 1 56 24V26A6 6 0 0 0 56 38V40A12 12 0 0 1 44 52H20A12 12 0 0 1 8 40V38A6 6 0 0 0 8 26V24A12 12 0 0 1 20 12Z"/>
+		<path class="d" d="M19 32H45" stroke-dasharray=".1 6.2"/>
+		<path class="d" d="M23 40Q32 47.5 41 40" stroke-width="3.4"/>
+	</g>
+	<circle cx="56.5" cy="8.5" r="5" fill="#ffb020"/>
+	<circle cx="6" cy="55" r="3.6" fill="#6ec1ee"/>
+	<circle cx="59" cy="49" r="2.6" fill="#5b3e96"/>
 </svg>

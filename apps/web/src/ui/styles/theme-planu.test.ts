@@ -30,22 +30,27 @@ function themed(...classes: string[]): void {
 
 test("light: brand fill and heading font come from the planu theme", () => {
 	themed("wa-light");
-	expect(token("--wa-color-brand-fill-loud")).toBe("#3f51b5");
-	expect(token("--wa-font-family-heading")).toMatch(/^"?Belleza"?,/);
-	expect(token("--wa-font-family-body")).toMatch(/^"?Alegreya"?,/);
+	expect(token("--wa-color-brand-fill-loud")).toBe("#c8402b");
+	expect(token("--wa-font-family-heading")).toMatch(/^"?Fredoka"?,/);
+	expect(token("--wa-font-family-body")).toMatch(/^"?Nunito"?,/);
+	expect(token("--wa-font-weight-heading")).toBe("600");
+	expect(token("--wa-color-surface-default")).toBe("#fff9f2");
+	expect(token("--wa-focus-ring-color")).toBe("#5b3e96");
 	probe.style.color = "var(--wa-color-brand-fill-loud)";
-	expect(getComputedStyle(probe).color).toBe("rgb(63, 81, 181)");
+	expect(getComputedStyle(probe).color).toBe("rgb(200, 64, 43)");
 });
 
 test("dark: the AA-checked brand values win over the light ones", () => {
 	themed("wa-dark");
-	expect(token("--wa-color-brand-fill-loud")).toBe("#5c6bc0");
-	expect(token("--wa-color-brand-fill-quiet")).toBe("#283593");
-	expect(token("--wa-color-brand-on-quiet")).toBe("#e8eaf6");
+	expect(token("--wa-color-brand-fill-loud")).toBe("#ff8a70");
+	expect(token("--wa-color-brand-fill-quiet")).toBe("#4a1e17");
+	expect(token("--wa-color-brand-on-quiet")).toBe("#ffd9d0");
+	expect(token("--wa-color-brand-on-loud")).toBe("#2a0d07");
+	expect(token("--wa-color-surface-default")).toBe("#1a1220");
 });
 
 test("the scales are the planu ones", () => {
 	themed("wa-light");
 	expect(token("--wa-space-scale")).toBe("1.125");
-	expect(token("--wa-border-radius-scale")).toBe("1.25");
+	expect(token("--wa-border-radius-scale")).toBe("1.6");
 });

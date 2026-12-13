@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 10 56 44" role="img" aria-label="planu">
+	<title>planu</title>
+	<!--
+		Favicon (ADR 0022): solo el ticket coral y la sonrisa, sin confetis ni
+		perforación, para que se reconozca a 16 px. El símbolo completo es logo.svg.
+	-->
+	<style>
+		.t{fill:#c8402b}.s{fill:none;stroke:#fff9f2;stroke-width:4.4;stroke-linecap:round}
+		@media (prefers-color-scheme:dark){.t{fill:#ff8a70}.s{stroke:#1a1220}}
+	</style>
+	<path class="t" d="M20 12H44A12 12 0 0 1 56 24V26A6 6 0 0 0 56 38V40A12 12 0 0 1 44 52H20A12 12 0 0 1 8 40V38A6 6 0 0 0 8 26V24A12 12 0 0 1 20 12Z"/>
+	<path class="s" d="M21 35Q32 46 43 35"/>
+</svg>

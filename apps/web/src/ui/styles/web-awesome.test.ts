@@ -47,8 +47,8 @@ const EVENT: StoredEvent = {
 	createdAt: null,
 };
 
-const HEADING = /^"?Belleza"?,/;
-const BODY = /^"?Alegreya"?,/;
+const HEADING = /^"?Fredoka"?,/;
+const BODY = /^"?Nunito"?,/;
 
 /**
  * Mounts a component with its fields set directly: no provider answers the
@@ -113,8 +113,8 @@ test.each(HEADINGS)(
 						?.shadowRoot?.querySelector('[part="title"]')
 				: root.querySelector(selector);
 		expect(family(heading)).toMatch(HEADING);
-		// Belleza ships only at 400: any other weight is painted as fake bold.
-		expect(getComputedStyle(heading as Element).fontWeight).toBe("400");
+		// Fredoka is variable 400-700; headings use 600 (--wa-font-weight-heading).
+		expect(getComputedStyle(heading as Element).fontWeight).toBe("600");
 	},
 );
 
@@ -124,19 +124,20 @@ function faces(name: string): FontFace[] {
 	);
 }
 
-test("each family is a single face, and Belleza downloads once", async () => {
+test("each family is a single face, and Fredoka downloads once", async () => {
 	const root = await mount("planu-event-card", { event: EVENT, user: USER });
 	root.querySelector("h3")?.getBoundingClientRect();
 	await document.fonts.ready;
-	const belleza = faces("Belleza");
-	expect(belleza).toHaveLength(1);
-	expect(belleza[0]?.status).toBe("loaded");
-	const alegreya = faces("Alegreya");
-	expect(alegreya).toHaveLength(1);
-	expect(alegreya[0]?.weight).toBe("400 700");
+	const fredoka = faces("Fredoka");
+	expect(fredoka).toHaveLength(1);
+	expect(fredoka[0]?.weight).toBe("400 700");
+	expect(fredoka[0]?.status).toBe("loaded");
+	const nunito = faces("Nunito");
+	expect(nunito).toHaveLength(1);
+	expect(nunito[0]?.weight).toBe("400 800");
 	const requests = performance
 		.getEntriesByType("resource")
-		.filter((e) => e.name.includes("belleza"));
+		.filter((e) => e.name.includes("fredoka"));
 	expect(requests).toHaveLength(1);
 });
 
@@ -145,7 +146,7 @@ test("the card's text stays in the body family", async () => {
 	expect(family(root.querySelector("p"))).toMatch(BODY);
 });
 
-test("Belleza loads for the card's own title", async () => {
+test("Fredoka loads for the card's own title", async () => {
 	const root = await mount("planu-event-card", { event: EVENT, user: USER });
 	const h3 = root.querySelector("h3");
 	if (!h3) throw new Error("no title");

@@ -5,7 +5,7 @@ import themeCss from "./theme-planu.css?raw";
 const AA_TEXT = 4.5;
 const AA_UI = 3;
 
-/** Reads the `--wa-color-brand-*` tokens of the rule whose selector list contains `marker`. */
+/** Reads the `--wa-color-*` hex tokens (name without the prefix) of the rule whose selector list contains `marker`. */
 function brandTokens(marker: string): Record<string, string> {
 	const rule = themeCss
 		.split("}")
@@ -15,7 +15,7 @@ function brandTokens(marker: string): Record<string, string> {
 	}
 	const tokens: Record<string, string> = {};
 	for (const m of rule.matchAll(
-		/--wa-color-brand-([a-z-]+):\s*(#[0-9a-f]{6});/gi,
+		/--wa-(?:color-)?([a-z-]+):\s*(#[0-9a-f]{6});/gi,
 	)) {
 		const [, name, value] = m;
 		if (name && value) {
@@ -32,6 +32,7 @@ const modes = [
 
 describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 	const t = brandTokens(marker);
+	// Brand tokens are `brand-*`; page tokens are `surface-*` and `text-*`.
 	const pair = (a: string, b: string): number => {
 		const fg = t[a];
 		const bg = t[b];
@@ -42,14 +43,26 @@ describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 	};
 
 	it.each([
-		["on-loud", "fill-loud"],
-		["on-loud", "fill-normal"],
-		["on-quiet", "fill-quiet"],
+		["brand-on-loud", "brand-fill-loud"],
+		["brand-on-loud", "brand-fill-normal"],
+		["brand-on-quiet", "brand-fill-quiet"],
+		["text-normal", "surface-default"],
+		["text-normal", "surface-raised"],
+		["text-quiet", "surface-default"],
+		["text-quiet", "surface-raised"],
+		["text-link", "surface-default"],
+		["text-link", "surface-raised"],
 	])("text %s on %s reaches 4.5:1", (fg, bg) => {
 		expect(pair(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);
 	});
 
-	it("border-loud against fill-quiet reaches 3:1 (non-text UI)", () => {
-		expect(pair("border-loud", "fill-quiet")).toBeGreaterThanOrEqual(AA_UI);
+	it.each([
+		["brand-border-loud", "brand-fill-quiet"],
+		["brand-border-normal", "surface-default"],
+		["brand-fill-loud", "surface-default"],
+		["focus-ring-color", "surface-default"],
+		["focus-ring-color", "surface-raised"],
+	])("%s against %s reaches 3:1 (non-text UI)", (fg, bg) => {
+		expect(pair(fg, bg)).toBeGreaterThanOrEqual(AA_UI);
 	});
 });
