@@ -223,6 +223,31 @@ const LEGAL_PAGES = [
 	"/es/accessibility.html",
 ];
 
+// HU-559: the landing has no JavaScript, so it cannot detect the language or
+// switch it by script. It offers a plain link to the other one in the header.
+const LANGUAGE_SWITCH = [
+	{ path: "/", label: "Español", href: "/es/", lang: "es" },
+	{ path: "/en/", label: "Español", href: "/es/", lang: "es" },
+	{ path: "/es/", label: "English", href: "/en/", lang: "en" },
+];
+
+for (const { path, label, href, lang } of LANGUAGE_SWITCH) {
+	test(`${path} deja cambiar de idioma con un enlace normal a ${href}`, async ({
+		page,
+	}) => {
+		await page.goto(path);
+
+		const link = page.locator("header a[hreflang]");
+		await expect(link).toHaveCount(1);
+		await expect(link).toHaveText(label);
+		await expect(link).toHaveAttribute("href", href);
+		await expect(link).toHaveAttribute("hreflang", lang);
+		await expect(link).toHaveAttribute("lang", lang);
+		await link.click();
+		await expect(page).toHaveURL(new RegExp(`${href}$`));
+	});
+}
+
 // HU-539: the privacy page must say what outlives a deletion and what an offer
 // to an email keeps. Each text is checked against the code and the cloud setup
 // (offers: OFFER_TTL_DAYS; logs 30 days; Storage soft delete 7 days).

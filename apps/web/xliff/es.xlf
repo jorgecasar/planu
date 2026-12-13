@@ -1422,6 +1422,22 @@
   <source>Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. A record that you were removed from someone else's event can remain, tied to an account id that no longer exists; how long it stays is still to be decided. We keep no backups of the database.</source>
         <target>Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. Un registro de que te quitaron de un evento ajeno puede permanecer, ligado a un identificador de cuenta que ya no existe; cuánto tiempo falta por decidir. No guardamos copias de seguridad de la base de datos.</target>
 </trans-unit>
+<trans-unit id="s38629411c0671b46">
+  <source>Back to the home page</source>
+        <target>Volver al inicio</target>
+</trans-unit>
+<trans-unit id="s131e699c9f87d65b">
+  <source>/es/</source>
+        <target>/en/</target>
+</trans-unit>
+<trans-unit id="s088e3d07b5394f29">
+  <source>es</source>
+        <target>en</target>
+</trans-unit>
+<trans-unit id="sf8824fc70d91da9e">
+  <source>Español</source>
+        <target>English</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
