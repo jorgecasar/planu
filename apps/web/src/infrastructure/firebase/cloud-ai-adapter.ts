@@ -1,5 +1,9 @@
 import type { FirebaseApp } from "firebase/app";
-import type { CloudAiPort } from "../../application/ports/cloud-ai.js";
+import {
+	CloudAiError,
+	type CloudAiPort,
+} from "../../application/ports/cloud-ai.js";
+import { classifyAiFailure } from "../../domain/ai-failure.js";
 import { APP_CHECK_SITE_KEY } from "../config.js";
 
 /**
@@ -56,20 +60,33 @@ export function createCloudAiAdapter(
 	siteKey: string = APP_CHECK_SITE_KEY,
 ): CloudAiPort {
 	return {
-		async generate({ parts, responseSchema }) {
-			await startAppCheck(app, siteKey);
-			const { getFunctions, httpsCallable } = await import(
-				"firebase/functions"
-			);
-			const call = httpsCallable<
-				{ parts: typeof parts; responseSchema?: object },
-				Awaited<ReturnType<CloudAiPort["generate"]>>
-			>(getFunctions(app, FUNCTIONS_REGION), "generateWithCloudAi");
-			const result = await call({
-				parts,
-				...(responseSchema ? { responseSchema } : {}),
-			});
-			return result.data;
+		async generate(input) {
+			try {
+				return await generateOnce(app, siteKey, input);
+			} catch (cause) {
+				throw new CloudAiError(
+					classifyAiFailure(cause, globalThis.navigator?.onLine ?? true),
+					{ cause },
+				);
+			}
 		},
 	};
+}
+
+async function generateOnce(
+	app: FirebaseApp,
+	siteKey: string,
+	{ parts, responseSchema }: Parameters<CloudAiPort["generate"]>[0],
+): ReturnType<CloudAiPort["generate"]> {
+	await startAppCheck(app, siteKey);
+	const { getFunctions, httpsCallable } = await import("firebase/functions");
+	const call = httpsCallable<
+		{ parts: typeof parts; responseSchema?: object },
+		Awaited<ReturnType<CloudAiPort["generate"]>>
+	>(getFunctions(app, FUNCTIONS_REGION), "generateWithCloudAi");
+	const result = await call({
+		parts,
+		...(responseSchema ? { responseSchema } : {}),
+	});
+	return result.data;
 }

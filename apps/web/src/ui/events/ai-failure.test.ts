@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CloudAiError } from "../../application/ports/cloud-ai.js";
 import { explainFailure } from "./ai-failure.js";
 import { GenerationError } from "./generate-event.js";
 import { TextInputError } from "./generate-from-text.js";
@@ -43,4 +44,48 @@ test("lo que falla en la entrada se dice antes de culpar a nadie más", () => {
 	expect(
 		fallo({ cause: new TextInputError("too-long"), modelReady: false }),
 	).toMatch(/too long/i);
+});
+
+test("each cloud reason gets its own message, never the generic one", () => {
+	const reasons = [
+		"app-check",
+		"signed-out",
+		"not-allowed",
+		"daily-cap",
+		"too-large",
+		"offline",
+		"service",
+	] as const;
+	const messages = reasons.map((reason) =>
+		fallo({
+			cause: new CloudAiError(reason, { cause: new Error("secret detail") }),
+			modelReady: false,
+		}),
+	);
+
+	expect(new Set(messages).size).toBe(reasons.length);
+	for (const m of messages) {
+		expect(m).not.toMatch(/unavailable right now/i);
+		expect(m).not.toMatch(/secret detail/);
+	}
+	expect(messages[3]).toMatch(/daily limit/i);
+	expect(messages[5]).toMatch(/offline|connection/i);
+});
+
+test("an unknown cloud reason keeps the generic message", () => {
+	expect(
+		fallo({
+			cause: new CloudAiError("unknown", { cause: new Error("x") }),
+			modelReady: false,
+		}),
+	).toMatch(/unavailable right now/i);
+});
+
+test("a cloud failure is explained even if the model looks ready", () => {
+	expect(
+		fallo({
+			cause: new CloudAiError("daily-cap", { cause: new Error("x") }),
+			modelReady: true,
+		}),
+	).toMatch(/daily limit/i);
 });

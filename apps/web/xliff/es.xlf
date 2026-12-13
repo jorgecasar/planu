@@ -1442,6 +1442,34 @@
   <source>Anonymised AI usage records — the model, the token counts and the date of each cloud generation — are kept to size the service; once your account is deleted they no longer identify it.</source>
         <target>Los registros anonimizados de uso de IA —el modelo, el número de tokens y la fecha de cada generación en la nube— se conservan para dimensionar el servicio; una vez borrada tu cuenta ya no la identifican.</target>
 </trans-unit>
+<trans-unit id="sd5049e363679d89c">
+  <source>The cloud could not verify this app. Reload the page and try again; if it keeps failing, create the event by hand.</source>
+        <target>La nube no ha podido verificar la aplicación. Recarga la página e inténtalo de nuevo; si sigue fallando, crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s856cdb24e4a176e4">
+  <source>Your session has expired. Sign in again to generate events with AI.</source>
+        <target>Tu sesión ha caducado. Vuelve a iniciar sesión para generar eventos con IA.</target>
+</trans-unit>
+<trans-unit id="sa1d88eb9cfe08f33">
+  <source>Generating events in the cloud is a premium feature. You can still create the event by hand.</source>
+        <target>Generar eventos en la nube es una función premium. Puedes crear el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s3a513ea14c7a4777">
+  <source>You have reached today's daily limit of AI generations. Try again tomorrow or create the event by hand.</source>
+        <target>Has alcanzado el límite diario de generaciones con IA. Inténtalo mañana o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s740ce5082f57d2e2">
+  <source>That text or image is too large for the cloud. Use a shorter text or a smaller image.</source>
+        <target>Ese texto o imagen es demasiado grande para la nube. Usa un texto más corto o una imagen más pequeña.</target>
+</trans-unit>
+<trans-unit id="s4871b9086baf7da8">
+  <source>You seem to be offline. Check your connection and try again.</source>
+        <target>Parece que no tienes conexión. Revisa tu conexión e inténtalo de nuevo.</target>
+</trans-unit>
+<trans-unit id="s448c9395ffd0eb0b">
+  <source>The AI service is not responding right now. Try again in a few minutes or create the event by hand.</source>
+        <target>El servicio de IA no responde ahora mismo. Inténtalo en unos minutos o crea el evento a mano.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
