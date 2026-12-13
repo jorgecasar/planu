@@ -22,7 +22,6 @@ import type {
 } from "../../application/ports/session.js";
 import type { SharingPort } from "../../application/ports/sharing.js";
 import { sharingContext } from "../../application/ports/sharing.js";
-import { signOut } from "../../application/sign-out.js";
 import { authErrorMessage } from "../../domain/auth-errors.js";
 import { SessionError } from "../../domain/session-error.js";
 import { sourceLocale } from "../../generated/locales/locale-codes.js";
@@ -31,6 +30,7 @@ import {
 	type DeletionGuard,
 	deletionGuardContext,
 } from "../auth/deletion-guard.js";
+import { signOutToLanding } from "../auth/landing-path.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "./change-email-form.js";
 import "./display-name-form.js";
@@ -469,7 +469,7 @@ export class PlanuProfileView extends LitElement {
 	}
 
 	#onSignOut(): void {
-		if (this.session) void signOut(this.session);
+		if (this.session) void signOutToLanding(this.session, getLocale());
 	}
 
 	#askDelete(): void {

@@ -26,7 +26,9 @@ import {
 	authErrorField,
 	authErrorMessage,
 } from "../../domain/auth-errors.js";
+import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import { landingPathFor } from "./landing-path.js";
 import { type LoginNotice, takeLoginNotice } from "./login-notice.js";
 
 /** Long enough for screen readers to register the empty live region. */
@@ -245,6 +247,8 @@ export class PlanuLoginView extends LitElement {
 						${msg("Continue with Google")}
 					</wa-button>
 				</div>
+				<!-- The landing is outside the application: a plain link, a full load. -->
+				<a slot="footer" data-test="back-to-landing" href=${landingPathFor(getLocale())}>${msg("Back to the home page")}</a>
 			</wa-card>
 		`;
 	}

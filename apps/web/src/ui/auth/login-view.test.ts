@@ -323,3 +323,16 @@ test("after sending, the link is disabled with a countdown, like the verificatio
 		vi.useRealTimers();
 	}
 });
+
+test("la página de acceso enlaza de vuelta a la landing", async () => {
+	window.history.replaceState({}, "");
+
+	const el = await mount();
+
+	const link = el.shadowRoot?.querySelector<HTMLAnchorElement>(
+		'a[data-test="back-to-landing"]',
+	);
+	expect(link?.getAttribute("href")).toBe("/");
+	expect(link?.textContent?.trim()).toBe("Back to the home page");
+	el.remove();
+});

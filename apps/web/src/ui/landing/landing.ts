@@ -131,10 +131,18 @@ export function landingTemplate(): TemplateResult {
 export function header(): TemplateResult {
 	// Built outside the template for the same lit-analyzer reason as in legal.ts.
 	const home = `${LOCALE_PREFIX}/`;
+	// The link to the other language is the one text in its own language, so it
+	// is translated by key: the Spanish page reads "English" and points at /en/.
+	// The landing has no JavaScript, so this is a plain link, not a detector.
+	const otherLanguage = msg("/es/");
+	const otherCode = msg("es");
 	return html`
 		<header class="site-header wa-cluster wa-justify-content-space-between wa-align-items-center">
 			<a href="${home}" class="site-logo"><img src="/logo.svg" alt="planu" width="48" height="48" /></a>
-			<a href="/app/login" class="wa-button wa-plain">${msg("Sign in")}</a>
+			<nav class="wa-cluster wa-gap-s wa-align-items-center">
+				<a href="${otherLanguage}" hreflang="${otherCode}" lang="${otherCode}" class="wa-font-size-s">${msg("Español")}</a>
+				<a href="/app/login" class="wa-button wa-plain">${msg("Sign in")}</a>
+			</nav>
 		</header>
 	`;
 }

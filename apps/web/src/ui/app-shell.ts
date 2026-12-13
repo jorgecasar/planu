@@ -14,8 +14,8 @@ import { css, html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { sessionContext, userContext } from "../application/context.js";
 import type { SessionPort, SessionUser } from "../application/ports/session.js";
-import { signOut } from "../application/sign-out.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
+import { getLocale } from "../i18n/localization.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
 	guardRedirect,
@@ -23,6 +23,7 @@ import {
 	LOGIN_PATH,
 	PROFILE_PATH,
 } from "./auth/guard.js";
+import { signOutToLanding } from "./auth/landing-path.js";
 import { loginNoticeState } from "./auth/login-notice.js";
 import { reloadOnceOnStaleChunk } from "./reload-on-stale-chunk.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
@@ -272,7 +273,7 @@ export class PlanuApp extends LitElement {
 	}
 
 	#onSignOut(): void {
-		if (this.session) void signOut(this.session);
+		if (this.session) void signOutToLanding(this.session, getLocale());
 	}
 
 	override render() {
