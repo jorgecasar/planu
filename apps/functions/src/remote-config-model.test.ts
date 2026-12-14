@@ -1,4 +1,5 @@
 import { describe, expect, it, type Mock, vi } from "vitest";
+import { DEFAULT_LIMITS } from "./cloud-ai-limits.js";
 import {
 	createRemoteConfigModelSource,
 	type ServerTemplateLike,
@@ -16,6 +17,7 @@ interface Params {
 	model?: (uid: string) => string;
 	fallback?: string;
 	catalog?: string;
+	limits?: string;
 }
 
 /** Fake template: the chosen model is a pure function of the uid, like a percent split. */
@@ -31,11 +33,13 @@ function fakeTemplate(
 		load: vi.fn(load),
 		evaluate: vi.fn(({ randomizationId }) => ({
 			getString: (key: string) =>
-				key === "cloud_ai_models"
-					? (params.catalog ?? CATALOG)
-					: key === "cloud_ai_fallback_model"
-						? (params.fallback ?? "gemini-test-a")
-						: model(randomizationId),
+				key === "cloud_ai_limits"
+					? (params.limits ?? "")
+					: key === "cloud_ai_models"
+						? (params.catalog ?? CATALOG)
+						: key === "cloud_ai_fallback_model"
+							? (params.fallback ?? "gemini-test-a")
+							: model(randomizationId),
 		})),
 	};
 	return template;
@@ -169,5 +173,29 @@ describe("remote config model source", () => {
 		});
 		const { source } = setup(template);
 		expect(await source.modelFor("u")).toBeUndefined();
+	});
+});
+
+describe("remote config limits", () => {
+	it("reads the per-window limits from the template", async () => {
+		const { source } = setup(
+			fakeTemplate({ limits: '{"hour":2,"day":5,"week":9,"month":20}' }),
+		);
+		expect(await source.limits()).toEqual({
+			hour: 2,
+			day: 5,
+			week: 9,
+			month: 20,
+		});
+	});
+
+	it("falls back to the safe defaults, never to no limit", async () => {
+		// No parameter at all.
+		expect(await setup(fakeTemplate()).source.limits()).toEqual(DEFAULT_LIMITS);
+		// Remote Config unreadable.
+		const down = fakeTemplate({}, async () => {
+			throw new Error("down");
+		});
+		expect(await setup(down).source.limits()).toEqual(DEFAULT_LIMITS);
 	});
 });

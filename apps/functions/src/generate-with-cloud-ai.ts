@@ -1,10 +1,15 @@
 import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
+import { type LimitWindow, type Slot, slotsFor } from "./cloud-ai-limits.js";
 import type { PlannedModel } from "./cloud-ai-model.js";
 import type { ModelSource } from "./remote-config-model.js";
 
-/** Cloud generations per account per UTC day (ADR 0021). */
-export const DAILY_CAP = 50;
+const LIMIT_NAMES: Record<LimitWindow, string> = {
+	hour: "hourly",
+	day: "daily",
+	week: "weekly",
+	month: "monthly",
+};
 
 /** Text plus base64 image data, in characters/bytes, per call. */
 export const MAX_PAYLOAD_BYTES = 4 * 1024 * 1024;
@@ -43,12 +48,13 @@ export interface UsageRecord extends TokenUsage {
 
 export interface UsageStore {
 	/**
-	 * Atomically takes one of the user's `cap` slots for the UTC `day`
-	 * (yyyymmdd); false when none is left. Taken BEFORE the model is called.
+	 * Atomically takes one slot in EVERY window (hour, day, week, month), or
+	 * none: returns the window that is full, undefined when taken. Taken BEFORE
+	 * the model is called.
 	 */
-	reserve(userId: string, day: string, cap: number): Promise<boolean>;
-	/** Gives a slot back (the model failed, nothing was spent). */
-	release(userId: string, day: string): Promise<void>;
+	reserve(userId: string, slots: Slot[]): Promise<LimitWindow | undefined>;
+	/** Gives the slots back (the model failed, nothing was spent). */
+	release(userId: string, slots: Slot[]): Promise<void>;
 	record(record: UsageRecord): Promise<void>;
 }
 
@@ -190,11 +196,15 @@ export async function handleCloudAiRequest(
 
 	// Reserved BEFORE the call, in one transaction: concurrent requests cannot
 	// all pass a check and then all spend.
-	const day = utcDayKey((deps.now ?? (() => new Date()))());
-	if (!(await deps.usage.reserve(auth.uid, day, DAILY_CAP))) {
+	const slots = slotsFor(
+		(deps.now ?? (() => new Date()))(),
+		await deps.models.limits(),
+	);
+	const full = await deps.usage.reserve(auth.uid, slots);
+	if (full) {
 		throw new HttpsError(
 			"resource-exhausted",
-			"The daily limit of AI generations was reached",
+			`The ${LIMIT_NAMES[full]} limit of AI generations was reached`,
 		);
 	}
 
@@ -222,7 +232,7 @@ export async function handleCloudAiRequest(
 		logger.error("cloud AI call failed", cause);
 		// Nothing was spent: the slot goes back. A failure to give it back is
 		// only logged; the caller still gets the model's error.
-		await deps.usage.release(auth.uid, day).catch((error: unknown) => {
+		await deps.usage.release(auth.uid, slots).catch((error: unknown) => {
 			logger.error("could not release the AI slot", error);
 		});
 		throw new HttpsError("internal", "The model could not answer");

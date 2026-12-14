@@ -1,5 +1,11 @@
 import { logger } from "firebase-functions";
 import {
+	DEFAULT_LIMITS,
+	LIMITS_PARAMETER,
+	type Limits,
+	parseLimits,
+} from "./cloud-ai-limits.js";
+import {
 	CATALOG_PARAMETER,
 	FALLBACK_PARAMETER,
 	MODEL_PARAMETER,
@@ -14,6 +20,8 @@ import {
  */
 export interface ModelSource {
 	modelFor(uid: string): Promise<ModelPlan | undefined>;
+	/** The per-window limits; the safe defaults when Remote Config has none. */
+	limits(): Promise<Limits>;
 }
 
 /** The part of the SDK's `ServerTemplate` this adapter uses. */
@@ -97,6 +105,19 @@ export function createRemoteConfigModelSource(
 	}
 
 	return {
+		async limits() {
+			try {
+				if (now() >= nextAttemptAt) {
+					const pending = refresh();
+					if (!loaded) await pending;
+				}
+				if (!loaded) return { ...DEFAULT_LIMITS };
+				const config = template.evaluate({ randomizationId: "limits" });
+				return parseLimits(config.getString(LIMITS_PARAMETER));
+			} catch {
+				return { ...DEFAULT_LIMITS };
+			}
+		},
 		async modelFor(uid) {
 			try {
 				if (now() >= nextAttemptAt) {
