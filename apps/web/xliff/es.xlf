@@ -1478,6 +1478,10 @@
   <source>You have reached the limit of AI generations for now. Try again later or create the event by hand.</source>
         <target>Has alcanzado el límite de generaciones con IA por ahora. Inténtalo más tarde o crea el evento a mano.</target>
 </trans-unit>
+<trans-unit id="s950d8836cdad43a0">
+  <source>The AI declined to process that content. Change the text or image and try again, or create the event by hand.</source>
+  <target>La IA ha rechazado procesar ese contenido. Cambia el texto o la imagen e inténtalo de nuevo, o crea el evento a mano.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

@@ -11,6 +11,7 @@ export type AiFailureReason =
 	| "too-large"
 	| "offline"
 	| "service"
+	| "blocked"
 	| "unknown";
 
 const REASONS: readonly AiFailureReason[] = [
@@ -21,6 +22,7 @@ const REASONS: readonly AiFailureReason[] = [
 	"too-large",
 	"offline",
 	"service",
+	"blocked",
 	"unknown",
 ];
 
@@ -36,7 +38,7 @@ const BY_FUNCTIONS_CODE: Record<string, AiFailureReason> = {
 	unavailable: "service",
 	internal: "service",
 	"deadline-exceeded": "service",
-	"failed-precondition": "service",
+	"failed-precondition": "blocked",
 };
 
 /**

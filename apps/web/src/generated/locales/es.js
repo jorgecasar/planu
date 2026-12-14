@@ -242,6 +242,7 @@ export const templates = {
 	s94432257cd977c1d: `Confirmando…`,
 	s9465c45b1029715f: `Sube un cartel o un folleto, o pega el texto de una invitación, y rellenaremos los datos por ti. Podrás revisarlo todo antes de guardar.`,
 	s94bd24a178924a34: `Sugerir etiquetas con IA`,
+	s950d8836cdad43a0: `La IA ha rechazado procesar ese contenido. Cambia el texto o la imagen e inténtalo de nuevo, o crea el evento a mano.`,
 	s95c7d4bfce3a645e: `Todavía no tienes eventos.`,
 	s95fa56d295739056: `Añadir a Google Calendar`,
 	s96fce55b23c12771: `Con tu correo o con Google. Si usas correo, confírmalo desde el mensaje que te enviamos.`,

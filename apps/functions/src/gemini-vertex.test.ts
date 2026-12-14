@@ -4,8 +4,10 @@ import {
 	generationConfig,
 	MAX_CALL_MS,
 	MAX_OUTPUT_TOKENS,
+	throwIfBlocked,
 	vertexClientOptions,
 } from "./gemini-vertex.js";
+import { ModelBlockedError } from "./generate-with-cloud-ai.js";
 
 it("calls Vertex AI through the EU multi-region endpoint, with no API key", () => {
 	const options = vertexClientOptions("planu-app");
@@ -35,4 +37,30 @@ it("aborts a call that takes longer than the time limit", () => {
 	const { abortSignal } = generationConfig();
 	expect(abortSignal).toBeInstanceOf(AbortSignal);
 	expect(abortSignal.aborted).toBe(false);
+});
+
+it("treats a blocked prompt or a safety finish as a block, and a normal answer as fine", () => {
+	expect(() =>
+		throwIfBlocked({ promptFeedback: { blockReason: "SAFETY" } }),
+	).toThrow(ModelBlockedError);
+	expect(() =>
+		throwIfBlocked({ candidates: [{ finishReason: "PROHIBITED_CONTENT" }] }),
+	).toThrow(ModelBlockedError);
+	expect(() =>
+		throwIfBlocked({ candidates: [{ finishReason: "STOP" }] }),
+	).not.toThrow();
+	expect(() =>
+		throwIfBlocked({ candidates: [{ finishReason: "MAX_TOKENS" }] }),
+	).not.toThrow();
+});
+
+it.each([
+	"RECITATION",
+	"LANGUAGE",
+	"IMAGE_PROHIBITED_CONTENT",
+	"IMAGE_RECITATION",
+])("treats the %s finish as a block", (finishReason) => {
+	expect(() => throwIfBlocked({ candidates: [{ finishReason }] })).toThrow(
+		ModelBlockedError,
+	);
 });

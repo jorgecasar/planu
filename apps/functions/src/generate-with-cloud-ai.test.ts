@@ -5,6 +5,7 @@ import {
 	type GenerateDeps,
 	handleCloudAiRequest,
 	MAX_PAYLOAD_BYTES,
+	ModelBlockedError,
 	startOfUtcDay,
 } from "./generate-with-cloud-ai.js";
 import { ImageError } from "./shrink-image.js";
@@ -374,6 +375,54 @@ describe("generation", () => {
 		).resolves.toMatchObject({ text: '{"title":"Cena"}' });
 		expect(d.usage.reserve).toHaveBeenCalledTimes(1);
 		expect(d.usage.release).not.toHaveBeenCalled();
+	});
+});
+
+describe("provider failures map to precise codes", () => {
+	const failing = (error: unknown) =>
+		deps({
+			gemini: {
+				generate: vi.fn(async () => {
+					throw error;
+				}),
+			},
+		});
+	const timeout = Object.assign(new Error("timed out"), {
+		name: "TimeoutError",
+	});
+	const cases: [string, unknown, string][] = [
+		[
+			"HTTP 429",
+			Object.assign(new Error("quota"), { status: 429 }),
+			"resource-exhausted",
+		],
+		[
+			"RESOURCE_EXHAUSTED",
+			Object.assign(new Error("q"), { status: "RESOURCE_EXHAUSTED" }),
+			"resource-exhausted",
+		],
+		[
+			"HTTP 503",
+			Object.assign(new Error("down"), { status: 503 }),
+			"unavailable",
+		],
+		[
+			"UNAVAILABLE",
+			Object.assign(new Error("d"), { code: "UNAVAILABLE" }),
+			"unavailable",
+		],
+		["HTTP 504", Object.assign(new Error("d"), { status: 504 }), "unavailable"],
+		["the call timeout", timeout, "unavailable"],
+		["a safety block", new ModelBlockedError("SAFETY"), "failed-precondition"],
+		["anything else", new Error("boom"), "internal"],
+	];
+	it.each(cases)("%s", async (_name, error, expected) => {
+		const d = failing(error);
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
+		).toBe(expected);
+		expect(d.usage.release).toHaveBeenCalledTimes(1);
+		expect(d.usage.record).not.toHaveBeenCalled();
 	});
 });
 

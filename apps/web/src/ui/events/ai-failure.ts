@@ -48,6 +48,10 @@ function explainCloudReason(reason: AiFailureReason): string | undefined {
 			return msg(
 				"The AI service is not responding right now. Try again in a few minutes or create the event by hand.",
 			);
+		case "blocked":
+			return msg(
+				"The AI declined to process that content. Change the text or image and try again, or create the event by hand.",
+			);
 		case "unknown":
 			return undefined;
 	}

@@ -11,7 +11,7 @@ test.each([
 	["functions/unavailable", "service"],
 	["functions/internal", "service"],
 	["functions/deadline-exceeded", "service"],
-	["functions/failed-precondition", "service"],
+	["functions/failed-precondition", "blocked"],
 	["functions/some-new-code", "unknown"],
 	["appCheck/fetch-status-error", "app-check"],
 	["app-check/recaptcha-error", "app-check"],
