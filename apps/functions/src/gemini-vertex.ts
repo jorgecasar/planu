@@ -17,10 +17,18 @@ const CLOUD_AI_BASE_URL = "https://aiplatform.eu.rep.googleapis.com/";
  */
 export const MAX_OUTPUT_TOKENS = 2048;
 
+/**
+ * Time limit for one call. Normal answers take about a second; the runaway
+ * ones took two minutes. A call that exceeds this is aborted, so a stuck
+ * generation stops costing money and the user gets a prompt error.
+ */
+export const MAX_CALL_MS = 20_000;
+
 /** What every call asks of the model: the cap, and JSON when a schema is given. */
 export function generationConfig(responseSchema?: unknown) {
 	return {
 		maxOutputTokens: MAX_OUTPUT_TOKENS,
+		abortSignal: AbortSignal.timeout(MAX_CALL_MS),
 		...(responseSchema
 			? {
 					responseMimeType: "application/json",
@@ -51,6 +59,13 @@ export function createVertexGemini(options: { project: string }): GeminiClient {
 				config: generationConfig(responseSchema),
 			});
 			const usage = response.usageMetadata;
+			if (response.candidates?.[0]?.finishReason === "MAX_TOKENS") {
+				// Visible in the logs without keeping what the model wrote.
+				console.warn("cloud AI stopped at the output cap", {
+					model,
+					outputTokens: usage?.candidatesTokenCount ?? 0,
+				});
+			}
 			return {
 				text: response.text ?? "",
 				usage: {

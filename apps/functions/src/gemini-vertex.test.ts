@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
 	CLOUD_AI_LOCATION,
 	generationConfig,
+	MAX_CALL_MS,
 	MAX_OUTPUT_TOKENS,
 	vertexClientOptions,
 } from "./gemini-vertex.js";
@@ -27,4 +28,11 @@ it("caps the output of every call, with or without a response schema", () => {
 	const withSchema = generationConfig({ type: "object" });
 	expect(withSchema.maxOutputTokens).toBe(MAX_OUTPUT_TOKENS);
 	expect(withSchema).toMatchObject({ responseMimeType: "application/json" });
+});
+
+it("aborts a call that takes longer than the time limit", () => {
+	expect(MAX_CALL_MS).toBeLessThanOrEqual(30_000);
+	const { abortSignal } = generationConfig();
+	expect(abortSignal).toBeInstanceOf(AbortSignal);
+	expect(abortSignal.aborted).toBe(false);
 });
