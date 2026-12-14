@@ -10,6 +10,26 @@ import type { CloudPart, GeminiClient } from "./generate-with-cloud-ai.js";
 export const CLOUD_AI_LOCATION = "eu";
 const CLOUD_AI_BASE_URL = "https://aiplatform.eu.rep.googleapis.com/";
 
+/**
+ * Hard ceiling on what one call may write. An event with its tags is ~150
+ * tokens; two runaway generations on 2026-12-14 wrote 65,520 tokens each
+ * (about 0.1 USD apiece, two minutes long) because nothing capped them.
+ */
+export const MAX_OUTPUT_TOKENS = 2048;
+
+/** What every call asks of the model: the cap, and JSON when a schema is given. */
+export function generationConfig(responseSchema?: unknown) {
+	return {
+		maxOutputTokens: MAX_OUTPUT_TOKENS,
+		...(responseSchema
+			? {
+					responseMimeType: "application/json",
+					responseJsonSchema: responseSchema,
+				}
+			: {}),
+	};
+}
+
 /** Vertex mode with Application Default Credentials: no API key anywhere. */
 export function vertexClientOptions(project: string) {
 	return {
@@ -28,14 +48,7 @@ export function createVertexGemini(options: { project: string }): GeminiClient {
 			const response = await ai.models.generateContent({
 				model,
 				contents: [{ role: "user", parts: parts as CloudPart[] }],
-				...(responseSchema
-					? {
-							config: {
-								responseMimeType: "application/json",
-								responseJsonSchema: responseSchema,
-							},
-						}
-					: {}),
+				config: generationConfig(responseSchema),
 			});
 			const usage = response.usageMetadata;
 			return {
