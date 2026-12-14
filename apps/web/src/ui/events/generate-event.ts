@@ -8,6 +8,10 @@
 
 import type { EventPart } from "../../application/ports/ai-model.js";
 import { toInputDate } from "../../domain/format-dates.js";
+import { normalizeTags } from "../../domain/tags.js";
+
+/** At most this many tags come back with the event, so it stays one request. */
+export const MAX_GENERATED_TAGS = 3;
 
 export interface GeneratedEvent {
 	title: string;
@@ -15,6 +19,8 @@ export interface GeneratedEvent {
 	location: string;
 	startDate: Date | null;
 	endDate: Date | null;
+	/** Up to three short tags the model proposed with the event. */
+	tags: string[];
 	/**
 	 * Whether either date carries an hour. Without this, the extraction lost
 	 * the hour the instant it had gotten it: the editor only shows the time
@@ -52,8 +58,9 @@ export type GenerateContent = (parts: EventPart[]) => Promise<string>;
  *    not a start. Filling them in with a fixed rule gets two out of three
  *    wrong.
  */
-export function dateRules(today: Date): string {
-	return `- Today is ${toInputDate(today)}. Resolve "next Friday", "in June" or any date without a year against it.
+export function dateRules(today: Date, timeZone = userTimeZone()): string {
+	return `- Today is ${toInputDate(today)}. The user's time zone is ${timeZone}.
+- Write times as the local clock time in that zone: never add "Z", "UTC" or an offset such as "+01:00". Resolve "next Friday", "in June" or any date without a year against it.
 - If the year is missing, use the current one; if that date has already passed, use the next year.
 - Write dates in ISO 8601 and nothing else: YYYY-MM-DD, or YYYY-MM-DDTHH:mm when there is a time. Never in words, never in any other format.
 - Something that happens on a single day — a dinner, a meeting, a concert — starts and ends that day: write the same value in both fields.
@@ -61,6 +68,14 @@ export function dateRules(today: Date): string {
 - A deadline — "before June 30", "until Friday", "by the 15th" — is an end, not a start: fill the end and leave the start empty.
 - Never write a date the source does not give.`;
 }
+
+/** The IANA zone of the browser, such as "Europe/Madrid". */
+export function userTimeZone(): string {
+	return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+/** The rule that makes tags part of the same answer, not a second request. */
+export const TAG_RULE = `- Add "tags": up to ${MAX_GENERATED_TAGS} short lowercase tags for the event, in the same language as the text. An empty list when nothing fits.`;
 
 /** Reused almost verbatim from the prototype's Genkit flow. */
 export function extractionPrompt(today: Date): string {
@@ -72,6 +87,7 @@ Identify the event's title, a detailed description, its location, and start/end 
 - If there is no text, infer the details from the visual context. For example, a picture of a birthday party could be titled "Birthday Celebration".
 - If a specific time is not mentioned, you can leave it out.
 - Be creative but accurate. The goal is to create a complete and helpful event entry.
+${TAG_RULE}
 ${dateRules(today)}`;
 }
 
@@ -89,6 +105,7 @@ export const RESPONSE_JSON_SCHEMA = {
 		location: { type: "string" },
 		startDate: { type: "string" },
 		endDate: { type: "string" },
+		tags: { type: "array", items: { type: "string" } },
 	},
 	required: ["title", "description", "location"],
 } as const;
@@ -164,10 +181,19 @@ function toDate(value: unknown): { date: Date; hasTime: boolean } | null {
 	}
 
 	if (!ISO_INSTANT.test(text)) return null;
-	const instant = new Date(text);
+	// The prompt asks for local clock time, so a "Z" or an offset is the
+	// model's slip, not a fact: read the time as the user's own.
+	const instant = new Date(text.replace(/(Z|[+-]\d{2}:\d{2})$/, ""));
 	return Number.isNaN(instant.getTime())
 		? null
 		: { date: instant, hasTime: true };
+}
+
+function parseTags(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return normalizeTags(
+		value.filter((item): item is string => typeof item === "string"),
+	).slice(0, MAX_GENERATED_TAGS);
 }
 
 export class GenerationError extends Error {}
@@ -210,6 +236,7 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 		location: asText("location"),
 		startDate: start?.date ?? null,
 		endDate: end?.date ?? null,
+		tags: parseTags(record["tags"]),
 		allDay: !(start?.hasTime || end?.hasTime),
 	};
 }
