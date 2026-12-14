@@ -17,7 +17,7 @@ interface Params {
 	model?: (uid: string) => string;
 	fallback?: string;
 	catalog?: string;
-	limits?: string;
+	limits?: string | ((uid: string) => string);
 }
 
 /** Fake template: the chosen model is a pure function of the uid, like a percent split. */
@@ -31,10 +31,12 @@ function fakeTemplate(
 		evaluate: Mock<ServerTemplateLike["evaluate"]>;
 	} = {
 		load: vi.fn(load),
-		evaluate: vi.fn(({ randomizationId }) => ({
+		evaluate: vi.fn(({ randomizationId, uid }) => ({
 			getString: (key: string) =>
 				key === "cloud_ai_limits"
-					? (params.limits ?? "")
+					? typeof params.limits === "function"
+						? params.limits(uid)
+						: (params.limits ?? "")
 					: key === "cloud_ai_models"
 						? (params.catalog ?? CATALOG)
 						: key === "cloud_ai_fallback_model"
@@ -63,7 +65,10 @@ describe("remote config model source", () => {
 		const template = fakeTemplate({ model: () => "gemini-test-b" });
 		const { source } = setup(template);
 		expect(await source.modelFor("u1")).toEqual({ ...B, fallback: A });
-		expect(template.evaluate).toHaveBeenCalledWith({ randomizationId: "u1" });
+		expect(template.evaluate).toHaveBeenCalledWith({
+			randomizationId: "u1",
+			uid: "u1",
+		});
 	});
 
 	it("gives the same user the same model every time", async () => {
@@ -181,7 +186,7 @@ describe("remote config limits", () => {
 		const { source } = setup(
 			fakeTemplate({ limits: '{"hour":2,"day":5,"week":9,"month":20}' }),
 		);
-		expect(await source.limits()).toEqual({
+		expect(await source.limits("u1")).toEqual({
 			hour: 2,
 			day: 5,
 			week: 9,
@@ -191,11 +196,29 @@ describe("remote config limits", () => {
 
 	it("falls back to the safe defaults, never to no limit", async () => {
 		// No parameter at all.
-		expect(await setup(fakeTemplate()).source.limits()).toEqual(DEFAULT_LIMITS);
+		expect(await setup(fakeTemplate()).source.limits("u1")).toEqual(
+			DEFAULT_LIMITS,
+		);
 		// Remote Config unreadable.
 		const down = fakeTemplate({}, async () => {
 			throw new Error("down");
 		});
-		expect(await setup(down).source.limits()).toEqual(DEFAULT_LIMITS);
+		expect(await setup(down).source.limits("u1")).toEqual(DEFAULT_LIMITS);
+	});
+
+	it("evaluates the limits for the requesting account, so one account can have its own", async () => {
+		const template = fakeTemplate({
+			limits: (uid) =>
+				uid === "vip"
+					? '{"day":500}'
+					: '{"hour":2,"day":5,"week":9,"month":20}',
+		});
+		const { source } = setup(template);
+		expect((await source.limits("vip")).day).toBe(500);
+		expect((await source.limits("other")).day).toBe(5);
+		expect(template.evaluate).toHaveBeenCalledWith({
+			randomizationId: "vip",
+			uid: "vip",
+		});
 	});
 });
