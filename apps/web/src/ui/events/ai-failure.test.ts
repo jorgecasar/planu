@@ -55,6 +55,7 @@ test("each cloud reason gets its own message, never the generic one", () => {
 		"too-large",
 		"offline",
 		"service",
+		"blocked",
 	] as const;
 	const messages = reasons.map((reason) =>
 		fallo({

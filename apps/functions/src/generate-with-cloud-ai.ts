@@ -99,6 +99,44 @@ export function isModelNotFound(error: unknown): boolean {
 	);
 }
 
+/** The model refused to answer (safety filter): retrying the same input is pointless. */
+export class ModelBlockedError extends Error {
+	constructor(readonly reason: string) {
+		super(`The model blocked the request (${reason})`);
+		this.name = "ModelBlockedError";
+	}
+}
+
+const hasValue = (value: unknown, ...wanted: unknown[]): boolean =>
+	wanted.includes(value);
+
+/** The precise code for a model failure; `internal` when it is not a known one. */
+export function modelFailureCode(
+	error: unknown,
+): "resource-exhausted" | "unavailable" | "failed-precondition" | "internal" {
+	if (error instanceof ModelBlockedError) return "failed-precondition";
+	if (typeof error !== "object" || error === null) return "internal";
+	const { status, code, name } = error as {
+		status?: unknown;
+		code?: unknown;
+		name?: unknown;
+	};
+	if (
+		hasValue(status, 429, "RESOURCE_EXHAUSTED") ||
+		hasValue(code, 429, "RESOURCE_EXHAUSTED")
+	) {
+		return "resource-exhausted";
+	}
+	if (
+		hasValue(status, 503, 504, "UNAVAILABLE", "DEADLINE_EXCEEDED") ||
+		hasValue(code, 503, 504, "UNAVAILABLE", "DEADLINE_EXCEEDED") ||
+		hasValue(name, "TimeoutError", "AbortError")
+	) {
+		return "unavailable";
+	}
+	return "internal";
+}
+
 /** `yyyymmdd` of the UTC day, the key of the per-day counter. */
 export function utcDayKey(date: Date): string {
 	return date.toISOString().slice(0, 10).replaceAll("-", "");
@@ -270,7 +308,8 @@ export async function handleCloudAiRequest(
 		await deps.usage.release(auth.uid, slots).catch((error: unknown) => {
 			logger.error("could not release the AI slot", error);
 		});
-		throw new HttpsError("internal", "The model could not answer");
+		const failure = modelFailureCode(cause);
+		throw new HttpsError(failure, "The model could not answer");
 	}
 
 	// From here the slot stays taken, even if the record below cannot be written.

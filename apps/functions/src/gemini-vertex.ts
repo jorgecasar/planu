@@ -1,5 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
-import type { CloudPart, GeminiClient } from "./generate-with-cloud-ai.js";
+import {
+	type CloudPart,
+	type GeminiClient,
+	ModelBlockedError,
+} from "./generate-with-cloud-ai.js";
 
 /**
  * Vertex AI "eu" multi-region: the data is processed inside the EU. The
@@ -48,6 +52,34 @@ export function vertexClientOptions(project: string) {
 	} as const;
 }
 
+const BLOCKED_FINISH: ReadonlySet<string> = new Set([
+	"SAFETY",
+	"PROHIBITED_CONTENT",
+	"BLOCKLIST",
+	"SPII",
+	"IMAGE_SAFETY",
+	"IMAGE_PROHIBITED_CONTENT",
+	"RECITATION",
+	"IMAGE_RECITATION",
+	"LANGUAGE",
+]);
+
+/**
+ * A blocked prompt or answer carries no text: say so instead of returning an
+ * empty "success". Only the reason is kept, never any content.
+ */
+export function throwIfBlocked(response: {
+	promptFeedback?: { blockReason?: unknown } | undefined;
+	candidates?: { finishReason?: unknown }[] | undefined;
+}): void {
+	const blockReason = response.promptFeedback?.blockReason;
+	if (blockReason) throw new ModelBlockedError(String(blockReason));
+	const finish = response.candidates?.[0]?.finishReason;
+	if (finish && BLOCKED_FINISH.has(String(finish))) {
+		throw new ModelBlockedError(String(finish));
+	}
+}
+
 /** The one place that knows the SDK. */
 export function createVertexGemini(options: { project: string }): GeminiClient {
 	const ai = new GoogleGenAI(vertexClientOptions(options.project));
@@ -58,6 +90,7 @@ export function createVertexGemini(options: { project: string }): GeminiClient {
 				contents: [{ role: "user", parts: parts as CloudPart[] }],
 				config: generationConfig(responseSchema),
 			});
+			throwIfBlocked(response);
 			const usage = response.usageMetadata;
 			if (response.candidates?.[0]?.finishReason === "MAX_TOKENS") {
 				// Visible in the logs without keeping what the model wrote.
