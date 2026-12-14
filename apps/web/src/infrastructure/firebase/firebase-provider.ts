@@ -32,16 +32,11 @@ import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { appConsent } from "../../domain/consent.js";
 import { DATABASE_ID, EMULATORS, firebaseConfig } from "../config.js";
-import { createAccountDataAdapter } from "./account-data-adapter.js";
-import { createAccountExportAdapter } from "./account-export-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
 import { createCloudAiAdapter } from "./cloud-ai-adapter.js";
-import { FirebaseEventRepository } from "./event-repository.js";
-import { EventsController } from "./events-controller.js";
-import { FirebaseImageStore } from "./image-store.js";
+import type { EventsController } from "./events-controller.js";
 import { FirebaseSessionAdapter, toSessionUser } from "./session-adapter.js";
-import { createSharingAdapter } from "./sharing-adapter.js";
 
 export interface CoreServices {
 	app: FirebaseApp;
@@ -66,6 +61,9 @@ function provide<C extends Context<unknown, unknown>>(
 ): ContextProvider<C> {
 	return new ContextProvider(host, { context, initialValue });
 }
+
+/** One shared array, so the pre-Firestore snapshot compares equal by reference. */
+const NO_EVENTS: EventsSnapshot["events"] = [];
 
 let core: CoreServices | undefined;
 let data: Promise<DataServices> | undefined;
@@ -219,7 +217,14 @@ export class PlanuFirebaseProvider extends LitElement {
 	// — unlike every other context here — also has to be told when that
 	// subscription is actually wanted; see `eventsContext`'s own doc comment
 	// in `context.ts` for why, and `#eventsInterest` below for how.
-	readonly #eventsController = new EventsController(this);
+	//
+	// It is created inside `#provideDataServices()`, not here: its module
+	// imports `firebase/firestore`, and a static import would drag that SDK
+	// into startup. Until then `#uid` and `#interested` are kept here and
+	// replayed onto it, so nothing is lost.
+	#eventsController: EventsController | undefined;
+	#uid: string | undefined;
+	#interested = false;
 	readonly #events = new ContextProvider(this, { context: eventsContext });
 	#lastPublishedEvents: EventsSnapshot | undefined;
 
@@ -236,7 +241,8 @@ export class PlanuFirebaseProvider extends LitElement {
 		// point would have no parent left to bubble through. Provided once, as
 		// an `initialValue`, since the function itself never changes.
 		provide(this, eventsInterestContext, (interested: boolean) => {
-			this.#eventsController.setInterested(interested);
+			this.#interested = interested;
+			this.#eventsController?.setInterested(interested);
 			this.#publishEvents();
 		});
 	}
@@ -260,7 +266,8 @@ export class PlanuFirebaseProvider extends LitElement {
 				// The uid alone is enough to decide the listing's state (see
 				// `EventsController.snapshot`): with no Firestore yet, it already
 				// distinguishes "loading" from "logged out and nothing to show".
-				this.#eventsController.setUid(user?.uid);
+				this.#uid = user?.uid;
+				this.#eventsController?.setUid(user?.uid);
 				this.#publishEvents();
 				// There is only data to read when there is a session, so this is the
 				// exact moment to bring in Firestore and Storage.
@@ -286,7 +293,12 @@ export class PlanuFirebaseProvider extends LitElement {
 	 * asynchronous cases.
 	 */
 	#publishEvents(): void {
-		const snapshot = this.#eventsController.snapshot;
+		// Same answer `EventsController` gives before it has Firestore: with a
+		// uid it is still loading, without one there is nothing to wait for.
+		const snapshot: EventsSnapshot = this.#eventsController?.snapshot ?? {
+			status: this.#uid ? "loading" : "ready",
+			events: NO_EVENTS,
+		};
 		const last = this.#lastPublishedEvents;
 		if (
 			last &&
@@ -310,7 +322,23 @@ export class PlanuFirebaseProvider extends LitElement {
 	 */
 	async #provideDataServices(user: User): Promise<void> {
 		try {
-			const { firestore, storage } = await loadDataServices(this.#core.app);
+			const [
+				{ firestore, storage },
+				{ FirebaseEventRepository },
+				{ FirebaseImageStore },
+				{ createAccountDataAdapter },
+				{ createAccountExportAdapter },
+				{ createSharingAdapter },
+				{ EventsController },
+			] = await Promise.all([
+				loadDataServices(this.#core.app),
+				import("./event-repository.js"),
+				import("./image-store.js"),
+				import("./account-data-adapter.js"),
+				import("./account-export-adapter.js"),
+				import("./sharing-adapter.js"),
+				import("./events-controller.js"),
+			]);
 			this.#eventRepository.setValue(new FirebaseEventRepository(firestore));
 			this.#imageStore.setValue(new FirebaseImageStore(storage));
 			this.#accountData.setValue(createAccountDataAdapter(firestore, storage));
@@ -327,6 +355,11 @@ export class PlanuFirebaseProvider extends LitElement {
 					.catch(() => {});
 			});
 			this.#sharing.setValue(sharing);
+			// Created once, however many times the session changes; it replays
+			// what the provider already knows.
+			this.#eventsController ??= new EventsController(this);
+			this.#eventsController.setUid(this.#uid);
+			this.#eventsController.setInterested(this.#interested);
 			this.#eventsController.setFirestore(firestore);
 			this.#publishEvents();
 
