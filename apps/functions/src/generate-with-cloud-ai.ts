@@ -198,7 +198,7 @@ export async function handleCloudAiRequest(
 	// all pass a check and then all spend.
 	const slots = slotsFor(
 		(deps.now ?? (() => new Date()))(),
-		await deps.models.limits(),
+		await deps.models.limits(auth.uid),
 	);
 	const full = await deps.usage.reserve(auth.uid, slots);
 	if (full) {

@@ -31,7 +31,7 @@ function deps(over: Partial<GenerateDeps> = {}): GenerateDeps {
 		},
 		models: {
 			modelFor: vi.fn(async () => PLAN),
-			limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })),
+			limits: vi.fn(async (_uid: string) => ({ ...DEFAULT_LIMITS })),
 		},
 		now: () => NOW,
 		...over,
@@ -171,7 +171,12 @@ describe("usage limits", () => {
 		const d = deps({
 			models: {
 				modelFor: vi.fn(async () => PLAN),
-				limits: vi.fn(async () => ({ hour: 1, day: 2, week: 3, month: 4 })),
+				limits: vi.fn(async (_uid: string) => ({
+					hour: 1,
+					day: 2,
+					week: 3,
+					month: 4,
+				})),
 			},
 		});
 		await handleCloudAiRequest({ auth: premium, data: ok }, d);
@@ -275,7 +280,10 @@ describe("generation", () => {
 			price: { in: 2, out: 12 },
 		}));
 		const d = deps({
-			models: { modelFor, limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })) },
+			models: {
+				modelFor,
+				limits: vi.fn(async (_uid: string) => ({ ...DEFAULT_LIMITS })),
+			},
 		});
 		const result = await handleCloudAiRequest(
 			{ auth: premium, data: { ...ok, userId: "attacker" } },
@@ -306,7 +314,7 @@ describe("generation", () => {
 		const d = deps({
 			models: {
 				modelFor: vi.fn(async () => undefined),
-				limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })),
+				limits: vi.fn(async (_uid: string) => ({ ...DEFAULT_LIMITS })),
 			},
 		});
 		expect(
@@ -420,7 +428,7 @@ describe("retired model fallback", () => {
 					price: { in: 1, out: 2 },
 					...(fallback ? { fallback } : {}),
 				})),
-				limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })),
+				limits: vi.fn(async (_uid: string) => ({ ...DEFAULT_LIMITS })),
 			},
 		});
 

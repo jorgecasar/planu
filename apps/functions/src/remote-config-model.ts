@@ -21,13 +21,13 @@ import {
 export interface ModelSource {
 	modelFor(uid: string): Promise<ModelPlan | undefined>;
 	/** The per-window limits; the safe defaults when Remote Config has none. */
-	limits(): Promise<Limits>;
+	limits(uid: string): Promise<Limits>;
 }
 
 /** The part of the SDK's `ServerTemplate` this adapter uses. */
 export interface ServerTemplateLike {
 	load(): Promise<void>;
-	evaluate(context: { randomizationId: string }): {
+	evaluate(context: { randomizationId: string; uid: string }): {
 		getString(key: string): string;
 	};
 }
@@ -51,6 +51,10 @@ const MINUTE = 60_000;
  * Reads the model and the catalog from a Remote Config SERVER template (ADR
  * 0026). The evaluation is local: `randomizationId` is only the hashing seed
  * of the percent conditions, so the same uid always gets the same variant.
+ * The uid also goes as the custom signal `uid`, so a condition ("uid is
+ * one of …") can give one account its own model or limits (ADR 0027). In
+ * the SDK every top-level key of the context is a custom signal, which
+ * `remote-config-custom-signal.test.ts` checks against the real evaluator.
  *
  * Only the first load makes a request wait (at most `loadTimeoutMs`). Later
  * refreshes run in the background and the last good template keeps serving.
@@ -105,14 +109,14 @@ export function createRemoteConfigModelSource(
 	}
 
 	return {
-		async limits() {
+		async limits(uid) {
 			try {
 				if (now() >= nextAttemptAt) {
 					const pending = refresh();
 					if (!loaded) await pending;
 				}
 				if (!loaded) return { ...DEFAULT_LIMITS };
-				const config = template.evaluate({ randomizationId: "limits" });
+				const config = template.evaluate({ randomizationId: uid, uid });
 				return parseLimits(config.getString(LIMITS_PARAMETER));
 			} catch {
 				return { ...DEFAULT_LIMITS };
@@ -126,7 +130,7 @@ export function createRemoteConfigModelSource(
 					if (!loaded) await pending;
 				}
 				if (!loaded) return undefined;
-				const config = template.evaluate({ randomizationId: uid });
+				const config = template.evaluate({ randomizationId: uid, uid });
 				const plan = planModels(
 					config.getString(MODEL_PARAMETER),
 					config.getString(FALLBACK_PARAMETER),

@@ -16,6 +16,8 @@
 5. **Mensaje.** Se responde `resource-exhausted` con la ventana llena en el texto del servidor; el cliente muestra un mensaje genérico («has alcanzado el límite… inténtalo más tarde»), ya no «mañana».
 6. Las ventanas son **cubos fijos en UTC**, no deslizantes: es simple y atómico, a costa de que, justo al cambiar de hora, un usuario pueda gastar el tope de dos horas seguidas. El máximo por día, semana y mes sigue acotado.
 
+7. **Por cuenta.** La evaluación de Remote Config lleva el uid como señal personalizada `uid` (además de como `randomizationId`): en la consola, una condición «señal personalizada `uid` es uno de …» da a una cuenta sus propios límites (o su propio modelo, 0026) sin tocar el código.
+
 ## Consecuencias
 
 - Coste máximo por usuario con los valores iniciales: 600 generaciones al mes, unos 0,25 USD con conversiones de texto normales.
