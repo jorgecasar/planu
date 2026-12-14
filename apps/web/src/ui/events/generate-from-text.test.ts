@@ -30,7 +30,8 @@ test("extrae el evento del texto pegado", async () => {
 
 	expect(result.title).toBe("Cena de fin de curso");
 	expect(result.location).toBe("Casa de Marta");
-	expect(result.startDate?.toISOString()).toBe("2026-06-20T21:00:00.000Z");
+	// The "Z" is read as the user's own clock: 21:00 stays 21:00.
+	expect(result.startDate?.getHours()).toBe(21);
 });
 
 test("manda las instrucciones y el texto en partes separadas", async () => {

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+	dateRules,
 	fileToBase64,
 	type GenerateContent,
 	GenerationError,
@@ -23,8 +24,43 @@ test("interpreta una respuesta completa", () => {
 	);
 
 	expect(result.title).toBe("Feria del libro");
-	expect(result.startDate?.toISOString()).toBe("2026-06-01T10:00:00.000Z");
-	expect(result.endDate?.toISOString()).toBe("2026-06-15T20:00:00.000Z");
+	// "Z" is read as the user's own clock, not as UTC (see the next test).
+	expect(result.startDate?.getHours()).toBe(10);
+	expect(result.endDate?.getHours()).toBe(20);
+});
+
+test("una hora con Z o con desfase se lee como hora local, no como UTC", () => {
+	for (const raw of [
+		"2027-01-08T20:30:00Z",
+		"2027-01-08T20:30",
+		"2027-01-08T20:30:00+01:00",
+		"2027-01-08T20:30:00.000-05:00",
+	]) {
+		const result = parseGeneratedEvent(
+			JSON.stringify({ title: "Concierto", startDate: raw }),
+		);
+		expect(result.startDate?.getHours(), raw).toBe(20);
+		expect(result.startDate?.getMinutes(), raw).toBe(30);
+		expect(result.allDay, raw).toBe(false);
+	}
+});
+
+test("las reglas de fecha incluyen la zona horaria y prohíben la Z", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	expect(rules).toContain("Europe/Madrid");
+	expect(rules).toMatch(/never add "Z"/);
+});
+
+test("las etiquetas vienen con el evento: normalizadas, sin repetir y máximo tres", () => {
+	const result = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Concierto",
+			tags: [" Música ", "música", "concierto", "madrid", "extra", 7],
+		}),
+	);
+	expect(result.tags).toEqual(["música", "concierto", "madrid"]);
+	expect(parseGeneratedEvent('{"title":"x"}').tags).toEqual([]);
+	expect(parseGeneratedEvent('{"title":"x","tags":"no"}').tags).toEqual([]);
 });
 
 test("las fechas vacías o inválidas quedan en null y no rompen", () => {
@@ -233,6 +269,7 @@ test("el esquema para la IA del navegador exige los campos con contenido", () =>
 		"location",
 		"startDate",
 		"endDate",
+		"tags",
 	]);
 });
 
@@ -248,7 +285,9 @@ test("un año de dos cifras es ese año, no el del siglo XX", () => {
 
 test("el modelo no puede colar campos que no se le han pedido", () => {
 	// What keeps prompt injection from scaling: the object is
-	// **rebuilt** with six keys, not filtered. If someone swapped this for
+	// **rebuilt** with seven keys, not filtered. `tags` is one of them since the
+	// event and its tags share a request, but only as normalised text, three at
+	// most, shown in the editor for the user to review. If someone swapped this for
 	// a spread, `imageUrl` would be a beacon and `memberIds` a self-invite.
 	const result = parseGeneratedEvent(
 		JSON.stringify({
@@ -257,6 +296,7 @@ test("el modelo no puede colar campos que no se le han pedido", () => {
 			userId: "otro",
 			memberIds: ["otro"],
 			tags: ["colada"],
+			roles: { otro: "editor" },
 		}),
 	) as unknown as Record<string, unknown>;
 
@@ -266,6 +306,7 @@ test("el modelo no puede colar campos que no se le han pedido", () => {
 		"endDate",
 		"location",
 		"startDate",
+		"tags",
 		"title",
 	]);
 });
