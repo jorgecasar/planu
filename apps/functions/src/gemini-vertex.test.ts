@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { CLOUD_AI_LOCATION, vertexClientOptions } from "./gemini-vertex.js";
+import {
+	CLOUD_AI_LOCATION,
+	generationConfig,
+	MAX_OUTPUT_TOKENS,
+	vertexClientOptions,
+} from "./gemini-vertex.js";
 
 it("calls Vertex AI through the EU multi-region endpoint, with no API key", () => {
 	const options = vertexClientOptions("planu-app");
@@ -14,4 +19,12 @@ it("calls Vertex AI through the EU multi-region endpoint, with no API key", () =
 		"https://aiplatform.eu.rep.googleapis.com/",
 	);
 	expect(JSON.stringify(options)).not.toMatch(/apiKey/i);
+});
+
+it("caps the output of every call, with or without a response schema", () => {
+	expect(MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(4096);
+	expect(generationConfig().maxOutputTokens).toBe(MAX_OUTPUT_TOKENS);
+	const withSchema = generationConfig({ type: "object" });
+	expect(withSchema.maxOutputTokens).toBe(MAX_OUTPUT_TOKENS);
+	expect(withSchema).toMatchObject({ responseMimeType: "application/json" });
 });
