@@ -9,6 +9,7 @@
 import type { EventPart } from "../../application/ports/ai-model.js";
 import { toInputDate } from "../../domain/format-dates.js";
 import { normalizeTags } from "../../domain/tags.js";
+import { shrinkImage } from "./shrink-image.js";
 
 /** At most this many tags come back with the event, so it stays one request. */
 export const MAX_GENERATED_TAGS = 3;
@@ -247,9 +248,11 @@ export async function generateEventFromImage(
 	file: File,
 	today: Date = new Date(),
 ): Promise<GeneratedEvent> {
+	// Cost follows the image's dimensions: shrink it before it leaves.
+	const image = await shrinkImage(file);
 	const text = await generate([
 		{ text: extractionPrompt(today) },
-		{ inlineData: { mimeType: file.type, data: await fileToBase64(file) } },
+		{ inlineData: { mimeType: image.type, data: await fileToBase64(image) } },
 	]);
 
 	return parseGeneratedEvent(text);

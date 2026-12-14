@@ -310,3 +310,34 @@ test("el modelo no puede colar campos que no se le han pedido", () => {
 		"title",
 	]);
 });
+
+test("la imagen se reduce antes de enviarla a la IA", async () => {
+	const canvas = document.createElement("canvas");
+	canvas.width = 3000;
+	canvas.height = 2000;
+	const context = canvas.getContext("2d");
+	if (!context) throw new Error("no 2d context");
+	for (let x = 0; x < 3000; x += 8) {
+		context.fillStyle = `hsl(${(x * 7) % 360} 80% 50%)`;
+		context.fillRect(x, 0, 8, 2000);
+	}
+	const blob = await new Promise<Blob>((resolve, reject) =>
+		canvas.toBlob(
+			(b) => (b ? resolve(b) : reject(new Error("no blob"))),
+			"image/png",
+		),
+	);
+	const big = new File([blob], "cartel.png", { type: "image/png" });
+
+	let sent: unknown[] = [];
+	const generate: GenerateContent = async (parts) => {
+		sent = parts;
+		return JSON.stringify({ title: "Cartel" });
+	};
+	await generateEventFromImage(generate, big);
+
+	const part = sent[1] as { inlineData: { mimeType: string; data: string } };
+	expect(["image/webp", "image/jpeg"]).toContain(part.inlineData.mimeType);
+	// base64 is ~4/3 of the bytes: the reduced image is far smaller.
+	expect(part.inlineData.data.length * 0.75).toBeLessThan(big.size);
+});
