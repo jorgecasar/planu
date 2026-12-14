@@ -1,6 +1,6 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { describe, expect, it, vi } from "vitest";
-import { requireAdmin, shortHash } from "./admin-guard.js";
+import { requireAdmin } from "./admin-guard.js";
 
 async function code(promise: Promise<unknown>): Promise<string | undefined> {
 	try {
@@ -52,13 +52,5 @@ describe("requireAdmin", () => {
 		const auth = { uid: "u1", token: { admin: true } };
 		expect(await requireAdmin(auth, lookup)).toBe("u1");
 		expect(lookup).toHaveBeenCalledWith("u1");
-	});
-});
-
-describe("shortHash", () => {
-	it("is stable, short and hides the input", () => {
-		expect(shortHash("a@example.com")).toBe(shortHash("a@example.com"));
-		expect(shortHash("a@example.com")).toMatch(/^[0-9a-f]{12}$/);
-		expect(shortHash("a@example.com")).not.toBe(shortHash("b@example.com"));
 	});
 });

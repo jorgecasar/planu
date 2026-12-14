@@ -88,6 +88,7 @@ export async function sweepOwnedData(
 		...asTarget.docs.map((record) =>
 			writer.update(record.ref, {
 				targetUid: "deleted",
+				// Records written before 2026-12-14 still carry the hash.
 				targetEmailHash: FieldValue.delete(),
 			}),
 		),

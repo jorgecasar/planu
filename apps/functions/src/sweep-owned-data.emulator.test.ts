@@ -40,13 +40,13 @@ async function seed(uid: string): Promise<void> {
 		actorUid: "an-admin",
 		action: "grant_premium",
 		targetUid: uid,
+		// A record from before the hash was dropped.
 		targetEmailHash: "abc123",
 	});
 	await firestore.collection("adminAudit").doc(`${uid}-acted`).set({
 		actorUid: uid,
 		action: "revoke_premium",
 		targetUid: "someone",
-		targetEmailHash: "def456",
 	});
 	await bucket.file(`events/${uid}/cover.png`).save("png");
 }
@@ -142,7 +142,6 @@ describe("sweepOwnedData", () => {
 		expect(await read(`${GONE}-acted`)).toMatchObject({
 			actorUid: "deleted",
 			targetUid: "someone",
-			targetEmailHash: "def456",
 		});
 		expect((await read(`${STAYS}-granted`))?.["targetUid"]).toBe(STAYS);
 		// Idempotent.
