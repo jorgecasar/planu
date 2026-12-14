@@ -1,5 +1,5 @@
 import { HttpsError } from "firebase-functions/v2/https";
-import { type CallerAuth, requireAdmin, shortHash } from "./admin-guard.js";
+import { type CallerAuth, requireAdmin } from "./admin-guard.js";
 
 export type Claims = Record<string, unknown>;
 
@@ -7,8 +7,6 @@ export interface AuditEntry {
 	actorUid: string;
 	action: "grant_premium" | "revoke_premium";
 	targetUid: string;
-	/** Short hash of the lowercased email: never the email (ADR 0025). */
-	targetEmailHash: string;
 	at: Date;
 }
 
@@ -97,7 +95,6 @@ export async function handleAdminSetPremium(
 			actorUid,
 			action: premium ? "grant_premium" : "revoke_premium",
 			targetUid: target.uid,
-			targetEmailHash: shortHash(email),
 			at: (deps.now ?? (() => new Date()))(),
 		});
 	} catch {

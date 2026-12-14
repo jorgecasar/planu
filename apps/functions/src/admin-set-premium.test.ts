@@ -1,6 +1,5 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { describe, expect, it, vi } from "vitest";
-import { shortHash } from "./admin-guard.js";
 import {
 	type AdminSetPremiumDeps,
 	handleAdminSetPremium,
@@ -192,7 +191,7 @@ describe("handleAdminSetPremium: effect", () => {
 });
 
 describe("handleAdminSetPremium: audit", () => {
-	it("appends who, what, target uid, when, and a hash instead of the email", async () => {
+	it("appends who, what, target uid, when, and no email or hash of it", async () => {
 		const d = deps();
 		await handleAdminSetPremium(
 			req({ email: "Target@example.com", premium: true }),
@@ -202,11 +201,13 @@ describe("handleAdminSetPremium: audit", () => {
 			actorUid: "admin-1",
 			action: "grant_premium",
 			targetUid: "target-1",
-			targetEmailHash: shortHash("target@example.com"),
 			at: NOW,
 		});
 		expect(JSON.stringify(vi.mocked(d.audit.append).mock.calls)).not.toContain(
 			"example.com",
+		);
+		expect(vi.mocked(d.audit.append).mock.calls[0]?.[0]).not.toHaveProperty(
+			"targetEmailHash",
 		);
 	});
 

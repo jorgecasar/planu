@@ -58,7 +58,6 @@ describe("admin stores", () => {
 			actorUid: "a",
 			action: "grant_premium" as const,
 			targetUid: "t",
-			targetEmailHash: "abc",
 			at: new Date("2026-12-13T10:00:00Z"),
 		};
 		await store.append(entry);

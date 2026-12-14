@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
 
 export interface CallerAuth {
@@ -30,9 +29,4 @@ export async function requireAdmin(
 		throw new HttpsError("permission-denied", "Administrators only");
 	}
 	return auth.uid;
-}
-
-/** 12 hex chars of SHA-256: tells records apart, useless to find a person. */
-export function shortHash(value: string): string {
-	return createHash("sha256").update(value).digest("hex").slice(0, 12);
 }
