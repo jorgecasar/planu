@@ -1,7 +1,6 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { describe, expect, it, type Mock, vi } from "vitest";
 import {
-	CLOUD_AI_MODEL,
 	DAILY_CAP,
 	type GenerateDeps,
 	handleCloudAiRequest,
@@ -10,6 +9,7 @@ import {
 } from "./generate-with-cloud-ai.js";
 
 const NOW = new Date("2026-12-13T15:30:00Z");
+const PLAN = { model: "gemini-test-a", price: { in: 0.25, out: 1.5 } };
 const premium = { uid: "u1", token: { premium: true } };
 
 function deps(over: Partial<GenerateDeps> = {}): GenerateDeps {
@@ -28,6 +28,9 @@ function deps(over: Partial<GenerateDeps> = {}): GenerateDeps {
 			reserve: vi.fn(async () => true),
 			release: vi.fn(async () => {}),
 			record: vi.fn(async () => {}),
+		},
+		models: {
+			modelFor: vi.fn(async () => PLAN),
 		},
 		now: () => NOW,
 		...over,
@@ -207,21 +210,66 @@ describe("generation", () => {
 			d,
 		);
 
-		expect(CLOUD_AI_MODEL).toBe("gemini-3.1-flash-lite");
 		expect(d.gemini.generate).toHaveBeenCalledWith({
-			model: CLOUD_AI_MODEL,
+			model: PLAN.model,
 			parts: ok.parts,
 			responseSchema: schema,
 		});
 		expect(result).toEqual({
 			text: '{"title":"Cena"}',
 			usage: {
-				model: CLOUD_AI_MODEL,
+				model: PLAN.model,
 				promptTokenCount: 10,
 				candidatesTokenCount: 5,
 				totalTokenCount: 15,
+				price: {
+					inputPerMillion: 0.25,
+					outputPerMillion: 1.5,
+					verified: false,
+				},
 			},
 		});
+	});
+
+	it("uses the model chosen for the verified uid, for the call and for the record", async () => {
+		const modelFor = vi.fn(async () => ({
+			model: "gemini-test-b",
+			price: { in: 2, out: 12 },
+		}));
+		const d = deps({ models: { modelFor } });
+		const result = await handleCloudAiRequest(
+			{ auth: premium, data: { ...ok, userId: "attacker" } },
+			d,
+		);
+		expect(modelFor).toHaveBeenCalledWith("u1");
+		expect(d.gemini.generate).toHaveBeenCalledWith(
+			expect.objectContaining({ model: "gemini-test-b" }),
+		);
+		expect(d.usage.record).toHaveBeenCalledWith(
+			expect.objectContaining({ model: "gemini-test-b" }),
+		);
+		expect(result.usage.model).toBe("gemini-test-b");
+		expect(result.usage.price).toEqual({
+			inputPerMillion: 2,
+			outputPerMillion: 12,
+			verified: false,
+		});
+	});
+
+	it("does not ask for a model before the checks pass", async () => {
+		const d = deps();
+		await code(handleCloudAiRequest({ data: ok }, d));
+		expect(d.models.modelFor).not.toHaveBeenCalled();
+	});
+
+	it("is unavailable, without taking a slot or calling the model, when no model is configured", async () => {
+		const d = deps({ models: { modelFor: vi.fn(async () => undefined) } });
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
+		).toBe("unavailable");
+		expect(d.usage.reserve).not.toHaveBeenCalled();
+		expect(d.usage.release).not.toHaveBeenCalled();
+		expect(d.gemini.generate).not.toHaveBeenCalled();
 	});
 
 	it("records the usage with the verified uid, never one from the input", async () => {
@@ -232,7 +280,7 @@ describe("generation", () => {
 		);
 		expect(d.usage.record).toHaveBeenCalledWith({
 			userId: "u1",
-			model: CLOUD_AI_MODEL,
+			model: PLAN.model,
 			promptTokenCount: 10,
 			candidatesTokenCount: 5,
 			totalTokenCount: 15,
@@ -305,5 +353,91 @@ describe("payload accounting", () => {
 				),
 			),
 		).toBeUndefined();
+	});
+});
+
+describe("retired model fallback", () => {
+	const usage = {
+		promptTokenCount: 1,
+		candidatesTokenCount: 1,
+		totalTokenCount: 2,
+	};
+	const FB = { model: "gemini-test-fb", price: { in: 0.5, out: 3 } };
+	const configured = (
+		generate: GenerateDeps["gemini"]["generate"],
+		fallback: typeof FB | null = FB,
+	) =>
+		deps({
+			gemini: { generate },
+			models: {
+				modelFor: vi.fn(async () => ({
+					model: "gemini-old",
+					price: { in: 1, out: 2 },
+					...(fallback ? { fallback } : {}),
+				})),
+			},
+		});
+
+	it("retries ONCE with the fallback on 404 and records the model that answered", async () => {
+		const generate = vi
+			.fn()
+			.mockRejectedValueOnce(Object.assign(new Error("nf"), { status: 404 }))
+			.mockResolvedValueOnce({ text: "ok", usage });
+		const d = configured(generate);
+		const result = await handleCloudAiRequest({ auth: premium, data: ok }, d);
+		expect(generate).toHaveBeenCalledTimes(2);
+		expect(generate.mock.calls[0]?.[0].model).toBe("gemini-old");
+		expect(generate.mock.calls[1]?.[0].model).toBe(FB.model);
+		expect(d.usage.reserve).toHaveBeenCalledTimes(1);
+		expect(d.usage.record).toHaveBeenCalledWith(
+			expect.objectContaining({ model: FB.model }),
+		);
+		expect(result.usage.model).toBe(FB.model);
+		expect(result.usage.price.inputPerMillion).toBe(0.5);
+		expect(d.usage.release).not.toHaveBeenCalled();
+	});
+
+	it("also recognises NOT_FOUND", async () => {
+		const generate = vi
+			.fn()
+			.mockRejectedValueOnce({ status: "NOT_FOUND" })
+			.mockResolvedValueOnce({ text: "ok", usage });
+		await handleCloudAiRequest(
+			{ auth: premium, data: ok },
+			configured(generate),
+		);
+		expect(generate).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not retry on other errors", async () => {
+		const generate = vi
+			.fn()
+			.mockRejectedValue(Object.assign(new Error("x"), { status: 500 }));
+		const d = configured(generate);
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
+		).toBe("internal");
+		expect(generate).toHaveBeenCalledTimes(1);
+		expect(d.usage.release).toHaveBeenCalled();
+	});
+
+	it("does not retry when there is no fallback, and gives the slot back", async () => {
+		const generate = vi.fn().mockRejectedValue({ status: 404 });
+		const d = configured(generate, null);
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
+		).toBe("internal");
+		expect(generate).toHaveBeenCalledTimes(1);
+		expect(d.usage.release).toHaveBeenCalledTimes(1);
+	});
+
+	it("gives the slot back when the retry fails too", async () => {
+		const generate = vi.fn().mockRejectedValue({ status: 404 });
+		const d = configured(generate);
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
+		).toBe("internal");
+		expect(generate).toHaveBeenCalledTimes(2);
+		expect(d.usage.release).toHaveBeenCalledTimes(1);
 	});
 });
