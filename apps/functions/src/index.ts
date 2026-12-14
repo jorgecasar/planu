@@ -18,6 +18,7 @@ import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { logDeletedUser } from "./log-deleted-user.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
+import { shrinkInlineImage } from "./shrink-image.js";
 import { sweepDirectory } from "./sweep-directory.js";
 import { sweepOwnedData } from "./sweep-owned-data.js";
 import { sweepReferences } from "./sweep-references.js";
@@ -65,7 +66,8 @@ const modelSource = createRemoteConfigModelSource({
  * Application Default Credentials: no API key.
  */
 export const generateWithCloudAi = onCall(
-	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	// 512 MiB: decoding an image up to 40 megapixels (ADR 0028) needs room.
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true, memory: "512MiB" },
 	(request) =>
 		handleCloudAiRequest(request, {
 			gemini: createVertexGemini({
@@ -73,6 +75,7 @@ export const generateWithCloudAi = onCall(
 			}),
 			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
 			models: modelSource,
+			shrinkImage: shrinkInlineImage,
 		}),
 );
 

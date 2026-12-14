@@ -7,6 +7,7 @@ import {
 	MAX_PAYLOAD_BYTES,
 	startOfUtcDay,
 } from "./generate-with-cloud-ai.js";
+import { ImageError } from "./shrink-image.js";
 
 const NOW = new Date("2026-12-13T15:30:00Z");
 const PLAN = { model: "gemini-test-a", price: { in: 0.25, out: 1.5 } };
@@ -33,6 +34,7 @@ function deps(over: Partial<GenerateDeps> = {}): GenerateDeps {
 			modelFor: vi.fn(async () => PLAN),
 			limits: vi.fn(async (_uid: string) => ({ ...DEFAULT_LIMITS })),
 		},
+		shrinkImage: vi.fn(async (image) => image),
 		now: () => NOW,
 		...over,
 	};
@@ -493,5 +495,63 @@ describe("retired model fallback", () => {
 		).toBe("internal");
 		expect(generate).toHaveBeenCalledTimes(2);
 		expect(d.usage.release).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("image shrinking", () => {
+	const withImage = {
+		parts: [
+			{ text: "mira" },
+			{ inlineData: { mimeType: "image/png", data: "AAAA" } },
+		],
+	};
+
+	it("sends the shrunk image to the model, text untouched", async () => {
+		const d = deps({
+			shrinkImage: vi.fn(async () => ({
+				mimeType: "image/webp",
+				data: "SMALL",
+			})),
+		});
+		await handleCloudAiRequest({ auth: premium, data: withImage }, d);
+		expect(d.gemini.generate).toHaveBeenCalledWith(
+			expect.objectContaining({
+				parts: [
+					{ text: "mira" },
+					{ inlineData: { mimeType: "image/webp", data: "SMALL" } },
+				],
+			}),
+		);
+	});
+
+	it("refuses an unreadable image, gives the slot back and never calls the model", async () => {
+		const d = deps({
+			shrinkImage: vi.fn(async () => {
+				throw new ImageError("bad");
+			}),
+		});
+		expect(
+			await code(handleCloudAiRequest({ auth: premium, data: withImage }, d)),
+		).toBe("invalid-argument");
+		expect(d.usage.release).toHaveBeenCalledTimes(1);
+		expect(d.gemini.generate).not.toHaveBeenCalled();
+	});
+
+	it("does not shrink for a request the limits refuse", async () => {
+		const d = deps({
+			usage: {
+				reserve: vi.fn(async () => "hour" as const),
+				release: vi.fn(async () => {}),
+				record: vi.fn(async () => {}),
+			},
+		});
+		await code(handleCloudAiRequest({ auth: premium, data: withImage }, d));
+		expect(d.shrinkImage).not.toHaveBeenCalled();
+	});
+
+	it("does not touch a text-only request", async () => {
+		const d = deps();
+		await handleCloudAiRequest({ auth: premium, data: ok }, d);
+		expect(d.shrinkImage).not.toHaveBeenCalled();
 	});
 });

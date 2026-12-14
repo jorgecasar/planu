@@ -3,6 +3,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { type LimitWindow, type Slot, slotsFor } from "./cloud-ai-limits.js";
 import type { PlannedModel } from "./cloud-ai-model.js";
 import type { ModelSource } from "./remote-config-model.js";
+import { ImageError, type InlineImage } from "./shrink-image.js";
 
 const LIMIT_NAMES: Record<LimitWindow, string> = {
 	hour: "hourly",
@@ -63,6 +64,8 @@ export interface GenerateDeps {
 	usage: UsageStore;
 	/** Which model this user gets (ADR 0026); no model name lives in code. */
 	models: ModelSource;
+	/** Shrinks an inline image (ADR 0028); throws `ImageError` when unreadable. */
+	shrinkImage: (image: InlineImage) => Promise<InlineImage>;
 	now?: () => Date;
 }
 
@@ -176,6 +179,26 @@ function parseInput(data: unknown): {
  * called. The usage record is written here with the verified uid (ADR 0021);
  * a failure to write it is logged but does not fail an answer already paid for.
  */
+async function shrinkParts(
+	parts: CloudPart[],
+	shrink: GenerateDeps["shrinkImage"],
+): Promise<CloudPart[]> {
+	try {
+		return await Promise.all(
+			parts.map(async (part) =>
+				"inlineData" in part
+					? { inlineData: await shrink(part.inlineData) }
+					: part,
+			),
+		);
+	} catch (error) {
+		if (error instanceof ImageError) {
+			throw new HttpsError("invalid-argument", "The image could not be read");
+		}
+		throw error;
+	}
+}
+
 export async function handleCloudAiRequest(
 	request: GenerateRequest,
 	deps: GenerateDeps,
@@ -208,12 +231,24 @@ export async function handleCloudAiRequest(
 		);
 	}
 
+	// Only after the limits let it through (so a refused request costs no image
+	// work); an unreadable image gives the slot back. Shrunk before the call.
+	let parts: CloudPart[];
+	try {
+		parts = await shrinkParts(input.parts, deps.shrinkImage);
+	} catch (error) {
+		await deps.usage.release(auth.uid, slots).catch((cause: unknown) => {
+			logger.error("could not release the AI slot", cause);
+		});
+		throw error;
+	}
+
 	let used: PlannedModel = plan;
 	const startedAt = Date.now();
 	const call = (which: string) =>
 		deps.gemini.generate({
 			model: which,
-			parts: input.parts,
+			parts,
 			...(input.responseSchema ? { responseSchema: input.responseSchema } : {}),
 		});
 	let answer: Awaited<ReturnType<GeminiClient["generate"]>>;
