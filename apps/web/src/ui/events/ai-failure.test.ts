@@ -68,7 +68,7 @@ test("each cloud reason gets its own message, never the generic one", () => {
 		expect(m).not.toMatch(/unavailable right now/i);
 		expect(m).not.toMatch(/secret detail/);
 	}
-	expect(messages[3]).toMatch(/daily limit/i);
+	expect(messages[3]).toMatch(/limit of AI generations/i);
 	expect(messages[5]).toMatch(/offline|connection/i);
 });
 
@@ -87,5 +87,5 @@ test("a cloud failure is explained even if the model looks ready", () => {
 			cause: new CloudAiError("daily-cap", { cause: new Error("x") }),
 			modelReady: true,
 		}),
-	).toMatch(/daily limit/i);
+	).toMatch(/limit of AI generations/i);
 });

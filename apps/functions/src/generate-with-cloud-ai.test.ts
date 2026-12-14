@@ -1,7 +1,7 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { describe, expect, it, type Mock, vi } from "vitest";
+import { DEFAULT_LIMITS } from "./cloud-ai-limits.js";
 import {
-	DAILY_CAP,
 	type GenerateDeps,
 	handleCloudAiRequest,
 	MAX_PAYLOAD_BYTES,
@@ -25,12 +25,13 @@ function deps(over: Partial<GenerateDeps> = {}): GenerateDeps {
 			})),
 		},
 		usage: {
-			reserve: vi.fn(async () => true),
+			reserve: vi.fn(async () => undefined),
 			release: vi.fn(async () => {}),
 			record: vi.fn(async () => {}),
 		},
 		models: {
 			modelFor: vi.fn(async () => PLAN),
+			limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })),
 		},
 		now: () => NOW,
 		...over,
@@ -123,11 +124,16 @@ describe("input validation", () => {
 	});
 });
 
-describe("daily cap", () => {
-	it("reserves a slot for the user and the UTC day before the model is called", async () => {
+describe("usage limits", () => {
+	it("reserves a slot in every window before the model is called", async () => {
 		const d = deps();
 		await handleCloudAiRequest({ auth: premium, data: ok }, d);
-		expect(d.usage.reserve).toHaveBeenCalledWith("u1", "20261213", DAILY_CAP);
+		expect(d.usage.reserve).toHaveBeenCalledWith("u1", [
+			{ window: "hour", key: "h2026121315", cap: 10 },
+			{ window: "day", key: "d20261213", cap: 50 },
+			{ window: "week", key: "w20261207", cap: 200 },
+			{ window: "month", key: "m202612", cap: 600 },
+		]);
 		expect((d.usage.reserve as Mock).mock.invocationCallOrder[0]).toBeLessThan(
 			(d.gemini.generate as Mock).mock.invocationCallOrder[0] ?? 0,
 		);
@@ -136,7 +142,7 @@ describe("daily cap", () => {
 	it("rejects with resource-exhausted when no slot is left, before calling the model", async () => {
 		const d = deps({
 			usage: {
-				reserve: vi.fn(async () => false),
+				reserve: vi.fn(async () => "week" as const),
 				release: vi.fn(async () => {}),
 				record: vi.fn(async () => {}),
 			},
@@ -148,6 +154,33 @@ describe("daily cap", () => {
 		expect(d.usage.release).not.toHaveBeenCalled();
 	});
 
+	it("says which window is full", async () => {
+		const d = deps({
+			usage: {
+				reserve: vi.fn(async () => "hour" as const),
+				release: vi.fn(async () => {}),
+				record: vi.fn(async () => {}),
+			},
+		});
+		await expect(
+			handleCloudAiRequest({ auth: premium, data: ok }, d),
+		).rejects.toThrow(/hourly/);
+	});
+
+	it("uses the limits Remote Config gives", async () => {
+		const d = deps({
+			models: {
+				modelFor: vi.fn(async () => PLAN),
+				limits: vi.fn(async () => ({ hour: 1, day: 2, week: 3, month: 4 })),
+			},
+		});
+		await handleCloudAiRequest({ auth: premium, data: ok }, d);
+		const slots = (d.usage.reserve as Mock).mock.calls[0]?.[1] as {
+			cap: number;
+		}[];
+		expect(slots.map((slot) => slot.cap)).toEqual([1, 2, 3, 4]);
+	});
+
 	it("releases the slot when the model fails", async () => {
 		const d = deps({
 			gemini: {
@@ -157,7 +190,12 @@ describe("daily cap", () => {
 			},
 		});
 		await code(handleCloudAiRequest({ auth: premium, data: ok }, d));
-		expect(d.usage.release).toHaveBeenCalledWith("u1", "20261213");
+		expect(d.usage.release).toHaveBeenCalledWith(
+			"u1",
+			expect.arrayContaining([
+				expect.objectContaining({ window: "day", key: "d20261213" }),
+			]),
+		);
 	});
 
 	it("does not reserve for an invalid request", async () => {
@@ -171,11 +209,11 @@ describe("daily cap", () => {
 		const d = deps({
 			usage: {
 				// Atomic like the Firestore transaction: no await between check and increment.
-				reserve: vi.fn(async (_u: string, _d: string, cap: number) => {
+				reserve: vi.fn(async (_u: string, slots: { cap: number }[]) => {
 					await Promise.resolve();
-					if (used >= cap) return false;
+					if (used >= (slots[1]?.cap ?? 0)) return "day" as const;
 					used++;
-					return true;
+					return undefined;
 				}),
 				release: vi.fn(async () => {
 					used--;
@@ -184,14 +222,14 @@ describe("daily cap", () => {
 			},
 		});
 		const results = await Promise.allSettled(
-			Array.from({ length: DAILY_CAP + 20 }, () =>
+			Array.from({ length: DEFAULT_LIMITS.day + 20 }, () =>
 				handleCloudAiRequest({ auth: premium, data: ok }, d),
 			),
 		);
 		expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(
-			DAILY_CAP,
+			DEFAULT_LIMITS.day,
 		);
-		expect(d.gemini.generate).toHaveBeenCalledTimes(DAILY_CAP);
+		expect(d.gemini.generate).toHaveBeenCalledTimes(DEFAULT_LIMITS.day);
 	});
 
 	it("startOfUtcDay truncates to 00:00 UTC", () => {
@@ -236,7 +274,9 @@ describe("generation", () => {
 			model: "gemini-test-b",
 			price: { in: 2, out: 12 },
 		}));
-		const d = deps({ models: { modelFor } });
+		const d = deps({
+			models: { modelFor, limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })) },
+		});
 		const result = await handleCloudAiRequest(
 			{ auth: premium, data: { ...ok, userId: "attacker" } },
 			d,
@@ -263,7 +303,12 @@ describe("generation", () => {
 	});
 
 	it("is unavailable, without taking a slot or calling the model, when no model is configured", async () => {
-		const d = deps({ models: { modelFor: vi.fn(async () => undefined) } });
+		const d = deps({
+			models: {
+				modelFor: vi.fn(async () => undefined),
+				limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })),
+			},
+		});
 		expect(
 			await code(handleCloudAiRequest({ auth: premium, data: ok }, d)),
 		).toBe("unavailable");
@@ -307,7 +352,7 @@ describe("generation", () => {
 		// usage write cannot be used to get around the daily cap.
 		const d = deps({
 			usage: {
-				reserve: vi.fn(async () => true),
+				reserve: vi.fn(async () => undefined),
 				release: vi.fn(async () => {}),
 				record: vi.fn(async () => {
 					throw new Error("firestore down");
@@ -375,6 +420,7 @@ describe("retired model fallback", () => {
 					price: { in: 1, out: 2 },
 					...(fallback ? { fallback } : {}),
 				})),
+				limits: vi.fn(async () => ({ ...DEFAULT_LIMITS })),
 			},
 		});
 

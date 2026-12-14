@@ -34,7 +34,7 @@ function explainCloudReason(reason: AiFailureReason): string | undefined {
 			);
 		case "daily-cap":
 			return msg(
-				"You have reached today's daily limit of AI generations. Try again tomorrow or create the event by hand.",
+				"You have reached the limit of AI generations for now. Try again later or create the event by hand.",
 			);
 		case "too-large":
 			return msg(
