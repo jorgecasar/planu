@@ -184,6 +184,28 @@ describe("parseArgs", () => {
 	});
 });
 
+describe("byModel", () => {
+	test("groups generations, distinct users, tokens and cost per model", () => {
+		const rows = [
+			lib.parseDocument(doc()),
+			lib.parseDocument(doc({}, "2026-12-10T20:00:00Z")),
+			lib.parseDocument(
+				doc({ model: { stringValue: "other" } }, "2026-12-11T01:00:00Z"),
+			),
+		];
+		const groups = lib.byModel(rows);
+		const other = groups.find((g: { model: string }) => g.model === "other");
+		expect(groups).toHaveLength(2);
+		expect(other.generations).toBe(1);
+		expect(other.users).toBe(1);
+		expect(other.unpriced).toBe(1);
+		const text = lib.formatReport(rows, {});
+		expect(text).toMatch(/Per model/);
+		expect(text).toMatch(/other\t.*\(1 unpriced: cost incomplete\)/);
+		expect(text).not.toContain("uid-1");
+	});
+});
+
 describe("formatReport", () => {
 	test("says USD and ESTIMATE, and never prints the uid", () => {
 		const rows = [lib.parseDocument(doc())];

@@ -1,14 +1,7 @@
 import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
-
-/**
- * The model, pinned on purpose: changing it is a reviewed diff, never a
- * configuration drift. Served by Vertex AI through the EU multi-region
- * endpoint (see gemini-vertex.ts). Checked 2026-12-13: `gemini-2.5-flash-lite`
- * and the regional europe-* endpoints answer 404 now; `gemini-3.1-flash-lite`
- * answers 200 on `eu`.
- */
-export const CLOUD_AI_MODEL = "gemini-3.1-flash-lite";
+import type { PlannedModel } from "./cloud-ai-model.js";
+import type { ModelSource } from "./remote-config-model.js";
 
 /** Cloud generations per account per UTC day (ADR 0021). */
 export const DAILY_CAP = 50;
@@ -62,6 +55,8 @@ export interface UsageStore {
 export interface GenerateDeps {
 	gemini: GeminiClient;
 	usage: UsageStore;
+	/** Which model this user gets (ADR 0026); no model name lives in code. */
+	models: ModelSource;
 	now?: () => Date;
 }
 
@@ -72,7 +67,27 @@ export interface GenerateRequest {
 
 export interface GenerateResult {
 	text: string;
-	usage: TokenUsage & { model: string };
+	usage: TokenUsage & {
+		model: string;
+		/** From the Remote Config catalog (ADR 0026); never verified. */
+		price: {
+			inputPerMillion: number;
+			outputPerMillion: number;
+			verified: false;
+		};
+	};
+}
+
+/** A retired or unknown model: the API answers 404 / NOT_FOUND. */
+export function isModelNotFound(error: unknown): boolean {
+	if (typeof error !== "object" || error === null) return false;
+	const { status, code } = error as { status?: unknown; code?: unknown };
+	return (
+		status === 404 ||
+		code === 404 ||
+		status === "NOT_FOUND" ||
+		code === "NOT_FOUND"
+	);
 }
 
 /** `yyyymmdd` of the UTC day, the key of the per-day counter. */
@@ -167,6 +182,12 @@ export async function handleCloudAiRequest(
 
 	const input = parseInput(request.data);
 
+	// Before the slot is taken: a request that cannot run must not cost one.
+	const plan = await deps.models.modelFor(auth.uid);
+	if (!plan) {
+		throw new HttpsError("unavailable", "No cloud AI model is available");
+	}
+
 	// Reserved BEFORE the call, in one transaction: concurrent requests cannot
 	// all pass a check and then all spend.
 	const day = utcDayKey((deps.now ?? (() => new Date()))());
@@ -177,14 +198,26 @@ export async function handleCloudAiRequest(
 		);
 	}
 
+	let used: PlannedModel = plan;
 	const startedAt = Date.now();
-	let answer: Awaited<ReturnType<GeminiClient["generate"]>>;
-	try {
-		answer = await deps.gemini.generate({
-			model: CLOUD_AI_MODEL,
+	const call = (which: string) =>
+		deps.gemini.generate({
+			model: which,
 			parts: input.parts,
 			...(input.responseSchema ? { responseSchema: input.responseSchema } : {}),
 		});
+	let answer: Awaited<ReturnType<GeminiClient["generate"]>>;
+	try {
+		try {
+			answer = await call(plan.model);
+		} catch (cause) {
+			// A retired model: ONE retry with the configured fallback.
+			// Any other error, or the retry failing, is final.
+			if (!plan.fallback || !isModelNotFound(cause)) throw cause;
+			logger.warn("configured cloud AI model not found; using the fallback");
+			used = plan.fallback;
+			answer = await call(used.model);
+		}
 	} catch (cause) {
 		logger.error("cloud AI call failed", cause);
 		// Nothing was spent: the slot goes back. A failure to give it back is
@@ -199,7 +232,7 @@ export async function handleCloudAiRequest(
 	try {
 		await deps.usage.record({
 			userId: auth.uid,
-			model: CLOUD_AI_MODEL,
+			model: used.model,
 			...answer.usage,
 			durationMs: Date.now() - startedAt,
 		});
@@ -209,6 +242,14 @@ export async function handleCloudAiRequest(
 
 	return {
 		text: answer.text,
-		usage: { model: CLOUD_AI_MODEL, ...answer.usage },
+		usage: {
+			model: used.model,
+			...answer.usage,
+			price: {
+				inputPerMillion: used.price.in,
+				outputPerMillion: used.price.out,
+				verified: false as const,
+			},
+		},
 	};
 }

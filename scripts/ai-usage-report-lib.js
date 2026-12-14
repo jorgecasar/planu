@@ -112,6 +112,34 @@ export function aggregate(rows, period) {
 	);
 }
 
+/** Rows per model (ADR 0026, A/B tests): generations, users, tokens, cost. */
+export function byModel(rows) {
+	const groups = new Map();
+	for (const row of rows) {
+		let group = groups.get(row.model);
+		if (!group) {
+			group = {
+				model: row.model,
+				generations: 0,
+				users: new Set(),
+				totalTokens: 0,
+				cost: 0,
+				unpriced: 0,
+			};
+			groups.set(row.model, group);
+		}
+		group.generations += 1;
+		if (row.userId !== "deleted") group.users.add(row.userId);
+		group.totalTokens += row.totalTokens;
+		const cost = costOf(row);
+		if (cost === undefined) group.unpriced += 1;
+		else group.cost += cost;
+	}
+	return [...groups.values()]
+		.map(({ users, ...rest }) => ({ ...rest, users: users.size }))
+		.sort((a, b) => a.model.localeCompare(b.model));
+}
+
 /**
  * Free quota of `free` generations per user and `period`: the first ones of
  * each user-period (by time) are on us. Deleted accounts are many people, so
@@ -251,6 +279,16 @@ export function formatReport(rows, options) {
 		}
 		lines.push("");
 	}
+	lines.push(
+		"Per model (deleted accounts are not counted as users)",
+		"model\tgenerations\tusers\ttokens\tcost (USD, estimate)",
+	);
+	for (const r of byModel(rows)) {
+		lines.push(
+			`${r.model}\t${r.generations}\t${r.users}\t${r.totalTokens}\t${usd(r.cost)}${r.unpriced > 0 ? ` (${r.unpriced} unpriced: cost incomplete)` : ""}`,
+		);
+	}
+	lines.push("");
 	if (unpriced > 0) {
 		lines.push(
 			`${unpriced} generations used a model without a price: their tokens are counted, their cost is not.`,

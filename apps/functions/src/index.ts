@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { getRemoteConfig } from "firebase-admin/remote-config";
 import { getStorage } from "firebase-admin/storage";
 import { logger } from "firebase-functions";
 import { onCall } from "firebase-functions/v2/https";
@@ -16,6 +17,7 @@ import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { logDeletedUser } from "./log-deleted-user.js";
 import { FUNCTIONS_REGION } from "./region.js";
+import { createRemoteConfigModelSource } from "./remote-config-model.js";
 import { sweepDirectory } from "./sweep-directory.js";
 import { sweepOwnedData } from "./sweep-owned-data.js";
 import { sweepReferences } from "./sweep-references.js";
@@ -48,6 +50,14 @@ export const onAccountDeleted = onUserDeleted(
 );
 
 /**
+ * One Remote Config source per instance: the template is cached and refreshed
+ * at most every 5 minutes (ADR 0026).
+ */
+const modelSource = createRemoteConfigModelSource({
+	template: getRemoteConfig(app).initServerTemplate(),
+});
+
+/**
  * Cloud AI, the last resort: the web app calls it only when the device has no
  * built-in model and the account is premium (ADR 0003, 0021). App Check is
  * enforced; the premium claim, the input and the per-user daily cap are
@@ -62,6 +72,7 @@ export const generateWithCloudAi = onCall(
 				project: process.env["GCLOUD_PROJECT"] ?? "planu-app",
 			}),
 			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
+			models: modelSource,
 		}),
 );
 
