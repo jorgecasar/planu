@@ -1482,6 +1482,14 @@
   <source>The AI declined to process that content. Change the text or image and try again, or create the event by hand.</source>
   <target>La IA ha rechazado procesar ese contenido. Cambia el texto o la imagen e inténtalo de nuevo, o crea el evento a mano.</target>
 </trans-unit>
+<trans-unit id="sa60d6243f6469c7d">
+  <source>This page could not be loaded. Check your connection and reload.</source>
+  <target>No se ha podido cargar esta página. Comprueba tu conexión y recarga.</target>
+</trans-unit>
+<trans-unit id="sd5b6130b4937488c">
+  <source>Reload</source>
+  <target>Recargar</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

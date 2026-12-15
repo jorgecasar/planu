@@ -332,3 +332,31 @@ test("elegir Perfil en el menú de la cabecera navega al perfil", async () => {
 	});
 	el.remove();
 });
+
+type Enter = (load: () => Promise<unknown>) => Promise<boolean>;
+
+test("si el chunk de la ruta falla y ya se recargó, se muestra un aviso con botón de recarga y se limpia al navegar bien", async () => {
+	const el = await mount();
+	resolveSessionTo(el, { uid: "u1" } as SessionUser);
+	// The stale-chunk guard already fired a moment ago: no second reload.
+	window.sessionStorage.setItem("planu:stale-chunk-reload", String(Date.now()));
+	const { enterPrivate } = el as unknown as { enterPrivate: Enter };
+
+	await expect(
+		enterPrivate.call(el, () => Promise.reject(new Error("chunk"))),
+	).resolves.toBe(false);
+	await el.updateComplete;
+
+	const callout = el.shadowRoot?.querySelector("wa-callout");
+	expect(callout?.getAttribute("variant")).toBe("danger");
+	expect(callout?.getAttribute("role")).toBe("alert");
+	expect(callout?.querySelector("wa-button")).not.toBeNull();
+
+	await expect(enterPrivate.call(el, () => Promise.resolve())).resolves.toBe(
+		true,
+	);
+	await el.updateComplete;
+	expect(el.shadowRoot?.querySelector("wa-callout[variant=danger]")).toBeNull();
+
+	el.remove();
+});

@@ -5,6 +5,7 @@ import "./ui/styles/fonts.css";
 import { ContextRoot } from "@lit/context";
 import { captureStartupErrors } from "./domain/startup-buffer.js";
 import { initLocale } from "./i18n/localization.js";
+import { showStartupFailure } from "./ui/startup-failure.js";
 
 // The very first thing, and synchronous: from here on any error stays
 // captured even if the Sentry SDK takes seconds to load.
@@ -41,14 +42,20 @@ document.documentElement.lang = locale;
 // starts, means it is listening no matter which chunk wins the race.
 new ContextRoot().attach(document.body);
 
-const [{ initializeFirebase }] = await Promise.all([
-	import("./infrastructure/firebase/firebase-provider.js"),
-	import("./ui/app-shell.js"),
-]);
+try {
+	const [{ initializeFirebase }] = await Promise.all([
+		import("./infrastructure/firebase/firebase-provider.js"),
+		import("./ui/app-shell.js"),
+	]);
 
-// With the application already up: observability must not compete for the
-// first paint. Inside, it also waits for the browser to be idle.
-const { startObservability } = await import(
-	"./infrastructure/firebase/observability.js"
-);
-startObservability(initializeFirebase().app);
+	// With the application already up: observability must not compete for the
+	// first paint. Inside, it also waits for the browser to be idle.
+	const { startObservability } = await import(
+		"./infrastructure/firebase/observability.js"
+	);
+	startObservability(initializeFirebase().app);
+} catch (error) {
+	// Without a failure path the page stays blank. Report and show a message.
+	console.error(error);
+	showStartupFailure();
+}
