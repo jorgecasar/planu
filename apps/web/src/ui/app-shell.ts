@@ -110,6 +110,9 @@ export class PlanuApp extends LitElement {
 	/** Set once the session check has taken too long. See `#watchSessionCheck`. */
 	@state() private sessionCheckTimedOut = false;
 
+	/** A route chunk failed to load and a reload already happened (#613). */
+	@state() private loadFailed = false;
+
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
 	@consume({ context: sessionContext, subscribe: true })
@@ -142,7 +145,7 @@ export class PlanuApp extends LitElement {
 	readonly #router = new Router(this, [
 		{
 			path: HOME_PATH,
-			enter: () => this.#enterPrivate(() => import("./events/events-view.js")),
+			enter: () => this.enterPrivate(() => import("./events/events-view.js")),
 			render: () => html`<planu-events-view></planu-events-view>`,
 		},
 		{
@@ -152,8 +155,7 @@ export class PlanuApp extends LitElement {
 		},
 		{
 			path: PROFILE_PATH,
-			enter: () =>
-				this.#enterPrivate(() => import("./profile/profile-view.js")),
+			enter: () => this.enterPrivate(() => import("./profile/profile-view.js")),
 			render: () => html`<planu-profile-view></planu-profile-view>`,
 		},
 	]);
@@ -166,17 +168,21 @@ export class PlanuApp extends LitElement {
 	 * and a race between this import and the guard's redirect that left the
 	 * page blank.
 	 */
-	async #enterPrivate(load: () => Promise<unknown>): Promise<boolean> {
+	private async enterPrivate(load: () => Promise<unknown>): Promise<boolean> {
 		if (!this.user || this.deletion.running) return false;
 		try {
 			await load();
-		} catch (error) {
+		} catch {
 			// A tab left open across a deploy points to chunks that no longer
 			// exist. Reload once on this route so the new build loads; if it
 			// already did, surface the error as before.
 			if (reloadOnceOnStaleChunk()) return false;
-			throw error;
+			// Nothing else will tell the person: show the failure instead of
+			// leaving the spinner or the previous view, and do not navigate.
+			this.loadFailed = true;
+			return false;
 		}
+		this.loadFailed = false;
 		return true;
 	}
 
@@ -301,11 +307,20 @@ export class PlanuApp extends LitElement {
 			${this.user ? this.#renderHeader(this.user) : null}
 			<main tabindex="-1">
 				${
-					this.navigating
+					this.loadFailed
 						? html`<div class="checking">
+								<wa-callout variant="danger" role="alert">
+									${msg("This page could not be loaded. Check your connection and reload.")}
+									<wa-button @click=${() => window.location.reload()}>
+										${msg("Reload")}
+									</wa-button>
+								</wa-callout>
+							</div>`
+						: this.navigating
+							? html`<div class="checking">
 								<wa-spinner aria-label=${msg("Loading")}></wa-spinner>
 							</div>`
-						: this.#router.outlet()
+							: this.#router.outlet()
 				}
 			</main>
 			<planu-consent-banner></planu-consent-banner>
