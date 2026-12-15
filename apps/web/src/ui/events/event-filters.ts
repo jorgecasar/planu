@@ -8,6 +8,7 @@ import "@awesome.me/webawesome/dist/components/radio/radio.js";
 import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -172,7 +173,7 @@ export class PlanuEventFilters extends LitElement {
 						name="from"
 						autocomplete="off"
 						label=${msg("From")}
-						max=${this.to || nothing}
+						max=${ifDefined(this.to || undefined)}
 						.value=${this.from}
 						@change=${this.#onFrom}></wa-input>
 
@@ -191,7 +192,7 @@ export class PlanuEventFilters extends LitElement {
 						name="to"
 						autocomplete="off"
 						label=${msg("To")}
-						min=${this.from || nothing}
+						min=${ifDefined(this.from || undefined)}
 						.value=${this.to}
 						@change=${this.#onTo}></wa-input>
 
