@@ -1,3 +1,4 @@
+import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 import { type CallerAuth, requireAdmin } from "./admin-guard.js";
 
@@ -7,6 +8,8 @@ export interface AuditEntry {
 	actorUid: string;
 	action: "grant_premium" | "revoke_premium";
 	targetUid: string;
+	/** `attempted` is written before the change; `failed` if it then threw. */
+	outcome: "attempted" | "failed";
 	at: Date;
 }
 
@@ -90,22 +93,40 @@ export async function handleAdminSetPremium(
 	const target = await deps.accounts.getUserByEmail(email);
 	if (!target) throw new HttpsError("not-found", "No account with that email");
 
+	const entry: Omit<AuditEntry, "outcome"> = {
+		actorUid,
+		action: premium ? "grant_premium" : "revoke_premium",
+		targetUid: target.uid,
+		at: (deps.now ?? (() => new Date()))(),
+	};
 	try {
-		await deps.audit.append({
-			actorUid,
-			action: premium ? "grant_premium" : "revoke_premium",
-			targetUid: target.uid,
-			at: (deps.now ?? (() => new Date()))(),
-		});
-	} catch {
+		await deps.audit.append({ ...entry, outcome: "attempted" });
+	} catch (cause) {
+		logger.error("admin audit append failed", errorMessage(cause));
 		throw new HttpsError("internal", "The change could not be audited");
 	}
 
 	// Only `premium` is touched, so no path here can drop an `admin` claim,
 	// the caller's own included (self-lockout protection).
-	await deps.accounts.setClaims(
-		target.uid,
-		mergePremiumClaims(target.customClaims, premium),
-	);
+	try {
+		await deps.accounts.setClaims(
+			target.uid,
+			mergePremiumClaims(target.customClaims, premium),
+		);
+	} catch (cause) {
+		// Append-only store: the intent stays, a second entry says it failed.
+		try {
+			await deps.audit.append({ ...entry, outcome: "failed" });
+		} catch (auditCause) {
+			logger.error(
+				"admin audit failure marker failed",
+				errorMessage(auditCause),
+			);
+		}
+		throw cause;
+	}
 	return { uid: target.uid, premium };
 }
+
+const errorMessage = (cause: unknown): string =>
+	cause instanceof Error ? cause.message : "unknown error";

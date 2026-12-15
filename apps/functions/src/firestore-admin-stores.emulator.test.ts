@@ -58,6 +58,7 @@ describe("admin stores", () => {
 			actorUid: "a",
 			action: "grant_premium" as const,
 			targetUid: "t",
+			outcome: "attempted" as const,
 			at: new Date("2026-12-13T10:00:00Z"),
 		};
 		await store.append(entry);
@@ -65,6 +66,7 @@ describe("admin stores", () => {
 		const docs = (await firestore.collection("adminAudit").get()).docs;
 		expect(docs).toHaveLength(2);
 		expect(docs[0]?.data()["targetUid"]).toBe("t");
+		expect(docs[0]?.data()["outcome"]).toBe("attempted");
 		expect(docs[0]?.data()["at"].toDate()).toEqual(entry.at);
 	});
 });
