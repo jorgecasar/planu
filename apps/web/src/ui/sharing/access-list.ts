@@ -78,6 +78,8 @@ export class AccessList {
 	loading = false;
 	/** Set when the pending query failed: the list is short and says so. */
 	incomplete = false;
+	/** Set when the load itself failed (the profiles lookup): nothing can be trusted. */
+	failed = false;
 
 	readonly #host: Host;
 	readonly #options: AccessListOptions;
@@ -96,6 +98,7 @@ export class AccessList {
 		this.offers = [];
 		this.loading = true;
 		this.incomplete = false;
+		this.failed = false;
 		this.#host.requestUpdate();
 	}
 
@@ -148,11 +151,22 @@ export class AccessList {
 		this.offers = offers ?? [];
 		this.incomplete = invited === null || offers === null;
 
-		const profiles = await sharing.findProfiles([
-			...memberUids,
-			...(invited ?? []).map((row) => row.inviteeUid),
-		]);
+		// A rejection here used to escape to callers that dropped it, leaving
+		// "Loading…" forever or a stale list with no hint. It is flagged instead.
+		let profiles: Awaited<ReturnType<SharingPort["findProfiles"]>>;
+		try {
+			profiles = await sharing.findProfiles([
+				...memberUids,
+				...(invited ?? []).map((row) => row.inviteeUid),
+			]);
+		} catch {
+			this.failed = true;
+			this.loading = false;
+			this.#host.requestUpdate();
+			return;
+		}
 
+		this.failed = false;
 		this.loading = false;
 		this.people = toPeople(event, memberUids, invited ?? [], profiles);
 		this.#host.requestUpdate();

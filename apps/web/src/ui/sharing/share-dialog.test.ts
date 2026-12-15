@@ -888,3 +888,57 @@ test("when sharing fails for another reason, the link is copied instead", async 
 	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK));
 	Reflect.deleteProperty(navigator, "share");
 });
+
+test("a failed reload shows an alert with a retry that reloads the list", async () => {
+	const sharing = fakeSharing(async () => null);
+	sharing.findProfiles.mockRejectedValueOnce(new Error("offline"));
+	const el = document.createElement("planu-share-dialog");
+	Object.assign(el, { user: OWNER, sharing, event: EVENT, open: true });
+	document.body.append(el);
+
+	const alert = await vi.waitFor(() => {
+		const found = el.shadowRoot?.querySelector(
+			"wa-callout[role=alert][data-load-error]",
+		);
+		if (!found) throw new Error("No alert yet");
+		return found;
+	});
+	expect(alert.textContent).toContain(
+		"The list of people could not be loaded.",
+	);
+	expect(el.shadowRoot?.textContent).not.toContain("Loading…");
+
+	click(el.shadowRoot, "[data-action=retry-load]");
+
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.querySelector("[data-load-error]")).toBeNull(),
+	);
+	expect(sharing.listPendingInvites).toHaveBeenCalledTimes(2);
+});
+
+test("a reload that fails after a change is reported, not swallowed", async () => {
+	const sharing = fakeSharing(async () => null);
+	const el = document.createElement("planu-share-dialog");
+	Object.assign(el, { user: OWNER, sharing, event: EVENT, open: true });
+	document.body.append(el);
+	await vi.waitFor(() => expect(sharing.listPendingInvites).toHaveBeenCalled());
+	await el.updateComplete;
+
+	sharing.findProfiles.mockRejectedValue(new Error("offline"));
+	sharing.listPendingInvites.mockResolvedValue([
+		{ id: "i1", inviteeUid: "x", inviteeEmail: "x@y.z", role: "viewer" },
+	]);
+	const input = el.shadowRoot?.querySelector<
+		HTMLInputElement & { updateComplete: Promise<unknown> }
+	>("[name=email]");
+	if (!input) throw new Error("No email field");
+	input.value = "x@y.z";
+	await input.updateComplete;
+	el.shadowRoot?.querySelector("form")?.requestSubmit();
+
+	await vi.waitFor(() =>
+		expect(
+			el.shadowRoot?.querySelector("wa-callout[role=alert][data-load-error]"),
+		).not.toBeNull(),
+	);
+});
