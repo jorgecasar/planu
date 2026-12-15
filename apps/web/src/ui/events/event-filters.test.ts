@@ -423,3 +423,39 @@ test("tras «Limpiar filtros» el foco queda en la búsqueda, no en el body", as
 	expect(el.shadowRoot?.activeElement).toBe(search);
 	el.remove();
 });
+
+test("el selector «hasta» no admite fechas anteriores a «desde», y viceversa", async () => {
+	const el = await mount([]);
+	const attr = (name: string, attribute: string) =>
+		el.shadowRoot?.querySelector(`[name="${name}"]`)?.getAttribute(attribute) ??
+		null;
+
+	expect(attr("to", "min")).toBeNull();
+	expect(attr("from", "max")).toBeNull();
+
+	await setField(el, "from", "2026-06-12");
+	expect(attr("to", "min")).toBe("2026-06-12");
+
+	await setField(el, "to", "2026-06-20");
+	expect(attr("from", "max")).toBe("2026-06-20");
+
+	el.remove();
+});
+
+test("una fecha escrita fuera del rango se ajusta al límite de la otra", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+
+	await setField(el, "from", "2026-06-12");
+	await setField(el, "to", "2026-06-01");
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-12T23:59:59").toISOString(),
+	);
+
+	await setField(el, "from", "2026-06-30");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-12T00:00:00").toISOString(),
+	);
+
+	el.remove();
+});
