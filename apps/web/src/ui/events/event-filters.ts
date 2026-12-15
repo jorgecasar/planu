@@ -172,6 +172,7 @@ export class PlanuEventFilters extends LitElement {
 						name="from"
 						autocomplete="off"
 						label=${msg("From")}
+						max=${this.to || nothing}
 						.value=${this.from}
 						@change=${this.#onFrom}></wa-input>
 
@@ -190,6 +191,7 @@ export class PlanuEventFilters extends LitElement {
 						name="to"
 						autocomplete="off"
 						label=${msg("To")}
+						min=${this.from || nothing}
 						.value=${this.to}
 						@change=${this.#onTo}></wa-input>
 
@@ -308,8 +310,13 @@ export class PlanuEventFilters extends LitElement {
 		this.#emit();
 	}
 
+	/**
+	 * The picker blocks dates past the other end, but a typed date can still
+	 * land outside the range: it is pulled back to the other end's day.
+	 */
 	#onFrom(event: globalThis.Event): void {
-		this.from = readValue(event);
+		const value = readValue(event);
+		this.from = value && this.to && value > this.to ? this.to : value;
 		this.#emit();
 	}
 
@@ -319,7 +326,8 @@ export class PlanuEventFilters extends LitElement {
 	}
 
 	#onTo(event: globalThis.Event): void {
-		this.to = readValue(event);
+		const value = readValue(event);
+		this.to = value && this.from && value < this.from ? this.from : value;
 		this.#emit();
 	}
 
