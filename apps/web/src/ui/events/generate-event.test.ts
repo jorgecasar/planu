@@ -341,3 +341,21 @@ test("la imagen se reduce antes de enviarla a la IA", async () => {
 	// base64 is ~4/3 of the bytes: the reduced image is far smaller.
 	expect(part.inlineData.data.length * 0.75).toBeLessThan(big.size);
 });
+
+test("las reglas de fecha: una sola fecha es un evento de un día y el fin copia el inicio", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	expect(rules).toContain("A single date, or a single date with a time");
+	expect(rules).toContain("endDate equal to startDate");
+	expect(rules).toMatch(/copy the same value/i);
+});
+
+test("las reglas de fecha: el fin sólo se deja vacío si el texto lo deja abierto", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	expect(rules).toMatch(/Leave the end empty ONLY/);
+	expect(rules).toContain("a partir del");
+});
+
+test("las reglas de fecha: copiar el inicio en el fin no cuenta como inventar", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	expect(rules).toContain("Copying the start into the end is allowed");
+});
