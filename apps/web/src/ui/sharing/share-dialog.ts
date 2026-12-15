@@ -331,11 +331,23 @@ export class PlanuShareDialog extends LitElement {
 					// Three different things, told apart. Saying "only you" while the
 					// list is still resolving told the owner of a twenty-guest event
 					// that it was shared with nobody.
-					this.#access.loading
-						? html`<p class="empty">${msg("Loading…")}</p>`
-						: this.#access.people.length === 0
-							? html`<p class="empty">${msg("Only you, for now.")}</p>`
-							: nothing
+					this.#access.failed
+						? html`<wa-callout variant="danger" role="alert" data-load-error>
+								${msg("The list of people could not be loaded.")}
+								<wa-button
+									data-action="retry-load"
+									size="s"
+									appearance="outlined"
+									@click=${this.#retryLoad}
+								>
+									${msg("Try again")}
+								</wa-button>
+							</wa-callout>`
+						: this.#access.loading
+							? html`<p class="empty">${msg("Loading…")}</p>`
+							: this.#access.people.length === 0
+								? html`<p class="empty">${msg("Only you, for now.")}</p>`
+								: nothing
 				}
 				${
 					this.#access.incomplete
@@ -371,6 +383,11 @@ export class PlanuShareDialog extends LitElement {
 			</div>
 		`;
 	}
+
+	readonly #retryLoad = (): void => {
+		this.#access.reset();
+		void this.#access.load();
+	};
 
 	readonly #copyLink = async (): Promise<void> => {
 		const { handoff } = this;
@@ -507,7 +524,7 @@ export class PlanuShareDialog extends LitElement {
 		};
 		this.analytics.trackShare({ editable: role === "editor" });
 		form.reset();
-		await this.#access.load().catch(() => {});
+		await this.#access.load();
 	}
 
 	/**
@@ -535,7 +552,7 @@ export class PlanuShareDialog extends LitElement {
 			this.error = msg("The change could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
-			await this.#access.load().catch(() => {});
+			await this.#access.load();
 		}
 	}
 
@@ -612,7 +629,7 @@ export class PlanuShareDialog extends LitElement {
 			this.error = msg("The invitation could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
-			await this.#access.load().catch(() => {});
+			await this.#access.load();
 		}
 	};
 
@@ -644,7 +661,7 @@ export class PlanuShareDialog extends LitElement {
 			this.error = msg("The change could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
-			await this.#access.load().catch(() => {});
+			await this.#access.load();
 		}
 	}
 
@@ -674,7 +691,7 @@ export class PlanuShareDialog extends LitElement {
 			this.error = msg("The invitation could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
-			await this.#access.load().catch(() => {});
+			await this.#access.load();
 		}
 	};
 
@@ -691,7 +708,7 @@ export class PlanuShareDialog extends LitElement {
 			this.error = msg("The change could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
-			await this.#access.load().catch(() => {});
+			await this.#access.load();
 		}
 	}
 
@@ -723,7 +740,7 @@ export class PlanuShareDialog extends LitElement {
 			// Reloaded on both paths. Lit will not re-commit a value that has not
 			// changed from its point of view, so after a failed role change the
 			// control keeps showing the role that was never saved.
-			await this.#access.load().catch(() => {});
+			await this.#access.load();
 		}
 	}
 

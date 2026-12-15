@@ -157,6 +157,25 @@ test("a failed offers query flags the list as incomplete (GH-192)", async () => 
 	expect(access.incomplete).toBe(true);
 	expect(access.offers).toEqual([]);
 });
+test("a failed profiles lookup flags the load as failed instead of throwing", async () => {
+	const { access, sharing } = controller(async () => []);
+	sharing.findProfiles.mockRejectedValue(new Error("offline"));
+
+	await expect(access.load()).resolves.toBeUndefined();
+
+	expect([access.failed, access.loading]).toEqual([true, false]);
+});
+
+test("a later successful load clears the failure", async () => {
+	const { access, sharing } = controller(async () => []);
+	sharing.findProfiles.mockRejectedValueOnce(new Error("offline"));
+	await access.load();
+
+	await access.load();
+
+	expect(access.failed).toBe(false);
+});
+
 test("without the contexts it stops loading instead of hanging", async () => {
 	const { access, host, sharing } = controller(async () => [], false);
 	host.requestUpdate.mockClear();

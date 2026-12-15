@@ -1502,6 +1502,14 @@
   <source>Tag <x id="0" equiv-text="${tag}"/> removed</source>
   <target>Etiqueta <x id="0" equiv-text="${tag}"/> quitada</target>
 </trans-unit>
+<trans-unit id="see1e4176ed6dbd70">
+  <source>The list of people could not be loaded.</source>
+  <target>No se ha podido cargar la lista de personas.</target>
+</trans-unit>
+<trans-unit id="scd1dd6ff53d0d01a">
+  <source>Try again</source>
+  <target>Reintentar</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
