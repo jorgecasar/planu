@@ -233,3 +233,19 @@ test("el error de entrada no se confunde con el del modelo", async () => {
 	expect(error).toBeInstanceOf(TextInputError);
 	expect(error).not.toBeInstanceOf(GenerationError);
 });
+
+test("hay un ejemplo de rango de varios días con inicio y fin distintos", () => {
+	const prompt = textExtractionPrompt(HOY);
+	// 30 days after 2026-08-17 is 16 September: "del 16 al 18 de septiembre".
+	expect(prompt).toContain("del 16 al 18 de septiembre");
+	expect(prompt).toContain('"startDate":"2026-09-16","endDate":"2026-09-18"');
+});
+
+test("el prompt permite copiar el inicio en el fin y no lo trata como inventar", () => {
+	const prompt = textExtractionPrompt(HOY);
+	expect(prompt).toContain("Copying the start into the end is allowed");
+});
+
+test("hay un ejemplo de fecha única con hora sin fin explícito", () => {
+	expect(textExtractionPrompt(HOY)).toContain("a las 21:00 en casa de Marta");
+});

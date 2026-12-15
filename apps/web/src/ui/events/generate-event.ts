@@ -65,9 +65,10 @@ export function dateRules(today: Date, timeZone = userTimeZone()): string {
 - If the year is missing, use the current one; if that date has already passed, use the next year.
 - Write dates in ISO 8601 and nothing else: YYYY-MM-DD, or YYYY-MM-DDTHH:mm when there is a time. Never in words, never in any other format.
 - Something that happens on a single day — a dinner, a meeting, a concert — starts and ends that day: write the same value in both fields.
-- Something that starts on a date without saying when it ends: fill the start and leave the end empty.
+- A single date, or a single date with a time and no end time ("el sábado 20 a las 21:00"), is a one-day event: endDate equal to startDate. Copy the same value, including the same time when there is one.
+- Leave the end empty ONLY when the source clearly says the event is open-ended, such as "starting", "from ... onwards", "empieza el" or "a partir del". A date or a time alone never means open-ended.
 - A deadline — "before June 30", "until Friday", "by the 15th" — is an end, not a start: fill the end and leave the start empty.
-- Never write a date the source does not give.`;
+- Never write a date the source does not give. Copying the start into the end is allowed: it is not inventing a date.`;
 }
 
 /** The IANA zone of the browser, such as "Europe/Madrid". */
