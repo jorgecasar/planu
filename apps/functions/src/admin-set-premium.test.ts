@@ -1,3 +1,4 @@
+import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -201,6 +202,7 @@ describe("handleAdminSetPremium: audit", () => {
 			actorUid: "admin-1",
 			action: "grant_premium",
 			targetUid: "target-1",
+			outcome: "attempted",
 			at: NOW,
 		});
 		expect(JSON.stringify(vi.mocked(d.audit.append).mock.calls)).not.toContain(
@@ -239,5 +241,74 @@ describe("handleAdminSetPremium: audit", () => {
 			),
 		).toBe("internal");
 		expect(d.accounts.setClaims).not.toHaveBeenCalled();
+	});
+
+	it("logs the underlying audit error (message only, no email) before failing", async () => {
+		const spy = vi.spyOn(logger, "error").mockImplementation(() => {});
+		const d = deps({
+			audit: {
+				append: vi.fn(async () => {
+					throw new Error("firestore unavailable");
+				}),
+			},
+		});
+		await code(
+			handleAdminSetPremium(req({ email: "t@example.com", premium: true }), d),
+		);
+		expect(spy).toHaveBeenCalledTimes(1);
+		const logged = JSON.stringify(spy.mock.calls);
+		expect(logged).toContain("firestore unavailable");
+		expect(logged).not.toContain("example.com");
+		spy.mockRestore();
+	});
+
+	it("marks the audit as failed when setClaims throws, and rethrows", async () => {
+		const d = deps();
+		d.accounts.setClaims = vi.fn(async () => {
+			throw new Error("auth down");
+		});
+		expect(
+			await code(
+				handleAdminSetPremium(
+					req({ email: "t@example.com", premium: true }),
+					d,
+				),
+			),
+		).toBe("other");
+		const calls = vi.mocked(d.audit.append).mock.calls.map((c) => c[0]);
+		expect(calls.map((c) => c.outcome)).toEqual(["attempted", "failed"]);
+		expect(calls[1]).toEqual({
+			actorUid: "admin-1",
+			action: "grant_premium",
+			targetUid: "target-1",
+			outcome: "failed",
+			at: NOW,
+		});
+		expect(JSON.stringify(calls)).not.toContain("example.com");
+	});
+
+	it("still rethrows the setClaims error if the failure marker cannot be written", async () => {
+		const spy = vi.spyOn(logger, "error").mockImplementation(() => {});
+		const append = vi
+			.fn<AdminSetPremiumDeps["audit"]["append"]>()
+			.mockResolvedValueOnce(undefined)
+			.mockRejectedValueOnce(new Error("audit down"));
+		const d = deps({ audit: { append } });
+		d.accounts.setClaims = vi.fn(async () => {
+			throw new Error("auth down");
+		});
+		await expect(
+			handleAdminSetPremium(req({ email: "t@example.com", premium: true }), d),
+		).rejects.toThrow("auth down");
+		spy.mockRestore();
+	});
+
+	it("writes a single attempted entry on success", async () => {
+		const d = deps();
+		await handleAdminSetPremium(
+			req({ email: "t@example.com", premium: true }),
+			d,
+		);
+		expect(d.audit.append).toHaveBeenCalledTimes(1);
 	});
 });
