@@ -103,6 +103,7 @@ export class PlanuProfileView extends LitElement {
 	@state() private cooldown = 0;
 	@state() private resendError = "";
 	@state() private checking = false;
+	@state() private checkError = "";
 	#cooldownTimer: ReturnType<typeof setInterval> | undefined;
 	#lastCheckAt = Number.NEGATIVE_INFINITY;
 
@@ -349,6 +350,7 @@ export class PlanuProfileView extends LitElement {
 					}
 				</wa-button>
 				${this.resendError ? html`<p role="alert">${this.resendError}</p>` : nothing}
+				${this.checkError ? html`<p role="alert">${this.checkError}</p>` : nothing}
 				<wa-button
 					appearance="plain"
 					?disabled=${this.checking}
@@ -386,6 +388,7 @@ export class PlanuProfileView extends LitElement {
 
 		this.#lastCheckAt = Date.now();
 		this.checking = true;
+		this.checkError = "";
 		try {
 			const refreshed = await session.refreshEmailVerification();
 			if (!refreshed?.emailVerified) return;
@@ -396,8 +399,8 @@ export class PlanuProfileView extends LitElement {
 			this.user = refreshed;
 			this.requestUpdate();
 		} catch {
-			// Nothing the user can act on: the notice stays put and the button can
-			// be pressed again.
+			// The notice stays put and the button can be pressed again.
+			this.checkError = msg("Could not check right now. Try again.");
 		} finally {
 			this.checking = false;
 		}

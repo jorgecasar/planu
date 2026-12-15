@@ -506,6 +506,57 @@ test("si publicar en el directorio falla, el aviso se queda para reintentar", as
 	expect(el.shadowRoot?.querySelector("wa-callout")).toBeNull();
 });
 
+test("si la comprobación falla, avisa con role=alert y lo limpia al reintentar", async () => {
+	const publish = vi
+		.fn()
+		.mockRejectedValueOnce(new Error("network"))
+		.mockResolvedValueOnce(undefined);
+	const el = await mountVerifying(publish);
+
+	await check(el, publish, 1);
+	expect(el.shadowRoot?.querySelector("[role=alert]")?.textContent).toContain(
+		"Could not check right now",
+	);
+
+	await check(el, publish, 2);
+	expect(el.shadowRoot?.querySelector("[role=alert]")).toBeNull();
+});
+
+test("si la comprobación del correo falla, avisa con role=alert", async () => {
+	const session = fakeSession();
+	vi.mocked(session.refreshEmailVerification).mockRejectedValue(
+		new Error("network"),
+	);
+	const el = await mount(UNVERIFIED, session);
+	Object.assign(el, { sharing: fakeSharing(vi.fn()) });
+	await el.updateComplete;
+
+	button(el, "I have verified it")?.click();
+	await vi.waitFor(() => {
+		expect(session.refreshEmailVerification).toHaveBeenCalledTimes(1);
+	});
+	await vi.waitFor(() => {
+		expect(el.shadowRoot?.querySelector("[role=alert]")?.textContent).toContain(
+			"Could not check right now",
+		);
+	});
+});
+
+test("si aún no está verificado, no muestra error", async () => {
+	const session = fakeSession();
+	vi.mocked(session.refreshEmailVerification).mockResolvedValue(UNVERIFIED);
+	const el = await mount(UNVERIFIED, session);
+	Object.assign(el, { sharing: fakeSharing(vi.fn()) });
+	await el.updateComplete;
+
+	button(el, "I have verified it")?.click();
+	await vi.waitFor(() => {
+		expect(session.refreshEmailVerification).toHaveBeenCalledTimes(1);
+	});
+	await el.updateComplete;
+	expect(el.shadowRoot?.querySelector("[role=alert]")).toBeNull();
+});
+
 function fakeAccount(): AccountDataPort {
 	return {
 		listMemberEvents: vi.fn().mockResolvedValue([]),

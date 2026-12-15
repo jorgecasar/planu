@@ -1490,6 +1490,10 @@
   <source>Reload</source>
   <target>Recargar</target>
 </trans-unit>
+<trans-unit id="s05ab0312d40ea666">
+  <source>Could not check right now. Try again.</source>
+  <target>No se ha podido comprobar ahora. Inténtalo de nuevo.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

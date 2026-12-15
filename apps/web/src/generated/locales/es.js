@@ -20,6 +20,7 @@ export const templates = {
 	s0492a9deb411cb86: `Empieza con tu primer evento`,
 	s04c7d3999270fae3: `No se pudo guardar el evento. Inténtalo de nuevo.`,
 	s04dc16aea8ff5276: `Míos`,
+	s05ab0312d40ea666: `No se ha podido comprobar ahora. Inténtalo de nuevo.`,
 	s06b04b0c4983026e: `Declaración de accesibilidad`,
 	s07f6734a33930674: `Con tu correo o con Google. Lo demás lo decides tú.`,
 	s088e3d07b5394f29: `en`,
