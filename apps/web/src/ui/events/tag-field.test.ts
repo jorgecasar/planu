@@ -116,3 +116,31 @@ test("llena, deshabilita el campo, deja de sugerir y se lo dice a la IA", () => 
 	expect(ai).toHaveBeenCalledWith(true);
 	expect(texts("ul.chosen wa-tag")).toHaveLength(MAX_TAGS);
 });
+
+test("quitar una etiqueta devuelve el foco al campo y lo anuncia", async () => {
+	const { field } = setup();
+	field.reset(["teatro", "cine"]);
+	const { root, click } = paint(field);
+	document.body.append(root);
+	const input = root.querySelector<HTMLElement>("#tag");
+	if (!input) throw new Error("No tag input");
+	const focus = vi.fn();
+	input.focus = focus;
+	expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe("");
+	click("ul.chosen wa-button");
+	await Promise.resolve();
+	await Promise.resolve();
+	expect(focus).toHaveBeenCalledOnce();
+	root.remove();
+	const again = paint(field);
+	expect(again.texts("ul.chosen wa-tag")).toEqual(["cine"]);
+	expect(again.texts('[role="status"]')).toEqual(["Tag teatro removed"]);
+});
+
+test("el botón de quitar tiene su nombre accesible en el icono", () => {
+	const { field } = setup();
+	field.reset(["teatro"]);
+	const { root } = paint(field);
+	const icon = root.querySelector("ul.chosen wa-button wa-icon");
+	expect(icon?.getAttribute("label")).toBe("Remove tag teatro");
+});

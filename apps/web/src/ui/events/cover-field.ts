@@ -2,6 +2,7 @@ import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
 import { msg } from "@lit/localize";
 import { css, html, nothing, type ReactiveControllerHost } from "lit";
+import { createRef, ref } from "lit/directives/ref.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
 
@@ -26,7 +27,10 @@ export class CoverField {
 	imageUrl = "";
 	uploading = false;
 	progress = 0;
+	/** Polite announcement of the last removal, for screen readers. */
+	status = "";
 
+	readonly #fileInput = createRef<HTMLInputElement>();
 	readonly #host: Host;
 	readonly #options: CoverFieldOptions;
 
@@ -83,7 +87,10 @@ export class CoverField {
 
 	readonly remove = (): void => {
 		this.imageUrl = "";
+		this.status = msg("Image removed");
 		this.#host.requestUpdate();
+		// The remove button disappears with the image; keep focus on the field.
+		this.#fileInput.value?.focus();
 	};
 
 	/** Its markup goes in the host's shadow root, styled by `coverFieldStyles`. */
@@ -94,6 +101,7 @@ export class CoverField {
 				${this.imageUrl ? html`<img src=${this.imageUrl} alt=${msg("Cover image preview")} />` : nothing}
 				<input
 					id="cover"
+					${ref(this.#fileInput)}
 					type="file"
 					accept="image/png, image/jpeg, image/webp, image/gif, image/avif"
 					?disabled=${this.uploading}
@@ -104,6 +112,7 @@ export class CoverField {
 						? html`<wa-progress-bar value=${this.progress}></wa-progress-bar>`
 						: nothing
 				}
+				<div class="wa-visually-hidden" role="status">${this.status}</div>
 				${
 					this.imageUrl
 						? html`<wa-button
