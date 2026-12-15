@@ -10,6 +10,7 @@ import {
 	type ReactiveControllerHost,
 	type TemplateResult,
 } from "lit";
+import { createRef, ref } from "lit/directives/ref.js";
 import {
 	addTag,
 	MAX_TAG_LENGTH,
@@ -21,7 +22,8 @@ import {
 } from "../../domain/tags.js";
 import { renderTagList } from "./tag-list.js";
 
-type Host = Pick<ReactiveControllerHost, "requestUpdate">;
+type Host = Pick<ReactiveControllerHost, "requestUpdate"> &
+	Partial<Pick<ReactiveControllerHost, "updateComplete">>;
 
 /** `error` is the channel for the whole dialog, not only for tags. */
 export interface TagFieldOptions {
@@ -41,8 +43,12 @@ export class TagField {
 	/** What's currently being typed in the tag field. */
 	draft = "";
 
+	/** Polite announcement of the last removal, for screen readers. */
+	status = "";
+
 	readonly #host: Host;
 	readonly #options: TagFieldOptions;
+	readonly #input = createRef<HTMLElement>();
 
 	constructor(host: Host, options: TagFieldOptions) {
 		this.#host = host;
@@ -97,7 +103,14 @@ export class TagField {
 
 	remove(tag: string): void {
 		this.tags = removeTag(this.tags, tag);
+		this.status = msg(str`Tag ${tag} removed`);
 		this.#host.requestUpdate();
+		// The focused remove button is about to disappear: keep focus in the
+		// field, once it has repainted (it is disabled while the list is full).
+		void Promise.resolve(this.#host.updateComplete).then(() => {
+			const input = this.#input.value;
+			if (input?.isConnected) input.focus();
+		});
 	}
 
 	/**
@@ -119,6 +132,7 @@ export class TagField {
 			<div class="tags">
 				<wa-input
 					id="tag"
+					${ref(this.#input)}
 					label=${msg("Tags")}
 					hint=${msg(str`Press Enter to add. Up to ${MAX_TAGS}.`)}
 					maxlength=${MAX_TAG_LENGTH}
@@ -164,6 +178,8 @@ export class TagField {
 								`,
 							)
 				}
+
+				<div class="wa-visually-hidden" role="status">${this.status}</div>
 
 				${ai(full)}
 			</div>

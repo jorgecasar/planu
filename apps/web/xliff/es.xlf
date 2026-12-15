@@ -1494,6 +1494,14 @@
   <source>Could not check right now. Try again.</source>
   <target>No se ha podido comprobar ahora. Inténtalo de nuevo.</target>
 </trans-unit>
+<trans-unit id="saeb3dfef02963c8a">
+  <source>Image removed</source>
+  <target>Imagen quitada</target>
+</trans-unit>
+<trans-unit id="s440e8e2a2cd23d35">
+  <source>Tag <x id="0" equiv-text="${tag}"/> removed</source>
+  <target>Etiqueta <x id="0" equiv-text="${tag}"/> quitada</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

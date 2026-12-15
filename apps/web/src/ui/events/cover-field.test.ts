@@ -133,3 +133,19 @@ test("elegir un fichero lo sube; mientras, el campo se bloquea con progreso", as
 	const after = paint(cover);
 	expect(after.querySelector("#cover[disabled], wa-progress-bar")).toBeNull();
 });
+
+test("quitar la imagen mueve el foco al campo de fichero y lo anuncia", () => {
+	const { cover } = setup();
+	cover.reset(URL_OK);
+	const root = paint(cover);
+	const input = root.querySelector<HTMLInputElement>("#cover");
+	if (!input) throw new Error("No file input");
+	const focus = vi.fn();
+	input.focus = focus;
+	root.querySelector("wa-button")?.dispatchEvent(new Event("click"));
+	expect(focus).toHaveBeenCalledOnce();
+	const after = paint(cover);
+	expect(after.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+		"Image removed",
+	);
+});
