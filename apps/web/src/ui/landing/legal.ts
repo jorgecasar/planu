@@ -103,6 +103,10 @@ function legalPageShell(title: string, body: TemplateResult): TemplateResult {
  * (ADR 0009) y errores (Sentry). Ninguno se documenta si el código no lo
  * hace todavía.
  */
+// TODO(owner): confirm with legal how Google handles Vertex AI requests
+// (processor terms, retention, no training on customer data). No repo document
+// states it (docs/auditoria-ue.md section 7), so the AI section below makes no
+// claim about it. Add it to the text once confirmed.
 export function privacyPage(): TemplateResult {
 	return legalPageShell(
 		msg("Privacy Policy"),
@@ -149,7 +153,7 @@ export function privacyPage(): TemplateResult {
 			<h2>${msg("AI-assisted event creation")}</h2>
 			<p>
 				${msg(
-					"Creating an event from a photo or pasted text can use on-device AI (Chrome's built-in model) or cloud AI (Google's Gemini), depending on your browser and device. Today, cloud AI is switched off in the code — every request runs on your own device, and the photo or text never leaves it. If cloud AI is ever turned back on, this page will say so before it happens, and it will only run for accounts explicitly granted that access.",
+					"Creating an event from a photo or pasted text uses AI on your own device by default (Chrome's built-in model), and then the photo or text never leaves it. Cloud AI is only used when your device cannot do it, and only for accounts that have cloud access enabled. In that case, and only then, the photo or text is sent to Google Vertex AI, in Google's European Union multi-region, to generate the event; planu does not store it. For each cloud generation planu keeps a usage record tied to your account — the model, the token counts, the duration and the date — and never the photo or the text. When you delete your account, these records are anonymised, as explained below.",
 				)}
 			</p>
 

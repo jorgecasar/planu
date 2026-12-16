@@ -133,9 +133,15 @@ hace el código y se declara a sí misma «no un abogado». Lo que **no** contie
   función en `europe-west1`, ingesta de Sentry en dominios `ingest.de`/`ingest`
   (según la CSP; el DSN real no se ha leído).
 - **No verificado:** dónde se procesan Firebase Authentication y Google
-  Analytics (suelen ser globales). **Verificado:** la IA en la nube está
-  apagada en el código: `domain/ai-policy.ts` devuelve `only_on_device` mientras
-  `CLOUD_LOCKED` esté activo, como dice el texto de privacidad.
+  Analytics (suelen ser globales). **Verificado:** la IA en el
+  dispositivo es la opción por defecto (`domain/ai-policy.ts`); la IA en la nube
+  solo la usan las cuentas con el claim `premium` (la función lo vuelve a
+  comprobar) y llama a Vertex AI por la multirregión `eu`
+  (`aiplatform.eu.rep.googleapis.com`, `gemini-vertex.ts`, ADR 0021). La función
+  no guarda la foto ni el texto: solo registra modelo, tokens, duración y fecha
+  en `aiUsage`, que se anonimiza al borrar la cuenta (`sweep-owned-data.ts`). El
+  texto de privacidad lo dice así. **No verificado:** el tratamiento de Google
+  sobre esas peticiones (retención, entrenamiento); el texto no afirma nada.
 - **Legal:** contratos de encargado con Google y Sentry, y transferencias
   fuera de la UE. No hay lista de encargados publicada.
 
