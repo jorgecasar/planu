@@ -11,7 +11,9 @@ test.describe("navegador en español", () => {
 	test("la interfaz se muestra en español", async ({ page }) => {
 		await page.goto("/app/login");
 
-		await expect(page.getByRole("tab", { name: "Entrar" })).toBeVisible();
+		await expect(
+			page.getByRole("tab", { name: "Iniciar sesión" }),
+		).toBeVisible();
 		await expect(page.getByRole("tab", { name: "Crear cuenta" })).toBeVisible();
 		// Hay un campo de correo por pestaña, de ahí el first().
 		await expect(page.getByLabel("Correo electrónico").first()).toBeVisible();
@@ -62,6 +64,8 @@ test.describe("navegador en una variante regional del español", () => {
 
 	test("es-AR se sirve en español", async ({ page }) => {
 		await page.goto("/app/login");
-		await expect(page.getByRole("tab", { name: "Entrar" })).toBeVisible();
+		await expect(
+			page.getByRole("tab", { name: "Iniciar sesión" }),
+		).toBeVisible();
 	});
 });
