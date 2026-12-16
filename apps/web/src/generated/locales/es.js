@@ -207,7 +207,7 @@ export const templates = {
 	s73bbcecafd90ea4d: `Ninguno de estos eventos tiene fechas, así que no hay nada que exportar.`,
 	s740187a1971de927: `Enlace copiado.`,
 	s740ce5082f57d2e2: `Ese texto o imagen es demasiado grande para la nube. Usa un texto más corto o una imagen más pequeña.`,
-	s745c04bfbd2a9f56: `Cuentas eliminadas`,
+	s745c04bfbd2a9f56: `Cuentas borradas`,
 	s7487f6d1d5e9ca41: `Debe ser una URL válida.`,
 	s7504ebf553341267: `El servicio`,
 	s75208c9a8d47ee6c: `Si algo se rompe, puede enviarse un informe de error escueto —sin datos personales añadidos por nosotros— a Sentry, nuestra herramienta de seguimiento de errores, para poder arreglarlo. Esto solo ocurre después de que aceptes, y solo si el despliegue que usas lo tiene configurado.`,
