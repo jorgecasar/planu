@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 vi.hoisted(() => {
 	const env = {
-		VITE_FIREBASE_API_KEY: "demo-api-key",
+		VITE_FIREBASE_API_KEY: "x",
 		VITE_FIREBASE_AUTH_DOMAIN: "planu-app.firebaseapp.com",
 		VITE_FIREBASE_PROJECT_ID: "planu-app",
 		VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000",
