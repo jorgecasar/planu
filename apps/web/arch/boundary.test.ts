@@ -278,8 +278,13 @@ const importaFirebase = (fichero: string): boolean =>
  * `firebase/functions`) and its test (`vi.mock` of the SDK). Both live in
  * `infrastructure/firebase/`, where `firebase/*` is meant to live; no entry
  * was added to the exemption list.
+ *
+ * HU-646 raises it from 26 to 29: App Check now starts at app startup from
+ * the shared `app-check.ts` (type-only `FirebaseApp` import and the dynamic
+ * `firebase/app-check`), plus its test and `firebase-provider-app-check.test.ts`
+ * (both `vi.mock` the SDK). All inside `infrastructure/firebase/**`.
  */
-const TOPE_ACOPLADOS = 26;
+const TOPE_ACOPLADOS = 29;
 
 const TODOS = ficherosBajo(SRC);
 const LISTA = eximen().flatMap((o) => o.includes);
