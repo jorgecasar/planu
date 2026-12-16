@@ -127,7 +127,7 @@ export class PlanuEventFilters extends LitElement {
 					name="search"
 					autocomplete="off"
 					label=${msg("Search")}
-					placeholder=${msg("Title or description")}
+					placeholder=${msg("Search events")}
 					enterkeyhint="search"
 					.value=${this.searchTerm}
 					@input=${this.#onSearch}

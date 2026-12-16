@@ -5,11 +5,29 @@ export interface DateRange {
 	to?: Date | null | undefined;
 }
 
-/** Matches if the term appears in the title or in the description. */
+/**
+ * Lowercases and strips accents so "cafe" finds "Café". Spanish users often
+ * type without them. Applied to both the term and the text searched.
+ */
+function fold(text: string): string {
+	return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/**
+ * Matches if the (already folded) term appears in any free-text field of the
+ * event: title, description, location or any tag.
+ */
 function matchesSearch(event: PlanuEvent, term: string): boolean {
 	if (term === "") return true;
-	if (event.title.toLowerCase().includes(term)) return true;
-	return event.description?.toLowerCase().includes(term) ?? false;
+	const fields = [
+		event.title,
+		event.description,
+		event.location,
+		...event.tags,
+	];
+	return fields.some(
+		(field) => field !== undefined && fold(field).includes(term),
+	);
 }
 
 /**
@@ -106,7 +124,7 @@ export function filterEvents<T extends PlanuEvent>(
 	uid = "",
 	tags: readonly string[] = [],
 ): T[] {
-	const term = searchTerm.trim().toLowerCase();
+	const term = fold(searchTerm.trim());
 	return events.filter(
 		(event) =>
 			matchesSearch(event, term) &&
