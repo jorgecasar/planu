@@ -1,0 +1,46 @@
+import type { BudgetConfig } from "./chunk-budget";
+
+const KiB = 1024;
+
+/**
+ * Gzip budget per built JS chunk (`npm run build` fails past it; see
+ * `scripts/check-chunk-budget.js` and the "Rendimiento" section of AGENTS.md).
+ *
+ * Measured on 2026-12-16 (gzip KiB, raw KiB in brackets), budget = measured
+ * + ~10 %, rounded up to 0.1:
+ *   app (entry)   2.11 (4.7)     -> 2.4
+ *   profile-view  5.19 (16.6)     -> 5.8
+ *   share-dialog  5.77 (17.8)     -> 6.4
+ *   decorate      6.08 (16.0)     -> 6.7
+ *   permissions   9.68 (37.3)     -> 10.7
+ *   app-shell     10.03 (35.1)    -> 11.1
+ *   es            12.95 (29.4)    -> 14.3
+ *   event-editor  15.58 (48.1)    -> 17.2
+ *   dropdown      16.40 (56.3)    -> 18.1
+ *   schemas       23.89 (84.7)    -> 26.3
+ *   events-view   28.10 (97.2)    -> 31.0
+ *   web-awesome   48.45 (225.1)   -> 53.3
+ *   index.esm     167.77 (568.1)  -> 184.6  (Firebase; the name is shared by
+ *                 about ten chunks, the largest sets the budget)
+ * Every other chunk was under 4.6 KiB gzip and falls under the default.
+ *
+ * Raising a budget is a decision: say why in the PR that does it.
+ */
+export const BUDGET: BudgetConfig = {
+	defaultBytes: 5 * KiB,
+	chunks: {
+		app: Math.round(2.4 * KiB),
+		"profile-view": Math.round(5.8 * KiB),
+		"share-dialog": Math.round(6.4 * KiB),
+		decorate: Math.round(6.7 * KiB),
+		permissions: Math.round(10.7 * KiB),
+		"app-shell": Math.round(11.1 * KiB),
+		es: Math.round(14.3 * KiB),
+		"event-editor": Math.round(17.2 * KiB),
+		dropdown: Math.round(18.1 * KiB),
+		schemas: Math.round(26.3 * KiB),
+		"events-view": Math.round(31.0 * KiB),
+		"web-awesome": Math.round(53.3 * KiB),
+		"index.esm": Math.round(184.6 * KiB),
+	},
+};

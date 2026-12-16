@@ -5,7 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc --noEmit && vite build",
+		"build": "tsc --noEmit && vite build && node ../../scripts/check-chunk-budget.js dist/assets",
 		"preview": "vite preview",
 		"test": "TZ=America/Santiago vitest run",
 		"test:coverage": "TZ=America/Santiago vitest run --coverage && vitest run --config vitest.arch.config.ts --coverage",

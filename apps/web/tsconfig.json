@@ -34,6 +34,8 @@
 		"rules/**/*.ts",
 		"scripts/**/*.ts",
 		"*.config.ts",
-		"app-check-key.ts"
+		"app-check-key.ts",
+		"build-budget.ts",
+		"chunk-budget.ts"
 	]
 }
