@@ -41,7 +41,7 @@
 		"@commitlint/config-conventional": "^21.3.0",
 		"esbuild": "^0.28.2",
 		"firebase-admin": "^13.10.0",
-		"firebase-tools": "^15.27.0",
+		"firebase-tools": "^15.38.1",
 		"typescript": "^5.9.3"
 	}
 }
