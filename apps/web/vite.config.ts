@@ -5,6 +5,7 @@ import type { Plugin, PluginOption } from "vite";
 // `loadEnv` sale de vite; `vitest/config` sólo reexporta `defineConfig`.
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
+import { assertAppCheckKey } from "./app-check-key.js";
 
 // Los .env viven en la raíz del monorepo, no en apps/web. Sin esto Vite los
 // busca junto a este fichero y la app arranca sin configuración de Firebase.
@@ -34,7 +35,7 @@ function appRoutes(): Plugin {
 	};
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
 	// Prefijo vacío para leer también las claves sin `VITE_`. El token de Sentry
 	// es una de ellas y no debe llegar al bundle: aquí sólo lo ve el proceso de
 	// build, mientras que `import.meta.env` únicamente expone las `VITE_*`.
@@ -44,6 +45,14 @@ export default defineConfig(({ mode }) => {
 	const authToken = env["SENTRY_AUTH_TOKEN"];
 	const org = env["SENTRY_ORG"];
 	const project = env["SENTRY_PROJECT"];
+
+	// Un despliegue sin clave de App Check no se publica: ver app-check-key.ts.
+	assertAppCheckKey({
+		command,
+		mode,
+		upload,
+		siteKey: env["VITE_APP_CHECK_SITE_KEY"],
+	});
 
 	const plugins: PluginOption[] = [appRoutes()];
 

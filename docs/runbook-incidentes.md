@@ -127,7 +127,7 @@ producción necesita **aprobación humana explícita**; un agente no despliega.
 7. **Cuentas de desarrollador**: revisar accesos al proyecto en IAM y a GitHub.
 
 Preguntas abiertas: ¿hay copias de seguridad o exportaciones programadas de
-Firestore? ¿App Check está activo? (la auditoría de #427 no encontró App Check).
+Firestore? ¿App Check está activo? (la auditoría de #427 no encontró App Check; para exigirlo, ver §11).
 
 ## 7. Evidencia a conservar
 
@@ -174,3 +174,62 @@ En la semana siguiente al cierre, sin buscar culpables:
 5. Si cambia una decisión de seguridad, añadir un ADR nuevo en lugar de
    reescribir uno aceptado.
 6. Actualizar los textos legales si los hechos que describen han cambiado.
+
+## 11. Pasar App Check de Supervisión a Exigir
+
+App Check se despliega en modo **Supervisión**: el cliente envía token, pero
+Firebase no rechaza nada. Pasar a **Exigir** rechaza toda petición sin token
+válido, así que un paso mal dado deja fuera a usuarios reales. Es un cambio en
+producción: necesita **aprobación humana explícita** (§6).
+
+### Requisitos previos
+
+1. **La clave está en el despliegue.** `VITE_APP_CHECK_SITE_KEY` (variable del
+   repositorio) está puesta y el build de despliegue falla si falta
+   (`apps/web/app-check-key.ts`). Comprobar que la versión actual de Hosting se
+   desplegó con ella.
+2. **#646 desplegado.** La aplicación inicia App Check al arrancar, antes de
+   Auth, Firestore y Storage, para que todas las llamadas lleven token.
+3. **Sin clientes antiguos.** Han pasado días desde el despliegue de #646 y ya
+   no quedan pestañas ni PWA instaladas con la versión anterior (sin token):
+   Exigir las dejaría sin servicio hasta que recarguen.
+4. **Las métricas lo confirman.** En la consola de Firebase, App Check, en las
+   métricas de cada producto (Storage, Cloud Firestore, Authentication), las
+   peticiones verificadas son la gran mayoría y las no verificadas son
+   despreciables. No continuar si no es así.
+
+### Procedimiento
+
+Un producto cada vez, en este orden: **Storage**, **Cloud Firestore** y
+**Authentication**. Tras cada uno, esperar unos minutos y vigilar errores en
+Sentry y las métricas del propio producto antes de pasar al siguiente. La
+consola tarda en aplicar el cambio; no encadenar los tres seguidos.
+
+1. En la consola de Firebase, App Check, pestaña de productos, elegir el
+   producto y cambiar de Supervisión a Exigir.
+2. Probar en producción con una sesión nueva (ventana privada):
+   - Inicio de sesión completo, **incluido el popup de Google** (abre una
+     ventana de Google y vuelve a la aplicación) y el cierre de sesión.
+   - Leer y escribir un dato (Firestore).
+   - Subir y ver una imagen (Storage).
+3. Probar también con la sesión que ya estaba abierta, tras recargar.
+
+### Qué verían los usuarios si algo falla
+
+- **Authentication:** el inicio de sesión no completa; el SDK devuelve un error
+  de App Check o de petición no autorizada y la aplicación muestra su mensaje
+  genérico de fallo al entrar. Quien ya tenía sesión puede perderla al renovar
+  el token.
+- **Cloud Firestore:** las lecturas y escrituras fallan con `permission-denied`;
+  las pantallas se quedan sin datos o los guardados no se completan.
+- **Storage:** las subidas y descargas de imágenes fallan con un error de
+  autorización.
+- En los tres casos, en Sentry aparecerá un aumento de errores de red o de
+  permisos, y en la consola de App Check, peticiones no verificadas rechazadas.
+
+### Cómo deshacerlo
+
+Volver el producto afectado a **Supervisión** desde la misma pantalla de la
+consola de Firebase. No requiere despliegue ni cambio de código. Después, apuntar
+la causa (clave ausente, dominio no autorizado en la clave de reCAPTCHA
+Enterprise, cliente antiguo) y registrar el incidente según §9 si hubo impacto.
