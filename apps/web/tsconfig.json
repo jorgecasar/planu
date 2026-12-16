@@ -32,6 +32,7 @@
 		"e2e/**/*.ts",
 		"arch/**/*.ts",
 		"rules/**/*.ts",
-		"*.config.ts"
+		"*.config.ts",
+		"app-check-key.ts"
 	]
 }
