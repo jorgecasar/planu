@@ -11,7 +11,7 @@ Sentry has no repo-side config, so its rules are listed below.
 | `PROJECT_ID` | all commands | Firebase/GCP project id (the functions use `GCLOUD_PROJECT`) |
 | `CHANNEL_ID` | Monitoring policies | `gcloud beta monitoring channels list --project "$PROJECT_ID"` (create an email channel first if none exists); the full name is `projects/$PROJECT_ID/notificationChannels/<id>` |
 | `BILLING_ACCOUNT_ID` | budget | `gcloud billing accounts list` (format `XXXXXX-XXXXXX-XXXXXX`) |
-| `BUDGET_AMOUNT` | budget | Monthly amount in EUR. No budget is defined in ADR 0024 (it only covers the AI usage report), so the owner decides it |
+| `BUDGET_AMOUNT` | budget | Monthly amount in EUR. No budget is defined in ADR 0024 (it only covers the AI usage report), the owner decided 10 EUR per month |
 
 Policies carry no channel and no project id on purpose; the channel is passed
 on the command line.
@@ -52,7 +52,7 @@ Run it once: `create` makes a new policy each time. To change one, find it with
 ## Budget (50 / 90 / 100 %)
 
 ```sh
-export BILLING_ACCOUNT_ID=XXXXXX-XXXXXX-XXXXXX   BUDGET_AMOUNT=20
+export BILLING_ACCOUNT_ID=XXXXXX-XXXXXX-XXXXXX   BUDGET_AMOUNT=10
 gcloud billing budgets create --billing-account "$BILLING_ACCOUNT_ID" \
   --display-name "planu monthly budget" \
   --filter-projects "projects/$PROJECT_ID" \
