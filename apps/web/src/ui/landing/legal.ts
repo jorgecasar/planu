@@ -266,7 +266,7 @@ export function termsPage(): TemplateResult {
  * Declaración de accesibilidad (HU-456).
  *
  * Sólo afirma lo que se puede comprobar en el repositorio: el objetivo es
- * WCAG 2.2 AA; lo verificado son las pruebas automáticas de axe-core, los
+ * WCAG 2.1 AA; lo verificado son las pruebas automáticas de axe-core, los
  * contrastes AA de los temas claro y oscuro, el foco visible y el enlace de
  * salto; lo no verificado (auditoría externa, lectores de pantalla con
  * personas) se dice como tal, igual que los fallos conocidos de
@@ -286,7 +286,7 @@ export function accessibilityPage(): TemplateResult {
 			<h2>${msg("Our target")}</h2>
 			<p>
 				${msg(
-					"The target is level AA of WCAG 2.2, the Web Content Accessibility Guidelines. It is a target, not a claim that planu fully conforms to it.",
+					"The target is level AA of WCAG 2.1, the Web Content Accessibility Guidelines. It is a target, not a claim that planu fully conforms to it.",
 				)}
 			</p>
 

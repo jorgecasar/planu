@@ -1410,10 +1410,6 @@
   <source>This page is an honest description of the state of accessibility of the product, written by the people who built it — not a lawyer, and not a substitute for one.</source>
   <target>Esta página es una descripción honesta del estado de accesibilidad del producto, escrita por quienes lo construyeron: no es un abogado ni sustituye a uno.</target>
 </trans-unit>
-<trans-unit id="sa29c9980923deba2">
-  <source>The target is level AA of WCAG 2.2, the Web Content Accessibility Guidelines. It is a target, not a claim that planu fully conforms to it.</source>
-  <target>El objetivo es el nivel AA de WCAG 2.2, las Pautas de Accesibilidad para el Contenido Web. Es un objetivo, no una afirmación de que planu lo cumpla por completo.</target>
-</trans-unit>
 <trans-unit id="s193a03888ad57971">
   <source>If the person you invite has no planu account yet, we keep a pending offer with their email address as you typed it (not hashed), your name and the event title, so they can accept once they sign up. It expires after 30 days and is then deleted automatically; you can withdraw it earlier.</source>
         <target>Si la persona a la que invitas aún no tiene cuenta en planu, guardamos una oferta pendiente con su correo tal como lo escribiste (sin cifrar), tu nombre y el título del evento, para que pueda aceptarla cuando se registre. Caduca a los 30 días y se borra sola; puedes retirarla antes.</target>
@@ -1517,6 +1513,10 @@
 <trans-unit id="sd6f1a8eb3384687f">
   <source>Cover image of “<x id="0" equiv-text="${title}"/>”</source>
   <target>Portada de “<x id="0" equiv-text="${title}"/>”</target>
+</trans-unit>
+<trans-unit id="s28838664241dabe3">
+  <source>The target is level AA of WCAG 2.1, the Web Content Accessibility Guidelines. It is a target, not a claim that planu fully conforms to it.</source>
+  <target>El objetivo es el nivel AA de WCAG 2.1, las Pautas de Accesibilidad para el Contenido Web. Es un objetivo, no una afirmación de que planu lo cumpla por completo.</target>
 </trans-unit>
 </body>
 </file>

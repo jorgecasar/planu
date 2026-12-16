@@ -538,7 +538,7 @@ test("accessibility.html es honesta: declara el objetivo, lo verificado y lo que
 		"Accessibility Statement",
 	);
 	const body = page.locator("main");
-	await expect(body).toContainText("WCAG 2.2");
+	await expect(body).toContainText("WCAG 2.1");
 	await expect(body).toContainText("axe-core");
 	await expect(body).toContainText("No external manual audit");
 	await expect(body).toContainText("screen readers");
@@ -552,7 +552,7 @@ test("accessibility.html es honesta: declara el objetivo, lo verificado y lo que
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		"Declaración de accesibilidad",
 	);
-	await expect(page.locator("main")).toContainText("WCAG 2.2");
+	await expect(page.locator("main")).toContainText("WCAG 2.1");
 	await expect(page.locator("main")).toContainText("lectores de pantalla");
 });
 
