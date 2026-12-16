@@ -1386,10 +1386,6 @@
   <source>Known gaps</source>
   <target>Fallos conocidos</target>
 </trans-unit>
-<trans-unit id="s1bbf80d7f8e87bee">
-  <source>The menu button on each event card has no accessible name, so assistive technology cannot say what it does.</source>
-  <target>El botón de menú de cada tarjeta de evento no tiene nombre accesible, así que las tecnologías de apoyo no pueden decir qué hace.</target>
-</trans-unit>
 <trans-unit id="s5a6fd27c1300438d">
   <source>Native browser validation messages appear only in English, whatever language you chose for planu.</source>
   <target>Los mensajes de validación nativos del navegador aparecen solo en inglés, sea cual sea el idioma que elijas en planu.</target>

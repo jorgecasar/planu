@@ -273,6 +273,12 @@ export function termsPage(): TemplateResult {
  * `docs/revision-diseno-2.md`. Texto BORRADOR, como el resto de páginas
  * legales.
  */
+/**
+ * Keep «Known gaps» in step with what the tests prove: the «⋯» menu button of
+ * an event card is named after its event ("More actions for «title»"), checked
+ * by `event-card.test.ts` ("el menú «⋯» se llama como su evento"), so it is no
+ * longer listed as a gap.
+ */
 export function accessibilityPage(): TemplateResult {
 	return legalPageShell(
 		msg("Accessibility Statement"),
@@ -325,11 +331,6 @@ export function accessibilityPage(): TemplateResult {
 
 			<h2>${msg("Known gaps")}</h2>
 			<ul>
-				<li>
-					${msg(
-						"The menu button on each event card has no accessible name, so assistive technology cannot say what it does.",
-					)}
-				</li>
 				<li>
 					${msg(
 						"Native browser validation messages appear only in English, whatever language you chose for planu.",
