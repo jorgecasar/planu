@@ -593,6 +593,23 @@ Línea base medida en agosto de 2026 contra producción, móvil: la página de
 acceso pesa **156 KiB** y no contacta con ningún origen ajeno salvo los de
 configuración de Firebase.
 
+### Presupuesto de chunks
+
+`npm run build` termina con `scripts/check-chunk-budget.js`: lee `dist/assets`,
+comprime cada `.js` con gzip y **falla** si el chunk de entrada o alguno de los
+cargados de forma diferida supera su tope. Los topes viven en
+`apps/web/build-budget.ts` (con los tamaños medidos en un comentario, +10 %
+de margen); la comparación es una función pura en `apps/web/chunk-budget.ts`,
+probada en `apps/web/arch/chunk-budget.test.ts`. Un chunk sin entrada usa el
+tope por defecto (5 KiB gzip). Los chunks se identifican por su nombre sin hash,
+así que los que lo comparten (`index.esm`, de Firebase) se rigen por el mismo
+tope.
+
+Para **subir un tope** a conciencia: confirma con `npm run build` qué chunk
+crece y por qué (¿una importación estática que debería ser `import()`?), edita
+el número en `build-budget.ts` con la nueva medida en el comentario y explica el
+motivo en la PR. Un chunk nuevo que pase de 5 KiB necesita su propia entrada.
+
 Dos comprobaciones que **no están en la suite de tests, y no pueden estarlo**:
 
 ```bash
