@@ -16,7 +16,12 @@ import {
 } from "../../application/context.js";
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
 import type { SessionUser } from "../../application/ports/session.js";
+import { isExportable } from "../../domain/build-ics.js";
 import type { StoredEvent } from "../../domain/event.js";
+import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
+import { tagHue } from "../../domain/tags.js";
+import { getLocale } from "../../i18n/localization.js";
+import { loadDialog } from "../load-dialog.js";
 import {
 	canDelete,
 	canEdit,
@@ -24,11 +29,6 @@ import {
 	canManageMembers,
 	roleFor,
 } from "../sharing/permissions.js";
-import "../sharing/share-dialog.js";
-import { isExportable } from "../../domain/build-ics.js";
-import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
-import { tagHue } from "../../domain/tags.js";
-import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
 import { tagChipStyles } from "./tag-styles.js";
@@ -37,6 +37,9 @@ import { tagChipStyles } from "./tag-styles.js";
  * `landing.ts` gives: `<wa-icon>` fetches from an origin the CSP blocks. */
 const ELLIPSIS_PATH =
 	"M8 256a56 56 0 1 1 112 0A56 56 0 1 1 8 256zm160 0a56 56 0 1 1 112 0 56 56 0 1 1 -112 0zm216-56a56 56 0 1 1 0 112 56 56 0 1 1 0-112z";
+
+/** The share dialog's chunk loads when someone first opens it. */
+const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
 
 /** Card for an event, with edit and delete actions. */
 @customElement("planu-event-card")
@@ -447,6 +450,7 @@ export class PlanuEventCard extends LitElement {
 	}
 
 	#openShare(): void {
+		void loadShareDialog();
 		this.sharing = true;
 	}
 

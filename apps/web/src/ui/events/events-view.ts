@@ -58,7 +58,6 @@ import {
 import "./calendar-export.js";
 import "./empty-state.js";
 import "./event-card.js";
-import "./event-editor.js";
 import "./event-filters.js";
 import "./event-groups.js";
 import "../sharing/invitations-inbox.js";
@@ -68,6 +67,7 @@ import {
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
+import { loadDialog } from "../load-dialog.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange } from "./event-filters.js";
 
@@ -210,6 +210,8 @@ export class PlanuEventsView extends LitElement {
 	@state() private ownership: OwnershipFilter = "all";
 	@state() private tags: string[] = [];
 	@state() private editorOpen = false;
+	/** The editor's chunk loads on first use, not with the listing. */
+	#loadEditor = loadDialog(() => import("./event-editor.js"));
 	@state() private editing: StoredEvent | undefined;
 	@state() private draft: Partial<PlanuEvent> | undefined;
 	@state() private draftSource: InferenceSourceName | undefined;
@@ -386,6 +388,10 @@ export class PlanuEventsView extends LitElement {
         @planu-editor-close=${this.#onEditorClose}
       ></planu-event-editor>
     `;
+	}
+
+	protected override willUpdate(): void {
+		if (this.editorOpen) void this.#loadEditor();
 	}
 
 	#onEditorClose(): void {
