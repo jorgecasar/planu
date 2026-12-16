@@ -573,11 +573,32 @@ test("privacy.html describe el tratamiento real, no un texto genérico", async (
 		page.locator(".wa-prose").getByText("Firebase Analytics", { exact: false }),
 	).toBeVisible();
 	await expect(
-		page.getByText("cloud AI is switched off", { exact: false }),
+		page.getByText("uses AI on your own device by default", { exact: false }),
 	).toBeVisible();
+	await expect(
+		page.getByText("sent to Google Vertex AI", { exact: false }),
+	).toBeVisible();
+	await expect(
+		page.getByText("cloud AI is switched off", { exact: false }),
+	).toHaveCount(0);
 	await expect(
 		page.getByText("delete your account yourself", { exact: false }),
 	).toBeVisible();
+});
+
+test("es/privacy.html explica la IA en la nube (HU-638)", async ({ page }) => {
+	await page.goto("/es/privacy.html");
+	await expect(
+		page.getByText("usa por defecto IA en tu propio dispositivo", {
+			exact: false,
+		}),
+	).toBeVisible();
+	await expect(
+		page.getByText("se envían a Google Vertex AI", { exact: false }),
+	).toBeVisible();
+	await expect(
+		page.getByText("IA en la nube está desactivada", { exact: false }),
+	).toHaveCount(0);
 });
 
 test("privacy.html no afirma lo que el código ya no hace (HU-431)", async ({
