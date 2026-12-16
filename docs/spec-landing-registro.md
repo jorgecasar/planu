@@ -73,11 +73,11 @@ una cadena `msg()`; el español es la fuente de verdad de la propuesta.
 | | Español | English |
 | --- | --- | --- |
 | h1 | Planifica tus eventos. Compártelos solo con quien tú elijas. | Plan your events. Share them only with the people you choose. |
-| Subtítulo | Guarda cada evento con su lugar, sus fechas, sus etiquetas y su imagen. Es privado hasta que invitas a alguien como lector o como editor. | Save each event with its place, dates, tags and image. It stays private until you invite someone as a viewer or an editor. |
+| Subtítulo | Cenas, quedadas, planes de grupo: guarda cada uno con su lugar, sus fechas, sus etiquetas y su imagen. Es solo tuyo hasta que invitas a alguien como lector o como editor. | Dinners, get-togethers, group plans: keep each one with its place, dates, tags and image. It's yours alone until you invite someone as a viewer or an editor. |
 | CTA primario | **Crea tu cuenta** | **Create your account** |
-| Microcopia | Con tu correo o con Google. Gratis y sin anuncios. | With your email or Google. Free, no ads. |
+| Microcopia | Con tu correo o con Google. Lo demás lo decides tú. | With your email or Google. The rest is up to you. |
 | Imagen | Captura real de la lista de eventos (sección 6) | igual, capturada en inglés |
-| `alt` | Lista de eventos de planu con título, fecha, lugar y etiquetas | planu event list with title, date, place and tags |
+| `alt` | La lista de eventos de planu con eventos de ejemplo: imagen de portada, fecha y lugar en cada tarjeta | The planu event list with sample events: cover image, date and place on each card |
 
 Un solo botón de acción. `wa-heading-3xl` para el h1 (con 4xl, 52 px,
 «Compártelos» no cabe a 320 px y desborda), subtítulo en
@@ -94,9 +94,9 @@ icono en línea. Orden de mayor a menor peso para el registro.
 | # | Título ES / EN | Texto ES | Texto EN |
 | --- | --- | --- | --- |
 | 1 | Privado hasta que tú digas / Private until you say so | Tus eventos son solo tuyos. Solo los ve quien tú invites. | Your events are yours alone. Only the people you invite can see them. |
-| 2 | Lector o editor, tú eliges / Viewer or editor, you choose | Invita por correo y decide si cada persona solo mira o también edita. Quien invitas necesita una cuenta de planu y acepta la invitación. Puedes quitarle el acceso cuando quieras. | Invite by email and decide whether each person only views or can also edit. Anyone you invite needs a planu account and accepts the invitation. You can remove their access at any time. |
-| 3 | De un cartel o un texto al evento / From a poster or a text to an event | Sube la foto de un cartel o pega un anuncio y planu rellena el evento. Tú lo revisas antes de guardarlo. Funciona en navegadores con IA integrada, como Chrome de escritorio, y la lectura se hace en tu dispositivo. | Upload a photo of a poster or paste an announcement and planu fills in the event. You review it before saving. It works in browsers with built-in AI, such as desktop Chrome, and the reading happens on your device. |
-| 4 | A tu calendario / To your calendar | Descarga un evento, o tu agenda filtrada, como archivo .ics. Un evento suelto también se añade a Google Calendar con un clic. | Download an event, or your filtered agenda, as an .ics file. A single event can also be added to Google Calendar with one click. |
+| 2 | Lector o editor, tú eliges / Viewer or editor, you choose | Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que cree su cuenta y la acepte, y puedes quitarle el acceso cuando quieras. | Invite someone by email and decide whether they only look or can edit too. They don't need an account yet: the invitation waits 30 days for them to sign up and accept it, and you can take their access away whenever you like. |
+| 3 | De un cartel o un texto al evento / From a poster or a text to an event | Sube la foto de un cartel o pega un anuncio y planu rellena el evento por ti. Lo revisas antes de guardarlo. Funciona en navegadores con IA integrada, como Chrome de escritorio, y la lectura se hace en tu dispositivo. | Upload a photo of a poster or paste an announcement and planu fills in the event for you. You review it before saving. It works in browsers with built-in AI, like desktop Chrome, and the reading happens on your device. |
+| 4 | A tu calendario / To your calendar | Descarga un evento, o tu agenda filtrada, como archivo .ics; un evento suelto también puede ir a Google Calendar con un clic. | Download an event, or your filtered agenda, as an .ics file. A single event can also go to Google Calendar in one click. |
 
 ### 3.3 Cómo empezar (tres pasos, secuencia real: aquí sí va numeración)
 
@@ -105,8 +105,8 @@ h2: **Cómo empezar** / **How to start**.
 | Paso | ES | EN |
 | --- | --- | --- |
 | 1. Crea tu cuenta | Con tu correo o con Google. Si usas correo, confírmalo desde el mensaje que te enviamos. | With your email or Google. If you use email, confirm it from the message we send you. |
-| 2. Añade tu primer evento | Escríbelo a mano o, si tu navegador lo permite, deja que la IA lo lea. Título, lugar, fechas con o sin hora, hasta 10 etiquetas y una imagen. | Write it by hand or, if your browser allows it, let the AI read it. Title, place, dates with or without a time, up to 10 tags and an image. |
-| 3. Compártelo o llévatelo | Invita a otras personas como lector o editor, o descárgalo a tu calendario. | Invite others as viewers or editors, or download it to your calendar. |
+| 2. Añade tu primer evento | Escríbelo tú o, si tu navegador lo permite, deja que la IA lea un cartel o un texto por ti. Ponle título, lugar, fechas con o sin hora, hasta 10 etiquetas y una imagen. | Write it yourself or, if your browser supports it, let the AI read a poster or a text for you. Give it a title, a place, dates with or without a time, up to 10 tags and an image. |
+| 3. Compártelo o llévatelo | Invita por correo como lector o editor, o descárgalo a tu calendario. | Invite people by email as viewers or editors, or download it to your calendar. |
 
 ### 3.4 Tus eventos, tus reglas (privacidad y compartir)
 
@@ -120,8 +120,8 @@ h2: **Tus eventos, tus reglas** / **Your events, your rules**. Tres filas
 | Lector | Solo lee. | Only reads. |
 
 Línea final: «Cualquiera puede salir de un evento que le han compartido, y tú
-puedes borrar tu cuenta cuando quieras.» / «Anyone can leave an event shared
-with them, and you can delete your account whenever you want.»
+puedes borrar tu cuenta cuando quieras.» / «Anyone can leave an event that was
+shared with them, and you can delete your account whenever you want.»
 
 ### 3.5 Cierre
 
@@ -173,7 +173,7 @@ versión anterior habían derivado y ya no apuntaban a lo citado.
 | --- | --- |
 | «Privado hasta que tú digas» / «Tus eventos son solo tuyos. Solo los ve quien tú invites.» / «Es solo tuyo hasta que invitas a alguien» | `firestore.rules`; ADR 0002, ADR 0006 |
 | Roles lector y editor; el dueño invita, quita y borra; el editor no invita ni borra (tabla «Tú / Editor / Lector»: «Lees, editas, invitas, quitas el acceso y borras el evento», «Lee y edita el contenido. No puede invitar ni borrar», «Solo lee») | ADR 0006, tabla de roles; `firestore.rules`; `sharing/share-dialog.ts` (opciones `viewer` y `editor`) |
-| «Invita por correo y decide si cada persona solo mira o también puede editar» / «Invita como lector o editor a quien ya tenga cuenta en planu» | `sharing/share-dialog.ts`; ADR 0006, ADR 0012 |
+| «Invita por correo y decide si cada persona solo mira o también puede editar» / «Invita por correo como lector o editor» | `sharing/share-dialog.ts`; ADR 0006, ADR 0012 |
 | «No hace falta que ya tenga cuenta: la invitación la espera 30 días para que se registre y la acepte» (beneficio 2; sustituye a «Quien invitas necesita cuenta y acepta», que ya no está en el copy) | ADR 0012, enmienda 2026-12-13 (HU-434, caducidad a 30 días); `domain/email-offer-expiry.ts`; ADR 0011 |
 | «Puedes quitarle el acceso cuando quieras» | `sharing/access-rows.ts` (opción `remove` del menú de cada fila) |
 | «Cualquiera puede salir de un evento que le hayan compartido» | ADR 0006; `leavesTheEvent()` en `firestore.rules`; `infrastructure/firebase/event-repository.ts` |

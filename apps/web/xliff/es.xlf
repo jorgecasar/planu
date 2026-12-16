@@ -1154,10 +1154,6 @@
   <source>Share it or take it with you</source>
         <target>Compártelo o llévatelo contigo</target>
 </trans-unit>
-<trans-unit id="s692de8fc13d1751f">
-  <source>Invite people who have a planu account as viewers or editors, or download it to your calendar.</source>
-        <target>Invita como lector o editor a quien ya tenga cuenta en planu, o descárgalo a tu calendario.</target>
-</trans-unit>
 <trans-unit id="sd8a636ce7320fa9c">
   <source>Invite again</source>
         <target>Volver a invitar</target>
@@ -1649,6 +1645,10 @@
 <trans-unit id="sed8ec5e3c64fa25d">
   <source>Total</source>
   <target>Total</target>
+</trans-unit>
+<trans-unit id="sab7b3b96820c2cfa">
+  <source>Invite people by email as viewers or editors, or download it to your calendar.</source>
+        <target>Invita por correo como lector o editor, o descárgalo a tu calendario.</target>
 </trans-unit>
 </body>
 </file>

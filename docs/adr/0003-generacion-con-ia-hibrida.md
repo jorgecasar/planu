@@ -98,6 +98,14 @@ trae IA integrada y, si no, se informa de que no está disponible. Es
 deliberado — **es preferible decir que algo no se puede hacer a generar una
 factura a espaldas del usuario**.
 
+> **Enmienda (2026-12): la nube ya no está cerrada.** Lo anterior describe el
+> punto de partida. Hoy la IA en la nube está abierta a las cuentas con el claim
+> `premium`; App Check se exige en el código (sin su clave la nube sigue
+> cerrada) y el uso se mide por generación ([0021](0021-medicion-de-uso-de-ia.md),
+> informe en [0024](0024-informe-de-uso-y-coste-de-ia.md), límites por ventana
+> en [0027](0027-limites-de-ia-por-ventana.md)). Para el resto de cuentas el modo
+> sigue siendo `only_on_device`. Se deja el texto original sin reescribir.
+
 El derecho viaja en un claim del token y no en Firestore para que lo conceda el
 servidor: un cliente no puede otorgárselo a sí mismo.
 

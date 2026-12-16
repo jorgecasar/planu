@@ -268,7 +268,7 @@ function steps(): TemplateResult {
 					${step(
 						msg("Share it or take it with you"),
 						msg(
-							"Invite people who have a planu account as viewers or editors, or download it to your calendar.",
+							"Invite people by email as viewers or editors, or download it to your calendar.",
 						),
 					)}
 				</ol>
