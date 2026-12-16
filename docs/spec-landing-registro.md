@@ -296,7 +296,7 @@ Presupuesto propuesto (recuentos, no puntuaciones, como pide `AGENTS.md`):
 | Total de la página con tres capturas diferidas | — | **≤ 480 KB** |
 | Fuentes | 2 archivos | **2 archivos** (sin caras nuevas, ADR 0016) |
 | CLS | 0 | **0** |
-| LCP | sin medida fiable | mediana de 5 pasadas de Lighthouse móvil en producción, **≤ 2,5 s**; no se acepta n = 1 |
+| LCP | sin medida fiable | mediana de 5 pasadas de Lighthouse móvil en producción, **≤ 2,5 s**; no se acepta n = 1 (script: `docs/lighthouse-landing.md`) |
 
 El build ya hace fallar si el HTML supera 24 KB (`build-landing.js:52`). Se
 propone además una aserción en el e2e de la landing con el tope de 18 KB y otra
