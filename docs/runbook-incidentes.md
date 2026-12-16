@@ -43,14 +43,17 @@ una decisión pendiente: TODO(owner).
   etiqueta fija (`context`, p. ej. `ai-cover-upload`), el nombre del error y un
   mensaje fijo: ni usuario, ni texto, ni mensaje original. Sin consentimiento,
   sin DSN o en desarrollo no se envía nada.
-  TODO(owner): crear en el proyecto de Sentry las reglas de alerta (p. ej. por
-  etiqueta `context` y por incidencia nueva); no viven en el repositorio.
+  Las reglas de alerta se crean a mano en Sentry (no viven en el repositorio):
+  ver `ops/alerts/README.md`. TODO(owner): crearlas y indicar el destinatario.
 - **Cloud Error Reporting**: las funciones (`apps/functions`) registran sus
   fallos con `logger.error(mensaje, error)` pasando un `Error`, de modo que se
   escribe la traza y Error Reporting los agrupa. No se registran fotos, textos
   ni correos. No hay Sentry en las funciones y no se añade.
-  TODO(owner): crear en Cloud Monitoring las alertas (nuevo grupo de errores y
-  umbral de frecuencia en Error Reporting); tampoco viven en el repositorio.
+  Las políticas de alerta de Cloud Monitoring (logs `ERROR`, tasa de 5xx de
+  `generateWithCloudAi`) y el presupuesto 50/90/100 % están como código en
+  `ops/alerts/` (comandos en `ops/alerts/README.md`). TODO(owner): aportar el
+  id del canal de notificación y el id de la cuenta de facturación, y
+  aplicarlas.
 - **Consola de Firebase**: uso anómalo de Auth, picos de lecturas en Firestore,
   errores y reintentos de la función `onAccountDeleted` (`apps/functions`),
   actividad de Storage. La retención de Cloud Logging no está documentada:

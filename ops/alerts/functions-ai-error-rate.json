@@ -1,0 +1,37 @@
+{
+	"displayName": "planu functions: generateWithCloudAi 5xx rate",
+	"documentation": {
+		"mimeType": "text/markdown",
+		"content": "More than 10% of generateWithCloudAi requests answered 5xx over 10 minutes. Expected client errors (4xx: auth, App Check, daily cap) do not count. Check Vertex AI quota and the function logs. See docs/adr/0024-informe-de-uso-y-coste-de-ia.md."
+	},
+	"combiner": "OR",
+	"enabled": true,
+	"conditions": [
+		{
+			"displayName": "5xx / all requests > 10% for 10 min",
+			"conditionThreshold": {
+				"filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"generatewithcloudai\" AND resource.labels.location=\"europe-west1\" AND metric.type=\"run.googleapis.com/request_count\" AND metric.labels.response_code_class=\"5xx\"",
+				"denominatorFilter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"generatewithcloudai\" AND resource.labels.location=\"europe-west1\" AND metric.type=\"run.googleapis.com/request_count\"",
+				"aggregations": [
+					{
+						"alignmentPeriod": "300s",
+						"perSeriesAligner": "ALIGN_RATE",
+						"crossSeriesReducer": "REDUCE_SUM"
+					}
+				],
+				"denominatorAggregations": [
+					{
+						"alignmentPeriod": "300s",
+						"perSeriesAligner": "ALIGN_RATE",
+						"crossSeriesReducer": "REDUCE_SUM"
+					}
+				],
+				"comparison": "COMPARISON_GT",
+				"thresholdValue": 0.1,
+				"duration": "600s",
+				"trigger": { "count": 1 }
+			}
+		}
+	],
+	"alertStrategy": { "autoClose": "86400s" }
+}

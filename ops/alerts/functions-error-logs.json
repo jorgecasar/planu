@@ -1,0 +1,21 @@
+{
+	"displayName": "planu functions: ERROR logs (europe-west1)",
+	"documentation": {
+		"mimeType": "text/markdown",
+		"content": "A planu Cloud Function logged severity>=ERROR. Open Logs Explorer with the filter of this policy, and Error Reporting for the grouped stack trace. If personal data may be involved, follow docs/runbook-incidentes.md."
+	},
+	"combiner": "OR",
+	"enabled": true,
+	"conditions": [
+		{
+			"displayName": "Log entry with severity>=ERROR from Gen2 functions",
+			"conditionMatchedLog": {
+				"filter": "resource.type=\"cloud_run_revision\" AND resource.labels.location=\"europe-west1\" AND severity>=ERROR"
+			}
+		}
+	],
+	"alertStrategy": {
+		"notificationRateLimit": { "period": "3600s" },
+		"autoClose": "86400s"
+	}
+}
