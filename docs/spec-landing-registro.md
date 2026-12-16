@@ -162,28 +162,65 @@ que hacemos diferente», «Tus datos son tuyos», «Sin invitaciones pendientes�
 
 ## 5. Trazabilidad: toda afirmación, con su evidencia
 
+Revisada el 2026-12-16 (HU-271) frase a frase contra `apps/web/src/ui/landing/landing.ts`
+y las páginas prerrenderizadas `dist/` (`/`, `/en/`, `/es/`). Las referencias a
+código van por símbolo, no por número de línea: los números de línea de la
+versión anterior habían derivado y ya no apuntaban a lo citado.
+
+### Privacidad, roles y cuenta
+
 | Afirmación del copy | Evidencia en el repo |
 | --- | --- |
-| Los eventos son privados; solo los ve quien invitas | `firestore.rules`; ADR 0002, ADR 0006 |
-| Roles lector y editor; el dueño invita, quita y borra; el editor no invita ni borra | ADR 0006, tabla de roles; `sharing/share-dialog.ts:166-167` |
-| Quien invitas necesita cuenta y acepta | ADR 0012 («They join once they accept it»); ADR 0011 |
-| Se puede quitar el acceso / cancelar la invitación | `sharing/access-rows.ts:109` |
-| Cualquiera puede salir de un evento compartido | ADR 0006, `leavesTheEvent()` |
-| Borrar la cuenta | `profile/profile-view.ts:157`, `AccountDataPort` |
-| Foto o texto a evento, revisado antes de guardar, en el dispositivo, solo con IA integrada | `events/ai-event-generator.ts:181,225`; ADR 0003; `domain/ai-policy.ts:38` |
-| `.ics` de un evento o de la agenda filtrada; Google Calendar solo para un evento | `events/calendar-export.ts:134,139,212` |
-| Fechas con o sin hora, hasta 10 etiquetas, imagen | ADR 0010; `domain/tags.ts:12`; `lib/types.ts` |
-| Correo o Google; correo verificado | `infrastructure/firebase/session-adapter.ts:120,134,150`; ADR 0011 |
-| Español e inglés | `domain/pick-locale.ts` |
-| ~~Gratis, sin anuncios~~ | Retirado por D7: sin evidencia de precio ni de anuncios; no aparece en el copy |
-| Planifica tus eventos (crear, listar, filtrar) | `events/events-view.ts`, `events/event-editor.ts`, `events/event-filters.ts` |
-| Compártelos solo con quien tú elijas | Las filas de privado y de roles de arriba (ADR 0006) |
-| Cada evento con su lugar, sus fechas, sus etiquetas y su imagen | `lib/types.ts:18` (`location`), `:46` (`allDay`), `:63` (`tags`), `:21` (`imageUrl`) |
-| Cenas, quedadas, planes de grupo | Ejemplos de uso, no función: el modelo admite cualquier evento (`lib/types.ts`) |
-| Es solo tuyo hasta que invitas a alguien | Fila de privado de arriba (`firestore.rules`; ADR 0002, ADR 0006) |
-| «Crea tu cuenta»; con tu correo o con Google | `infrastructure/firebase/session-adapter.ts:120,150`; el CTA cae en `/app/login` hasta la rodaja 6 |
+| «Privado hasta que tú digas» / «Tus eventos son solo tuyos. Solo los ve quien tú invites.» / «Es solo tuyo hasta que invitas a alguien» | `firestore.rules`; ADR 0002, ADR 0006 |
+| Roles lector y editor; el dueño invita, quita y borra; el editor no invita ni borra (tabla «Tú / Editor / Lector»: «Lees, editas, invitas, quitas el acceso y borras el evento», «Lee y edita el contenido. No puede invitar ni borrar», «Solo lee») | ADR 0006, tabla de roles; `firestore.rules`; `sharing/share-dialog.ts` (opciones `viewer` y `editor`) |
+| «Invita por correo y decide si cada persona solo mira o también puede editar» / «Invita como lector o editor a quien ya tenga cuenta en planu» | `sharing/share-dialog.ts`; ADR 0006, ADR 0012 |
+| «No hace falta que ya tenga cuenta: la invitación la espera 30 días para que se registre y la acepte» (beneficio 2; sustituye a «Quien invitas necesita cuenta y acepta», que ya no está en el copy) | ADR 0012, enmienda 2026-12-13 (HU-434, caducidad a 30 días); `domain/email-offer-expiry.ts`; ADR 0011 |
+| «Puedes quitarle el acceso cuando quieras» | `sharing/access-rows.ts` (opción `remove` del menú de cada fila) |
+| «Cualquiera puede salir de un evento que le hayan compartido» | ADR 0006; `leavesTheEvent()` en `firestore.rules`; `infrastructure/firebase/event-repository.ts` |
+| «Tú puedes borrar tu cuenta cuando quieras» | `profile/profile-view.ts`; `application/delete-account.ts`; `AccountDataPort`; ADR 0013 |
+| «Crea tu cuenta» (hero, paso 1 y cierre); «Con tu correo o con Google» | `infrastructure/firebase/session-adapter.ts` (`signUp`, `signInWithGoogle`); el CTA va a `/app/login?mode=signup` (#336) |
+| «Si usas correo, confírmalo desde el mensaje que te enviamos» | `session-adapter.ts` (`sendEmailVerification` en `signUp`); ADR 0011 |
 | «Lo demás lo decides tú» | Sin afirmación de función; resume las filas de privado y de roles |
-| «Entrar» en la cabecera | `auth/login-view.ts` (pestaña «Entrar»), destino `/app/login` |
+| «Entrar» / «Sign in» (cabecera y cierre «¿Ya tienes cuenta? Entrar») | `auth/login-view.ts` (pestaña «Entrar»), destino `/app/login` |
+| «Español» / «English» en la cabecera (enlace al otro idioma) | `domain/pick-locale.ts`; páginas `/es/` y `/en/` con `hreflang` |
+
+### Funciones
+
+| Afirmación del copy | Evidencia en el repo |
+| --- | --- |
+| «Planifica tus eventos» (crear, listar, filtrar); «Crea, busca y filtra eventos…» (meta description y JSON-LD) | `events/events-view.ts`, `events/event-editor.ts`, `events/event-filters.ts` |
+| «Guarda cada evento con su lugar, sus fechas, sus etiquetas y su imagen» / «título, lugar, fechas con o sin hora, hasta 10 etiquetas y una imagen» | `domain/event.ts` (`location`, `allDay`, `tags`, imagen de portada); `domain/tags.ts` (`MAX_TAGS = 10`); ADR 0010 |
+| «Cenas, quedadas, planes de grupo» | Ejemplos de uso, no función: el modelo admite cualquier evento (`domain/event.ts`) |
+| «Sube la foto de un cartel o pega un anuncio y planu rellena el evento por ti. Lo revisas antes de guardarlo» | `events/ai-event-generator.ts`; ADR 0003 |
+| «Funciona en navegadores con IA integrada, como Chrome de escritorio, y la lectura se hace en tu dispositivo» / «si tu navegador lo permite, deja que la IA lea un cartel o un texto» | `domain/ai-policy.ts` (`resolveInferenceMode`: `only_on_device`); `events/ai-event-generator.ts` (modo híbrido); ADR 0003 |
+| «Descarga un evento, o tu agenda filtrada, como archivo .ics; un evento suelto también puede ir a Google Calendar con un clic» | `events/calendar-export.ts` (`icsFileName`, opción `ics`, `googleCalendarUrl`); `domain/build-ics.ts`, `domain/google-calendar-url.ts` |
+| «Compártelo o llévatelo contigo»: invitar o descargar al calendario | Las dos filas anteriores (compartir; `.ics`) |
+
+### Imágenes (sección 6)
+
+| Afirmación del copy | Evidencia en el repo |
+| --- | --- |
+| `alt` del hero: «Lista de eventos de planu con eventos de ejemplo: portada, fecha y lugar en cada tarjeta» | `npm run capture:landing` (`hero-{en,es}.webp`, `hero-mobile-{en,es}.webp`); datos inventados en `scripts/landing-demo.js`; procedencia pendiente de aprobación humana (D14) |
+| `alt` de compartir: «El diálogo de compartir de planu: el dueño y un invitado como lector» | `share-{en,es}.webp`, misma captura |
+| `alt` de exportar: «La lista con el menú Exportar calendario abierto, que ofrece descargar un .ics» | `export-{en,es}.webp`; `events/calendar-export.ts` |
+
+### Pie, metadatos y legales
+
+| Afirmación del copy | Evidencia en el repo |
+| --- | --- |
+| «Privacidad · Términos · Accesibilidad · Contacto» | `/privacy.html`, `/terms.html`, `/accessibility.html` por idioma; `CONTACT_EMAIL` (`landing/contact.ts`); test de enlaces propios (T30) |
+| «© {año} planu. Construido con Lit, Web Awesome y Firebase» | `landing/legal.ts` (`COPYRIGHT_YEAR`, año del build, fuera del XLIFF); el aviso describe el stack real |
+| Aviso de cookies del pie («guarda en tu navegador tu sesión y tu elección de privacidad; solo si aceptas, Firebase Analytics guarda un identificador») | `landing/legal.ts` (`cookiesNotice`); ADR 0009, ADR 0017; `domain/consent.ts` |
+| Título «planu — Planifica tus eventos, en privado» y descripción «Privados por defecto — sólo tú puedes verlos» | `landing.ts` (`landingTitle`, `landingDescription`); mismas filas de privado |
+| `og:image:alt` y `twitter:image:alt`: «planu, the private event planner» (tarjeta social) | `landing.ts` (`ogImageAlt`); `assets/landing/og.png` |
+
+### Retirado
+
+| Afirmación | Motivo |
+| --- | --- |
+| ~~Gratis, sin anuncios~~ | Retirado por D7: sin evidencia de precio ni de anuncios. Ya no aparece en el copy; el test de la acción primaria falla si vuelve |
+| ~~«Quien invitas necesita una cuenta de planu y acepta la invitación»~~ | Sustituida por la oferta pendiente de 30 días (HU-434); el copy ya no lo dice así |
+| ~~Una oferta por correo sin caducidad~~ | ADR 0012, enmienda: caduca a los 30 días |
 
 Regla para el checker: una frase del copy sin fila en esta tabla es un fallo.
 
