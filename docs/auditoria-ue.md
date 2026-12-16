@@ -140,8 +140,10 @@ hace el código y se declara a sí misma «no un abogado». Lo que **no** contie
   (`aiplatform.eu.rep.googleapis.com`, `gemini-vertex.ts`, ADR 0021). La función
   no guarda la foto ni el texto: solo registra modelo, tokens, duración y fecha
   en `aiUsage`, que se anonimiza al borrar la cuenta (`sweep-owned-data.ts`). El
-  texto de privacidad lo dice así. **No verificado:** el tratamiento de Google
-  sobre esas peticiones (retención, entrenamiento); el texto no afirma nada.
+  texto de privacidad lo dice así. **Confirmado por el responsable el 2026-12-16,
+  fuera del repositorio:** los términos de Google para esas peticiones. Ningún
+  documento del repo los recoge, así que el texto no afirma nada sobre
+  retención ni entrenamiento hasta que haya una fuente que lo respalde.
 - **Legal:** contratos de encargado con Google y Sentry, y transferencias
   fuera de la UE. No hay lista de encargados publicada.
 
