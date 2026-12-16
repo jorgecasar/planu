@@ -7,6 +7,7 @@ import { str } from "@lit/localize";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const templates = {
+	s0055bc5123d2fd10: str`Retirar premium a ${0}`,
 	s006d1be62af32fb5: `Compártelo o llévatelo contigo`,
 	s00ea7d567d4d4e97: `El servidor no ha aceptado esa petición.`,
 	s02253dffcabdc0e2: `Cena con amigos`,
@@ -36,6 +37,7 @@ export const templates = {
 	s0df0e8c4f3c2eba6: `Sin definir`,
 	s0e02a5d18075bc31: `La aplicación de planu guarda en tu navegador tu sesión y tu elección de privacidad. Solo si aceptas, Firebase Analytics (Google Analytics) guarda además ahí un pequeño identificador para reconocer visitas repetidas; hasta entonces no guarda ninguno. Nunca contiene nada de lo que escribiste — mira nuestra`,
 	s0e7e7cf2c9382054: `Revisa el formulario.`,
+	s0e871352ba4b17d3: `Retirar`,
 	s0faffed25d0153fe: `Desde la hora`,
 	s0ffdd74f225700d1: `Escribe un nombre.`,
 	s1017626b6d2cf0cc: `Esto lleva un momento: confirma que eres tú antes de borrar tu cuenta.`,
@@ -85,6 +87,7 @@ export const templates = {
 	s2afc9a717c161490: `Invitar`,
 	s2c49904474150064: `Etiquetas puestas`,
 	s2c56d3d1a0b36388: str`Te he invitado a “${0}” como ${1}.`,
+	s2c8189544e3ea679: `Reintentar`,
 	s2c9d624cba660184: `Solo si aceptas, la aplicación usa Firebase Analytics (Google Analytics) para contar cinco cosas: que nos visitaste, que creaste tu cuenta, que creaste tu primer evento, que compartiste un evento y que usaste la IA para crear uno. También usa Firebase Performance para medir lo rápido que cargan las páginas. Si rechazas, o aún no has elegido, no se envía nada de esto. Nunca enviamos lo que escribiste — ni títulos, ni descripciones, ni ubicaciones, ni fechas, ni nombres. Mira el aviso de cookies más abajo para saber qué significa esto para tu navegador.`,
 	s2cdacd2a891ef59e: `Tu cuenta no tiene permiso para hacer esto.`,
 	s2ceb11be2290bb1b: `Cancelar`,
@@ -145,6 +148,7 @@ export const templates = {
 	s4bb79c83dece49ad: `Sin precio`,
 	s4c001520bb97f727: `No uses planu para guardar o compartir contenido ilegal, o que no tengas derecho a compartir con las personas que invites. No intentes acceder a los datos de otra cuenta evitando la aplicación — las reglas de seguridad descritas en nuestra política de privacidad existen precisamente para impedirlo, e intentarlo no está permitido aunque llegue a fallar.`,
 	s4d08216177182931: `Lector: puede ver el evento. Editor: también puede cambiar sus datos. Ninguno puede invitar, quitar personas ni borrar el evento.`,
+	s4dcb8051c569db12: `Cuentas premium`,
 	s4e2960ac7237c808: `Generado en tu dispositivo`,
 	s51a431d68ff7c47b: `Continuar con Google`,
 	s51ac807224fd06e2: `Imágenes de portada de eventos`,
@@ -214,6 +218,7 @@ export const templates = {
 	s764c20cef859798c: `Generaciones`,
 	s77344ec4f0be787b: `O prueba con un evento de ejemplo`,
 	s77cbddf2c31d5fff: `La imagen se guarda en tu cuenta.`,
+	s77d3b1739dcb120d: `No hay cuentas premium`,
 	s78636b92c1a3909c: `Pendiente`,
 	s789adcab908a82c5: `Por seguridad, cierra sesión, vuelve a iniciar sesión e inténtalo de nuevo.`,
 	s78fd8c03f8c967f3: `Tokens`,
@@ -235,6 +240,7 @@ export const templates = {
 	s846b3790b6e25c1c: `Cuenta`,
 	s856cdb24e4a176e4: `Tu sesión ha caducado. Vuelve a iniciar sesión para generar eventos con IA.`,
 	s85b1860d882845a7: `Buscando lo que pertenece a tu cuenta…`,
+	s870a41aceab2e842: `No se han podido encontrar las cuentas premium.`,
 	s873db83420b2d3e9: `El verificador automático axe-core no informa de ninguna violación en ningún estado alcanzable de la aplicación, según consta en nuestra segunda revisión de diseño (docs/revision-diseno-2.md).`,
 	s87bae2710b2492c3: `Contacto`,
 	s8822e69491ddcd8d: `Si existe una cuenta con esa dirección, te hemos enviado un enlace para restablecer tu contraseña.`,

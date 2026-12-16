@@ -63,6 +63,29 @@ test("aiUsage calls adminAiUsage with the window and returns the report", async 
 	expect(callable).toHaveBeenCalledWith({ days: 7 });
 });
 
+test("listPremium calls adminListPremium after App Check starts and returns the accounts", async () => {
+	const accounts = [{ uid: "u1", email: "a@b.es", displayName: "Ana" }];
+	callable.mockResolvedValue({ data: accounts });
+
+	await expect(createAdminApiAdapter(app).listPremium()).resolves.toEqual(
+		accounts,
+	);
+	expect(getFunctions).toHaveBeenCalledWith(app, "europe-west1");
+	expect(httpsCallable).toHaveBeenCalledWith(
+		expect.anything(),
+		"adminListPremium",
+	);
+});
+
+test("listPremium failures are classified like the other calls", async () => {
+	callable.mockRejectedValue(
+		Object.assign(new Error("x"), { code: "functions/permission-denied" }),
+	);
+	await expect(createAdminApiAdapter(app).listPremium()).rejects.toMatchObject({
+		reason: "not-allowed",
+	});
+});
+
 test.each([
 	["functions/not-found", "not-found"],
 	["functions/invalid-argument", "invalid"],

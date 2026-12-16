@@ -4,6 +4,7 @@ import {
 	AdminApiError,
 	type AdminApiPort,
 	type AdminFailureReason,
+	type PremiumAccount,
 } from "../../application/ports/admin-api.js";
 import { APP_CHECK_SITE_KEY } from "../config.js";
 import { startAppCheck } from "./app-check.js";
@@ -30,7 +31,7 @@ function classify(cause: unknown): AdminFailureReason {
 }
 
 /**
- * `AdminApiPort` over the callables `adminSetPremium` and `adminAiUsage`
+ * `AdminApiPort` over the callables `adminSetPremium`, `adminAiUsage` and `adminListPremium`
  * (ADR 0025). The SDK loads on the first call, after App Check starts: both
  * functions enforce it.
  */
@@ -64,5 +65,10 @@ export function createAdminApiAdapter(
 		},
 		aiUsage: (days) =>
 			call<{ days: number }, AdminAiUsage>("adminAiUsage", { days }),
+		listPremium: () =>
+			call<Record<string, never>, readonly PremiumAccount[]>(
+				"adminListPremium",
+				{},
+			),
 	};
 }
