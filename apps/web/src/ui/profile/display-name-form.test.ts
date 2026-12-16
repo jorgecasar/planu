@@ -54,9 +54,7 @@ test("saves through both ports, announces it and fires display-name-updated", as
 	const event: CustomEvent<SessionUser> = updated.mock.calls[0]?.[0];
 	expect(event.detail).toBe(renamed);
 	await el.updateComplete;
-	expect(el.querySelector('[aria-live="polite"]')?.textContent).toBe(
-		"Name saved.",
-	);
+	expect(el.querySelector('[role="status"]')?.textContent).toBe("Name saved.");
 });
 
 test("an empty name shows the validation message and calls nothing", async () => {
@@ -66,9 +64,16 @@ test("an empty name shows the validation message and calls nothing", async () =>
 	await submit(el, "   ");
 
 	await vi.waitFor(() =>
-		expect(
-			el.querySelector('[aria-live="assertive"]')?.textContent?.trim(),
-		).not.toBe(""),
+		expect(el.querySelector('[role="alert"]')?.textContent?.trim()).not.toBe(
+			"",
+		),
 	);
 	expect(updateDisplayName).not.toHaveBeenCalled();
+});
+
+test("both live regions exist empty before any result is announced", async () => {
+	const el = await mount({ updateDisplayName: vi.fn() });
+
+	expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe("");
+	expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe("");
 });

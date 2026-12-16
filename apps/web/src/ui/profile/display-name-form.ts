@@ -33,6 +33,8 @@ export class PlanuDisplayNameForm extends LitElement {
 	}
 
 	override render() {
+		// Both regions are always in the DOM, empty until there is a result: a
+		// live region inserted together with its text is often not announced.
 		return html`
 			<form class="wa-stack wa-gap-s" @submit=${this.#onSubmit}>
 				<wa-input
@@ -42,8 +44,8 @@ export class PlanuDisplayNameForm extends LitElement {
 					.value=${this.draft ?? this.user?.displayName ?? ""}
 					@input=${this.#onInput}
 				></wa-input>
-				<p aria-live="polite">${this.status}</p>
-				<p aria-live="assertive">${this.error}</p>
+				<p role="status">${this.status}</p>
+				<p role="alert">${this.error}</p>
 				<wa-button type="submit" ?disabled=${this.saving}>
 					${this.saving ? msg("Saving…") : msg("Save name")}
 				</wa-button>
