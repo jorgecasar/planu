@@ -1457,3 +1457,135 @@ test("tras descartar el bloque de IA, el foco recae en el título", async () => 
 
 	el.remove();
 });
+
+// --- Date range limits (HU-637) ---------------------------------------------
+
+/** Types into a date/time field the way the picker does: value, then events. */
+async function typeField(
+	el: PlanuEventEditor,
+	name: string,
+	value: string,
+): Promise<void> {
+	const input = field(el, name);
+	input.value = value;
+	input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+	input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+	await (input as InputHost).updateComplete;
+	await el.updateComplete;
+	await (input as InputHost).updateComplete;
+}
+
+/** The native `<input>` inside a `wa-input`: what the browser enforces. */
+function nativeInput(el: PlanuEventEditor, name: string): HTMLInputElement {
+	const inner = field(el, name).shadowRoot?.querySelector("input");
+	if (!inner) throw new Error(`Field "${name}" has no native input`);
+	return inner;
+}
+
+test("el selector de fin no admite fechas anteriores al inicio, y viceversa", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+	const attr = (name: string, attribute: string) =>
+		field(el, name).getAttribute(attribute);
+
+	expect(attr("endDate", "min")).toBeNull();
+	expect(attr("startDate", "max")).toBeNull();
+
+	await typeField(el, "startDate", "2026-07-04");
+	expect(attr("endDate", "min")).toBe("2026-07-04");
+
+	await typeField(el, "endDate", "2026-07-10");
+	expect(attr("startDate", "max")).toBe("2026-07-10");
+
+	// wa-input must hand the limit down to the native picker.
+	await (field(el, "endDate") as InputHost).updateComplete;
+	expect(nativeInput(el, "endDate").min).toBe("2026-07-04");
+	expect(nativeInput(el, "startDate").max).toBe("2026-07-10");
+
+	el.remove();
+});
+
+test("un fin escrito antes del inicio se ajusta al inicio, y al revés", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "endDate", "2026-07-01");
+	expect(field(el, "endDate").value).toBe("2026-07-04");
+
+	await typeField(el, "startDate", "2026-07-30");
+	expect(field(el, "startDate").value).toBe("2026-07-04");
+	expect(field(el, "endDate").getAttribute("min")).toBe("2026-07-04");
+
+	el.remove();
+});
+
+test("los límites parten de las fechas guardadas del evento", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+		editor.draft = {
+			startDate: new Date(2026, 7, 1),
+			endDate: new Date(2026, 7, 15),
+		};
+	});
+
+	expect(field(el, "endDate").getAttribute("min")).toBe("2026-08-01");
+	expect(field(el, "startDate").getAttribute("max")).toBe("2026-08-15");
+
+	el.remove();
+});
+
+test("el mismo día, la hora de fin no puede ser anterior a la de inicio", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "endDate", "2026-07-04");
+	await typeField(el, "startTime", "19:30");
+	expect(field(el, "endTime").getAttribute("min")).toBe("19:30");
+
+	await typeField(el, "endTime", "18:00");
+	expect(field(el, "endTime").value).toBe("19:30");
+
+	// Different days: any end time is fine.
+	await typeField(el, "endDate", "2026-07-05");
+	expect(field(el, "endTime").getAttribute("min")).toBeNull();
+
+	el.remove();
+});
+
+test("mover el inicio después del fin, el mismo día, arrastra la hora de fin", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "endDate", "2026-07-04");
+	await typeField(el, "startTime", "09:00");
+	await typeField(el, "endTime", "10:00");
+
+	await typeField(el, "startTime", "11:00");
+	expect(field(el, "endTime").value).toBe("11:00");
+
+	el.remove();
+});
+
+test("igualar las fechas con una hora de fin anterior arrastra la hora de fin", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "endDate", "2026-07-05");
+	await typeField(el, "startTime", "19:30");
+	await typeField(el, "endTime", "08:00");
+	expect(field(el, "endTime").value).toBe("08:00");
+
+	await typeField(el, "endDate", "2026-07-04");
+	expect(field(el, "endTime").value).toBe("19:30");
+
+	el.remove();
+});
