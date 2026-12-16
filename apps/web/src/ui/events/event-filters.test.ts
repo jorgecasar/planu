@@ -439,6 +439,14 @@ test("el selector «hasta» no admite fechas anteriores a «desde», y viceversa
 	await setField(el, "to", "2026-06-20");
 	expect(attr("from", "max")).toBe("2026-06-20");
 
+	// wa-input must hand the limits down to the native date pickers.
+	const native = (name: string) =>
+		el.shadowRoot
+			?.querySelector(`[name="${name}"]`)
+			?.shadowRoot?.querySelector("input");
+	expect(native("to")?.min).toBe("2026-06-12");
+	expect(native("from")?.max).toBe("2026-06-20");
+
 	el.remove();
 });
 

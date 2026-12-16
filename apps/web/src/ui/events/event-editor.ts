@@ -10,6 +10,7 @@ import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import {
 	eventRepositoryContext,
 	imageStoreContext,
@@ -39,7 +40,11 @@ import {
 	describeInferenceSource,
 	type InferenceSourceName,
 } from "../../domain/ai-policy.js";
-import { fromDateFields, toDateFields } from "../../domain/date-fields.js";
+import {
+	type DateFields,
+	fromDateFields,
+	toDateFields,
+} from "../../domain/date-fields.js";
 import {
 	eventSchema,
 	type PlanuEvent,
@@ -133,6 +138,13 @@ export class PlanuEventEditor extends LitElement {
 	@consume({ context: analyticsContext, subscribe: true })
 	private analytics: AnalyticsPort = noopAnalytics;
 
+	/**
+	 * What the user has typed in the four date/time fields so far. It only
+	 * feeds the `min`/`max` limits: the fields keep their own `.value`,
+	 * read on submit, so a draft or AI-generated value is never overwritten.
+	 */
+	@state() private typedDates: Partial<DateFields> = {};
+
 	@state() private saving = false;
 	@state() private error = "";
 
@@ -177,6 +189,11 @@ export class PlanuEventEditor extends LitElement {
 	@state() private aiBlockDismissed = false;
 
 	override willUpdate(changed: Map<string, unknown>): void {
+		// A new form (reopened, other event, new draft) starts from its own
+		// dates, not from what was typed into the previous one.
+		if (changed.has("open") || changed.has("event") || changed.has("draft")) {
+			this.typedDates = {};
+		}
 		// On opening, the form starts from what's being edited or from what
 		// the AI proposed. Without this the dialog would keep the previous
 		// values.
@@ -302,6 +319,10 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	#renderForm(initial: Partial<PlanuEvent>) {
 		const dates = toDateFields(initial);
+		const live = { ...dates, ...this.typedDates };
+		// Same day: the end can't come before the start. Only when both
+		// times exist, otherwise the event is all-day and times don't apply.
+		const sameDay = live.startDate !== "" && live.startDate === live.endDate;
 		return html`
 			<form id="event-form" @submit=${this.#onSubmit}>
 					${
@@ -348,11 +369,12 @@ export class PlanuEventEditor extends LitElement {
 						}),
 					)}
 
-					<div class="dates">
+					<div class="dates" @change=${this.#onDateChange}>
 						<wa-input
 							type="date"
 							name="startDate"
 							label=${msg("Start date")}
+							max=${ifDefined(live.endDate || undefined)}
 							.value=${dates.startDate}
 						></wa-input>
 						<wa-input
@@ -365,12 +387,14 @@ export class PlanuEventEditor extends LitElement {
 							type="date"
 							name="endDate"
 							label=${msg("End date")}
+							min=${ifDefined(live.startDate || undefined)}
 							.value=${dates.endDate}
 						></wa-input>
 						<wa-input
 							type="time"
 							name="endTime"
 							label=${msg("End time")}
+							min=${ifDefined((sameDay && live.startTime) || undefined)}
 							enterkeyhint="done"
 							.value=${dates.endTime}
 						></wa-input>
@@ -378,6 +402,67 @@ export class PlanuEventEditor extends LitElement {
 				</form>
 		`;
 	}
+
+	/**
+	 * Tracks the date/time fields so the pickers can block impossible
+	 * ranges. The picker already greys out dates past the other end, but a
+	 * typed value can still land outside: it is pulled back to the limit.
+	 */
+	#onDateChange(domEvent: Event): void {
+		const host = domEvent.target as HTMLElement & {
+			name?: string;
+			value?: string;
+		};
+		const name = host.name as keyof DateFields | undefined;
+		if (!name || !(name in this.#dateFieldNames)) return;
+		const shown = { ...toDateFields({ ...this.event, ...this.draft }) };
+		const now: DateFields = { ...shown, ...this.typedDates };
+		let value = host.value ?? "";
+		if (value) {
+			if (name === "endDate" && now.startDate && value < now.startDate)
+				value = now.startDate;
+			if (name === "startDate" && now.endDate && value > now.endDate)
+				value = now.endDate;
+			if (
+				name === "endTime" &&
+				now.startTime &&
+				now.startDate !== "" &&
+				now.startDate === now.endDate &&
+				value < now.startTime
+			)
+				value = now.startTime;
+		}
+		if (host.value !== value) host.value = value;
+		const next: DateFields = { ...now, [name]: value };
+		// Moving the start, or making both dates the same day, can leave an
+		// end time that is now earlier than the start: pull it up too.
+		if (
+			name !== "endTime" &&
+			next.startDate !== "" &&
+			next.startDate === next.endDate &&
+			next.startTime &&
+			next.endTime &&
+			next.endTime < next.startTime
+		) {
+			next.endTime = next.startTime;
+			const endTime = this.renderRoot.querySelector<
+				HTMLElement & { value?: string }
+			>('[name="endTime"]');
+			if (endTime) endTime.value = next.endTime;
+		}
+		this.typedDates = {
+			...this.typedDates,
+			[name]: value,
+			endTime: next.endTime,
+		};
+	}
+
+	readonly #dateFieldNames = {
+		startDate: true,
+		startTime: true,
+		endDate: true,
+		endTime: true,
+	};
 
 	/**
 	 * The AI block generated something: it's handed off exactly like a
