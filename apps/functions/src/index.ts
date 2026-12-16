@@ -7,6 +7,7 @@ import { logger } from "firebase-functions";
 import { onCall } from "firebase-functions/v2/https";
 import { onUserDeleted } from "firebase-functions/v2/identity";
 import { handleAdminAiUsage } from "./admin-ai-usage.js";
+import { handleAdminListPremium } from "./admin-list-premium.js";
 import { handleAdminSetPremium } from "./admin-set-premium.js";
 import {
 	createFirestoreAuditStore,
@@ -118,6 +119,33 @@ export const adminAiUsage = onCall(
 	(request) =>
 		handleAdminAiUsage(request, {
 			usage: createFirestoreUsageReader(getFirestore(app, "planu")),
+			getClaims: currentClaims,
+		}),
+);
+
+/**
+ * Lists the accounts that are premium, for the panel's revoke list (ADR 0025).
+ * A read, not audited; it logs only the count.
+ */
+export const adminListPremium = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) =>
+		handleAdminListPremium(request, {
+			accounts: {
+				async listPage(pageToken, pageSize) {
+					const page = await getAuth(app).listUsers(pageSize, pageToken);
+					return {
+						users: page.users.map((u) => ({
+							uid: u.uid,
+							email: u.email,
+							displayName: u.displayName,
+							lastSignInTime: u.metadata.lastSignInTime,
+							customClaims: u.customClaims,
+						})),
+						nextPageToken: page.pageToken,
+					};
+				},
+			},
 			getClaims: currentClaims,
 		}),
 );

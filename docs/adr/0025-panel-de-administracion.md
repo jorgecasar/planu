@@ -30,5 +30,14 @@ Como con `aiUsage` (0021), la barrida **anonimiza** la auditoría: en los regist
 
 ## Límites
 
-- Sin interfaz todavía. Sin listar usuarios ni límite de frecuencia por administrador (App Check y el poder acotado a `premium` lo hacen tolerable de momento).
+- Sin límite de frecuencia por administrador (App Check y el poder acotado a `premium` lo hacen tolerable de momento).
 - El correo del objetivo viaja en la petición a la callable (TLS); no se guarda.
+
+## Enmienda (HU-670): listar las cuentas premium
+
+Tercera callable gen2 (europe-west1, `enforceAppCheck: true`), con el mismo guardia `admin` en vivo que `adminAiUsage`:
+
+- **`adminListPremium()`** devuelve `[{ uid, email, displayName?, lastSignInTime? }]` de las cuentas cuyo claim `premium` es `true` estricto, ordenadas por correo, para que el panel las muestre y permita retirar el premium desde la lista (reutiliza `adminSetPremium`). Las cuentas premium sin correo no se listan: no se podrían retirar por correo.
+- **Lectura acotada:** recorre `listUsers` en páginas de 1000 con un tope duro de 10 páginas (10 000 cuentas); si se alcanza, la lista es parcial y se registra un aviso. Hay que revisarlo si el número de cuentas se acerca.
+- **Sin auditoría:** como `adminAiUsage`, es una lectura y no se audita (sólo los cambios, ver más arriba).
+- **Sin datos personales en el log:** sólo se registra el recuento. El correo y el uid viajan únicamente en la respuesta al administrador (TLS).

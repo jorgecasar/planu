@@ -14,6 +14,7 @@ import {
 	type AdminApiPort,
 	type AdminFailureReason,
 	adminApiContext,
+	type PremiumAccount,
 } from "../../application/ports/admin-api.js";
 import { looksLikeEmail } from "../../domain/email-shape.js";
 import { getLocale } from "../../i18n/localization.js";
@@ -101,6 +102,26 @@ export class PlanuAdminView extends LitElement {
 		p {
 			margin: 0;
 		}
+
+		ul.premium-list {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+		}
+
+		ul.premium-list li {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--wa-space-s);
+			padding: var(--wa-space-xs) 0;
+			border-block-end: solid var(--wa-border-width-s) var(--wa-color-surface-border);
+		}
+
+		.account-name {
+			color: var(--wa-color-text-quiet);
+		}
 	`,
 	];
 
@@ -112,6 +133,10 @@ export class PlanuAdminView extends LitElement {
 	@state() private pending: { email: string; premium: boolean } | undefined;
 	@state() private working = false;
 	@state() private premiumResult: Result | undefined;
+
+	@state() private premiumAccounts: readonly PremiumAccount[] | undefined;
+	@state() private premiumLoading = false;
+	@state() private premiumListError: string | undefined;
 
 	@state() private days = String(DEFAULT_DAYS);
 	@state() private usage: AdminAiUsage | undefined;
@@ -125,6 +150,25 @@ export class PlanuAdminView extends LitElement {
 		if (this.api && this.api !== this.#loadedFor) {
 			this.#loadedFor = this.api;
 			void this.#loadUsage(DEFAULT_DAYS);
+			void this.#loadPremium();
+		}
+	}
+
+	async #loadPremium(): Promise<void> {
+		const api = this.api;
+		if (!api) return;
+		this.premiumLoading = true;
+		this.premiumListError = undefined;
+		try {
+			this.premiumAccounts = await api.listPremium();
+		} catch (error) {
+			this.premiumAccounts = undefined;
+			this.premiumListError = failureText(
+				error,
+				msg("The premium accounts could not be found."),
+			);
+		} finally {
+			this.premiumLoading = false;
 		}
 	}
 
@@ -185,6 +229,14 @@ export class PlanuAdminView extends LitElement {
 		this.premiumResult = undefined;
 		try {
 			await api.setPremium(pending.email, pending.premium);
+			if (pending.premium) {
+				void this.#loadPremium();
+			} else {
+				const gone = pending.email.toLowerCase();
+				this.premiumAccounts = this.premiumAccounts?.filter(
+					(a) => a.email.toLowerCase() !== gone,
+				);
+			}
 			this.premiumResult = {
 				kind: "success",
 				text: pending.premium
@@ -205,7 +257,7 @@ export class PlanuAdminView extends LitElement {
 	override render() {
 		return html`
 			<h2>${msg("Admin")}</h2>
-			${this.#renderPremium()} ${this.#renderUsage()}
+			${this.#renderPremium()} ${this.#renderPremiumList()} ${this.#renderUsage()}
 		`;
 	}
 
@@ -281,6 +333,61 @@ export class PlanuAdminView extends LitElement {
 					${msg("Confirm")}
 				</wa-button>
 			</wa-dialog>
+		`;
+	}
+
+	#renderPremiumList() {
+		const accounts = this.premiumAccounts;
+		return html`
+			<wa-card class="premium-section">
+				<div class="wa-stack">
+					<h3>${msg("Premium accounts")}</h3>
+					<div aria-live="polite">
+						${this.premiumLoading && !accounts ? html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>` : nothing}
+						${accounts?.length === 0 ? html`<p>${msg("No premium accounts")}</p>` : nothing}
+						${
+							this.premiumListError
+								? html`<wa-callout variant="danger">
+										${this.premiumListError}
+										<wa-button
+											class="retry"
+											size="s"
+											?loading=${this.premiumLoading}
+											@click=${() => this.#loadPremium()}
+										>
+											${msg("Retry")}
+										</wa-button>
+									</wa-callout>`
+								: nothing
+						}
+					</div>
+					${accounts && accounts.length > 0 ? html`<ul class="premium-list">${accounts.map((a) => this.#renderPremiumRow(a))}</ul>` : nothing}
+				</div>
+			</wa-card>
+		`;
+	}
+
+	#renderPremiumRow(account: PremiumAccount) {
+		return html`
+			<li>
+				<span>
+					${account.email}
+					${account.displayName ? html`<span class="account-name">(${account.displayName})</span>` : nothing}
+				</span>
+				<wa-button
+					variant="danger"
+					appearance="outlined"
+					size="s"
+					?disabled=${this.working}
+					@click=${() => {
+						this.premiumResult = undefined;
+						this.pending = { email: account.email, premium: false };
+					}}
+				>
+					<span aria-hidden="true">${msg("Revoke")}</span>
+					<span class="wa-visually-hidden">${msg(str`Revoke premium from ${account.email}`)}</span>
+				</wa-button>
+			</li>
 		`;
 	}
 

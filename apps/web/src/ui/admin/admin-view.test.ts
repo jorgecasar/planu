@@ -3,6 +3,7 @@ import {
 	type AdminAiUsage,
 	AdminApiError,
 	type AdminApiPort,
+	type PremiumAccount,
 } from "../../application/ports/admin-api.js";
 import type { PlanuAdminView } from "./admin-view.js";
 import "./admin-view.js";
@@ -32,6 +33,11 @@ const REPORT: AdminAiUsage = {
 	truncated: false,
 };
 
+const PREMIUM: readonly PremiumAccount[] = [
+	{ uid: "u1", email: "ana@example.com", displayName: "Ana" },
+	{ uid: "u2", email: "bea@example.com" },
+];
+
 afterEach(() => {
 	document.body.replaceChildren();
 });
@@ -40,6 +46,7 @@ function api(overrides: Partial<AdminApiPort> = {}): AdminApiPort {
 	return {
 		setPremium: vi.fn(async (_e: string, premium: boolean) => ({ premium })),
 		aiUsage: vi.fn(async () => REPORT),
+		listPremium: vi.fn(async () => PREMIUM),
 		...overrides,
 	};
 }
@@ -211,4 +218,143 @@ test("an unknown account is reported as an error", async () => {
 			/no account/i,
 		),
 	);
+});
+
+const rowsOf = (el: PlanuAdminView) => [
+	...(el.shadowRoot?.querySelectorAll("ul.premium-list > li") ?? []),
+];
+
+test("lists the premium accounts in a real list when the panel opens", async () => {
+	const port = api();
+	const el = await mount(port);
+
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+
+	expect(port.listPremium).toHaveBeenCalledOnce();
+	expect(rowsOf(el)[0]?.textContent).toContain("ana@example.com");
+	expect(rowsOf(el)[0]?.textContent).toContain("Ana");
+	expect(rowsOf(el)[1]?.textContent).toContain("bea@example.com");
+});
+
+test("shows a loading state, then an empty state when nobody is premium", async () => {
+	let resolve: (v: readonly PremiumAccount[]) => void = () => undefined;
+	const el = await mount(
+		api({ listPremium: () => new Promise((r) => (resolve = r)) }),
+	);
+	await vi.waitFor(() =>
+		expect(q(el, ".premium-section wa-spinner")).not.toBeNull(),
+	);
+
+	resolve([]);
+
+	await vi.waitFor(() =>
+		expect(q(el, ".premium-section").textContent).toContain(
+			"No premium accounts",
+		),
+	);
+	expect(q(el, ".premium-section wa-spinner")).toBeNull();
+	expect(q(el, "ul.premium-list")).toBeNull();
+});
+
+test("a failing list shows an error callout and retry loads it again", async () => {
+	const listPremium = vi
+		.fn<AdminApiPort["listPremium"]>()
+		.mockRejectedValueOnce(
+			new AdminApiError("service", { cause: new Error("x") }),
+		)
+		.mockResolvedValue(PREMIUM);
+	const el = await mount(api({ listPremium }));
+
+	await vi.waitFor(() =>
+		expect(q(el, ".premium-section wa-callout[variant=danger]")).not.toBeNull(),
+	);
+	expect(q(el, ".premium-section wa-callout").textContent).toMatch(
+		/unavailable/i,
+	);
+
+	q<HTMLElement>(el, ".premium-section wa-button.retry").click();
+
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+	expect(listPremium).toHaveBeenCalledTimes(2);
+});
+
+test("each revoke button names the account it acts on", async () => {
+	const el = await mount(api());
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+
+	const button = rowsOf(el)[1]?.querySelector("wa-button");
+	expect(button?.textContent).toContain("Revoke premium from bea@example.com");
+});
+
+test("revoking from the list asks in the same dialog and sends nothing before confirming", async () => {
+	const port = api();
+	const el = await mount(port);
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+
+	rowsOf(el)[0]?.querySelector<HTMLElement>("wa-button")?.click();
+	await el.updateComplete;
+
+	expect(el.shadowRoot?.querySelectorAll("wa-dialog")).toHaveLength(1);
+	expect(q<HTMLElement & { open: boolean }>(el, "wa-dialog").open).toBe(true);
+	expect(q(el, "wa-dialog").textContent).toContain("ana@example.com");
+	expect(port.setPremium).not.toHaveBeenCalled();
+});
+
+test("confirming a revoke from the list removes the row and announces success", async () => {
+	const port = api();
+	const el = await mount(port);
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+	rowsOf(el)[0]?.querySelector<HTMLElement>("wa-button")?.click();
+	await el.updateComplete;
+
+	q<HTMLElement>(el, "wa-button.confirm").click();
+
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(1));
+	expect(port.setPremium).toHaveBeenCalledExactlyOnceWith(
+		"ana@example.com",
+		false,
+	);
+	expect(rowsOf(el)[0]?.textContent).toContain("bea@example.com");
+	expect(q(el, "[role=status].premium-result").textContent).toContain(
+		"ana@example.com",
+	);
+});
+
+test("a failed revoke keeps the row", async () => {
+	const el = await mount(
+		api({
+			setPremium: async () => {
+				throw new AdminApiError("service", { cause: new Error("x") });
+			},
+		}),
+	);
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+	rowsOf(el)[0]?.querySelector<HTMLElement>("wa-button")?.click();
+	await el.updateComplete;
+	q<HTMLElement>(el, "wa-button.confirm").click();
+
+	await vi.waitFor(() =>
+		expect(q(el, "[role=alert].premium-result").textContent).not.toBe(""),
+	);
+	expect(rowsOf(el)).toHaveLength(2);
+});
+
+test("granting premium reloads the list", async () => {
+	const port = api();
+	const el = await mount(port);
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+	await typeEmail(el, "new@example.com");
+	q<HTMLElement>(el, "wa-button.grant").click();
+	await el.updateComplete;
+
+	q<HTMLElement>(el, "wa-button.confirm").click();
+
+	await vi.waitFor(() => expect(port.listPremium).toHaveBeenCalledTimes(2));
+});
+
+test("the premium section announces its states in a live region", async () => {
+	const el = await mount(api());
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+
+	expect(q(el, ".premium-section [aria-live]")).not.toBeNull();
 });

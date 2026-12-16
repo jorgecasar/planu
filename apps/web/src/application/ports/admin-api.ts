@@ -21,8 +21,16 @@ export interface AdminAiUsage {
 	truncated: boolean;
 }
 
+/** An account that has the `premium` claim. */
+export interface PremiumAccount {
+	uid: string;
+	email: string;
+	displayName?: string;
+	lastSignInTime?: string;
+}
+
 /**
- * What the admin panel needs from the server (ADR 0025). Both operations are
+ * What the admin panel needs from the server (ADR 0025). The operations are
  * callable functions that only accept accounts with the `admin` claim.
  * Failures reject with `AdminApiError`.
  */
@@ -31,6 +39,8 @@ export interface AdminApiPort {
 	setPremium(email: string, premium: boolean): Promise<{ premium: boolean }>;
 	/** Per-user AI usage and estimated cost over the last `days` days. */
 	aiUsage(days: number): Promise<AdminAiUsage>;
+	/** The accounts that are premium now, sorted by email. */
+	listPremium(): Promise<readonly PremiumAccount[]>;
 }
 
 export const adminApiContext = createContext<AdminApiPort | undefined>(

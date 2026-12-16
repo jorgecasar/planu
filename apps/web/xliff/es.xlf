@@ -1650,6 +1650,30 @@
   <source>Invite people by email as viewers or editors, or download it to your calendar.</source>
         <target>Invita por correo como lector o editor, o descárgalo a tu calendario.</target>
 </trans-unit>
+<trans-unit id="s870a41aceab2e842">
+  <source>The premium accounts could not be found.</source>
+        <target>No se han podido encontrar las cuentas premium.</target>
+</trans-unit>
+<trans-unit id="s4dcb8051c569db12">
+  <source>Premium accounts</source>
+  <target>Cuentas premium</target>
+</trans-unit>
+<trans-unit id="s77d3b1739dcb120d">
+  <source>No premium accounts</source>
+  <target>No hay cuentas premium</target>
+</trans-unit>
+<trans-unit id="s2c8189544e3ea679">
+  <source>Retry</source>
+  <target>Reintentar</target>
+</trans-unit>
+<trans-unit id="s0e871352ba4b17d3">
+  <source>Revoke</source>
+  <target>Retirar</target>
+</trans-unit>
+<trans-unit id="s0055bc5123d2fd10">
+  <source>Revoke premium from <x id="0" equiv-text="${account.email}"/></source>
+  <target>Retirar premium a <x id="0" equiv-text="${account.email}"/></target>
+</trans-unit>
 </body>
 </file>
 </xliff>
