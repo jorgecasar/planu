@@ -64,7 +64,6 @@ export const templates = {
 	s1a30df4ba6e88d5d: `Imagen de portada`,
 	s1b3f5e3f0d796ecd: `Retirar oferta`,
 	s1b620e51708bd4dd: `Añadir al calendario`,
-	s1bbf80d7f8e87bee: `El botón de menú de cada tarjeta de evento no tiene nombre accesible, así que las tecnologías de apoyo no pueden decir qué hace.`,
 	s1c1075dc2b666f23: `Añadidos recientemente`,
 	s1c45652ec847e711: str`${0} eventos sin fecha no aparecen en el calendario`,
 	s1c7c33b0164f41e8: `Tus eventos son solo tuyos. Solo los ve quien tú invites.`,
