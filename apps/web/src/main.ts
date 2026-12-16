@@ -3,7 +3,10 @@ import "./ui/styles/theme-planu.css";
 import "./ui/styles/fonts.css";
 
 import { ContextRoot } from "@lit/context";
-import { captureStartupErrors } from "./domain/startup-buffer.js";
+import {
+	bufferStartupFailure,
+	captureStartupErrors,
+} from "./domain/startup-buffer.js";
 import { initLocale } from "./i18n/localization.js";
 import { localizeDocumentDescription } from "./ui/document-description.js";
 import { showStartupFailure } from "./ui/startup-failure.js";
@@ -59,5 +62,7 @@ try {
 } catch (error) {
 	// Without a failure path the page stays blank. Report and show a message.
 	console.error(error);
+	// Kept (sanitized) and sent only if error tracking starts with consent.
+	bufferStartupFailure(error);
 	showStartupFailure();
 }

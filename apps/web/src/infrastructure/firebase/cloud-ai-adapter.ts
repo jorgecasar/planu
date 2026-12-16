@@ -3,7 +3,14 @@ import {
 	CloudAiError,
 	type CloudAiPort,
 } from "../../application/ports/cloud-ai.js";
-import { classifyAiFailure } from "../../domain/ai-failure.js";
+import {
+	type ErrorReporterPort,
+	noopErrorReporter,
+} from "../../application/ports/error-reporter.js";
+import {
+	classifyAiFailure,
+	isUnexpectedAiFailure,
+} from "../../domain/ai-failure.js";
 import { APP_CHECK_SITE_KEY } from "../config.js";
 import { startAppCheck } from "./app-check.js";
 
@@ -18,16 +25,21 @@ const FUNCTIONS_REGION = "europe-west1";
 export function createCloudAiAdapter(
 	app: FirebaseApp,
 	siteKey: string = APP_CHECK_SITE_KEY,
+	reporter: ErrorReporterPort = noopErrorReporter,
 ): CloudAiPort {
 	return {
 		async generate(input) {
 			try {
 				return await generateOnce(app, siteKey, input);
 			} catch (cause) {
-				throw new CloudAiError(
-					classifyAiFailure(cause, globalThis.navigator?.onLine ?? true),
-					{ cause },
+				const reason = classifyAiFailure(
+					cause,
+					globalThis.navigator?.onLine ?? true,
 				);
+				// Only the unexpected ones: quota, permission or blocked content
+				// are normal outcomes the person is told about.
+				if (isUnexpectedAiFailure(reason)) reporter.report(cause, "cloud-ai");
+				throw new CloudAiError(reason, { cause });
 			}
 		},
 	};

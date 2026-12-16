@@ -1,3 +1,4 @@
+import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 import { describe, expect, it, type Mock, vi } from "vitest";
 import { DEFAULT_LIMITS } from "./cloud-ai-limits.js";
@@ -602,5 +603,70 @@ describe("image shrinking", () => {
 		const d = deps();
 		await handleCloudAiRequest({ auth: premium, data: ok }, d);
 		expect(d.shrinkImage).not.toHaveBeenCalled();
+	});
+});
+
+describe("error logging for Cloud Error Reporting", () => {
+	/** Every `logger.error` call must carry an Error, so the stack is logged. */
+	const loggedErrors = (spy: { mock: { calls: unknown[][] } }) =>
+		spy.mock.calls.map((call) => call[1]);
+
+	it("logs a model failure as an Error with a stack, without the request text", async () => {
+		const spy = vi.spyOn(logger, "error").mockImplementation(() => {});
+		const d = deps({
+			gemini: {
+				generate: vi.fn(async () => {
+					throw "provider said: hola";
+				}),
+			},
+		});
+		await code(handleCloudAiRequest({ auth: premium, data: ok }, d));
+		const [logged] = loggedErrors(spy);
+		expect(logged).toBeInstanceOf(Error);
+		expect((logged as Error).stack).toBeTruthy();
+		expect(JSON.stringify(spy.mock.calls)).not.toContain("hola");
+		spy.mockRestore();
+	});
+
+	it("logs a failed slot release and a failed usage record as Errors", async () => {
+		const spy = vi.spyOn(logger, "error").mockImplementation(() => {});
+		const failing = vi.fn(async () => {
+			throw new Error("firestore down");
+		});
+		await handleCloudAiRequest(
+			{ auth: premium, data: ok },
+			deps({
+				usage: {
+					reserve: vi.fn(async () => undefined),
+					release: failing,
+					record: failing,
+				},
+			}),
+		);
+		expect(loggedErrors(spy)).toHaveLength(1);
+		expect(loggedErrors(spy)[0]).toBeInstanceOf(Error);
+
+		spy.mockClear();
+		await code(
+			handleCloudAiRequest(
+				{ auth: premium, data: ok },
+				deps({
+					gemini: {
+						generate: vi.fn(async () => {
+							throw new Error("model down");
+						}),
+					},
+					usage: {
+						reserve: vi.fn(async () => undefined),
+						release: failing,
+						record: failing,
+					},
+				}),
+			),
+		);
+		expect(loggedErrors(spy)).toHaveLength(2);
+		for (const logged of loggedErrors(spy))
+			expect(logged).toBeInstanceOf(Error);
+		spy.mockRestore();
 	});
 });

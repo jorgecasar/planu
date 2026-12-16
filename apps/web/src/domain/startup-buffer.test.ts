@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+	bufferStartupFailure,
 	captureStartupErrors,
 	flushStartupErrors,
 	resetStartupBuffer,
@@ -106,5 +107,13 @@ describe("buffer de errores de arranque", () => {
 		const sentry = fakeSentry();
 		flushStartupErrors(sentry);
 		expect(sentry.captureException).not.toHaveBeenCalled();
+	});
+
+	test("un fallo de arranque gestionado se guarda saneado", () => {
+		bufferStartupFailure(new Error("dato personal"));
+		const sentry = fakeSentry();
+		flushStartupErrors(sentry);
+		const [sent] = sentry.captureException.mock.calls[0] as unknown as [Error];
+		expect(sent.message).toBe("handled failure: startup");
 	});
 });

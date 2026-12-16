@@ -26,6 +26,15 @@ const REASONS: readonly AiFailureReason[] = [
 	"unknown",
 ];
 
+/**
+ * Whether a failure is a bug or an outage worth reporting. Quota, permission,
+ * blocked content, size, sign-in, offline and App Check are normal outcomes
+ * the person is told about; only `service` and `unknown` are unexpected.
+ */
+export function isUnexpectedAiFailure(reason: AiFailureReason): boolean {
+	return reason === "service" || reason === "unknown";
+}
+
 export function isAiFailureReason(value: unknown): value is AiFailureReason {
 	return REASONS.includes(value as AiFailureReason);
 }

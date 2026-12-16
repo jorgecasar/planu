@@ -1,6 +1,7 @@
 import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 import { type CallerAuth, requireAdmin } from "./admin-guard.js";
+import { asError } from "./log-error.js";
 
 export type Claims = Record<string, unknown>;
 
@@ -102,7 +103,7 @@ export async function handleAdminSetPremium(
 	try {
 		await deps.audit.append({ ...entry, outcome: "attempted" });
 	} catch (cause) {
-		logger.error("admin audit append failed", errorMessage(cause));
+		logger.error("admin audit append failed", asError(cause));
 		throw new HttpsError("internal", "The change could not be audited");
 	}
 
@@ -118,15 +119,9 @@ export async function handleAdminSetPremium(
 		try {
 			await deps.audit.append({ ...entry, outcome: "failed" });
 		} catch (auditCause) {
-			logger.error(
-				"admin audit failure marker failed",
-				errorMessage(auditCause),
-			);
+			logger.error("admin audit failure marker failed", asError(auditCause));
 		}
 		throw cause;
 	}
 	return { uid: target.uid, premium };
 }
-
-const errorMessage = (cause: unknown): string =>
-	cause instanceof Error ? cause.message : "unknown error";

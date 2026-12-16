@@ -49,6 +49,16 @@ export function afterMainPaint(task: () => void): void {
  * Without a DSN it does nothing: this way the repo works without a Sentry
  * account, and whoever deploys decides whether they want to send errors.
  */
+/** Set only while the SDK is running; handled-failure reports go through it. */
+let activeCapture:
+	| ((error: Error, hint: { tags: Record<string, string> }) => unknown)
+	| undefined;
+
+/** The live `captureException`, or `undefined` when tracking is off. */
+export function getActiveCapture(): typeof activeCapture {
+	return activeCapture;
+}
+
 export async function startErrorTracking(): Promise<void> {
 	const dsn = import.meta.env.VITE_SENTRY_DSN;
 	if (!dsn) return;
@@ -91,6 +101,7 @@ export async function startErrorTracking(): Promise<void> {
 		],
 	});
 
+	activeCapture = captureException;
 	flushStartupErrors({ captureException });
 }
 
@@ -99,6 +110,7 @@ export async function startErrorTracking(): Promise<void> {
  * `startErrorTracking()` runs again. Called when consent is withdrawn.
  */
 export async function stopErrorTracking(): Promise<void> {
+	activeCapture = undefined;
 	if (!import.meta.env.VITE_SENTRY_DSN) return;
 	const { close } = await import("@sentry/browser");
 	await close();

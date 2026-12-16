@@ -25,6 +25,11 @@ import {
 	type CloudAiUsage,
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
+import {
+	type ErrorReporterPort,
+	errorReporterContext,
+	noopErrorReporter,
+} from "../../application/ports/error-reporter.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
@@ -119,6 +124,9 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
+
+	@consume({ context: errorReporterContext, subscribe: true })
+	private errorReporter: ErrorReporterPort = noopErrorReporter;
 
 	@consume({ context: analyticsContext, subscribe: true })
 	private analytics: AnalyticsPort = noopAnalytics;
@@ -498,6 +506,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			// The user is told by the editor (`coverUploadFailed`); the owner
 			// reads the real reason here.
 			console.error("AI cover upload failed", cause);
+			this.errorReporter.report(cause, "ai-cover-upload");
 			return "";
 		} finally {
 			this.uploading = false;

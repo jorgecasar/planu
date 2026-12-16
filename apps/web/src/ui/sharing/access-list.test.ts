@@ -166,6 +166,28 @@ test("a failed profiles lookup flags the load as failed instead of throwing", as
 	expect([access.failed, access.loading]).toEqual([true, false]);
 });
 
+test("reports handled load failures with a fixed tag and no payload", async () => {
+	const reportError = vi.fn();
+	const sharing = {
+		listPendingInvites: vi.fn().mockRejectedValue(new Error("a@b.c")),
+		listEmailOffers: vi.fn().mockRejectedValue(new Error("a@b.c")),
+		findProfiles: vi.fn().mockRejectedValue(new Error("offline")),
+	};
+	const access = new AccessList(
+		{ requestUpdate: vi.fn() },
+		{
+			getSharing: () => sharing as unknown as SharingPort,
+			getEvent: () => ({ ...EVENT, memberIds: ["owner-uid", "bea-uid"] }),
+			getUser: () => ({ uid: "owner-uid" }) as SessionUser,
+			reportError,
+		},
+	);
+	await access.load();
+	expect(reportError).toHaveBeenCalledTimes(3);
+	for (const call of reportError.mock.calls)
+		expect(call[1]).toBe("sharing-reload");
+});
+
 test("a later successful load clears the failure", async () => {
 	const { access, sharing } = controller(async () => []);
 	sharing.findProfiles.mockRejectedValueOnce(new Error("offline"));

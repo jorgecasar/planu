@@ -15,6 +15,11 @@ import {
 	analyticsContext,
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
+import {
+	type ErrorReporterPort,
+	errorReporterContext,
+	noopErrorReporter,
+} from "../../application/ports/error-reporter.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
 	type SharingPort,
@@ -118,7 +123,11 @@ export class PlanuShareDialog extends LitElement {
 	@consume({ context: analyticsContext, subscribe: true })
 	private analytics: AnalyticsPort = noopAnalytics;
 
+	@consume({ context: errorReporterContext, subscribe: true })
+	private errorReporter: ErrorReporterPort = noopErrorReporter;
+
 	readonly #access = new AccessList(this, {
+		reportError: (error, context) => this.errorReporter.report(error, context),
 		getSharing: () => this.sharing,
 		getEvent: () => this.event,
 		getUser: () => this.user,

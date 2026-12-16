@@ -257,6 +257,27 @@ test("si la subida de la portada falla, el borrador se emite igualmente y avisa 
 	el.remove();
 });
 
+test("si la subida de la portada falla, se informa al reportero con una etiqueta fija", async () => {
+	const store = fakeImageStore();
+	store.upload = async () => {
+		throw new Error("storage/unauthorized");
+	};
+	const { el } = await mountGenerator(store);
+	const report = vi.fn();
+	setState(el, "errorReporter", { report });
+
+	await new Promise<void>((resolve) => {
+		el.addEventListener("planu-event-generated", () => resolve(), {
+			once: true,
+		});
+		selectFile(el, new File(["test"], "cover.png", { type: "image/png" }));
+	});
+
+	expect(report).toHaveBeenCalledWith(expect.any(Error), "ai-cover-upload");
+
+	el.remove();
+});
+
 test("una subida correcta no marca el fallo de portada", async () => {
 	const { el } = await mountGenerator();
 

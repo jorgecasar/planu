@@ -160,3 +160,28 @@ test("a failed fetch while offline is reported as offline", async () => {
 		vi.unstubAllGlobals();
 	}
 });
+
+test.each([
+	["functions/internal", true],
+	["functions/unavailable", true],
+	["functions/unknown", true],
+	["functions/resource-exhausted", false],
+	["functions/permission-denied", false],
+	["functions/failed-precondition", false],
+	["functions/unauthenticated", false],
+])("reports %s to the error reporter: %s", async (code, reported) => {
+	const reporter = { report: vi.fn() };
+	callable.mockRejectedValueOnce(Object.assign(new Error("x"), { code }));
+
+	await createCloudAiAdapter(
+		{ name: `rep-${code}` } as FirebaseApp,
+		"6Lfake-site-key",
+		reporter,
+	)
+		.generate(input)
+		.catch(() => {});
+
+	if (reported)
+		expect(reporter.report).toHaveBeenCalledWith(expect.any(Error), "cloud-ai");
+	else expect(reporter.report).not.toHaveBeenCalled();
+});

@@ -2,6 +2,7 @@ import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 import { type LimitWindow, type Slot, slotsFor } from "./cloud-ai-limits.js";
 import type { PlannedModel } from "./cloud-ai-model.js";
+import { asError } from "./log-error.js";
 import type { ModelSource } from "./remote-config-model.js";
 import { ImageError, type InlineImage } from "./shrink-image.js";
 
@@ -276,7 +277,7 @@ export async function handleCloudAiRequest(
 		parts = await shrinkParts(input.parts, deps.shrinkImage);
 	} catch (error) {
 		await deps.usage.release(auth.uid, slots).catch((cause: unknown) => {
-			logger.error("could not release the AI slot", cause);
+			logger.error("could not release the AI slot", asError(cause));
 		});
 		throw error;
 	}
@@ -302,11 +303,11 @@ export async function handleCloudAiRequest(
 			answer = await call(used.model);
 		}
 	} catch (cause) {
-		logger.error("cloud AI call failed", cause);
+		logger.error("cloud AI call failed", asError(cause));
 		// Nothing was spent: the slot goes back. A failure to give it back is
 		// only logged; the caller still gets the model's error.
 		await deps.usage.release(auth.uid, slots).catch((error: unknown) => {
-			logger.error("could not release the AI slot", error);
+			logger.error("could not release the AI slot", asError(error));
 		});
 		const failure = modelFailureCode(cause);
 		throw new HttpsError(failure, "The model could not answer");
@@ -321,7 +322,7 @@ export async function handleCloudAiRequest(
 			durationMs: Date.now() - startedAt,
 		});
 	} catch (cause) {
-		logger.error("could not record AI usage", cause);
+		logger.error("could not record AI usage", asError(cause));
 	}
 
 	return {
