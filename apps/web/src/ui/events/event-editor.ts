@@ -158,6 +158,7 @@ export class PlanuEventEditor extends LitElement {
 	private readonly coverField = new CoverField(this, {
 		getImageStore: () => this.imageStore,
 		getUser: () => this.user,
+		getTitle: () => this.#fieldValue("title") || this.event?.title || "",
 		setError: (message) => {
 			this.error = message;
 		},

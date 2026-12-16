@@ -330,6 +330,7 @@ export const templates = {
 	sd6201a5f09945df0: `Título o descripción`,
 	sd69ee7093aa45c85: str`Más acciones para «${0}»`,
 	sd6ea2733f48f925c: `Fecha, lo más próximo primero`,
+	sd6f1a8eb3384687f: str`Portada de “${0}”`,
 	sd72fdc4216b98171: `Creación de eventos asistida por IA`,
 	sd73e5c5a869717b2: `Correo o contraseña incorrectos.`,
 	sd7fc7aff9055cc49: `← Volver a planu`,

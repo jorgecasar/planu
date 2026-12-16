@@ -199,7 +199,7 @@ test("la portada y las etiquetas conservan su maquetación en el editor", async 
 		return getComputedStyle(found);
 	};
 	expect(style(".cover").flexDirection).toBe("column");
-	expect(style(".cover img").objectFit).toBe("cover");
+	expect(style(".cover img").objectFit).toBe("contain");
 	expect(style(".tags .chosen li").display).toBe("flex");
 	expect(style(".tags .chosen li").alignItems).toBe("center");
 

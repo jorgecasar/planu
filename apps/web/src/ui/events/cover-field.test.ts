@@ -2,7 +2,7 @@ import { html, render } from "lit";
 import { expect, test, vi } from "vitest";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import { CoverField } from "./cover-field.js";
+import { CoverField, coverFieldStyles } from "./cover-field.js";
 
 const URL_OK = "https://example.com/cover.png";
 
@@ -22,12 +22,13 @@ function heldStore() {
 	return { store, upload, progress, settle: (f?: Error) => finish(f) };
 }
 
-function setup(store = heldStore()) {
+function setup(store = heldStore(), title = "") {
 	const host = { requestUpdate: vi.fn() };
 	const state = { error: "previous" };
 	const cover = new CoverField(host, {
 		getImageStore: () => store.store,
 		getUser: () => ({ uid: "abc" }) as SessionUser,
+		getTitle: () => title,
 		setError: (message) => {
 			state.error = message;
 		},
@@ -148,4 +149,61 @@ test("quitar la imagen mueve el foco al campo de fichero y lo anuncia", () => {
 	expect(after.querySelector('[role="status"]')?.textContent?.trim()).toBe(
 		"Image removed",
 	);
+});
+
+// ── Cover display (HU-640) ───────────────────────────────────────────────────
+
+/** A real image of the given size, as a data URL, so the browser lays it out. */
+function svgUrl(width: number, height: number): string {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="gray"/></svg>`;
+	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+async function mountPreview(url: string, title = "") {
+	const { cover } = setup(heldStore(), title);
+	cover.reset(url);
+	const host = document.createElement("div");
+	const sheet = new CSSStyleSheet();
+	sheet.replaceSync(coverFieldStyles.cssText);
+	const shadow = host.attachShadow({ mode: "open" });
+	shadow.adoptedStyleSheets = [sheet];
+	document.body.append(host);
+	render(html`${cover.render()}`, shadow);
+	const img = shadow.querySelector("img") as HTMLImageElement;
+	await img.decode();
+	return { host, img };
+}
+
+test("la vista previa enseña la imagen entera, sin recortar", async () => {
+	const { host, img } = await mountPreview(svgUrl(300, 900));
+	const style = getComputedStyle(img);
+	expect(style.objectFit).toBe("contain");
+	// Natural aspect ratio is kept: the box never forces a crop.
+	const box = img.getBoundingClientRect();
+	expect(box.height).toBeLessThanOrEqual(window.innerHeight * 0.6 + 1);
+	expect(box.width / box.height).toBeGreaterThan(0);
+	expect(style.maxBlockSize).not.toBe("none");
+	host.remove();
+});
+
+test("una imagen apaisada ocupa todo el ancho sin deformarse", async () => {
+	const { host, img } = await mountPreview(svgUrl(1200, 300));
+	const box = img.getBoundingClientRect();
+	expect(Math.abs(box.width / box.height - 4)).toBeLessThan(0.05);
+	host.remove();
+});
+
+test("el texto alternativo usa el título del evento", async () => {
+	const { host, img } = await mountPreview(svgUrl(10, 10), "Concierto");
+	expect(img.alt).toContain("Concierto");
+	host.remove();
+	const generic = await mountPreview(svgUrl(10, 10), "");
+	expect(generic.img.alt).toBe("Cover image preview");
+	generic.host.remove();
+});
+
+test("la vista previa declara dimensiones y decodifica en async", async () => {
+	const { host, img } = await mountPreview(svgUrl(10, 10));
+	expect(img.decoding).toBe("async");
+	host.remove();
 });

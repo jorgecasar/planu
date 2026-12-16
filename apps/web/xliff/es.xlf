@@ -1514,6 +1514,10 @@
   <source>The cover image couldn't be uploaded. The event is ready to review; you can add a cover by hand.</source>
   <target>No se ha podido subir la imagen de portada. El evento está listo para revisar; puedes añadir una portada a mano.</target>
 </trans-unit>
+<trans-unit id="sd6f1a8eb3384687f">
+  <source>Cover image of “<x id="0" equiv-text="${title}"/>”</source>
+  <target>Portada de “<x id="0" equiv-text="${title}"/>”</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

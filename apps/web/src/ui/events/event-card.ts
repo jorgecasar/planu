@@ -61,8 +61,9 @@ export class PlanuEventCard extends LitElement {
 		}
 
 		img {
+			display: block;
 			inline-size: 100%;
-			block-size: 10rem;
+			aspect-ratio: 16 / 9;
 			object-fit: cover;
 		}
 
@@ -320,7 +321,13 @@ export class PlanuEventCard extends LitElement {
 			<wa-card>
 				${
 					event.imageUrl
-						? html`<img slot="media" src=${event.imageUrl} alt="" />`
+						? html`<img
+								slot="media"
+								src=${event.imageUrl}
+								alt=""
+								loading="lazy"
+								decoding="async"
+							/>`
 						: nothing
 				}
 
