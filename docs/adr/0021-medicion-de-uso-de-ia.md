@@ -1,6 +1,6 @@
 # 0021 · Medición de uso de IA: un registro de tokens por generación en la nube
 
-- **Fecha:** 2026-12-13 · **Estado:** propuesto · **Issues:** GH-555 (HU-555), GH-571 (HU-571)
+- **Fecha:** 2026-12-13 · **Estado:** aceptado · **Issues:** GH-555 (HU-555), GH-571 (HU-571)
 - **Complementa a:** [0018](0018-barrida-en-servidor-al-borrar-la-cuenta.md) (la barrida anonimiza estos registros en vez de borrarlos) y a [0003](0003-generacion-con-ia-hibrida.md) (la nube pasa por una función propia).
 
 ## Decisión

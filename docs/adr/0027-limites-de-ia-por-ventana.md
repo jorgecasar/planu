@@ -1,6 +1,6 @@
 # 0027 · Límites de IA por hora, día, semana y mes
 
-- **Fecha:** 2026-12-14 · **Estado:** propuesto · **Issue:** GH-605
+- **Fecha:** 2026-12-14 · **Estado:** aceptado · **Issue:** GH-605
 - **Complementa a:** [0021](0021-medicion-de-uso-de-ia.md) y [0026](0026-modelo-de-ia-en-remote-config.md).
 
 ## Contexto

@@ -1,6 +1,6 @@
 # 0024 · Informe de uso y coste de la IA
 
-- **Fecha:** 2026-12-13 · **Estado:** propuesto · **Issues:** GH-556, GH-557
+- **Fecha:** 2026-12-13 · **Estado:** aceptado · **Issues:** GH-556, GH-557
 - **Complementa a:** [0021](0021-medicion-de-uso-de-ia.md) (los tokens que mide) y [0003](0003-generacion-con-ia-hibrida.md).
 
 ## Decisión
