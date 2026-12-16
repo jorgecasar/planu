@@ -256,7 +256,9 @@ describe("handleAdminSetPremium: audit", () => {
 			handleAdminSetPremium(req({ email: "t@example.com", premium: true }), d),
 		);
 		expect(spy).toHaveBeenCalledTimes(1);
-		const logged = JSON.stringify(spy.mock.calls);
+		const error = spy.mock.calls[0]?.[1] as Error;
+		expect(error).toBeInstanceOf(Error);
+		const logged = `${error.message}\n${error.stack}`;
 		expect(logged).toContain("firestore unavailable");
 		expect(logged).not.toContain("example.com");
 		spy.mockRestore();

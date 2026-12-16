@@ -13,6 +13,8 @@
  * startup cost.
  */
 
+import { toReportableError } from "./error-report.js";
+
 /** Deliberately low cap: a failure in a loop shouldn't eat up memory. */
 const MAX = 10;
 
@@ -29,6 +31,15 @@ function onError(event: ErrorEvent): void {
 
 function onRejection(event: PromiseRejectionEvent): void {
 	record(event.reason);
+}
+
+/**
+ * Keeps a handled startup failure (the page showed its failure screen) to
+ * report once error tracking starts, if the person consents. Sanitized: only
+ * the error name and a fixed tag are kept.
+ */
+export function bufferStartupFailure(error: unknown): void {
+	record(toReportableError(error, "startup"));
 }
 
 /**

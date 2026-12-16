@@ -29,9 +29,11 @@ import {
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
 import { cloudAiContext } from "../../application/ports/cloud-ai.js";
+import { errorReporterContext } from "../../application/ports/error-reporter.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { appConsent } from "../../domain/consent.js";
 import { DATABASE_ID, EMULATORS, firebaseConfig } from "../config.js";
+import { createSentryErrorReporter } from "../sentry/error-reporter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
 import { startAppCheckAtStartup } from "./app-check.js";
@@ -237,7 +239,13 @@ export class PlanuFirebaseProvider extends LitElement {
 	constructor() {
 		super();
 		provide(this, aiModelContext, createAiModelAdapter(this.#core.app));
-		provide(this, cloudAiContext, createCloudAiAdapter(this.#core.app));
+		const errorReporter = createSentryErrorReporter();
+		provide(this, errorReporterContext, errorReporter);
+		provide(
+			this,
+			cloudAiContext,
+			createCloudAiAdapter(this.#core.app, undefined, errorReporter),
+		);
 		provide(this, sessionContext, new FirebaseSessionAdapter(this.#core.auth));
 		// A stable function, not a DOM event: `events-view.ts` calls this from
 		// its own `disconnectedCallback()`, which runs *after* it has already

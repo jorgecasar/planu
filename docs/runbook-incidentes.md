@@ -35,8 +35,22 @@ una decisión pendiente: TODO(owner).
 - **Sentry**: errores del cliente (`apps/web/src/infrastructure/sentry/`). Sólo
   arranca tras el consentimiento y no envía datos personales por defecto, así
   que **la ausencia de alertas no demuestra la ausencia de incidente**. En el
-  repositorio no hay reglas de alerta definidas: pregunta abierta, comprobar en
-  el proyecto de Sentry.
+  repositorio no hay reglas de alerta definidas. Además de las excepciones no
+  capturadas, llegan los **fallos gestionados** (los que la app captura y
+  explica con un mensaje: subida de la portada con IA, recarga de la lista de
+  compartidos, errores inesperados de la IA en la nube, fallo de arranque o de
+  carga de una ruta) mediante el puerto `ErrorReporter`. Cada uno lleva sólo una
+  etiqueta fija (`context`, p. ej. `ai-cover-upload`), el nombre del error y un
+  mensaje fijo: ni usuario, ni texto, ni mensaje original. Sin consentimiento,
+  sin DSN o en desarrollo no se envía nada.
+  TODO(owner): crear en el proyecto de Sentry las reglas de alerta (p. ej. por
+  etiqueta `context` y por incidencia nueva); no viven en el repositorio.
+- **Cloud Error Reporting**: las funciones (`apps/functions`) registran sus
+  fallos con `logger.error(mensaje, error)` pasando un `Error`, de modo que se
+  escribe la traza y Error Reporting los agrupa. No se registran fotos, textos
+  ni correos. No hay Sentry en las funciones y no se añade.
+  TODO(owner): crear en Cloud Monitoring las alertas (nuevo grupo de errores y
+  umbral de frecuencia en Error Reporting); tampoco viven en el repositorio.
 - **Consola de Firebase**: uso anómalo de Auth, picos de lecturas en Firestore,
   errores y reintentos de la función `onAccountDeleted` (`apps/functions`),
   actividad de Storage. La retención de Cloud Logging no está documentada:

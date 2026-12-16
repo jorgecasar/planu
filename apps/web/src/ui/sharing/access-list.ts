@@ -1,5 +1,6 @@
 import { msg } from "@lit/localize";
 import type { ReactiveControllerHost } from "lit";
+import type { ErrorReporterPort } from "../../application/ports/error-reporter.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type {
 	EmailOfferSummary,
@@ -64,6 +65,8 @@ export interface AccessListOptions {
 	getSharing: () => SharingPort | undefined;
 	getEvent: () => StoredEvent | undefined;
 	getUser: () => SessionUser | null | undefined;
+	/** Where handled load failures are reported (no personal data). */
+	reportError?: ErrorReporterPort["report"];
 }
 
 /**
@@ -136,7 +139,10 @@ export class AccessList {
 		// offering "cancel" on something already answered.
 		const invited = await sharing
 			.listPendingInvites(event.id, user.uid)
-			.catch(() => null);
+			.catch((error: unknown) => {
+				this.#options.reportError?.(error, "sharing-reload");
+				return null;
+			});
 
 		// Swallowing this left the owner looking at a list with no pending
 		// invitations in it and no hint that any were missing — and that list is
@@ -147,7 +153,10 @@ export class AccessList {
 		// An owner can only withdraw what they can see. A failure here is as
 		// incomplete as a failed pending query, and is flagged the same way.
 		const offers = await (async () =>
-			sharing.listEmailOffers(event.id, user.uid))().catch(() => null);
+			sharing.listEmailOffers(event.id, user.uid))().catch((error: unknown) => {
+			this.#options.reportError?.(error, "sharing-reload");
+			return null;
+		});
 		this.offers = offers ?? [];
 		this.incomplete = invited === null || offers === null;
 
@@ -159,7 +168,8 @@ export class AccessList {
 				...memberUids,
 				...(invited ?? []).map((row) => row.inviteeUid),
 			]);
-		} catch {
+		} catch (error) {
+			this.#options.reportError?.(error, "sharing-reload");
 			this.failed = true;
 			this.loading = false;
 			this.#host.requestUpdate();

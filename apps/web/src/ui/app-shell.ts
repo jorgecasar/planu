@@ -13,6 +13,11 @@ import { Router } from "@lit-labs/router";
 import { css, html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { sessionContext, userContext } from "../application/context.js";
+import {
+	type ErrorReporterPort,
+	errorReporterContext,
+	noopErrorReporter,
+} from "../application/ports/error-reporter.js";
 import type { SessionPort, SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
 import { getLocale } from "../i18n/localization.js";
@@ -115,6 +120,9 @@ export class PlanuApp extends LitElement {
 
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
+	@consume({ context: errorReporterContext, subscribe: true })
+	private errorReporter: ErrorReporterPort = noopErrorReporter;
+
 	@consume({ context: sessionContext, subscribe: true })
 	private session: SessionPort | undefined;
 
@@ -172,11 +180,12 @@ export class PlanuApp extends LitElement {
 		if (!this.user || this.deletion.running) return false;
 		try {
 			await load();
-		} catch {
+		} catch (error) {
 			// A tab left open across a deploy points to chunks that no longer
 			// exist. Reload once on this route so the new build loads; if it
 			// already did, surface the error as before.
 			if (reloadOnceOnStaleChunk()) return false;
+			this.errorReporter.report(error, "route-load");
 			// Nothing else will tell the person: show the failure instead of
 			// leaving the spinner or the previous view, and do not navigate.
 			this.loadFailed = true;
