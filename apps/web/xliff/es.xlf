@@ -1518,6 +1518,138 @@
   <source>The target is level AA of WCAG 2.1, the Web Content Accessibility Guidelines. It is a target, not a claim that planu fully conforms to it.</source>
   <target>El objetivo es el nivel AA de WCAG 2.1, las Pautas de Accesibilidad para el Contenido Web. Es un objetivo, no una afirmación de que planu lo cumpla por completo.</target>
 </trans-unit>
+<trans-unit id="s00ea7d567d4d4e97">
+  <source>The server did not accept that request.</source>
+  <target>El servidor no ha aceptado esa petición.</target>
+</trans-unit>
+<trans-unit id="s2cdacd2a891ef59e">
+  <source>Your account is not allowed to do this.</source>
+  <target>Tu cuenta no tiene permiso para hacer esto.</target>
+</trans-unit>
+<trans-unit id="sc8b885fb957b5856">
+  <source>Your session has ended. Sign in again.</source>
+  <target>Tu sesión ha terminado. Vuelve a iniciar sesión.</target>
+</trans-unit>
+<trans-unit id="s91d4f96e508f2d56">
+  <source>You are offline. Check your connection and try again.</source>
+  <target>Estás sin conexión. Comprueba tu conexión e inténtalo de nuevo.</target>
+</trans-unit>
+<trans-unit id="sb04e81be80eac6ac">
+  <source>The service is unavailable right now. Try again later.</source>
+  <target>El servicio no está disponible ahora mismo. Inténtalo más tarde.</target>
+</trans-unit>
+<trans-unit id="seb8a2e22ab3af49d">
+  <source>Something went wrong. Try again.</source>
+  <target>Algo ha fallado. Inténtalo de nuevo.</target>
+</trans-unit>
+<trans-unit id="sc6c1423bd424fff6">
+  <source>The usage report could not be found.</source>
+  <target>No se ha encontrado el informe de uso.</target>
+</trans-unit>
+<trans-unit id="s1431302ec5ee869f">
+  <source>Enter a number of days between 1 and <x id="0" equiv-text="${MAX_DAYS}"/>.</source>
+  <target>Introduce un número de días entre 1 y <x id="0" equiv-text="${MAX_DAYS}"/>.</target>
+</trans-unit>
+<trans-unit id="s9086c94227e9cebe">
+  <source>Premium granted to <x id="0" equiv-text="${pending.email}"/>.</source>
+  <target>Premium concedido a <x id="0" equiv-text="${pending.email}"/>.</target>
+</trans-unit>
+<trans-unit id="sd41f116687bc7dd8">
+  <source>Premium revoked from <x id="0" equiv-text="${pending.email}"/>.</source>
+  <target>Premium retirado a <x id="0" equiv-text="${pending.email}"/>.</target>
+</trans-unit>
+<trans-unit id="s42b30649a69fa9dc">
+  <source>No account has that email.</source>
+  <target>Ninguna cuenta tiene ese correo.</target>
+</trans-unit>
+<trans-unit id="saae1c70e168b45b4">
+  <source>Admin</source>
+  <target>Administración</target>
+</trans-unit>
+<trans-unit id="sdd6ed6d483e9d79c">
+  <source>Premium access</source>
+  <target>Acceso premium</target>
+</trans-unit>
+<trans-unit id="s5fc543ac7fbc15cc">
+  <source>Account email</source>
+  <target>Correo de la cuenta</target>
+</trans-unit>
+<trans-unit id="sf81aab97f69a20e0">
+  <source>Grant premium</source>
+  <target>Conceder premium</target>
+</trans-unit>
+<trans-unit id="s17535c545c8c7d0a">
+  <source>Revoke premium</source>
+  <target>Retirar premium</target>
+</trans-unit>
+<trans-unit id="s5b034427672e7070">
+  <source>Grant premium to <x id="0" equiv-text="${pending.email}"/>?</source>
+  <target>¿Conceder premium a <x id="0" equiv-text="${pending.email}"/>?</target>
+</trans-unit>
+<trans-unit id="s64ac2cdfdf8436dd">
+  <source>Revoke premium from <x id="0" equiv-text="${pending?.email ?? &quot;&quot;}"/>?</source>
+  <target>¿Retirar premium a <x id="0" equiv-text="${pending?.email ?? &quot;&quot;}"/>?</target>
+</trans-unit>
+<trans-unit id="sb85774dc5d18ff0f">
+  <source>Confirm</source>
+  <target>Confirmar</target>
+</trans-unit>
+<trans-unit id="s18a00e0c0373dc22">
+  <source>AI usage and cost</source>
+  <target>Uso y coste de IA</target>
+</trans-unit>
+<trans-unit id="sb1e62bf55a8c09ab">
+  <source>Days to include</source>
+  <target>Días a incluir</target>
+</trans-unit>
+<trans-unit id="s8b0432eecbd8b034">
+  <source>Update</source>
+  <target>Actualizar</target>
+</trans-unit>
+<trans-unit id="scea64521670daa11">
+  <source>The report is truncated: this window has more usage than can be read, so the figures are partial.</source>
+  <target>El informe está truncado: esta ventana tiene más uso del que se puede leer, así que las cifras son parciales.</target>
+</trans-unit>
+<trans-unit id="sf9bb51710440205a">
+  <source><x id="0" equiv-text="${unpriced}"/> generations use a model with no price: their tokens are counted but not their cost.</source>
+  <target><x id="0" equiv-text="${unpriced}"/> generaciones usan un modelo sin precio: se cuentan sus tokens pero no su coste.</target>
+</trans-unit>
+<trans-unit id="sd8c5633aba343c72">
+  <source>No usage in this window.</source>
+  <target>No hay uso en esta ventana.</target>
+</trans-unit>
+<trans-unit id="sa2fdd60a554f76e2">
+  <source>Usage over the last <x id="0" equiv-text="${usage.days}"/> days (estimated cost)</source>
+  <target>Uso de los últimos <x id="0" equiv-text="${usage.days}"/> días (coste estimado)</target>
+</trans-unit>
+<trans-unit id="sa48f81f001b893d2">
+  <source>User</source>
+  <target>Usuario</target>
+</trans-unit>
+<trans-unit id="s764c20cef859798c">
+  <source>Generations</source>
+  <target>Generaciones</target>
+</trans-unit>
+<trans-unit id="s78fd8c03f8c967f3">
+  <source>Tokens</source>
+  <target>Tokens</target>
+</trans-unit>
+<trans-unit id="s367d079d1aed1358">
+  <source>Cost</source>
+  <target>Coste</target>
+</trans-unit>
+<trans-unit id="s4bb79c83dece49ad">
+  <source>Unpriced</source>
+  <target>Sin precio</target>
+</trans-unit>
+<trans-unit id="s745c04bfbd2a9f56">
+  <source>Deleted accounts</source>
+  <target>Cuentas eliminadas</target>
+</trans-unit>
+<trans-unit id="sed8ec5e3c64fa25d">
+  <source>Total</source>
+  <target>Total</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

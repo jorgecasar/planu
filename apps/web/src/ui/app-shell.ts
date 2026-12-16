@@ -10,9 +10,10 @@ import "./consent/consent-banner.js";
 import { consume, provide } from "@lit/context";
 import { msg } from "@lit/localize";
 import { Router } from "@lit-labs/router";
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { sessionContext, userContext } from "../application/context.js";
+import { hasAdminClaim } from "../application/is-admin.js";
 import {
 	type ErrorReporterPort,
 	errorReporterContext,
@@ -23,6 +24,7 @@ import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
 import { getLocale } from "../i18n/localization.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
+	ADMIN_PATH,
 	guardRedirect,
 	HOME_PATH,
 	LOGIN_PATH,
@@ -118,6 +120,9 @@ export class PlanuApp extends LitElement {
 	/** A route chunk failed to load and a reload already happened (#613). */
 	@state() private loadFailed = false;
 
+	/** The ID token carries the `admin` claim: only decides what is shown. */
+	@state() private isAdmin = false;
+
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
 	@consume({ context: errorReporterContext, subscribe: true })
@@ -166,6 +171,11 @@ export class PlanuApp extends LitElement {
 			enter: () => this.enterPrivate(() => import("./profile/profile-view.js")),
 			render: () => html`<planu-profile-view></planu-profile-view>`,
 		},
+		{
+			path: ADMIN_PATH,
+			enter: () => this.enterAdmin(),
+			render: () => html`<planu-admin-view></planu-admin-view>`,
+		},
 	]);
 
 	/**
@@ -193,6 +203,26 @@ export class PlanuApp extends LitElement {
 		}
 		this.loadFailed = false;
 		return true;
+	}
+
+	/**
+	 * The admin panel is only for tokens with the `admin` claim; anyone else
+	 * who opens the URL goes home. The server enforces the same claim on every
+	 * call, so this is not the security boundary.
+	 */
+	private async enterAdmin(): Promise<boolean> {
+		if (!this.user || this.deletion.running) return false;
+		if (!(await hasAdminClaim(this.user))) {
+			void this.#navigate(HOME_PATH);
+			return false;
+		}
+		return this.enterPrivate(() => import("./admin/admin-view.js"));
+	}
+
+	/** Reads the claim for the header menu, ignoring answers for a past session. */
+	async #loadAdminClaim(user: SessionUser | null): Promise<void> {
+		const admin = await hasAdminClaim(user);
+		if ((this.user?.uid ?? null) === (user?.uid ?? null)) this.isAdmin = admin;
 	}
 
 	/**
@@ -253,6 +283,8 @@ export class PlanuApp extends LitElement {
 		const uid = this.user === undefined ? undefined : (this.user?.uid ?? null);
 		if (uid !== this.#seenUid) {
 			this.#seenUid = uid;
+			this.isAdmin = false;
+			void this.#loadAdminClaim(this.user ?? null);
 			if (this.user) void this.#resolveRoute(window.location.pathname);
 		}
 	}
@@ -360,6 +392,11 @@ export class PlanuApp extends LitElement {
 						></wa-avatar>
 					</wa-button>
 					<wa-dropdown-item value="profile">${msg("Profile")}</wa-dropdown-item>
+					${
+						this.isAdmin
+							? html`<wa-dropdown-item value="admin">${msg("Admin")}</wa-dropdown-item>`
+							: nothing
+					}
 					<wa-dropdown-item value="signout">${msg("Sign out")}</wa-dropdown-item>
 				</wa-dropdown>
 			</header>
@@ -378,6 +415,7 @@ export class PlanuApp extends LitElement {
 		// to recover in, and the rejection reaches Sentry's global
 		// unhandledrejection handler.
 		if (item.value === "profile") void this.#navigate(PROFILE_PATH);
+		if (item.value === "admin") void this.#navigate(ADMIN_PATH);
 		if (item.value === "signout") this.#onSignOut();
 	}
 }
