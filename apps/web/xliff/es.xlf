@@ -1510,6 +1510,10 @@
   <source>Try again</source>
   <target>Reintentar</target>
 </trans-unit>
+<trans-unit id="s5217d707a5e3ea01">
+  <source>The cover image couldn't be uploaded. The event is ready to review; you can add a cover by hand.</source>
+  <target>No se ha podido subir la imagen de portada. El evento está listo para revisar; puedes añadir una portada a mano.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
