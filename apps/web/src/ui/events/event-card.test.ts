@@ -423,3 +423,20 @@ test("si borrar falla, el diálogo sigue abierto con el motivo", async () => {
 	).toBe("The event could not be deleted. Please try again.");
 	el.remove();
 });
+
+// ── Cover thumbnail (HU-640) ─────────────────────────────────────────────────
+
+test("la portada de la tarjeta es una miniatura recortada de caja fija", async () => {
+	const el = await mount(
+		event({ imageUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }),
+	);
+	const img = el.shadowRoot?.querySelector("img") as HTMLImageElement;
+	const style = getComputedStyle(img);
+	expect(style.objectFit).toBe("cover");
+	expect(style.aspectRatio).toBe("16 / 9");
+	expect(img.loading).toBe("lazy");
+	expect(img.decoding).toBe("async");
+	// Decorative: the title sits right next to it.
+	expect(img.getAttribute("alt")).toBe("");
+	el.remove();
+});

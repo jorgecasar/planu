@@ -1,6 +1,6 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
-import { msg } from "@lit/localize";
+import { msg, str } from "@lit/localize";
 import { css, html, nothing, type ReactiveControllerHost } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
@@ -14,6 +14,8 @@ type Host = Pick<ReactiveControllerHost, "requestUpdate">;
 export interface CoverFieldOptions {
 	getImageStore: () => ImageStorePort | undefined;
 	getUser: () => SessionUser | null | undefined;
+	/** Title of the event, for the alt text of the preview. Optional. */
+	getTitle?: () => string;
 	/** `error` is the channel for the whole dialog, not only for the cover. */
 	setError: (message: string) => void;
 }
@@ -93,12 +95,20 @@ export class CoverField {
 		this.#fileInput.value?.focus();
 	};
 
+	/** Names the event when it has a title; the generic text otherwise. */
+	#alt(): string {
+		const title = this.#options.getTitle?.().trim();
+		return title
+			? msg(str`Cover image of “${title}”`)
+			: msg("Cover image preview");
+	}
+
 	/** Its markup goes in the host's shadow root, styled by `coverFieldStyles`. */
 	render() {
 		return html`
 			<div class="cover">
 				<label for="cover">${msg("Cover image")}</label>
-				${this.imageUrl ? html`<img src=${this.imageUrl} alt=${msg("Cover image preview")} />` : nothing}
+				${this.imageUrl ? html`<img src=${this.imageUrl} alt=${this.#alt()} decoding="async" />` : nothing}
 				<input
 					id="cover"
 					${ref(this.#fileInput)}
@@ -136,10 +146,18 @@ export const coverFieldStyles = css`
 		gap: var(--wa-space-xs);
 	}
 
+	/* The whole image, never cropped: it keeps its natural aspect ratio
+	   and is bounded by the viewport so it cannot push the dialog off
+	   screen. Letterboxing sits on a neutral backdrop. */
 	img {
+		display: block;
+		box-sizing: border-box;
 		inline-size: 100%;
-		block-size: 10rem;
-		object-fit: cover;
+		block-size: auto;
+		max-block-size: min(50dvh, 24rem);
+		object-fit: contain;
+		object-position: center;
+		background: var(--wa-color-neutral-fill-quiet);
 		border-radius: var(--wa-border-radius-m);
 	}
 `;
