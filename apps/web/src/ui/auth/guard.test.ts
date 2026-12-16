@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import type { SessionUser } from "../../application/ports/session.js";
-import { guardRedirect, HOME_PATH, LOGIN_PATH, PROFILE_PATH } from "./guard.js";
+import {
+	ADMIN_PATH,
+	guardRedirect,
+	HOME_PATH,
+	LOGIN_PATH,
+	PROFILE_PATH,
+} from "./guard.js";
 
 const signedIn: SessionUser = {
 	uid: "u1",
@@ -27,6 +33,7 @@ test("la aplicación vive bajo /app, no en la raíz", () => {
 	expect(HOME_PATH).toBe("/app");
 	expect(LOGIN_PATH).toBe("/app/login");
 	expect(PROFILE_PATH).toBe("/app/profile");
+	expect(ADMIN_PATH).toBe("/app/admin");
 });
 
 test("mientras se comprueba la sesión no reencamina a ningún sitio", () => {

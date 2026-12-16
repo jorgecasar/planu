@@ -360,3 +360,79 @@ test("si el chunk de la ruta falla y ya se recargó, se muestra un aviso con bot
 
 	el.remove();
 });
+
+const adminUser = {
+	...someone,
+	getIdTokenResult: async () => ({ claims: { admin: true } }),
+} as SessionUser;
+
+const plainUser = {
+	...someone,
+	getIdTokenResult: async () => ({ claims: { premium: true } }),
+} as SessionUser;
+
+async function mountSignedIn(path: string, user: SessionUser) {
+	window.history.pushState({}, "", path);
+	const el = document.createElement("planu-app") as PlanuApp;
+	document.body.append(el);
+	resolveSessionTo(el, user);
+	return el;
+}
+
+test("el menú de la cabecera ofrece Admin sólo con el claim admin", async () => {
+	const admin = await mountSignedIn("/app/profile", adminUser);
+	await vi.waitFor(() =>
+		expect(
+			admin.shadowRoot?.querySelector('wa-dropdown-item[value="admin"]'),
+		).not.toBeNull(),
+	);
+	admin.remove();
+
+	const plain = await mountSignedIn("/app/profile", plainUser);
+	await vi.waitFor(() =>
+		expect(plain.shadowRoot?.querySelector("wa-dropdown")).not.toBeNull(),
+	);
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(
+		plain.shadowRoot?.querySelector('wa-dropdown-item[value="admin"]'),
+	).toBeNull();
+	plain.remove();
+});
+
+test("elegir Admin en el menú navega al panel", async () => {
+	const el = await mountSignedIn("/app", adminUser);
+	const item = await vi.waitFor(() => {
+		const found = el.shadowRoot?.querySelector(
+			'wa-dropdown-item[value="admin"]',
+		);
+		if (!found) throw new Error("no admin item yet");
+		return found;
+	});
+
+	el.shadowRoot
+		?.querySelector("wa-dropdown")
+		?.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
+
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe("/app/admin");
+		expect(el.shadowRoot?.querySelector("planu-admin-view")).not.toBeNull();
+	});
+	el.remove();
+});
+
+test("abrir /app/admin con el claim admin muestra el panel", async () => {
+	const el = await mountSignedIn("/app/admin", adminUser);
+
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.querySelector("planu-admin-view")).not.toBeNull(),
+	);
+	el.remove();
+});
+
+test("abrir /app/admin sin el claim admin lleva al inicio y no carga el panel", async () => {
+	const el = await mountSignedIn("/app/admin", plainUser);
+
+	await vi.waitFor(() => expect(window.location.pathname).toBe("/app"));
+	expect(el.shadowRoot?.querySelector("planu-admin-view")).toBeNull();
+	el.remove();
+});

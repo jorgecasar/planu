@@ -283,8 +283,13 @@ const importaFirebase = (fichero: string): boolean =>
  * the shared `app-check.ts` (type-only `FirebaseApp` import and the dynamic
  * `firebase/app-check`), plus its test and `firebase-provider-app-check.test.ts`
  * (both `vi.mock` the SDK). All inside `infrastructure/firebase/**`.
+ *
+ * HU-566 raises it from 29 to 31: the `AdminApiPort` adapter
+ * (`admin-api-adapter.ts`, `firebase/functions` through a dynamic import and
+ * the shared `startAppCheck`) and its test (`vi.mock` of the SDK). Same place,
+ * no new exemption entry.
  */
-const TOPE_ACOPLADOS = 29;
+const TOPE_ACOPLADOS = 31;
 
 const TODOS = ficherosBajo(SRC);
 const LISTA = eximen().flatMap((o) => o.includes);

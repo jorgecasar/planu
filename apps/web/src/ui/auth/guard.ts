@@ -12,6 +12,7 @@ export const APP_BASE = "/app";
 export const LOGIN_PATH = `${APP_BASE}/login`;
 export const HOME_PATH = APP_BASE;
 export const PROFILE_PATH = `${APP_BASE}/profile`;
+export const ADMIN_PATH = `${APP_BASE}/admin`;
 
 /**
  * Decides where to redirect to based on the session and the current route.

@@ -23,6 +23,7 @@ import {
 } from "../../application/context.js";
 import { accountDataContext } from "../../application/ports/account-data.js";
 import { accountExportContext } from "../../application/ports/account-export.js";
+import { adminApiContext } from "../../application/ports/admin-api.js";
 import { aiModelContext } from "../../application/ports/ai-model.js";
 import {
 	analyticsContext,
@@ -34,6 +35,7 @@ import { sharingContext } from "../../application/ports/sharing.js";
 import { appConsent } from "../../domain/consent.js";
 import { DATABASE_ID, EMULATORS, firebaseConfig } from "../config.js";
 import { createSentryErrorReporter } from "../sentry/error-reporter.js";
+import { createAdminApiAdapter } from "./admin-api-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
 import { startAppCheckAtStartup } from "./app-check.js";
@@ -246,6 +248,7 @@ export class PlanuFirebaseProvider extends LitElement {
 			cloudAiContext,
 			createCloudAiAdapter(this.#core.app, undefined, errorReporter),
 		);
+		provide(this, adminApiContext, createAdminApiAdapter(this.#core.app));
 		provide(this, sessionContext, new FirebaseSessionAdapter(this.#core.auth));
 		// A stable function, not a DOM event: `events-view.ts` calls this from
 		// its own `disconnectedCallback()`, which runs *after* it has already
