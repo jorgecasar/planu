@@ -34,6 +34,7 @@ import { appConsent } from "../../domain/consent.js";
 import { DATABASE_ID, EMULATORS, firebaseConfig } from "../config.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
+import { startAppCheckAtStartup } from "./app-check.js";
 import { createCloudAiAdapter } from "./cloud-ai-adapter.js";
 import type { EventsController } from "./events-controller.js";
 import { FirebaseSessionAdapter, toSessionUser } from "./session-adapter.js";
@@ -122,6 +123,9 @@ export function initializeFirebase(): CoreServices {
  */
 export function loadDataServices(app: FirebaseApp): Promise<DataServices> {
 	data ??= (async () => {
+		// Already started by the provider; shared and memoized, so this only
+		// guarantees the order for any caller that gets here first.
+		await startAppCheckAtStartup(app);
 		// A rejection is memoized just like a success: without clearing the
 		// reference, a transient failure of the dynamic import would leave the
 		// application without data until the whole page is reloaded.
@@ -257,6 +261,15 @@ export class PlanuFirebaseProvider extends LitElement {
 				this.#analytics.setValue(adapter);
 			},
 		);
+		// App Check first: the first Auth call must already carry a token. It
+		// never rejects and does nothing in dev/tests/without a key.
+		void startAppCheckAtStartup(this.#core.app).then(() => {
+			if (this.isConnected) this.#watchSession();
+		});
+	}
+
+	#watchSession(): void {
+		this.#unsubscribe?.();
 		this.#unsubscribe = onAuthStateChanged(
 			this.#core.auth,
 			(user: User | null) => {
