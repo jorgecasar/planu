@@ -52,6 +52,58 @@ test("una descripción ausente no rompe la búsqueda", () => {
 	expect(filterEvents(events, "cena")).toHaveLength(1);
 });
 
+test("busca en la ubicación", () => {
+	const events = [
+		event({ title: "A", location: "Teatro Real" }),
+		event({ title: "B", location: "Parque" }),
+	];
+	expect(filterEvents(events, "teatro")).toHaveLength(1);
+});
+
+test("busca en las etiquetas, también por parte de una etiqueta", () => {
+	const events = [
+		event({ title: "A", tags: ["musica", "familia"] }),
+		event({ title: "B", tags: ["deporte"] }),
+	];
+	expect(filterEvents(events, "familia")).toHaveLength(1);
+	expect(filterEvents(events, "depo")).toHaveLength(1);
+	expect(filterEvents(events, "FAMI")).toHaveLength(1);
+});
+
+test("un término que no aparece en ningún campo no devuelve nada", () => {
+	const events = [event({ tags: ["musica"] })];
+	expect(filterEvents(events, "zzzz")).toHaveLength(0);
+});
+
+test("un evento sin descripción ni ubicación sigue funcionando", () => {
+	const bare = event({
+		title: "Cena",
+		description: undefined,
+		location: undefined,
+		tags: [],
+	});
+	expect(filterEvents([bare], "cena")).toHaveLength(1);
+	expect(filterEvents([bare], "madrid")).toHaveLength(0);
+});
+
+test("la búsqueda ignora los acentos en ambos lados", () => {
+	const events = [
+		event({ title: "Café con amigos", location: "Málaga", description: "" }),
+		event({ title: "Otro", location: "Sevilla", description: "" }),
+	];
+	expect(filterEvents(events, "cafe")).toHaveLength(1);
+	expect(filterEvents(events, "malaga")).toHaveLength(1);
+	expect(filterEvents(events, "CAFÉ")).toHaveLength(1);
+	expect(filterEvents([event({ title: "Cafe" })], "café")).toHaveLength(1);
+});
+
+test("los acentos también se ignoran en etiquetas y descripción", () => {
+	expect(
+		filterEvents([event({ title: "A", tags: ["música"] })], "musica"),
+	).toHaveLength(1);
+	expect(filterEvents([event({ title: "A" })], "musica")).toHaveLength(1);
+});
+
 // ── Date range ───────────────────────────────────────────────────────────────
 
 const range = { from: day("2026-06-10"), to: day("2026-06-20") };

@@ -359,7 +359,6 @@ export const templates = {
 	sd514c515555c7a32: `Compartir un evento`,
 	sd54ca44bee6f7e4a: `Informes de errores`,
 	sd5b6130b4937488c: `Recargar`,
-	sd6201a5f09945df0: `Título o descripción`,
 	sd69ee7093aa45c85: str`Más acciones para “${0}”`,
 	sd6ea2733f48f925c: `Fecha, lo más próximo primero`,
 	sd6f1a8eb3384687f: str`Portada de “${0}”`,
@@ -422,6 +421,7 @@ export const templates = {
 	sf9bb51710440205a: str`${0} generaciones usan un modelo sin precio: se cuentan sus tokens pero no su coste.`,
 	sfa2b9d5a72c481dd: `Añádelo a mano, o deja que la IA rellene los detalles a partir de la foto de un cartel o de un texto pegado.`,
 	sfb7c3cba82400d06: str`Una etiqueta no puede pasar de ${0} caracteres.`,
+	sfd25dcb1e3a468be: `Buscar eventos`,
 	sfed429a964ba3f98: `A quién contactar`,
 	sff0d722ab790f408: `Salir del evento`,
 };

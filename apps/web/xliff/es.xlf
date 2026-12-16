@@ -194,10 +194,6 @@
   <source>Search</source>
         <target>Buscar</target>
 </trans-unit>
-<trans-unit id="sd6201a5f09945df0">
-  <source>Title or description</source>
-        <target>Título o descripción</target>
-</trans-unit>
 <trans-unit id="sa6ab5184d6315895">
   <source>From</source>
         <target>Desde</target>
@@ -1669,6 +1665,10 @@
 <trans-unit id="sdcee504da0315f3f">
   <source>Creating an event from a photo or pasted text uses AI on your own device by default (Chrome's built-in model), and then the photo or text never leaves it. Cloud AI is only used when your device cannot do it, and only for accounts that have cloud access enabled. In that case, and only then, the photo or text is sent to Google Vertex AI, in Google's European Union multi-region, to generate the event; planu does not store it. For each cloud generation planu keeps a usage record tied to your account — the model, the token counts, the duration and the date — and never the photo or the text. When you delete your account, these records are anonymised, as explained below.</source>
         <target>Crear un evento desde una foto o texto pegado usa por defecto IA en tu propio dispositivo (el modelo integrado de Chrome), y entonces la foto o el texto nunca salen de él. La IA en la nube solo se usa cuando tu dispositivo no puede hacerlo, y solo en cuentas que tengan el acceso a la nube habilitado. En ese caso, y solo entonces, la foto o el texto se envían a Google Vertex AI, en la multirregión de la Unión Europea de Google, para generar el evento; planu no los guarda. Por cada generación en la nube, planu guarda un registro de uso asociado a tu cuenta — el modelo, el número de tokens, la duración y la fecha — y nunca la foto ni el texto. Al borrar tu cuenta, esos registros se anonimizan, como se explica más abajo.</target>
+</trans-unit>
+<trans-unit id="sfd25dcb1e3a468be">
+  <source>Search events</source>
+        <target>Buscar eventos</target>
 </trans-unit>
 </body>
 </file>
