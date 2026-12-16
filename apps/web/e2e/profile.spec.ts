@@ -47,6 +47,25 @@ test("el menú de la cabecera lleva de verdad a /app/profile", async ({
 	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
 });
 
+test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
+	page,
+}) => {
+	await signUp(page);
+	await page.goto("/app/profile");
+	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+
+	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await expect(page).toHaveURL(/\/app$/);
+	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+
+	// El logo de la cabecera también lleva a la lista.
+	await page.getByRole("banner").getByRole("button").click();
+	await page.getByRole("menuitem", { name: "Profile" }).click();
+	await expect(page).toHaveURL(/\/app\/profile$/);
+	await page.getByRole("banner").getByRole("link", { name: "planu" }).click();
+	await expect(page).toHaveURL(/\/app$/);
+});
+
 test("el perfil enlaza a las páginas legales prerrenderizadas (T30)", async ({
 	page,
 }) => {
