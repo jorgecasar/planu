@@ -103,10 +103,10 @@ function legalPageShell(title: string, body: TemplateResult): TemplateResult {
  * (ADR 0009) y errores (Sentry). Ninguno se documenta si el código no lo
  * hace todavía.
  */
-// TODO(owner): confirm with legal how Google handles Vertex AI requests
-// (processor terms, retention, no training on customer data). No repo document
-// states it (docs/auditoria-ue.md section 7), so the AI section below makes no
-// claim about it. Add it to the text once confirmed.
+// The owner confirmed Google's terms for Vertex AI requests on 2026-12-16,
+// outside the repo. No repo document states them (docs/auditoria-ue.md
+// section 7), so the AI section below still makes no claim about retention or
+// training: add one only with the source that backs it.
 export function privacyPage(): TemplateResult {
 	return legalPageShell(
 		msg("Privacy Policy"),
