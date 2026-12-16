@@ -1,6 +1,6 @@
 # 0026 · Modelo de IA y catálogo en Remote Config
 
-- **Fecha:** 2026-12-13 · **Estado:** propuesto · **Issue:** GH-595
+- **Fecha:** 2026-12-13 · **Estado:** aceptado · **Issue:** GH-595
 - **Complementa a:** [0003](0003-generacion-con-ia-hibrida.md), [0021](0021-medicion-de-uso-de-ia.md) y [0024](0024-informe-de-uso-y-coste-de-ia.md).
 
 ## Contexto

@@ -1,6 +1,6 @@
 # 0025 · Panel de administración: callables con el claim `admin`, auditoría y sin correos en claro
 
-- **Fecha:** 2026-12-13 · **Estado:** propuesto · **Issue:** GH-566 (HU-566), primera porción (sólo servidor; la interfaz llega después)
+- **Fecha:** 2026-12-13 · **Estado:** aceptado · **Issue:** GH-566 (HU-566), primera porción (sólo servidor; la interfaz llega después)
 - **Complementa a:** [0003](0003-generacion-con-ia-hibrida.md) (el claim `premium` ya no se concede sólo por script), [0021](0021-medicion-de-uso-de-ia.md) (se leen sus registros), [0024](0024-informe-de-uso-y-coste-de-ia.md) (misma tabla de precios) y [0018](0018-barrida-en-servidor-al-borrar-la-cuenta.md) (la barrida también anonimiza la auditoría).
 
 ## Decisión
