@@ -1670,6 +1670,10 @@
   <source>Search events</source>
         <target>Buscar eventos</target>
 </trans-unit>
+<trans-unit id="s20002d830a0d05f3">
+  <source>Back to my plans</source>
+        <target>Volver a mis planes</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

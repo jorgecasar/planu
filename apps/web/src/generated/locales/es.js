@@ -71,6 +71,7 @@ export const templates = {
 	s1d449f9f444e532a: `Fecha de fin`,
 	s1d707488ea5b1812: `Términos de servicio`,
 	s1dadba91383bc6b3: `Crea tu cuenta`,
+	s20002d830a0d05f3: `Volver a mis planes`,
 	s205b3e04ad286caa: `¿Ya tienes cuenta?`,
 	s2117a76eb21cef94: `Borrar tus datos`,
 	s2191a1709a7f5584: `/assets/landing/hero-es.webp`,

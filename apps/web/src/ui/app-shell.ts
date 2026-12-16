@@ -53,6 +53,11 @@ import { webAwesomeStyles } from "./styles/web-awesome.js";
  */
 const SESSION_CHECK_TIMEOUT_MS = 8000;
 
+/** Font Awesome Free 6 «arrow-left» (CC BY 4.0), inline: `<wa-icon>` fetches
+ * from an origin the CSP blocks (same reason as `event-card.ts`). */
+const ARROW_LEFT_PATH =
+	"M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z";
+
 /** Application root: routing, header and session guard. */
 @customElement("planu-app")
 export class PlanuApp extends LitElement {
@@ -77,6 +82,32 @@ export class PlanuApp extends LitElement {
 		h1 {
 			margin: 0;
 			font-size: var(--wa-font-size-l);
+		}
+
+		h1 a {
+			display: block;
+			line-height: 0;
+			border-radius: var(--wa-border-radius-s);
+		}
+
+		h1 img {
+			display: block;
+			inline-size: 40px;
+			block-size: 40px;
+		}
+
+		h1 a:focus-visible,
+		.back-link:focus-visible {
+			outline: var(--wa-focus-ring);
+			outline-offset: var(--wa-focus-ring-offset);
+		}
+
+		.back-link {
+			display: inline-flex;
+			align-items: center;
+			gap: var(--wa-space-xs);
+			margin: var(--wa-space-m) var(--wa-space-l) 0;
+			color: var(--wa-color-brand-on-quiet, inherit);
 		}
 
 		main {
@@ -347,6 +378,7 @@ export class PlanuApp extends LitElement {
 			</nav>
 			${this.user ? this.#renderHeader(this.user) : null}
 			<main tabindex="-1">
+				${this.#renderBackLink()}
 				${
 					this.loadFailed
 						? html`<div class="checking">
@@ -378,11 +410,41 @@ export class PlanuApp extends LitElement {
 		this.renderRoot.querySelector<HTMLElement>("main")?.focus();
 	}
 
+	/** Profile and admin have no other way back to the plans list. */
+	#renderBackLink() {
+		const path = window.location.pathname;
+		if (path !== PROFILE_PATH && path !== ADMIN_PATH) return nothing;
+		return html`<a class="back-link" href=${HOME_PATH} @click=${this.#onPlansLink}>
+			<svg viewBox="0 0 448 512" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d=${ARROW_LEFT_PATH}></path></svg>
+			${msg("Back to my plans")}
+		</a>`;
+	}
+
+	/** Client-side navigation unless the click asks for a new tab or window. */
+	#onPlansLink(event: MouseEvent): void {
+		if (
+			event.defaultPrevented ||
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		) {
+			return;
+		}
+		event.preventDefault();
+		void this.#navigate(HOME_PATH).then(() =>
+			this.renderRoot.querySelector<HTMLElement>("main")?.focus(),
+		);
+	}
+
 	#renderHeader(user: SessionUser) {
 		const label = user.displayName ?? user.email ?? msg("Account");
 		return html`
 			<header>
-				<h1>planu</h1>
+				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
+					<img src="/logo.svg" alt="planu" width="40" height="40" loading="eager" />
+				</a></h1>
 				<wa-dropdown @wa-select=${this.#onMenuSelect}>
 					<wa-button slot="trigger" appearance="plain" aria-label=${label}>
 						<wa-avatar

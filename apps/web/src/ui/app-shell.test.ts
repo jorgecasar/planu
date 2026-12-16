@@ -436,3 +436,112 @@ test("abrir /app/admin sin el claim admin lleva al inicio y no carga el panel", 
 	expect(el.shadowRoot?.querySelector("planu-admin-view")).toBeNull();
 	el.remove();
 });
+
+function titleLink(el: PlanuApp): HTMLAnchorElement | null {
+	return el.shadowRoot?.querySelector<HTMLAnchorElement>("header h1 a") ?? null;
+}
+
+function backLink(el: PlanuApp): HTMLAnchorElement | null {
+	return el.shadowRoot?.querySelector<HTMLAnchorElement>("a.back-link") ?? null;
+}
+
+test("el logo planu de la cabecera es un enlace a la lista de planes dentro del h1", async () => {
+	const el = await mountSignedIn("/app/profile", someone);
+	const link = await vi.waitFor(() => {
+		const found = titleLink(el);
+		if (!found) throw new Error("no title link yet");
+		return found;
+	});
+
+	expect(link.getAttribute("href")).toBe("/app");
+	const logo = link.querySelector("img");
+	expect(logo?.getAttribute("src")).toBe("/logo.svg");
+	expect(logo?.getAttribute("alt")).toBe("planu");
+	expect(logo?.getAttribute("width")).toBe("40");
+	expect(logo?.getAttribute("height")).toBe("40");
+	el.remove();
+});
+
+test("pulsar el logo navega a la lista sin recargar la página", async () => {
+	const el = await mountSignedIn("/app/profile", someone);
+	const link = await vi.waitFor(() => {
+		const found = titleLink(el);
+		if (!found) throw new Error("no title link yet");
+		return found;
+	});
+
+	const click = new MouseEvent("click", {
+		bubbles: true,
+		cancelable: true,
+		button: 0,
+	});
+	link.dispatchEvent(click);
+
+	expect(click.defaultPrevented).toBe(true);
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe("/app");
+		expect(el.shadowRoot?.querySelector("planu-events-view")).not.toBeNull();
+	});
+	el.remove();
+});
+
+test("pulsar el logo con una tecla modificadora conserva el comportamiento nativo", async () => {
+	const el = await mountSignedIn("/app/profile", someone);
+	const link = await vi.waitFor(() => {
+		const found = titleLink(el);
+		if (!found) throw new Error("no title link yet");
+		return found;
+	});
+
+	const click = new MouseEvent("click", {
+		bubbles: true,
+		cancelable: true,
+		button: 0,
+		ctrlKey: true,
+	});
+	link.dispatchEvent(click);
+
+	expect(click.defaultPrevented).toBe(false);
+	expect(window.location.pathname).toBe("/app/profile");
+	el.remove();
+});
+
+test("el perfil y el panel de admin muestran el enlace Back to my plans, y la lista no", async () => {
+	const profile = await mountSignedIn("/app/profile", someone);
+	await vi.waitFor(() => expect(backLink(profile)).not.toBeNull());
+	expect(backLink(profile)?.getAttribute("href")).toBe("/app");
+	expect(backLink(profile)?.textContent).toContain("Back to my plans");
+	profile.remove();
+
+	const admin = await mountSignedIn("/app/admin", adminUser);
+	await vi.waitFor(() => expect(backLink(admin)).not.toBeNull());
+	admin.remove();
+
+	const home = await mountSignedIn("/app", someone);
+	await vi.waitFor(() =>
+		expect(home.shadowRoot?.querySelector("planu-events-view")).not.toBeNull(),
+	);
+	expect(backLink(home)).toBeNull();
+	home.remove();
+});
+
+test("pulsar Back to my plans vuelve a la lista y deja el foco en el contenido", async () => {
+	const el = await mountSignedIn("/app/profile", someone);
+	const link = await vi.waitFor(() => {
+		const found = backLink(el);
+		if (!found) throw new Error("no back link yet");
+		return found;
+	});
+
+	link.dispatchEvent(
+		new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
+	);
+
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe("/app");
+		expect(el.shadowRoot?.querySelector("planu-events-view")).not.toBeNull();
+	});
+	expect(backLink(el)).toBeNull();
+	expect(el.shadowRoot?.activeElement?.tagName).toBe("MAIN");
+	el.remove();
+});
