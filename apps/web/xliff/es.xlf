@@ -52,7 +52,7 @@
 </trans-unit>
 <trans-unit id="s5e27738a2e8eb763">
   <source>Sign in</source>
-        <target>Entrar</target>
+        <target>Iniciar sesión</target>
 </trans-unit>
 <trans-unit id="s0c97387dc725a9e2">
   <source>Create account</source>
@@ -68,7 +68,7 @@
 </trans-unit>
 <trans-unit id="s59169c4e8fbcdccf">
   <source>Signing in…</source>
-        <target>Entrando…</target>
+        <target>Iniciando sesión…</target>
 </trans-unit>
 <trans-unit id="sa5a678067ed03275">
   <source>At least 6 characters.</source>
@@ -288,7 +288,7 @@
 </trans-unit>
 <trans-unit id="se3bb30d68543ce28">
   <source>The first time, your browser downloads the AI model. It can take a few minutes and only happens once.</source>
-        <target>La primera vez, tu navegador descarga el modelo de IA. Puede tardar unos minutos y sólo ocurre una vez.</target>
+        <target>La primera vez, tu navegador descarga el modelo de IA. Puede tardar unos minutos y solo ocurre una vez.</target>
 </trans-unit>
 <trans-unit id="sbddf6c5babdea11a">
   <source>Downloading the AI model, this can take a few minutes…</source>
@@ -300,7 +300,7 @@
 </trans-unit>
 <trans-unit id="sdb2472a14f88df3f">
   <source>Shared: view only</source>
-        <target>Compartido: sólo lectura</target>
+        <target>Compartido: solo lectura</target>
 </trans-unit>
 <trans-unit id="s2df075aface0dab8">
   <source>Share</source>
@@ -340,7 +340,7 @@
 </trans-unit>
 <trans-unit id="sa0b2d137b94c1b43">
   <source>Only you, for now.</source>
-        <target>Sólo tú, por ahora.</target>
+        <target>Solo tú, por ahora.</target>
 </trans-unit>
 <trans-unit id="sc44766eb10f803fe">
   <source>You already own this event.</source>
@@ -640,7 +640,7 @@
 </trans-unit>
 <trans-unit id="s66c3646cd8886258">
   <source>That text is too long. Leave just the part that describes the event.</source>
-        <target>Ese texto es demasiado largo. Deja sólo la parte que describe el evento.</target>
+        <target>Ese texto es demasiado largo. Deja solo la parte que describe el evento.</target>
 </trans-unit>
 <trans-unit id="s910a464b5ec8cba4">
   <source>Paste the text of the event first.</source>
@@ -664,7 +664,7 @@
 </trans-unit>
 <trans-unit id="s35d8703b75eb5d32">
   <source>It only happens once. You can leave this open.</source>
-        <target>Sólo ocurre una vez. Puedes dejar esto abierto.</target>
+        <target>Solo ocurre una vez. Puedes dejar esto abierto.</target>
 </trans-unit>
 <trans-unit id="sbef378e79a14ec72">
   <source>It runs on your device: nothing you wrote leaves it.</source>
@@ -756,7 +756,7 @@
 </trans-unit>
 <trans-unit id="s6efbac1cd73eecf7">
   <source>Signing up with email and password, or with Google, is handled by Firebase Authentication. We store your email, and — if you sign in with Google — the name and photo your Google account already shares with sites you sign into. We never see or store your password: Firebase does that.</source>
-  <target>Registrarte con correo y contraseña, o con Google, lo gestiona Firebase Authentication. Guardamos tu correo y —si accedes con Google— el nombre y la foto que tu cuenta de Google ya comparte con los sitios en los que entras. Nunca vemos ni guardamos tu contraseña: de eso se encarga Firebase.</target>
+  <target>Crear una cuenta con correo y contraseña, o con Google, lo gestiona Firebase Authentication. Guardamos tu correo y —si accedes con Google— el nombre y la foto que tu cuenta de Google ya comparte con los sitios en los que entras. Nunca vemos ni guardamos tu contraseña: de eso se encarga Firebase.</target>
 </trans-unit>
 <trans-unit id="s183ca06155e5e69b">
   <source>Your events</source>
@@ -764,7 +764,7 @@
 </trans-unit>
 <trans-unit id="s5586569ece6227ce">
   <source>Events are private by default: only you can read one you created, unless you explicitly invite someone. Title, description, location, dates and tags live in our database and are never public — see the security section below for what that promise does and does not cover.</source>
-  <target>Los eventos son privados por defecto: sólo tú puedes leer uno que hayas creado, a menos que invites explícitamente a alguien. El título, la descripción, la ubicación, las fechas y las etiquetas viven en nuestra base de datos y nunca son públicos — mira la sección de seguridad más abajo para saber qué cubre esa promesa y qué no.</target>
+  <target>Los eventos son privados por defecto: solo tú puedes leer uno que hayas creado, a menos que invites explícitamente a alguien. El título, la descripción, la ubicación, las fechas y las etiquetas viven en nuestra base de datos y nunca son públicos — mira la sección de seguridad más abajo para saber qué cubre esa promesa y qué no.</target>
 </trans-unit>
 <trans-unit id="sd514c515555c7a32">
   <source>Sharing an event</source>
@@ -788,7 +788,7 @@
 </trans-unit>
 <trans-unit id="sdabaa7bb2952f3a4">
   <source>Creating an event from a photo or pasted text can use on-device AI (Chrome's built-in model) or cloud AI (Google's Gemini), depending on your browser and device. Today, cloud AI is switched off in the code — every request runs on your own device, and the photo or text never leaves it. If cloud AI is ever turned back on, this page will say so before it happens, and it will only run for accounts explicitly granted that access.</source>
-  <target>Crear un evento desde una foto o texto pegado puede usar IA en el dispositivo (el modelo integrado de Chrome) o IA en la nube (Gemini de Google), según tu navegador y dispositivo. Hoy, la IA en la nube está desactivada en el código — cada solicitud corre en tu propio dispositivo, y la foto o el texto nunca salen de él. Si la IA en la nube se vuelve a activar alguna vez, esta página lo dirá antes de que ocurra, y sólo funcionará para cuentas a las que se conceda ese acceso explícitamente.</target>
+  <target>Crear un evento desde una foto o texto pegado puede usar IA en el dispositivo (el modelo integrado de Chrome) o IA en la nube (Gemini de Google), según tu navegador y dispositivo. Hoy, la IA en la nube está desactivada en el código — cada solicitud corre en tu propio dispositivo, y la foto o el texto nunca salen de él. Si la IA en la nube se vuelve a activar alguna vez, esta página lo dirá antes de que ocurra, y solo funcionará para cuentas a las que se conceda ese acceso explícitamente.</target>
 </trans-unit>
 <trans-unit id="s330fba8c48b8e294">
   <source>Activity we measure</source>
@@ -804,7 +804,7 @@
 </trans-unit>
 <trans-unit id="s3c280a8fa801ac67">
   <source>Firestore and Storage security rules enforce every promise above at the database level, not just in what the interface shows you — tested against real attacks, not assumed. Two things they do not cover: the cover image's address is guessable-resistant, not access-controlled, as noted above; and the type of an uploaded file is declared by your browser and not checked against its actual content.</source>
-  <target>Las reglas de seguridad de Firestore y Storage hacen cumplir cada promesa de arriba a nivel de base de datos, no sólo en lo que muestra la interfaz — comprobado contra ataques reales, no supuesto. Dos cosas que no cubren: la dirección de la imagen de portada resiste a que la adivinen, no tiene control de acceso, como se indica arriba; y el tipo de un fichero subido lo declara tu navegador y no se contrasta con su contenido real.</target>
+  <target>Las reglas de seguridad de Firestore y Storage hacen cumplir cada promesa de arriba a nivel de base de datos, no solo en lo que muestra la interfaz — comprobado contra ataques reales, no supuesto. Dos cosas que no cubren: la dirección de la imagen de portada resiste a que la adivinen, no tiene control de acceso, como se indica arriba; y el tipo de un fichero subido lo declara tu navegador y no se contrasta con su contenido real.</target>
 </trans-unit>
 <trans-unit id="s2117a76eb21cef94">
   <source>Deleting your data</source>
@@ -844,7 +844,7 @@
 </trans-unit>
 <trans-unit id="saf1d26b5543b2fb2">
   <source>You are responsible for the accuracy of what you enter and for keeping your account credentials to yourself. Sharing an event hands the person you invite the role you chose — viewer or editor — and nothing more; you can change or remove that access at any time from the event's share dialog.</source>
-  <target>Eres responsable de la exactitud de lo que introduces y de mantener las credenciales de tu cuenta para ti. Compartir un evento le da a la persona invitada el rol que elegiste —espectador o editor— y nada más; puedes cambiar o retirar ese acceso en cualquier momento desde el diálogo de compartir del evento.</target>
+  <target>Eres responsable de la exactitud de lo que introduces y de mantener las credenciales de tu cuenta para ti. Compartir un evento le da a la persona invitada el rol que elegiste —lector o editor— y nada más; puedes cambiar o retirar ese acceso en cualquier momento desde el diálogo de compartir del evento.</target>
 </trans-unit>
 <trans-unit id="se59685e71cca789a">
   <source>Acceptable use</source>
@@ -880,7 +880,7 @@
 </trans-unit>
 <trans-unit id="s38514c79d527a38b">
   <source>Create, search and filter events with title, description, location, dates and cover image. Private by default — only you can see yours.</source>
-  <target>Crea, busca y filtra eventos con título, descripción, ubicación, fechas e imagen de portada. Privados por defecto — sólo tú puedes verlos.</target>
+  <target>Crea, busca y filtra eventos con título, descripción, ubicación, fechas e imagen de portada. Privados por defecto — solo tú puedes verlos.</target>
 </trans-unit>
 <trans-unit id="s0faffed25d0153fe">
   <source>From time</source>
@@ -900,19 +900,19 @@
 </trans-unit>
 <trans-unit id="s045c3b86aae073c1">
   <source>Delete account</source>
-        <target>Eliminar cuenta</target>
+        <target>Borrar cuenta</target>
 </trans-unit>
 <trans-unit id="s92d5a679e3f179fc">
   <source>This permanently deletes your account: every event you own, their cover images, and your entry in the directory. Any event you shared will disappear for the people you invited — they will no longer see it.</source>
-        <target>Esto elimina tu cuenta de forma permanente: todos los eventos de los que eres propietario, sus imágenes de portada y tu entrada en el directorio. Cualquier evento que hayas compartido desaparecerá para las personas que invitaste — dejarán de verlo.</target>
+        <target>Esto borra tu cuenta de forma permanente: todos los eventos de los que eres propietario, sus imágenes de portada y tu entrada en el directorio. Cualquier evento que hayas compartido desaparecerá para las personas que invitaste — dejarán de verlo.</target>
 </trans-unit>
 <trans-unit id="s15563f48caae3853">
   <source>Type your email — <x id="0" equiv-text="${user.email ?? &quot;&quot;}"/> — to confirm.</source>
-        <target>Escribe tu email — <x id="0" equiv-text="${user.email ?? &quot;&quot;}"/> — para confirmar.</target>
+        <target>Escribe tu correo — <x id="0" equiv-text="${user.email ?? &quot;&quot;}"/> — para confirmar.</target>
 </trans-unit>
 <trans-unit id="s1017626b6d2cf0cc">
   <source>This takes a moment: please confirm it's you before we delete your account.</source>
-        <target>Esto lleva un momento: confirma que eres tú antes de eliminar tu cuenta.</target>
+        <target>Esto lleva un momento: confirma que eres tú antes de borrar tu cuenta.</target>
 </trans-unit>
 <trans-unit id="s94432257cd977c1d">
   <source>Confirming…</source>
@@ -920,7 +920,7 @@
 </trans-unit>
 <trans-unit id="s3726c4950f6705e5">
   <source>Confirm and delete</source>
-        <target>Confirmar y eliminar</target>
+        <target>Confirmar y borrar</target>
 </trans-unit>
 <trans-unit id="s85b1860d882845a7">
   <source>Finding what belongs to your account…</source>
@@ -928,15 +928,15 @@
 </trans-unit>
 <trans-unit id="sa4646d0dca5b3ef5">
   <source>Deleting events: <x id="0" equiv-text="${step.done}"/> of <x id="1" equiv-text="${step.total}"/>…</source>
-        <target>Eliminando eventos: <x id="0" equiv-text="${step.done}"/> de <x id="1" equiv-text="${step.total}"/>…</target>
+        <target>Borrando eventos: <x id="0" equiv-text="${step.done}"/> de <x id="1" equiv-text="${step.total}"/>…</target>
 </trans-unit>
 <trans-unit id="s7525c0a80cbe885f">
   <source>Deleting your account…</source>
-        <target>Eliminando tu cuenta…</target>
+        <target>Borrando tu cuenta…</target>
 </trans-unit>
 <trans-unit id="s6eb70e4e980899b6">
   <source>Something went wrong deleting your account. You can try again.</source>
-        <target>Algo salió mal al eliminar tu cuenta. Puedes volver a intentarlo.</target>
+        <target>Algo salió mal al borrar tu cuenta. Puedes volver a intentarlo.</target>
 </trans-unit>
 <trans-unit id="s4b46a7d9cb203130">
   <source>This is taking longer than expected. Reload the page.</source>
@@ -952,23 +952,23 @@
 </trans-unit>
 <trans-unit id="sdb170fe4ed43f177">
   <source>That is already your email.</source>
-        <target>Ese ya es tu email.</target>
+        <target>Ese ya es tu correo.</target>
 </trans-unit>
 <trans-unit id="s789adcab908a82c5">
   <source>For your security, sign out, sign in again and retry.</source>
-        <target>Por seguridad, cierra sesión, vuelve a entrar e inténtalo de nuevo.</target>
+        <target>Por seguridad, cierra sesión, vuelve a iniciar sesión e inténtalo de nuevo.</target>
 </trans-unit>
 <trans-unit id="sb2a807cb7b59349d">
   <source>We sent a link to <x id="0" equiv-text="${sentTo}"/>. Open it to switch your account to that address, then sign in again with it.</source>
-        <target>Hemos enviado un enlace a <x id="0" equiv-text="${sentTo}"/>. Ábrelo para cambiar tu cuenta a esa dirección y después vuelve a entrar con ella.</target>
+        <target>Hemos enviado un enlace a <x id="0" equiv-text="${sentTo}"/>. Ábrelo para cambiar tu cuenta a esa dirección y después vuelve a iniciar sesión con ella.</target>
 </trans-unit>
 <trans-unit id="sa9f254a607f8de46">
   <source>Wrong email? Change it</source>
-        <target>¿Email equivocado? Cámbialo</target>
+        <target>¿Correo equivocado? Cámbialo</target>
 </trans-unit>
 <trans-unit id="s1076516a7f38dbe1">
   <source>New email</source>
-        <target>Email nuevo</target>
+        <target>Correo nuevo</target>
 </trans-unit>
 <trans-unit id="s6ead281adf0d371d">
   <source>Sending…</source>
@@ -980,15 +980,15 @@
 </trans-unit>
 <trans-unit id="s57cf5afa66b89a83">
   <source>Your email is already verified. Reload the page to continue.</source>
-        <target>Tu email ya está verificado. Recarga la página para continuar.</target>
+        <target>Tu correo ya está verificado. Recarga la página para continuar.</target>
 </trans-unit>
 <trans-unit id="s2597eba8f45efd12">
   <source>Use a different email</source>
-        <target>Usar otro email</target>
+        <target>Usar otro correo</target>
 </trans-unit>
 <trans-unit id="s102bcac29fc2df6a">
   <source>Removing your files and directory entry…</source>
-        <target>Eliminando tus archivos y tu entrada del directorio…</target>
+        <target>Borrando tus ficheros y tu entrada del directorio…</target>
 </trans-unit>
 <trans-unit id="s04926efbde7e1431">
   <source>Cover image preview</source>
@@ -1000,7 +1000,7 @@
 </trans-unit>
 <trans-unit id="sdaf17fa4c7579a42">
   <source>Your session ended before your account was fully deleted. Sign in again and delete it once more to finish.</source>
-        <target>Tu sesión terminó antes de que tu cuenta se borrara del todo. Vuelve a entrar y bórrala otra vez para terminar.</target>
+        <target>Tu sesión terminó antes de que tu cuenta se borrara del todo. Vuelve a iniciar sesión y bórrala otra vez para terminar.</target>
 </trans-unit>
 <trans-unit id="s577abcdb86aa77ae">
   <source>Continued:</source>
@@ -1024,7 +1024,7 @@
 </trans-unit>
 <trans-unit id="sd69ee7093aa45c85">
   <source>More actions for “<x id="0" equiv-text="${event.title}"/>”</source>
-        <target>Más acciones para «<x id="0" equiv-text="${event.title}"/>»</target>
+        <target>Más acciones para “<x id="0" equiv-text="${event.title}"/>”</target>
 </trans-unit>
 <trans-unit id="s4d08216177182931">
   <source>Viewer: can see the event. Editor: can also change its details. Neither can invite, remove people or delete the event.</source>
@@ -1048,11 +1048,11 @@
 </trans-unit>
 <trans-unit id="s97a369bad8ac8269">
   <source>Invitation to “<x id="0" equiv-text="${title}"/>” on planu</source>
-        <target>Invitación a «<x id="0" equiv-text="${title}"/>» en planu</target>
+        <target>Invitación a “<x id="0" equiv-text="${title}"/>” en planu</target>
 </trans-unit>
 <trans-unit id="s2c56d3d1a0b36388">
   <source>I invited you to “<x id="0" equiv-text="${title}"/>” as <x id="1" equiv-text="${roleText(input.role)}"/>.</source>
-        <target>Te he invitado a «<x id="0" equiv-text="${title}"/>» como <x id="1" equiv-text="${roleText(input.role)}"/>.</target>
+        <target>Te he invitado a “<x id="0" equiv-text="${title}"/>” como <x id="1" equiv-text="${roleText(input.role)}"/>.</target>
 </trans-unit>
 <trans-unit id="s35426f8487387d4c">
   <source>Send by email</source>
@@ -1088,7 +1088,7 @@
 </trans-unit>
 <trans-unit id="s1d35f200384bb484">
   <source>If you already have an account, sign in with this email address to see it:</source>
-        <target>Si ya tienes cuenta, entra con esta dirección de correo para verlo:</target>
+        <target>Si ya tienes cuenta, inicia sesión con esta dirección de correo para verlo:</target>
 </trans-unit>
 <trans-unit id="s08e2bb90dd170f83">
   <source>Remove <x id="0" equiv-text="${person.name}"/> from this event? They are not notified.</source>
@@ -1132,7 +1132,7 @@
 </trans-unit>
 <trans-unit id="s0a9d22745b8bd0a6">
   <source>Download an event, or your filtered agenda, as an .ics file. A single event can also go to Google Calendar in one click.</source>
-        <target>Descarga un evento, o tu agenda filtrada, como archivo .ics. Un evento suelto también puede ir a Google Calendar con un clic.</target>
+        <target>Descarga un evento, o tu agenda filtrada, como fichero .ics. Un evento suelto también puede ir a Google Calendar con un clic.</target>
 </trans-unit>
 <trans-unit id="s66fbbdea930fd506">
   <source>How to start</source>
@@ -1216,7 +1216,7 @@
 </trans-unit>
 <trans-unit id="s047639120dc5608f">
   <source>The planu event list with the Export calendar menu open, offering to download an .ics file</source>
-        <target>La lista de eventos de planu con el menú «Exportar el calendario» abierto, que ofrece descargar un fichero .ics</target>
+        <target>La lista de eventos de planu con el menú “Exportar el calendario” abierto, que ofrece descargar un fichero .ics</target>
 </trans-unit>
 <trans-unit id="s614d14bdcd4e5519">
   <source>/assets/landing/hero-mobile-en.webp</source>
@@ -1252,19 +1252,19 @@
 </trans-unit>
 <trans-unit id="s2c9d624cba660184">
   <source>Only if you accept, the app uses Firebase Analytics (Google Analytics) to count five things: that you visited, that you signed up, that you created your first event, that you shared an event, and that you used AI to create one. It also uses Firebase Performance to measure how fast pages load. If you refuse, or have not chosen, none of this is sent. We never send what you typed — no titles, no descriptions, no locations, no dates, no names. See the cookie notice below for what this means for your browser.</source>
-  <target>Sólo si aceptas, la aplicación usa Firebase Analytics (Google Analytics) para contar cinco cosas: que nos visitaste, que te registraste, que creaste tu primer evento, que compartiste un evento y que usaste la IA para crear uno. También usa Firebase Performance para medir lo rápido que cargan las páginas. Si rechazas, o aún no has elegido, no se envía nada de esto. Nunca enviamos lo que escribiste — ni títulos, ni descripciones, ni ubicaciones, ni fechas, ni nombres. Mira el aviso de cookies más abajo para saber qué significa esto para tu navegador.</target>
+  <target>Solo si aceptas, la aplicación usa Firebase Analytics (Google Analytics) para contar cinco cosas: que nos visitaste, que creaste tu cuenta, que creaste tu primer evento, que compartiste un evento y que usaste la IA para crear uno. También usa Firebase Performance para medir lo rápido que cargan las páginas. Si rechazas, o aún no has elegido, no se envía nada de esto. Nunca enviamos lo que escribiste — ni títulos, ni descripciones, ni ubicaciones, ni fechas, ni nombres. Mira el aviso de cookies más abajo para saber qué significa esto para tu navegador.</target>
 </trans-unit>
 <trans-unit id="s75208c9a8d47ee6c">
   <source>If something breaks, a bare error report — no personal data attached by us — can be sent to Sentry, our error-tracking tool, so we can fix it. This happens only after you accept, and only if the deployment you are using has it configured.</source>
-  <target>Si algo se rompe, puede enviarse un informe de error escueto —sin datos personales añadidos por nosotros— a Sentry, nuestra herramienta de seguimiento de errores, para poder arreglarlo. Esto sólo ocurre después de que aceptes, y sólo si el despliegue que usas lo tiene configurado.</target>
+  <target>Si algo se rompe, puede enviarse un informe de error escueto —sin datos personales añadidos por nosotros— a Sentry, nuestra herramienta de seguimiento de errores, para poder arreglarlo. Esto solo ocurre después de que aceptes, y solo si el despliegue que usas lo tiene configurado.</target>
 </trans-unit>
 <trans-unit id="s8b9ce57342675e0a">
   <source>You can delete your account yourself from your profile page. After that, an automatic clean-up removes the events you created and their images, your sharing memberships and invitations, and your profile and directory entry. If anything is left, write to the address below and we will remove it by hand.</source>
-  <target>Puedes borrar tu cuenta tú mismo desde tu página de perfil. Después, una limpieza automática elimina los eventos que creaste y sus imágenes, tus pertenencias e invitaciones de compartición, y tu perfil y tu entrada del directorio. Si queda algo, escribe a la dirección de abajo y lo eliminaremos a mano.</target>
+  <target>Puedes borrar tu cuenta tú mismo desde tu página de perfil. Después, una limpieza automática borra los eventos que creaste y sus imágenes, tus pertenencias e invitaciones de compartición, y tu perfil y tu entrada del directorio. Si queda algo, escribe a la dirección de abajo y lo borraremos a mano.</target>
 </trans-unit>
 <trans-unit id="s0e02a5d18075bc31">
   <source>The planu app keeps your sign-in session and your privacy choice in your browser. Only if you accept, Firebase Analytics (Google Analytics) also stores a small identifier there to recognise repeat visits; until then it stores none. It never contains anything you typed — see our </source>
-  <target>La aplicación de planu guarda en tu navegador tu sesión y tu elección de privacidad. Sólo si aceptas, Firebase Analytics (Google Analytics) guarda además ahí un pequeño identificador para reconocer visitas repetidas; hasta entonces no guarda ninguno. Nunca contiene nada de lo que escribiste — mira nuestra</target>
+  <target>La aplicación de planu guarda en tu navegador tu sesión y tu elección de privacidad. Solo si aceptas, Firebase Analytics (Google Analytics) guarda además ahí un pequeño identificador para reconocer visitas repetidas; hasta entonces no guarda ninguno. Nunca contiene nada de lo que escribiste — mira nuestra</target>
 </trans-unit>
 <trans-unit id="se73a2a54e168a016">
   <source>Your privacy choices</source>
@@ -1328,7 +1328,7 @@
 </trans-unit>
 <trans-unit id="s130621ac4de5ec56">
   <source>Invite someone by email and decide whether they only look or can edit too. They don't need an account yet: the invitation waits 30 days for them to sign up and accept it, and you can take their access away whenever you like.</source>
-        <target>Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que se registre y la acepte, y puedes quitarle el acceso cuando quieras.</target>
+        <target>Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que cree su cuenta y la acepte, y puedes quitarle el acceso cuando quieras.</target>
 </trans-unit>
 <trans-unit id="s8822e69491ddcd8d">
   <source>If an account exists for that address, we've sent a link to reset your password.</source>
@@ -1412,7 +1412,7 @@
 </trans-unit>
 <trans-unit id="s193a03888ad57971">
   <source>If the person you invite has no planu account yet, we keep a pending offer with their email address as you typed it (not hashed), your name and the event title, so they can accept once they sign up. It expires after 30 days and is then deleted automatically; you can withdraw it earlier.</source>
-        <target>Si la persona a la que invitas aún no tiene cuenta en planu, guardamos una oferta pendiente con su correo tal como lo escribiste (sin cifrar), tu nombre y el título del evento, para que pueda aceptarla cuando se registre. Caduca a los 30 días y se borra sola; puedes retirarla antes.</target>
+        <target>Si la persona a la que invitas aún no tiene cuenta en planu, guardamos una oferta pendiente con su correo tal como lo escribiste (sin cifrar), tu nombre y el título del evento, para que pueda aceptarla cuando cree su cuenta. Caduca a los 30 días y se borra sola; puedes retirarla antes.</target>
 </trans-unit>
 <trans-unit id="s38629411c0671b46">
   <source>Back to the home page</source>

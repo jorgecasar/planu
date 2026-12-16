@@ -856,7 +856,7 @@ test("los botones de llamada a la acción se pintan como botones", async ({
 
 for (const { path, cta, signIn } of [
 	{ path: "/en/", cta: "Create your account", signIn: "Sign in" },
-	{ path: "/es/", cta: "Crea tu cuenta", signIn: "Entrar" },
+	{ path: "/es/", cta: "Crea tu cuenta", signIn: "Iniciar sesión" },
 ]) {
 	test(`${path} tiene una sola acción primaria, en el hero y en el cierre, y «${signIn}» no compite`, async ({
 		page,
@@ -872,7 +872,7 @@ for (const { path, cta, signIn } of [
 		}
 		await expect(page.locator(".hero a.wa-button.wa-brand")).toHaveCount(1);
 		await expect(page.locator(".closing a.wa-button.wa-brand")).toHaveCount(1);
-		// «Entrar» en el cierre es un enlace de texto, no un segundo botón.
+		// «Iniciar sesión» en el cierre es un enlace de texto, no un segundo botón.
 		const enCierre = page.locator(".closing p a");
 		await expect(enCierre).toHaveText(signIn);
 		await expect(enCierre).toHaveAttribute("href", "/app/login");
