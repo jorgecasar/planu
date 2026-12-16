@@ -234,6 +234,46 @@ test("generar desde imagen emite el borrador con título, fuente y portada", asy
 	el.remove();
 });
 
+test("si la subida de la portada falla, el borrador se emite igualmente y avisa del fallo", async () => {
+	const store = fakeImageStore();
+	store.upload = async () => {
+		throw new Error("storage/unauthorized");
+	};
+	const { el } = await mountGenerator(store);
+
+	const detail = await new Promise<GeneratedDraft>((resolve) => {
+		el.addEventListener(
+			"planu-event-generated",
+			(domEvent) => resolve((domEvent as CustomEvent<GeneratedDraft>).detail),
+			{ once: true },
+		);
+		selectFile(el, new File(["test"], "cover.png", { type: "image/png" }));
+	});
+
+	expect(detail.event.title).toBe("Test Event");
+	expect(detail.event.imageUrl).toBeUndefined();
+	expect(detail.coverUploadFailed).toBe(true);
+
+	el.remove();
+});
+
+test("una subida correcta no marca el fallo de portada", async () => {
+	const { el } = await mountGenerator();
+
+	const detail = await new Promise<GeneratedDraft>((resolve) => {
+		el.addEventListener(
+			"planu-event-generated",
+			(domEvent) => resolve((domEvent as CustomEvent<GeneratedDraft>).detail),
+			{ once: true },
+		);
+		selectFile(el, new File(["test"], "cover.png", { type: "image/png" }));
+	});
+
+	expect(detail.coverUploadFailed).toBeUndefined();
+
+	el.remove();
+});
+
 test("generar desde texto emite el borrador sin subir portada", async () => {
 	const { el, store } = await mountGenerator();
 

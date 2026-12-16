@@ -93,6 +93,7 @@ export class PlanuEventEditor extends LitElement {
 
 	/** Tokens the server counted for a cloud generation; never set on device. */
 	@state() private draftUsage: CloudAiUsage | undefined;
+	@state() private coverUploadFailed = false;
 
 	/**
 	 * Whether `draft` is T33's sample event and not something the AI
@@ -265,6 +266,14 @@ export class PlanuEventEditor extends LitElement {
 						: nothing
 				}
 
+				${
+					this.coverUploadFailed && this.draft && this.open
+						? html`<wa-callout variant="warning" data-cover-upload-failed role="status">
+								${msg("The cover image couldn't be uploaded. The event is ready to review; you can add a cover by hand.")}
+							</wa-callout>`
+						: nothing
+				}
+
 				${this.open ? this.#renderForm(initial) : nothing}
 
 				<wa-button slot="footer" appearance="outlined" @click=${this.#close}>
@@ -377,11 +386,13 @@ export class PlanuEventEditor extends LitElement {
 	 * close it is needed.
 	 */
 	async #onAiGenerated(domEvent: Event): Promise<void> {
-		const { event, source, usage } = (domEvent as CustomEvent<GeneratedDraft>)
-			.detail;
+		const { event, source, usage, coverUploadFailed } = (
+			domEvent as CustomEvent<GeneratedDraft>
+		).detail;
 		this.draft = event;
 		this.draftSource = source;
 		this.draftUsage = usage;
+		this.coverUploadFailed = coverUploadFailed === true;
 		await this.#focusTitle();
 	}
 
@@ -512,6 +523,7 @@ export class PlanuEventEditor extends LitElement {
 		this.draft = undefined;
 		this.draftSource = undefined;
 		this.draftUsage = undefined;
+		this.coverUploadFailed = false;
 		this.dispatchEvent(new CustomEvent("planu-editor-close"));
 	}
 }

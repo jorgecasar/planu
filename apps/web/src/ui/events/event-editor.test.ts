@@ -1220,6 +1220,37 @@ test("un evento generado por la IA quita el bloque, rellena el formulario y avis
 	el.remove();
 });
 
+test("si la portada de la IA no se pudo subir, el editor lo avisa de forma accesible y el evento sigue usable", async () => {
+	const el = await mount((editor) => {
+		setState(editor, "aiAvailable", true);
+		editor.open = true;
+	});
+
+	aiBlock(el)?.dispatchEvent(
+		new CustomEvent("planu-event-generated", {
+			detail: {
+				event: { title: "Feria del libro" },
+				source: "on_device",
+				coverUploadFailed: true,
+			},
+		}),
+	);
+	await el.updateComplete;
+
+	const notice = el.shadowRoot?.querySelector("[data-cover-upload-failed]");
+	expect(notice?.textContent).toContain("cover image couldn't be uploaded");
+	expect(notice?.getAttribute("role")).toBe("status");
+	expect(field(el, "title").value).toBe("Feria del libro");
+
+	el.open = false;
+	await el.updateComplete;
+	el.open = true;
+	await el.updateComplete;
+	expect(el.shadowRoot?.querySelector("[data-cover-upload-failed]")).toBeNull();
+
+	el.remove();
+});
+
 test("una generación en la nube muestra tokens y coste estimado; en el dispositivo no", async () => {
 	const el = await mount((editor) => {
 		setState(editor, "aiAvailable", true);

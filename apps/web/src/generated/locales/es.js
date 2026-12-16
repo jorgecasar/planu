@@ -139,6 +139,7 @@ export const templates = {
 	s4e2960ac7237c808: `Generado en tu dispositivo`,
 	s51a431d68ff7c47b: `Continuar con Google`,
 	s51ac807224fd06e2: `Imágenes de portada de eventos`,
+	s5217d707a5e3ea01: `No se ha podido subir la imagen de portada. El evento está listo para revisar; puedes añadir una portada a mano.`,
 	s5362f1ecc6a1354b: str`Quitar la etiqueta ${0}`,
 	s545552cdd6fdf206: `Descargar el fichero .ics`,
 	s54a7f6b6b9e2246f: `Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. No guardamos copias de seguridad de la base de datos.`,

@@ -78,6 +78,8 @@ export interface GeneratedDraft {
 	source: InferenceSourceName | undefined;
 	/** Cloud generations only: tokens counted by the server (ADR 0021). */
 	usage?: CloudAiUsage;
+	/** Set when the poster couldn't be uploaded as the cover: the editor tells the user. */
+	coverUploadFailed?: true;
 }
 
 /**
@@ -439,6 +441,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			// leave the images of attempts that don't lead anywhere in
 			// Storage.
 			const imageUrl = cover ? await this.#uploadCover(cover) : "";
+			const coverUploadFailed = Boolean(cover) && imageUrl === "";
 
 			// Again, because uploading the cover takes a while: without this,
 			// disconnecting during the upload would let it finish and reach a
@@ -449,6 +452,7 @@ export class PlanuAiEventGenerator extends LitElement {
 				event: imageUrl ? { ...generated, imageUrl } : generated,
 				source,
 				...(usage ? { usage } : {}),
+				...(coverUploadFailed ? { coverUploadFailed: true as const } : {}),
 			});
 			this.analytics.trackAiUsed({ fromImage: on === "image" });
 		} catch (cause) {
@@ -490,7 +494,10 @@ export class PlanuAiEventGenerator extends LitElement {
 			return await imageStore.upload(file, `events/${user.uid}`, (percent) => {
 				this.progress = percent;
 			});
-		} catch {
+		} catch (cause) {
+			// The user is told by the editor (`coverUploadFailed`); the owner
+			// reads the real reason here.
+			console.error("AI cover upload failed", cause);
 			return "";
 		} finally {
 			this.uploading = false;
