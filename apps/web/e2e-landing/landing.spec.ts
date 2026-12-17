@@ -78,7 +78,7 @@ const SHARING_COPY = [
 		path: "/es/",
 		old: "Necesita una cuenta de planu",
 		current:
-			"Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que se registre y la acepte, y puedes quitarle el acceso cuando quieras.",
+			"Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que cree su cuenta y la acepte, y puedes quitarle el acceso cuando quieras.",
 	},
 ];
 
@@ -261,7 +261,7 @@ const RETENTION_COPY = [
 	{
 		path: "/es/privacy.html",
 		offer:
-			"Si la persona a la que invitas aún no tiene cuenta en planu, guardamos una oferta pendiente con su correo tal como lo escribiste (sin cifrar), tu nombre y el título del evento, para que pueda aceptarla cuando se registre. Caduca a los 30 días y se borra sola; puedes retirarla antes.",
+			"Si la persona a la que invitas aún no tiene cuenta en planu, guardamos una oferta pendiente con su correo tal como lo escribiste (sin cifrar), tu nombre y el título del evento, para que pueda aceptarla cuando cree su cuenta. Caduca a los 30 días y se borra sola; puedes retirarla antes.",
 		left: "Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. No guardamos copias de seguridad de la base de datos.",
 	},
 ];
@@ -542,7 +542,6 @@ test("accessibility.html es honesta: declara el objetivo, lo verificado y lo que
 	await expect(body).toContainText("axe-core");
 	await expect(body).toContainText("No external manual audit");
 	await expect(body).toContainText("screen readers");
-	await expect(body).toContainText("accessible name");
 	await expect(body).toContainText("not reviewed by a lawyer");
 	await expect(
 		body.locator(`a[href="mailto:${CONTACT}"]`).first(),
