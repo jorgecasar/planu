@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import {
 	captureNeighbours,
 	focusNeighbour,
+	untilDialogsClosed,
 	untilRemoved,
 } from "./focus-after-removal.js";
 
@@ -82,4 +83,27 @@ test("untilRemoved resolves true once the card has left the screen", async () =>
 test("untilRemoved gives up with false if the card never leaves", async () => {
 	const { root } = list("a");
 	expect(await untilRemoved(root, "a", 5)).toBe(false);
+});
+
+/** Gives `card` a shadow root holding an open `<dialog>`, like a wa-dialog does. */
+function openDialogIn(card: HTMLElement | undefined): HTMLDialogElement {
+	if (!card) throw new Error("no card");
+	const shadow = card.attachShadow({ mode: "open" });
+	const dialog = document.createElement("dialog");
+	dialog.setAttribute("open", "");
+	shadow.append(dialog);
+	return dialog;
+}
+
+test("untilDialogsClosed waits for an open dialog inside a shadow root", async () => {
+	const { root, cards } = list("a");
+	const dialog = openDialogIn(cards[0]);
+	setTimeout(() => dialog.removeAttribute("open"), 30);
+	expect(await untilDialogsClosed(root)).toBe(true);
+});
+
+test("untilDialogsClosed gives up with false if a dialog stays open", async () => {
+	const { root, cards } = list("a");
+	openDialogIn(cards[0]);
+	expect(await untilDialogsClosed(root, 5)).toBe(false);
 });

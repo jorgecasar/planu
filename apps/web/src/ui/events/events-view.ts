@@ -73,6 +73,7 @@ import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import {
 	captureNeighbours,
 	focusNeighbour,
+	untilDialogsClosed,
 	untilRemoved,
 } from "./focus-after-removal.js";
 
@@ -259,6 +260,7 @@ export class PlanuEventsView extends LitElement {
 		const token = ++this.#removalToken;
 		const neighbours = captureNeighbours(this.renderRoot, id);
 		if (!(await untilRemoved(this.renderRoot, id))) return;
+		if (!(await untilDialogsClosed(this.renderRoot))) return;
 		if (token !== this.#removalToken) return;
 		focusNeighbour(this.renderRoot, neighbours, () => {
 			this.renderRoot
