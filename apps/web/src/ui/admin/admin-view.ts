@@ -215,8 +215,12 @@ export class PlanuAdminView extends LitElement {
 			return;
 		}
 		this.premiumResult = undefined;
+		this.#askedFromList = false;
 		this.pending = { email, premium };
 	}
+
+	/** True when the open confirmation came from a row of the premium list. */
+	#askedFromList = false;
 
 	#cancel(): void {
 		this.pending = undefined;
@@ -227,12 +231,18 @@ export class PlanuAdminView extends LitElement {
 		if (!api || !pending) return;
 		this.working = true;
 		this.premiumResult = undefined;
+		let focusIndex: number | undefined;
 		try {
 			await api.setPremium(pending.email, pending.premium);
 			if (pending.premium) {
 				void this.#loadPremium();
 			} else {
 				const gone = pending.email.toLowerCase();
+				if (this.#askedFromList) {
+					focusIndex = this.premiumAccounts?.findIndex(
+						(a) => a.email.toLowerCase() === gone,
+					);
+				}
 				this.premiumAccounts = this.premiumAccounts?.filter(
 					(a) => a.email.toLowerCase() !== gone,
 				);
@@ -252,6 +262,44 @@ export class PlanuAdminView extends LitElement {
 			this.working = false;
 			this.pending = undefined;
 		}
+		if (focusIndex !== undefined && focusIndex >= 0) {
+			await this.updateComplete;
+			await this.#dialogClosed();
+			this.#focusAfterRevoke(focusIndex);
+		}
+	}
+
+	/**
+	 * The dialog hands the focus back when its close animation ends, so a
+	 * focus set earlier is overwritten. The timer only covers a dialog that
+	 * never animates (reduced motion, or already closed).
+	 */
+	#dialogClosed(): Promise<void> {
+		const dialog = this.renderRoot.querySelector("wa-dialog");
+		if (!dialog?.open) return Promise.resolve();
+		return new Promise((resolve) => {
+			const done = () => {
+				clearTimeout(timer);
+				resolve();
+			};
+			const timer = setTimeout(done, 500);
+			dialog.addEventListener("wa-after-hide", done, { once: true });
+		});
+	}
+
+	/**
+	 * The revoked row took the focused button with it. Land on the row that
+	 * moved into its place, else the one before it, else the list heading.
+	 */
+	#focusAfterRevoke(index: number): void {
+		const buttons = this.renderRoot.querySelectorAll<HTMLElement>(
+			".premium-list li wa-button",
+		);
+		const target =
+			buttons[index] ??
+			buttons[buttons.length - 1] ??
+			this.renderRoot.querySelector<HTMLElement>("h3.premium-heading");
+		target?.focus();
 	}
 
 	override render() {
@@ -341,7 +389,7 @@ export class PlanuAdminView extends LitElement {
 		return html`
 			<wa-card class="premium-section">
 				<div class="wa-stack">
-					<h3>${msg("Premium accounts")}</h3>
+					<h3 class="premium-heading" tabindex="-1">${msg("Premium accounts")}</h3>
 					<div aria-live="polite">
 						${this.premiumLoading && !accounts ? html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>` : nothing}
 						${accounts?.length === 0 ? html`<p>${msg("No premium accounts")}</p>` : nothing}
@@ -381,6 +429,7 @@ export class PlanuAdminView extends LitElement {
 					?disabled=${this.working}
 					@click=${() => {
 						this.premiumResult = undefined;
+						this.#askedFromList = true;
 						this.pending = { email: account.email, premium: false };
 					}}
 				>

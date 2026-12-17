@@ -320,6 +320,54 @@ test("confirming a revoke from the list removes the row and announces success", 
 	);
 });
 
+async function revokeRow(el: PlanuAdminView, index: number) {
+	rowsOf(el)[index]?.querySelector<HTMLElement>("wa-button")?.click();
+	await el.updateComplete;
+	q<HTMLElement>(el, "wa-button.confirm").click();
+}
+
+test("after revoking a row from the list, focus moves to the next row's button", async () => {
+	const el = await mount(api());
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+
+	await revokeRow(el, 0);
+
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(1));
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.activeElement).toBe(
+			rowsOf(el)[0]?.querySelector("wa-button"),
+		),
+	);
+});
+
+test("after revoking the last row, focus moves to the previous row's button", async () => {
+	const el = await mount(api());
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
+
+	await revokeRow(el, 1);
+
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(1));
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.activeElement).toBe(
+			rowsOf(el)[0]?.querySelector("wa-button"),
+		),
+	);
+});
+
+test("after revoking the only row, focus moves to the list heading", async () => {
+	const el = await mount(
+		api({ listPremium: async () => [PREMIUM[0] as PremiumAccount] }),
+	);
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(1));
+
+	await revokeRow(el, 0);
+
+	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(0));
+	const heading = q<HTMLElement>(el, "h3.premium-heading");
+	expect(heading).not.toBeNull();
+	await vi.waitFor(() => expect(el.shadowRoot?.activeElement).toBe(heading));
+});
+
 test("a failed revoke keeps the row", async () => {
 	const el = await mount(
 		api({
