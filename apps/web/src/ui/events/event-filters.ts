@@ -106,6 +106,13 @@ export class PlanuEventFilters extends LitElement {
 	/** The tags the user already uses. Empty means no tag filter is offered. */
 	@property({ attribute: false }) availableTags: readonly string[] = [];
 
+	/** Puts the keyboard focus in the search field. */
+	focusSearch(): void {
+		this.renderRoot
+			.querySelector<HTMLElement>('wa-input[type="search"]')
+			?.focus();
+	}
+
 	override render() {
 		const filtered =
 			this.searchTerm !== "" ||

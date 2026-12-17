@@ -439,6 +439,27 @@ export class PlanuEventCard extends LitElement {
 		`;
 	}
 
+	/**
+	 * Tells the list this card is about to go (`removing`, sent before the
+	 * write, while the card is still in its place) and that it went
+	 * (`removed`). The card disappears with the button that held the focus, so
+	 * the list needs both to put the focus on a neighbour.
+	 */
+	#announce(type: "planu-event-removing" | "planu-event-removed"): void {
+		this.dispatchEvent(
+			new CustomEvent(type, {
+				detail: { id: this.event.id },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
+
+	/** Puts the keyboard focus on the first button of the card's actions. */
+	focusEntry(): void {
+		this.renderRoot.querySelector<HTMLElement>(".actions wa-button")?.focus();
+	}
+
 	#onEdit(): void {
 		this.dispatchEvent(
 			new CustomEvent("planu-edit-event", {
@@ -478,9 +499,11 @@ export class PlanuEventCard extends LitElement {
 
 		this.leaveError = "";
 		this.leaving = true;
+		this.#announce("planu-event-removing");
 		try {
 			await eventRepository.leave(event.id, this.#uid);
 			this.confirmingLeave = false;
+			this.#announce("planu-event-removed");
 		} catch {
 			this.leaveError = msg("You could not be removed from this event.");
 			this.confirmingLeave = false;
@@ -502,9 +525,11 @@ export class PlanuEventCard extends LitElement {
 
 		this.deleting = true;
 		this.error = "";
+		this.#announce("planu-event-removing");
 		try {
 			await this.eventRepository.delete(this.event.id, this.#uid);
 			this.confirming = false;
+			this.#announce("planu-event-removed");
 		} catch {
 			// Without this catch the promise was rejected unhandled: the dialog
 			// stayed open, the spinner stopped, and the user had no idea why
