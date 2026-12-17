@@ -158,6 +158,33 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      VITE_FIREBASE_API_KEY: demo-api-key
+      VITE_FIREBASE_AUTH_DOMAIN: planu-app.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: planu-app
+      VITE_FIREBASE_STORAGE_BUCKET: planu-app.firebasestorage.app
+      VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+      VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
+      VITE_AI_CLOUD_FALLBACK: "false"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Lighthouse landing (mediana de 5, móvil)
+        run: |
+          npm run build:landing
+          npm run lighthouse:landing -w @planu/web
+
   # HU-405: the functions workspace is built and tested on every PR, without
   # deploying. Until now a broken function only showed up in the deploy job.
   functions:
