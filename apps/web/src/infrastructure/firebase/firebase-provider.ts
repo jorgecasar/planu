@@ -120,6 +120,17 @@ export function initializeFirebase(): CoreServices {
 }
 
 /**
+ * Tells Sentry (if the person consented) that this client has no App Check
+ * token. Lazy, like the other Sentry calls here: a static import adds a chunk
+ * to sign-in.
+ */
+function reportAppCheckFailure(reason: "start" | "token"): void {
+	void import("../sentry/index.js")
+		.then(({ recordAppCheckFailure }) => recordAppCheckFailure(reason))
+		.catch(() => {});
+}
+
+/**
  * Loads Firestore and Storage on demand, only once.
  *
  * `connectXEmulator` only allows one call, and before any operation, which is
@@ -129,7 +140,9 @@ export function loadDataServices(app: FirebaseApp): Promise<DataServices> {
 	data ??= (async () => {
 		// Already started by the provider; shared and memoized, so this only
 		// guarantees the order for any caller that gets here first.
-		await startAppCheckAtStartup(app);
+		await startAppCheckAtStartup(app, undefined, {
+			onFailure: reportAppCheckFailure,
+		});
 		// A rejection is memoized just like a success: without clearing the
 		// reference, a transient failure of the dynamic import would leave the
 		// application without data until the whole page is reloaded.
@@ -274,7 +287,9 @@ export class PlanuFirebaseProvider extends LitElement {
 		);
 		// App Check first: the first Auth call must already carry a token. It
 		// never rejects and does nothing in dev/tests/without a key.
-		void startAppCheckAtStartup(this.#core.app).then(() => {
+		void startAppCheckAtStartup(this.#core.app, undefined, {
+			onFailure: reportAppCheckFailure,
+		}).then(() => {
 			if (this.isConnected) this.#watchSession();
 		});
 	}

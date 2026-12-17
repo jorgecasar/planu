@@ -11,7 +11,11 @@
  * emulator noise.
  */
 
-import { flushStartupErrors } from "../../domain/startup-buffer.js";
+import { toReportableError } from "../../domain/error-report.js";
+import {
+	bufferStartupReport,
+	flushStartupErrors,
+} from "../../domain/startup-buffer.js";
 
 /** Waits for the browser to be idle, or for a fixed delay if it isn't supported. */
 function whenIdle(task: () => void): void {
@@ -114,6 +118,27 @@ export async function stopErrorTracking(): Promise<void> {
 	if (!import.meta.env.VITE_SENTRY_DSN) return;
 	const { close } = await import("@sentry/browser");
 	await close();
+}
+
+/**
+ * A client that has no App Check token: the start failed (`start`) or the
+ * token could not be obtained (`token`). Once per reason and session; the
+ * caller sees to that. Sent at once when tracking is on, and otherwise kept to
+ * go out only if tracking starts, which needs the person's consent. Carries
+ * the reason and nothing about the person.
+ */
+export function recordAppCheckFailure(reason: "start" | "token"): void {
+	const error = toReportableError(undefined, `app-check ${reason}`);
+	const capture = activeCapture;
+	if (!capture) {
+		bufferStartupReport(error);
+		return;
+	}
+	try {
+		capture(error, { tags: { context: "app-check", reason } });
+	} catch {
+		// Reporting must never break the flow it observes.
+	}
 }
 
 function codeOf(error: unknown): string {
