@@ -429,15 +429,13 @@ test("si borrar falla, el diálogo sigue abierto con el motivo", async () => {
 /** Records the removal events the card sends up. */
 function listenRemovals(el: PlanuEventCard): string[] {
 	const seen: string[] = [];
-	for (const type of ["planu-event-removing", "planu-event-removed"]) {
-		el.addEventListener(type, (e) =>
-			seen.push(`${type}:${(e as CustomEvent<{ id: string }>).detail.id}`),
-		);
-	}
+	el.addEventListener("planu-event-removing", (e) =>
+		seen.push(`removing:${(e as CustomEvent<{ id: string }>).detail.id}`),
+	);
 	return seen;
 }
 
-test("borrar avisa antes de escribir y después de lograrlo", async () => {
+test("borrar avisa antes de escribir", async () => {
 	const el = await mount(event());
 	withRepository(el);
 	const seen = listenRemovals(el);
@@ -445,11 +443,11 @@ test("borrar avisa antes de escribir y después de lograrlo", async () => {
 	await openDialog(el, "delete", "Delete event");
 	await press(el, "Delete event", "Delete", true);
 
-	expect(seen).toEqual(["planu-event-removing:e1", "planu-event-removed:e1"]);
+	expect(seen).toEqual(["removing:e1"]);
 	el.remove();
 });
 
-test("si borrar falla, no avisa de que se quitó", async () => {
+test("si borrar falla, el aviso ya salió y el diálogo sigue abierto", async () => {
 	const el = await mount(event());
 	withRepository(el, new Error("denied"));
 	const seen = listenRemovals(el);
@@ -457,11 +455,11 @@ test("si borrar falla, no avisa de que se quitó", async () => {
 	await openDialog(el, "delete", "Delete event");
 	await press(el, "Delete event", "Delete", false);
 
-	expect(seen).toEqual(["planu-event-removing:e1"]);
+	expect(seen).toEqual(["removing:e1"]);
 	el.remove();
 });
 
-test("salir avisa antes de escribir y después de lograrlo", async () => {
+test("salir avisa antes de escribir", async () => {
 	const el = await mount(guest(), "u2");
 	withRepository(el);
 	const seen = listenRemovals(el);
@@ -469,11 +467,11 @@ test("salir avisa antes de escribir y después de lograrlo", async () => {
 	await openDialog(el, "leave", "Leave event");
 	await press(el, "Leave event", "Leave", true);
 
-	expect(seen).toEqual(["planu-event-removing:e1", "planu-event-removed:e1"]);
+	expect(seen).toEqual(["removing:e1"]);
 	el.remove();
 });
 
-test("si salir falla, no avisa de que se quitó", async () => {
+test("si salir falla, el aviso ya salió y la tarjeta sigue ahí", async () => {
 	const el = await mount(guest(), "u2");
 	withRepository(el, new Error("denied"));
 	const seen = listenRemovals(el);
@@ -481,7 +479,7 @@ test("si salir falla, no avisa de que se quitó", async () => {
 	await openDialog(el, "leave", "Leave event");
 	await press(el, "Leave event", "Leave", true);
 
-	expect(seen).toEqual(["planu-event-removing:e1"]);
+	expect(seen).toEqual(["removing:e1"]);
 	el.remove();
 });
 

@@ -1,5 +1,9 @@
 import { afterEach, expect, test } from "vitest";
-import { captureNeighbours, focusNeighbour } from "./focus-after-removal.js";
+import {
+	captureNeighbours,
+	focusNeighbour,
+	untilRemoved,
+} from "./focus-after-removal.js";
 
 afterEach(() => {
 	document.body.replaceChildren();
@@ -67,4 +71,15 @@ test("uses the fallback when neither neighbour is still on screen", () => {
 		fell = true;
 	});
 	expect(fell).toBe(true);
+});
+
+test("untilRemoved resolves true once the card has left the screen", async () => {
+	const { root, cards } = list("a", "b");
+	setTimeout(() => cards[0]?.remove(), 30);
+	expect(await untilRemoved(root, "a")).toBe(true);
+});
+
+test("untilRemoved gives up with false if the card never leaves", async () => {
+	const { root } = list("a");
+	expect(await untilRemoved(root, "a", 5)).toBe(false);
 });

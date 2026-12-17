@@ -11,6 +11,28 @@ export function captureNeighbours(root: ParentNode, id: string): Neighbours {
 }
 
 /**
+ * Resolves true once no card with `id` is on screen, false if it is still there
+ * after `frames` repaints (the delete failed, or is slow). The card is gone
+ * from the list only when the server write settled and the list repainted, and
+ * until then its open dialog keeps the rest of the page inert: a focus move
+ * made earlier is lost.
+ */
+export async function untilRemoved(
+	root: ParentNode,
+	id: string,
+	frames = 600,
+): Promise<boolean> {
+	for (let i = 0; i < frames; i++) {
+		const there = deepQueryAll<PlanuEventCard>(root, CARDS).some(
+			(c) => c.event.id === id,
+		);
+		if (!there) return true;
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+	}
+	return false;
+}
+
+/**
  * A removed card takes its focused button with it. The focus goes to the card
  * that took its place, else the one before it, else wherever `fallback` says.
  */

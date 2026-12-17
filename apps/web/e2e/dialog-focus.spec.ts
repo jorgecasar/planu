@@ -145,3 +145,47 @@ test("Escape does not interrupt a deletion in progress", async ({ page }) => {
 	release();
 	await expect(page).toHaveURL(/\/app\/login$/, { timeout: 15_000 });
 });
+
+/** Saves a minimal event through the editor. */
+async function createEvent(page: Page, title: string): Promise<void> {
+	await page.getByRole("button", { name: "New event" }).click();
+	await page.getByLabel("Title").fill(title);
+	await page.getByLabel("Description").fill("About focus");
+	await page.getByLabel("Location").fill("Madrid");
+	await page.getByRole("button", { name: "Save event" }).click();
+	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+}
+
+async function confirmDelete(page: Page, title: string): Promise<void> {
+	await cardAction(page, "Delete", title);
+	await expect(
+		page.getByText(`This permanently deletes “${title}”.`),
+	).toBeVisible();
+	await page
+		.locator("planu-event-card wa-dialog[open]")
+		.getByRole("button", { name: "Delete", exact: true })
+		.click();
+}
+
+test("deleting an event moves the focus to a neighbouring card, then to the search field", async ({
+	page,
+}) => {
+	const email = newEmail();
+	await createVerifiedAccount(page, email);
+	await signIn(page, email);
+	await createEvent(page, "Focus one");
+	await createEvent(page, "Focus two");
+	await expect(page.locator("planu-event-card")).toHaveCount(2);
+
+	await confirmDelete(page, "Focus one");
+
+	await expect(page.locator("planu-event-card")).toHaveCount(1);
+	await expect(
+		page.getByRole("button", { name: "Edit Focus two" }),
+	).toBeFocused();
+
+	await confirmDelete(page, "Focus two");
+
+	await expect(page.locator("planu-event-card")).toHaveCount(0);
+	await expect(page.getByRole("searchbox", { name: "Search" })).toBeFocused();
+});

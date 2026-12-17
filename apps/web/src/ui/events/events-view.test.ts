@@ -377,13 +377,6 @@ test("with no card left to take the focus, a removal sends it to the search fiel
 			composed: true,
 		}),
 	);
-	el.dispatchEvent(
-		new CustomEvent("planu-event-removed", {
-			detail: { id: "gone" },
-			bubbles: true,
-			composed: true,
-		}),
-	);
 
 	await vi.waitFor(() =>
 		expect(filters?.shadowRoot?.activeElement).toBe(search),
