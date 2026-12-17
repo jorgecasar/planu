@@ -42,6 +42,8 @@
 		"@vitest/browser-playwright": "^5.1.2",
 		"@vitest/coverage-v8": "^5.1.2",
 		"axe-core": "^4.11.1",
+		"chrome-launcher": "^1.2.3",
+		"lighthouse": "^13.8.0",
 		"lit-analyzer": "^2.0.3",
 		"playwright": "^1.57.0",
 		"typescript": "^5.9.3",
