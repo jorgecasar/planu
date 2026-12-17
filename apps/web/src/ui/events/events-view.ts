@@ -13,7 +13,6 @@ import { customElement, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import type { InferenceSourceName } from "../../domain/ai-policy.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
-import type { Neighbours } from "../../domain/neighbour-ids.js";
 import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
 import { buildAgenda } from "../calendar/agenda-days.js";
@@ -71,7 +70,12 @@ import type { SessionUser } from "../../application/ports/session.js";
 import { loadDialog } from "../load-dialog.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
-import { captureNeighbours, focusNeighbour } from "./focus-after-removal.js";
+import {
+	captureNeighbours,
+	focusNeighbour,
+	untilDialogsClosed,
+	untilRemoved,
+} from "./focus-after-removal.js";
 
 /** Characters in the longest option label: sizes the sort select to fit it. */
 export function widestLabel(options: readonly { label: string }[]): number {
@@ -248,23 +252,16 @@ export class PlanuEventsView extends LitElement {
 	 */
 	@state() private view: ViewMode = readViewMode();
 
-	/** The cards beside the one being removed, read before it goes. */
-	#neighbours: Neighbours | undefined;
+	/** Which removal the focus is waiting on; a newer one replaces it. */
+	#removalToken = 0;
 
-	readonly #onRemoving = (e: Event): void => {
+	readonly #onRemoving = async (e: Event): Promise<void> => {
 		const { id } = (e as CustomEvent<{ id: string }>).detail;
-		this.#neighbours = captureNeighbours(this.renderRoot, id);
-	};
-
-	readonly #onRemoved = async (): Promise<void> => {
-		const neighbours = this.#neighbours ?? {
-			next: undefined,
-			previous: undefined,
-		};
-		this.#neighbours = undefined;
-		// The card that held the focus is going, and the list repaints without it.
-		await this.updateComplete;
-		await new Promise((resolve) => requestAnimationFrame(resolve));
+		const token = ++this.#removalToken;
+		const neighbours = captureNeighbours(this.renderRoot, id);
+		if (!(await untilRemoved(this.renderRoot, id))) return;
+		if (!(await untilDialogsClosed(this.renderRoot))) return;
+		if (token !== this.#removalToken) return;
 		focusNeighbour(this.renderRoot, neighbours, () => {
 			this.renderRoot
 				.querySelector<PlanuEventFilters>("planu-event-filters")
@@ -275,7 +272,6 @@ export class PlanuEventsView extends LitElement {
 	override connectedCallback(): void {
 		super.connectedCallback();
 		this.addEventListener("planu-event-removing", this.#onRemoving);
-		this.addEventListener("planu-event-removed", this.#onRemoved);
 		// Opens the live subscription behind `eventsContext` — see that
 		// context's doc comment in `context.ts` for why this view has to say
 		// so explicitly instead of the subscription just always being open.
@@ -308,7 +304,6 @@ export class PlanuEventsView extends LitElement {
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
 		this.removeEventListener("planu-event-removing", this.#onRemoving);
-		this.removeEventListener("planu-event-removed", this.#onRemoved);
 		this.setEventsInterest?.(false);
 	}
 
