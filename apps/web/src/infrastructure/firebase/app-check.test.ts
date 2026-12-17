@@ -2,6 +2,7 @@ import type { FirebaseApp } from "firebase/app";
 import { beforeEach, expect, test, vi } from "vitest";
 
 const initializeAppCheck = vi.fn();
+const getToken = vi.fn();
 const ReCaptchaEnterpriseProvider = vi.fn(function (
 	this: { key: string },
 	key,
@@ -10,6 +11,7 @@ const ReCaptchaEnterpriseProvider = vi.fn(function (
 });
 vi.mock("firebase/app-check", () => ({
 	initializeAppCheck,
+	getToken,
 	ReCaptchaEnterpriseProvider,
 }));
 
@@ -21,6 +23,7 @@ const newApp = () => ({ name: `app-${n++}` }) as FirebaseApp;
 
 beforeEach(() => {
 	initializeAppCheck.mockReset();
+	getToken.mockReset();
 	ReCaptchaEnterpriseProvider.mockClear();
 	resetAppCheckWarning();
 	vi.restoreAllMocks();
@@ -69,4 +72,58 @@ test("a failed startup never throws and warns once", async () => {
 		startAppCheckAtStartup(newApp(), "key", { dev: false }),
 	).resolves.toBeUndefined();
 	expect(warn).toHaveBeenCalledTimes(1);
+});
+
+// ── Telling the owner when a client ends up without a token ──────────────────
+
+const instance = { name: "app-check-instance" };
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+test("a failed start is reported once as `start`, and still never throws", async () => {
+	vi.spyOn(console, "warn").mockImplementation(() => {});
+	initializeAppCheck.mockImplementation(() => {
+		throw new Error("recaptcha blocked");
+	});
+	const onFailure = vi.fn();
+
+	await startAppCheckAtStartup(newApp(), "key", { dev: false, onFailure });
+	await startAppCheckAtStartup(newApp(), "key", { dev: false, onFailure });
+
+	expect(onFailure).toHaveBeenCalledExactlyOnceWith("start");
+});
+
+test("a token that cannot be obtained is reported as `token`", async () => {
+	initializeAppCheck.mockReturnValue(instance);
+	getToken.mockRejectedValue(new Error("network"));
+	const onFailure = vi.fn();
+
+	await startAppCheckAtStartup(newApp(), "key", { dev: false, onFailure });
+	await vi.waitFor(() => expect(onFailure).toHaveBeenCalledWith("token"));
+});
+
+test("a client that gets its token reports nothing", async () => {
+	initializeAppCheck.mockReturnValue(instance);
+	getToken.mockResolvedValue({ token: "t" });
+	const onFailure = vi.fn();
+
+	await startAppCheckAtStartup(newApp(), "key", { dev: false, onFailure });
+	await settle();
+	await settle();
+
+	expect(getToken).toHaveBeenCalledWith(instance);
+	expect(onFailure).not.toHaveBeenCalled();
+});
+
+test("a failing reporter cannot break the startup", async () => {
+	vi.spyOn(console, "warn").mockImplementation(() => {});
+	initializeAppCheck.mockImplementation(() => {
+		throw new Error("blocked");
+	});
+	const onFailure = vi.fn(() => {
+		throw new Error("reporter down");
+	});
+
+	await expect(
+		startAppCheckAtStartup(newApp(), "key", { dev: false, onFailure }),
+	).resolves.toBeUndefined();
 });

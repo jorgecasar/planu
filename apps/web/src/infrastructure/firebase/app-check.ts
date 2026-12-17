@@ -1,4 +1,5 @@
 import type { FirebaseApp } from "firebase/app";
+import type { AppCheck } from "firebase/app-check";
 import { APP_CHECK_SITE_KEY } from "../config.js";
 
 /**
@@ -9,11 +10,54 @@ import { APP_CHECK_SITE_KEY } from "../config.js";
  */
 const starts = new WeakMap<FirebaseApp, Promise<void>>();
 
+/** The live instance of each app, kept to ask it for a token later. */
+const instances = new WeakMap<FirebaseApp, AppCheck>();
+
 let warned = false;
+const reported = new Set<AppCheckFailure>();
+
+/** Why a client ends up with no App Check token. */
+export type AppCheckFailure = "start" | "token";
 
 /** Test hook: lets the "warn once" guard be exercised more than once. */
 export function resetAppCheckWarning(): void {
 	warned = false;
+	reported.clear();
+}
+
+/** Each reason goes out once per session, and a reporter that throws is ignored. */
+function report(
+	reason: AppCheckFailure,
+	onFailure: ((reason: AppCheckFailure) => void) | undefined,
+): void {
+	if (!onFailure || reported.has(reason)) return;
+	reported.add(reason);
+	try {
+		onFailure(reason);
+	} catch {
+		// Reporting must never break the start it observes.
+	}
+}
+
+/**
+ * Asks once for a token, to learn whether this client will have one. The SDK
+ * keeps it, so the first real request reuses it: no extra round trip. Never
+ * throws and never delays anything: it runs after the start has resolved.
+ */
+async function probeToken(
+	app: FirebaseApp,
+	onFailure: ((reason: AppCheckFailure) => void) | undefined,
+): Promise<void> {
+	const appCheck = instances.get(app);
+	if (!appCheck) return;
+	try {
+		const { getToken } = await import("firebase/app-check");
+		// The public `getToken` rejects when no token can be had (throttled,
+		// reCAPTCHA blocked or refused), so a rejection is the signal.
+		await getToken(appCheck);
+	} catch {
+		report("token", onFailure);
+	}
 }
 
 /**
@@ -44,10 +88,11 @@ export function startAppCheck(
 		const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(
 			"firebase/app-check"
 		);
-		initializeAppCheck(app, {
+		const appCheck = initializeAppCheck(app, {
 			provider: new ReCaptchaEnterpriseProvider(siteKey),
 			isTokenAutoRefreshEnabled: true,
 		});
+		if (appCheck) instances.set(app, appCheck);
 	})();
 	starts.set(app, start);
 	start.catch(() => starts.delete(app));
@@ -60,16 +105,23 @@ export function startAppCheck(
  * not reject the app. It NEVER rejects: with no site key or in development
  * (emulators do not check tokens) it does nothing, and if it cannot start
  * (network, reCAPTCHA blocked) it warns once and the app goes on without a token.
+ * `onFailure` hears, once per reason, that this client has no token because the
+ * start failed (`start`) or because the token could not be obtained (`token`).
  */
 export async function startAppCheckAtStartup(
 	app: FirebaseApp,
 	siteKey: string = APP_CHECK_SITE_KEY,
-	{ dev = import.meta.env.DEV }: { dev?: boolean } = {},
+	{
+		dev = import.meta.env.DEV,
+		onFailure,
+	}: { dev?: boolean; onFailure?: (reason: AppCheckFailure) => void } = {},
 ): Promise<void> {
 	if (!siteKey || dev) return;
 	try {
 		await startAppCheck(app, siteKey);
+		void probeToken(app, onFailure);
 	} catch (cause) {
+		report("start", onFailure);
 		if (!warned) {
 			warned = true;
 			console.warn("App Check could not start; continuing without it", cause);

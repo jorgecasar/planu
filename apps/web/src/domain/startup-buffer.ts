@@ -43,6 +43,14 @@ export function bufferStartupFailure(error: unknown): void {
 }
 
 /**
+ * Keeps an already-sanitized report (see `toReportableError`) to replay once
+ * error tracking starts. For handled failures that happen before it does.
+ */
+export function bufferStartupReport(error: Error): void {
+	record(error);
+}
+
+/**
  * Starts listening. Must be called before anything else, and it's
  * synchronous and dependency-free on purpose: if this needed to load
  * something, the blind window it comes to close would exist again.
