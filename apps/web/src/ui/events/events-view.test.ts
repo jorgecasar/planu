@@ -362,3 +362,30 @@ test("aiAvailable is not written once the element is disconnected", async () => 
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	expect(probe.aiAvailable).toBe(false);
 });
+
+// ── Keyboard focus when an event card goes away (HU-698) ─────────────────────
+
+test("with no card left to take the focus, a removal sends it to the search field", async () => {
+	const filters = el.shadowRoot?.querySelector("planu-event-filters");
+	const search = filters?.shadowRoot?.querySelector('wa-input[type="search"]');
+	expect(search).not.toBeNull();
+
+	el.dispatchEvent(
+		new CustomEvent("planu-event-removing", {
+			detail: { id: "gone" },
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	el.dispatchEvent(
+		new CustomEvent("planu-event-removed", {
+			detail: { id: "gone" },
+			bubbles: true,
+			composed: true,
+		}),
+	);
+
+	await vi.waitFor(() =>
+		expect(filters?.shadowRoot?.activeElement).toBe(search),
+	);
+});
