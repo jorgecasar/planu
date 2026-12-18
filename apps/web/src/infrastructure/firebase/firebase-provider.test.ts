@@ -104,8 +104,8 @@ test("initializeFirebase builds the app once and hands back the same services", 
 test("loadDataServices memoizes the promise, so the emulators are connected once", async () => {
 	const { app } = initializeFirebase();
 
-	const first = loadDataServices(app);
-	const second = loadDataServices(app);
+	const first = loadDataServices(app, "uid-test");
+	const second = loadDataServices(app, "uid-test");
 	expect(second).toBe(first);
 
 	const { firestore, storage } = await first;
@@ -164,4 +164,27 @@ test("removing the provider stops listening to Auth", async () => {
 
 	expect(() => provider.remove()).not.toThrow();
 	expect(provider.isConnected).toBe(false);
+});
+
+test("with no session, a leftover local copy of data is dropped (ADR 0030)", async () => {
+	// What a previous session would have left behind in this browser.
+	const name = "firestore/[DEFAULT]/planu-app/main";
+	await new Promise<void>((resolve, reject) => {
+		const request = indexedDB.open(name, 1);
+		request.onsuccess = () => {
+			request.result.close();
+			resolve();
+		};
+		request.onerror = () => reject(request.error);
+	});
+	expect((await indexedDB.databases()).map((db) => db.name)).toContain(name);
+
+	const { probe } = mount();
+	await probe.updateComplete;
+
+	await vi.waitFor(async () => {
+		expect((await indexedDB.databases()).map((db) => db.name)).not.toContain(
+			name,
+		);
+	});
 });

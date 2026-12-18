@@ -24,6 +24,13 @@ const KiB = 1024;
  *                 about ten chunks, the largest sets the budget)
  * Every other chunk was under 4.6 KiB gzip and falls under the default.
  *
+ * Raised on 2026-12-18 (HU-714, ADR 0030), measured with the CI env:
+ *   firebase-provider  5.10 (gzip; was under the 5 KiB default) -> 5.6
+ *   It always loads at startup and now also decides when the local copy of the
+ *   data is dropped. The opening of Firestore and the cleanup already live in
+ *   the lazy `local-cache` chunk; what stays is the sign-out hook, the guard
+ *   that reloads the page when Firestore was closed, and the owner check.
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -42,5 +49,6 @@ export const BUDGET: BudgetConfig = {
 		"events-view": Math.round(31.0 * KiB),
 		"web-awesome": Math.round(53.3 * KiB),
 		"index.esm": Math.round(184.6 * KiB),
+		"firebase-provider": Math.round(5.6 * KiB),
 	},
 };

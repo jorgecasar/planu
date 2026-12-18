@@ -1,0 +1,169 @@
+/**
+ * The local copy of the person's data (ADR 0030). Firestore keeps it in
+ * IndexedDB so events can be read and edited without a connection; this module
+ * decides when that copy must go. No Firebase import: the SDK stays out of
+ * startup, and whoever needs to close Firestore hands in `terminate`.
+ */
+
+/** Firestore names its databases `firestore/<key>/<project>/main`. */
+const FIRESTORE_DB_PREFIX = "firestore/";
+
+/** Who the local copy belongs to: an opaque uid, never shown or sent. */
+export const CACHE_OWNER_KEY = "planu.cache-owner";
+
+export interface LocalCacheDeps {
+	idb?: IDBFactory | undefined;
+	storage?: Storage | undefined;
+}
+
+function defaultIdb(): IDBFactory | undefined {
+	return globalThis.indexedDB;
+}
+
+function defaultStorage(): Storage | undefined {
+	try {
+		return globalThis.localStorage;
+	} catch {
+		// Blocked storage throws on access.
+		return undefined;
+	}
+}
+
+/** `true` once the browser confirms the deletion; a blocked one is not done. */
+function dropDatabase(idb: IDBFactory, name: string): Promise<boolean> {
+	return new Promise((resolve) => {
+		const request = idb.deleteDatabase(name);
+		request.onsuccess = () => resolve(true);
+		request.onerror = () => resolve(false);
+		// Another connection (a tab of the previous person) holds it open. The
+		// deletion finishes by itself later; waiting would hang the caller.
+		request.onblocked = () => resolve(false);
+	});
+}
+
+/**
+ * Asks the browser to drop every Firestore database. Resolves `true` when all
+ * of them are confirmed gone, or when there is no IndexedDB to hold any, and
+ * `false` when they could not be listed or a deletion was blocked or failed:
+ * whoever relies on the copy being gone must not assume it then.
+ */
+export async function wipeFirestoreDatabases(
+	idb: IDBFactory | undefined,
+): Promise<boolean> {
+	if (!idb) return true;
+	if (typeof idb.databases !== "function") return false;
+	try {
+		const names = (await idb.databases())
+			.map((database) => database.name)
+			.filter(
+				(name): name is string =>
+					typeof name === "string" && name.startsWith(FIRESTORE_DB_PREFIX),
+			);
+		const done = await Promise.all(
+			names.map((name) => dropDatabase(idb, name)),
+		);
+		return done.every(Boolean);
+	} catch (cause) {
+		console.error("Could not list the local databases", cause);
+		return false;
+	}
+}
+
+/**
+ * Run before Firestore starts. A copy that belongs to someone else, or to
+ * nobody that can be told, is dropped before the new person can read it.
+ * Resolves `false` when that could not be verified: the copy must not be used
+ * then, and the owner stays as it was.
+ */
+export async function prepareLocalCache(
+	uid: string,
+	deps: LocalCacheDeps = {},
+): Promise<boolean> {
+	const storage = "storage" in deps ? deps.storage : defaultStorage();
+	let owner: string | null = null;
+	try {
+		owner = storage?.getItem(CACHE_OWNER_KEY) ?? null;
+	} catch {
+		owner = null;
+	}
+	if (owner !== uid) {
+		const verified = await wipeFirestoreDatabases(
+			"idb" in deps ? deps.idb : defaultIdb(),
+		);
+		if (!verified) return false;
+	}
+	try {
+		storage?.setItem(CACHE_OWNER_KEY, uid);
+	} catch {
+		// Without storage the owner is not remembered: the next start wipes.
+	}
+	return true;
+}
+
+export interface ClearLocalCacheDeps extends LocalCacheDeps {
+	/** Closes the running Firestore; omitted when the page is about to reload. */
+	terminate?: (() => Promise<void>) | undefined;
+}
+
+/**
+ * Removes the local copy when the session ends. It never throws: signing out
+ * and deleting an account must go ahead even if the browser refuses.
+ */
+export async function clearLocalCache(
+	deps: ClearLocalCacheDeps = {},
+): Promise<void> {
+	// Each step on its own: one that fails must not leave the next undone.
+	try {
+		await deps.terminate?.();
+	} catch (cause) {
+		console.error("Could not close Firestore", cause);
+	}
+	await wipeFirestoreDatabases("idb" in deps ? deps.idb : defaultIdb());
+	try {
+		const storage = "storage" in deps ? deps.storage : defaultStorage();
+		storage?.removeItem(CACHE_OWNER_KEY);
+	} catch {
+		// Blocked storage: the next start sees no owner and wipes.
+	}
+}
+
+/**
+ * Opens Firestore with a local copy in IndexedDB shared by every tab, so events
+ * can be read and edited without a connection. Firestore keeps its in-memory
+ * copy when `usable` is false (the previous person's copy could not be verified
+ * as gone) or the browser has no IndexedDB. Initialising twice with other
+ * settings throws; the instance that exists is used then. The SDK functions come
+ * in as an argument so this file never imports Firebase.
+ */
+export function openFirestore<App, Firestore, Cache, Manager>(
+	sdk: {
+		initializeFirestore(
+			app: App,
+			settings: { localCache?: Cache },
+			databaseId: string,
+		): Firestore;
+		getFirestore(app: App, databaseId: string): Firestore;
+		persistentLocalCache(settings: { tabManager: Manager }): Cache;
+		persistentMultipleTabManager(): Manager;
+	},
+	app: App,
+	databaseId: string,
+	usable: boolean,
+	hasIndexedDb: boolean = defaultIdb() !== undefined,
+): Firestore {
+	try {
+		return sdk.initializeFirestore(
+			app,
+			usable && hasIndexedDb
+				? {
+						localCache: sdk.persistentLocalCache({
+							tabManager: sdk.persistentMultipleTabManager(),
+						}),
+					}
+				: {},
+			databaseId,
+		);
+	} catch {
+		return sdk.getFirestore(app, databaseId);
+	}
+}

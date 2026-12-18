@@ -72,6 +72,8 @@ const NO_EVENTS: EventsSnapshot["events"] = [];
 
 let core: CoreServices | undefined;
 let data: Promise<DataServices> | undefined;
+/** Whose copy the running Firestore was started for; null once it is closed. */
+let dataOwner: string | null | undefined;
 
 /**
  * The bare minimum to decide where the user goes: the app and Auth.
@@ -131,12 +133,34 @@ function reportAppCheckFailure(reason: "start" | "token"): void {
 }
 
 /**
+ * Removes the local copy when the session ends. It closes the Firestore that is
+ * running, if any, so the databases can be dropped right away.
+ */
+async function clearLocalData(): Promise<void> {
+	const services = await data?.catch(() => undefined);
+	if (services) dataOwner = null;
+	const { clearLocalCache } = await import("../local-cache.js");
+	await clearLocalCache({
+		terminate:
+			services &&
+			(() =>
+				import("firebase/firestore").then((sdk) =>
+					sdk.terminate(services.firestore),
+				)),
+	});
+}
+
+/**
  * Loads Firestore and Storage on demand, only once.
  *
  * `connectXEmulator` only allows one call, and before any operation, which is
  * why the promise is memoized instead of the result.
  */
-export function loadDataServices(app: FirebaseApp): Promise<DataServices> {
+export function loadDataServices(
+	app: FirebaseApp,
+	ownerUid: string,
+): Promise<DataServices> {
+	dataOwner ??= ownerUid;
 	data ??= (async () => {
 		// Already started by the provider; shared and memoized, so this only
 		// guarantees the order for any caller that gets here first.
@@ -146,14 +170,23 @@ export function loadDataServices(app: FirebaseApp): Promise<DataServices> {
 		// A rejection is memoized just like a success: without clearing the
 		// reference, a transient failure of the dynamic import would leave the
 		// application without data until the whole page is reloaded.
-		const [{ getFirestore, connectFirestoreEmulator }, storageModule] =
-			await Promise.all([
-				import("firebase/firestore"),
-				import("firebase/storage"),
-			]);
+		const [firestoreModule, storageModule] = await Promise.all([
+			import("firebase/firestore"),
+			import("firebase/storage"),
+		]);
+		const { connectFirestoreEmulator } = firestoreModule;
 
-		// This project's database is not the `(default)` one.
-		const firestore = getFirestore(app, DATABASE_ID);
+		// ADR 0030: a copy left by someone else goes before this person can read
+		// it, and the copy is kept in IndexedDB for every tab so events can be read
+		// and edited without a connection.
+		const cache = await import("../local-cache.js");
+		const usable = await cache.prepareLocalCache(ownerUid);
+		const firestore = cache.openFirestore(
+			firestoreModule,
+			app,
+			DATABASE_ID,
+			usable,
+		);
 		const storage = storageModule.getStorage(app);
 
 		if (import.meta.env.DEV) {
@@ -262,7 +295,11 @@ export class PlanuFirebaseProvider extends LitElement {
 			createCloudAiAdapter(this.#core.app, undefined, errorReporter),
 		);
 		provide(this, adminApiContext, createAdminApiAdapter(this.#core.app));
-		provide(this, sessionContext, new FirebaseSessionAdapter(this.#core.auth));
+		provide(
+			this,
+			sessionContext,
+			new FirebaseSessionAdapter(this.#core.auth, { clearLocalData }),
+		);
 		// A stable function, not a DOM event: `events-view.ts` calls this from
 		// its own `disconnectedCallback()`, which runs *after* it has already
 		// been detached from the tree — a bubbling event dispatched at that
@@ -311,6 +348,9 @@ export class PlanuFirebaseProvider extends LitElement {
 				// There is only data to read when there is a session, so this is the
 				// exact moment to bring in Firestore and Storage.
 				if (user) void this.#provideDataServices(user);
+				// No session: nothing of anyone's may stay on this device (ADR 0030).
+				// Covers a session that lapsed while the page was closed.
+				else void clearLocalData();
 			},
 		);
 	}
@@ -360,6 +400,13 @@ export class PlanuFirebaseProvider extends LitElement {
 	 * data that was never going to arrive, without saying anything.
 	 */
 	async #provideDataServices(user: User): Promise<void> {
+		// Firestore cannot start again in this page: whoever signs in after it was
+		// closed, or after another person's session lapsed, gets a clean start.
+		if (dataOwner !== undefined && dataOwner !== user.uid) {
+			await clearLocalData();
+			location.reload();
+			return;
+		}
 		try {
 			const [
 				{ firestore, storage },
@@ -370,7 +417,7 @@ export class PlanuFirebaseProvider extends LitElement {
 				{ createSharingAdapter },
 				{ EventsController },
 			] = await Promise.all([
-				loadDataServices(this.#core.app),
+				loadDataServices(this.#core.app, user.uid),
 				import("./event-repository.js"),
 				import("./image-store.js"),
 				import("./account-data-adapter.js"),

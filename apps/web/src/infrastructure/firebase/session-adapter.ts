@@ -102,11 +102,25 @@ export function toSessionError(cause: unknown): SessionError {
  * The one session adapter: the rest of the application knows `SessionPort`,
  * not `Auth`.
  */
+/** What the adapter needs from outside to leave no data behind (ADR 0030). */
+export interface SessionAdapterOptions {
+	/** Closes Firestore and removes the local copy of the person's data. */
+	clearLocalData?: () => Promise<void>;
+}
+
 export class FirebaseSessionAdapter implements SessionPort {
 	readonly #auth: Auth;
+	readonly #clearLocalData: SessionAdapterOptions["clearLocalData"];
 
-	constructor(auth: Auth) {
+	constructor(auth: Auth, options: SessionAdapterOptions = {}) {
 		this.#auth = auth;
+		this.#clearLocalData = options.clearLocalData;
+	}
+
+	/** Never rejects: ending a session must not depend on the browser's storage. */
+	async #clearLocal(): Promise<void> {
+		// `clearLocalCache` already logs what it could not do.
+		await this.#clearLocalData?.().catch(() => {});
 	}
 
 	async signIn(email: string, password: string): Promise<void> {
@@ -218,6 +232,9 @@ export class FirebaseSessionAdapter implements SessionPort {
 		} catch (cause) {
 			throw toSessionError(cause);
 		}
+		// Firestore is closed so the databases can really go. The page may stay
+		// open, but the provider reloads it before another person can use it.
+		await this.#clearLocal();
 	}
 
 	async changeEmail(newEmail: string): Promise<void> {
@@ -249,6 +266,9 @@ export class FirebaseSessionAdapter implements SessionPort {
 	}
 
 	async signOut(): Promise<void> {
+		// Before the session ends: the local copy is the signed-in person's, and
+		// the page leaves for the landing with a full load right after.
+		await this.#clearLocal();
 		await firebaseSignOut(this.#auth);
 	}
 
