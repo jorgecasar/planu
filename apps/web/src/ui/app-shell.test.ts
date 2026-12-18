@@ -557,3 +557,16 @@ test("con la sesión abierta, la aplicación lleva el aviso de falta de conexió
 	});
 	el.remove();
 });
+
+test("abrir /app/ (como hace el icono de la app instalada) enseña la lista, no solo la cabecera", async () => {
+	window.history.pushState({}, "", "/app/");
+	const el = document.createElement("planu-app") as PlanuApp;
+	document.body.append(el);
+	resolveSessionTo(el, someone);
+
+	await vi.waitFor(() => {
+		expect(el.shadowRoot?.querySelector("planu-events-view")).not.toBeNull();
+	});
+	expect(window.location.pathname).toBe("/app");
+	el.remove();
+});

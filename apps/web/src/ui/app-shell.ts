@@ -24,6 +24,7 @@ import {
 import type { SessionPort, SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
 import { getLocale } from "../i18n/localization.js";
+import { canonicalAppPath } from "./app-path.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
 	ADMIN_PATH,
@@ -174,6 +175,15 @@ export class PlanuApp extends LitElement {
 	#unsubscribeDeletion: (() => void) | undefined;
 
 	override connectedCallback(): void {
+		// Before the router reads the address, which it does when this connects.
+		const canonical = canonicalAppPath(window.location.pathname);
+		if (canonical !== null) {
+			window.history.replaceState(
+				window.history.state,
+				"",
+				`${canonical}${window.location.search}${window.location.hash}`,
+			);
+		}
 		super.connectedCallback();
 		this.id ||= "planu-app";
 		this.#unsubscribeDeletion = this.deletion.subscribe(() =>
