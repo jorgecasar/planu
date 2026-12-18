@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_KEY } from "./e2e/verified-account.js";
 
 const OFFLINE_PORT = 4174;
 
@@ -70,7 +71,7 @@ export default defineConfig({
 			timeout: 240_000,
 			env: {
 				VITE_USE_EMULATORS: "true",
-				VITE_FIREBASE_API_KEY: "demo-api-key",
+				VITE_FIREBASE_API_KEY: API_KEY,
 				VITE_FIREBASE_AUTH_DOMAIN: "planu-app.firebaseapp.com",
 				VITE_FIREBASE_PROJECT_ID: "planu-app",
 				VITE_FIREBASE_STORAGE_BUCKET: "planu-app.firebasestorage.app",
