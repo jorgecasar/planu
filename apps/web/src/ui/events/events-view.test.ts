@@ -382,3 +382,23 @@ test("with no card left to take the focus, a removal sends it to the search fiel
 		expect(filters?.shadowRoot?.activeElement).toBe(search),
 	);
 });
+
+test("sin red, «New event» se desactiva y lo explica", async () => {
+	const view = document.createElement(
+		"planu-events-view",
+	) as unknown as ViewProbe;
+	Object.assign(view, {
+		eventsSnapshot: { status: "ready", events: [] },
+		user: { uid: "u1" },
+		connectivity: { online: () => false, subscribe: () => () => {} },
+	});
+	document.body.append(view);
+	await view.updateComplete;
+
+	const create = view.shadowRoot?.querySelector("wa-button.new");
+	expect(create?.hasAttribute("disabled")).toBe(true);
+	expect(view.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
+		/connection|conexión/i,
+	);
+	view.remove();
+});

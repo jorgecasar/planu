@@ -1686,6 +1686,34 @@
   <source>Later</source>
   <target>Más tarde</target>
 </trans-unit>
+<trans-unit id="sdd7d45490e13a93f">
+  <source>You are offline. The AI needs a connection to download its model or to run in the cloud. You can write the event by hand.</source>
+  <target>Estás sin conexión. La IA necesita conexión para descargar su modelo o funcionar en la nube. Puedes escribir el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s3ebfdaa73afa8f87">
+  <source>Add to Google Calendar (needs a connection)</source>
+  <target>Añadir a Google Calendar (necesita conexión)</target>
+</trans-unit>
+<trans-unit id="s64df1ed05f6ea057">
+  <source>Some actions need a connection</source>
+  <target>Algunas acciones necesitan conexión</target>
+</trans-unit>
+<trans-unit id="s940ce7626e57b4c9">
+  <source>Creating an event needs a connection.</source>
+  <target>Crear un evento necesita conexión.</target>
+</trans-unit>
+<trans-unit id="s3a7a749c56ee724b">
+  <source>You are offline. You can still see and edit your events; the changes are sent when the connection returns.</source>
+  <target>Estás sin conexión. Puedes seguir viendo y editando tus eventos; los cambios se envían cuando vuelva la conexión.</target>
+</trans-unit>
+<trans-unit id="s84f9d24dab994101">
+  <source>Deleting your account needs a connection. Try again when you are back online.</source>
+  <target>Borrar tu cuenta necesita conexión. Vuelve a intentarlo cuando tengas red.</target>
+</trans-unit>
+<trans-unit id="s550d8ffb9ffdc63c">
+  <source>You are offline. Inviting, changing access and sending invitations need a connection.</source>
+  <target>Estás sin conexión. Invitar, cambiar accesos y enviar invitaciones necesita conexión.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

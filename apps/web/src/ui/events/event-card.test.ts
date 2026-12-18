@@ -510,3 +510,25 @@ test("la portada de la tarjeta es una miniatura recortada de caja fija", async (
 	expect(img.getAttribute("alt")).toBe("");
 	el.remove();
 });
+
+test("sin red, compartir, salir y borrar se desactivan y el menú lo explica", async () => {
+	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.event = event({ startDate: new Date(2026, 5, 12) });
+	Object.assign(el, {
+		user: { uid: "u1" },
+		connectivity: { online: () => false, subscribe: () => () => {} },
+	});
+	document.body.append(el);
+	await el.updateComplete;
+
+	const item = (value: string) =>
+		el.shadowRoot?.querySelector(`wa-dropdown-item[value=${value}]`);
+	expect(item("share")?.hasAttribute("disabled")).toBe(true);
+	expect(item("delete")?.hasAttribute("disabled")).toBe(true);
+	expect(item("google")?.hasAttribute("disabled")).toBe(true);
+	expect(item("ics")?.hasAttribute("disabled")).toBe(false);
+	expect(el.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
+		/connection/i,
+	);
+	el.remove();
+});

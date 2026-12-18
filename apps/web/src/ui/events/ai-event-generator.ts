@@ -9,7 +9,7 @@ import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
 import { html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { imageStoreContext, userContext } from "../../application/context.js";
 import {
 	type AiModelPort,
@@ -33,6 +33,7 @@ import {
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
+	aiNeedsNetwork,
 	checkAvailability,
 	type ModelAvailability,
 	needsDownload,
@@ -43,7 +44,12 @@ import {
 	progressMessage,
 	type WorkingOn,
 } from "../../domain/ai-progress.js";
+import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
+import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { aiEventGeneratorStyles } from "./ai-event-generator-styles.js";
 import { explainFailure } from "./ai-failure.js";
@@ -155,6 +161,12 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	@state() private availability: ModelAvailability | undefined;
 
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
 	/**
 	 * One per component instance: rebuilding it on every open would repeat the
 	 * model download.
@@ -210,6 +222,8 @@ export class PlanuAiEventGenerator extends LitElement {
 	}
 
 	override render() {
+		// Offline, only what is already on the device keeps working.
+		const noNetwork = aiNeedsNetwork(this.#network.online, this.availability);
 		return html`
 			<fieldset>
 				<legend>${msg("Fill in with AI")}</legend>
@@ -218,6 +232,14 @@ export class PlanuAiEventGenerator extends LitElement {
 						"Upload a poster or flyer, or paste the text of an invitation, and the details will be filled in for you. You can review everything before saving.",
 					)}
 				</p>
+
+				${
+					noNetwork
+						? html`<wa-callout variant="neutral" data-offline>
+								${msg("You are offline. The AI needs a connection to download its model or to run in the cloud. You can write the event by hand.")}
+							</wa-callout>`
+						: nothing
+				}
 
 				${
 					this.error
@@ -242,7 +264,7 @@ export class PlanuAiEventGenerator extends LitElement {
 						id="ai-image"
 						type="file"
 						accept="image/png, image/jpeg"
-						?disabled=${this.busy}
+						?disabled=${this.busy || noNetwork}
 						@change=${this.#onFile}
 					/>
 				</div>
@@ -283,7 +305,7 @@ export class PlanuAiEventGenerator extends LitElement {
 					<wa-button
 						type="button"
 						variant="brand"
-						?disabled=${this.busy || this.text.trim() === "" || this.#tooLong}
+						?disabled=${this.busy || noNetwork || this.text.trim() === "" || this.#tooLong}
 						@click=${this.#onGenerateText}
 					>
 						${msg("Generate from text")}

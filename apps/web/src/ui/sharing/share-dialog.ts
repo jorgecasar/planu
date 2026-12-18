@@ -25,8 +25,13 @@ import {
 	type SharingPort,
 	sharingContext,
 } from "../../application/ports/sharing.js";
+import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
 import type { EventRole, StoredEvent } from "../../domain/event.js";
 import { buildInvitationMessage } from "../../domain/invitation-message.js";
+import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { AccessList, type Person } from "./access-list.js";
 import { accessRowStyles, renderOwner, renderPerson } from "./access-rows.js";
@@ -209,6 +214,12 @@ export class PlanuShareDialog extends LitElement {
 		)?.focus();
 	}
 
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
 	override render() {
 		const { event, user } = this;
 		if (!event || !user || !canManageMembers(event, user.uid)) return nothing;
@@ -233,6 +244,13 @@ export class PlanuShareDialog extends LitElement {
 	#renderBody(user: SessionUser) {
 		return html`
 				${
+					this.#network.online
+						? nothing
+						: html`<wa-callout variant="neutral" data-offline>
+								${msg("You are offline. Inviting, changing access and sending invitations need a connection.")}
+							</wa-callout>`
+				}
+				${
 					this.error
 						? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
 						: nothing
@@ -250,7 +268,7 @@ export class PlanuShareDialog extends LitElement {
 								data-action="reinvite"
 								size="s"
 								appearance="outlined"
-								?disabled=${this.busy}
+								?disabled=${this.busy || !this.#network.online}
 								@click=${this.#reinviteRemoved}
 							>
 								${msg("Invite again")}
@@ -264,7 +282,7 @@ export class PlanuShareDialog extends LitElement {
 								data-action="undo-cancel"
 								size="s"
 								appearance="outlined"
-								?disabled=${this.busy}
+								?disabled=${this.busy || !this.#network.online}
 								@click=${this.#undoCancelInvite}
 							>
 								${msg("Undo")}
@@ -290,7 +308,7 @@ export class PlanuShareDialog extends LitElement {
 						<wa-option value="viewer">${msg("Viewer")}</wa-option>
 						<wa-option value="editor">${msg("Editor")}</wa-option>
 					</wa-select>
-					<wa-button type="submit" variant="brand" ?disabled=${this.busy}>
+					<wa-button type="submit" variant="brand" ?disabled=${this.busy || !this.#network.online}>
 						${msg("Invite")}
 					</wa-button>
 				</form>
@@ -326,7 +344,7 @@ export class PlanuShareDialog extends LitElement {
 												data-action="withdraw-offer"
 												size="s"
 												appearance="outlined"
-												?disabled=${this.busy}
+												?disabled=${this.busy || !this.#network.online}
 												@click=${() => void this.#withdrawOffer(offer.id)}
 											>
 												${msg("Withdraw offer")}

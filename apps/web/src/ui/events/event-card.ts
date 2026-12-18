@@ -17,10 +17,15 @@ import {
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { isExportable } from "../../domain/build-ics.js";
+import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
 import { tagHue } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
+import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
 import {
 	canDelete,
@@ -241,11 +246,18 @@ export class PlanuEventCard extends LitElement {
 		</span>`;
 	}
 
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
 	/** All but «Edit» behind one «⋯» menu named after the event (GH-188):
 	 * seven cards used to read «Edit, Share, Delete» with nothing apart. */
 	#renderActions() {
 		const { event } = this;
 		const uid = this.#uid;
+		const online = this.#network.online;
 		const items = [
 			// Only dated events can be exported, so only they offer it.
 			isExportable(event)
@@ -254,21 +266,27 @@ export class PlanuEventCard extends LitElement {
 						<wa-dropdown-item slot="submenu" value="ics">
 							${msg("Download .ics file")}
 						</wa-dropdown-item>
-						<wa-dropdown-item slot="submenu" value="google">
+						<wa-dropdown-item
+							slot="submenu"
+							value="google"
+							?disabled=${!online}
+						>
 							${msg("Add to Google Calendar")}
 						</wa-dropdown-item>
 					</wa-dropdown-item>`
 				: nothing,
 			canManageMembers(event, uid)
-				? html`<wa-dropdown-item value="share">${msg("Share")}</wa-dropdown-item>`
+				? html`<wa-dropdown-item value="share" ?disabled=${!online}>
+						${msg("Share")}
+					</wa-dropdown-item>`
 				: nothing,
 			canLeave(event, uid)
-				? html`<wa-dropdown-item value="leave" ?disabled=${this.leaving}>
+				? html`<wa-dropdown-item value="leave" ?disabled=${this.leaving || !online}>
 						${msg("Leave")}
 					</wa-dropdown-item>`
 				: nothing,
 			canDelete(event, uid)
-				? html`<wa-dropdown-item value="delete" variant="danger">
+				? html`<wa-dropdown-item value="delete" variant="danger" ?disabled=${!online}>
 						${msg("Delete")}
 					</wa-dropdown-item>`
 				: nothing,
@@ -287,6 +305,13 @@ export class PlanuEventCard extends LitElement {
 					${msg(str`More actions for “${event.title}”`)}
 				</span>
 			</wa-button>
+			${
+				online
+					? nothing
+					: html`<wa-dropdown-item data-offline disabled>
+							${msg("Some actions need a connection")}
+						</wa-dropdown-item>`
+			}
 			${items}
 		</wa-dropdown>`;
 	}
