@@ -20,6 +20,19 @@ import { toStoredEvent } from "./event-mapper.js";
 const NO_EVENTS: StoredEvent[] = [];
 
 /**
+ * Failures worth another try before showing an error: the first request after
+ * signing in can reach Firestore before its App Check token or the session
+ * token is accepted, and a reload an instant later works. Any other code is a
+ * real failure and shows at once.
+ */
+const RETRYABLE = new Set([
+	"permission-denied",
+	"unauthenticated",
+	"unavailable",
+]);
+const RETRY_DELAYS_MS = [1000, 2000, 4000];
+
+/**
  * Subscribes to the signed-in user's events (owned and shared) and exposes
  * them already translated to `StoredEvent`.
  *
@@ -58,6 +71,8 @@ export class EventsController implements ReactiveController {
 	#uid: string | undefined;
 	#interested = false;
 	#queryKey: string | undefined;
+	#retries = 0;
+	#retryTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(host: ReactiveControllerHost) {
 		this.#host = host;
@@ -77,6 +92,8 @@ export class EventsController implements ReactiveController {
 	#stop(): void {
 		this.#unsubscribe?.();
 		this.#unsubscribe = undefined;
+		clearTimeout(this.#retryTimer);
+		this.#retryTimer = undefined;
 	}
 
 	#setQuery(next: Query<DocumentData> | null): void {
@@ -106,9 +123,20 @@ export class EventsController implements ReactiveController {
 				}));
 				this.#loading = false;
 				this.#error = null;
+				this.#retries = 0;
 				this.#host.requestUpdate();
 			},
 			(error) => {
+				const code = (error as { code?: string }).code;
+				const delay = RETRY_DELAYS_MS[this.#retries];
+				if (code && RETRYABLE.has(code) && delay !== undefined) {
+					// Stay on "loading" and look again shortly.
+					console.warn(`Events listing failed (${code}); retrying`);
+					this.#retries++;
+					this.#retryTimer = setTimeout(() => this.#subscribe(), delay);
+					return;
+				}
+				console.error(`Events listing failed (${code ?? "no code"})`);
 				this.#error = error;
 				this.#loading = false;
 				this.#host.requestUpdate();
@@ -146,6 +174,7 @@ export class EventsController implements ReactiveController {
 		const key = this.#shouldSubscribe ? `${this.#uid}:ready` : "";
 		if (key === this.#queryKey) return;
 		this.#queryKey = key;
+		this.#retries = 0;
 
 		this.#setQuery(
 			this.#shouldSubscribe && this.#firestore && this.#uid

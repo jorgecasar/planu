@@ -421,6 +421,21 @@ test("signOut() ends the session even when the local copy could not be cleared",
 	expect(signOut).toHaveBeenCalledOnce();
 });
 
+test("signOut() ends the session although clearing the local copy never answers", async () => {
+	vi.useFakeTimers();
+	vi.mocked(signOut).mockClear().mockResolvedValueOnce(undefined);
+	const adapter = new FirebaseSessionAdapter({} as never, {
+		clearLocalData: () => new Promise(() => {}),
+	});
+
+	const done = adapter.signOut();
+	await vi.advanceTimersByTimeAsync(10_000);
+	await done;
+
+	expect(signOut).toHaveBeenCalledOnce();
+	vi.useRealTimers();
+});
+
 test("deleteAccount() closes Firestore and clears the local copy after the account is gone", async () => {
 	vi.mocked(deleteUser).mockClear().mockResolvedValueOnce(undefined);
 	const clearLocalData = vi.fn(async () => {});

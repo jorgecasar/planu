@@ -29,6 +29,34 @@ function defaultStorage(): Storage | undefined {
 	}
 }
 
+/** How long any one step may wait for the browser before it counts as undone. */
+const STEP_TIMEOUT_MS = 2000;
+
+/**
+ * Settles with `fallback` if `work` rejects or takes too long. Signing out and
+ * starting up sit behind these steps, and a browser that never answers a
+ * deletion, or a Firestore that never closes, must not freeze them.
+ */
+export function within<T>(
+	work: Promise<T>,
+	fallback: T,
+	ms: number = STEP_TIMEOUT_MS,
+): Promise<T> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => resolve(fallback), ms);
+		work.then(
+			(value) => {
+				clearTimeout(timer);
+				resolve(value);
+			},
+			() => {
+				clearTimeout(timer);
+				resolve(fallback);
+			},
+		);
+	});
+}
+
 /** `true` once the browser confirms the deletion; a blocked one is not done. */
 function dropDatabase(idb: IDBFactory, name: string): Promise<boolean> {
 	return new Promise((resolve) => {
@@ -53,14 +81,16 @@ export async function wipeFirestoreDatabases(
 	if (!idb) return true;
 	if (typeof idb.databases !== "function") return false;
 	try {
-		const names = (await idb.databases())
+		const listed = await within(idb.databases(), null);
+		if (!listed) return false;
+		const names = listed
 			.map((database) => database.name)
 			.filter(
 				(name): name is string =>
 					typeof name === "string" && name.startsWith(FIRESTORE_DB_PREFIX),
 			);
 		const done = await Promise.all(
-			names.map((name) => dropDatabase(idb, name)),
+			names.map((name) => within(dropDatabase(idb, name), false)),
 		);
 		return done.every(Boolean);
 	} catch (cause) {
@@ -113,10 +143,17 @@ export async function clearLocalCache(
 	deps: ClearLocalCacheDeps = {},
 ): Promise<void> {
 	// Each step on its own: one that fails must not leave the next undone.
-	try {
-		await deps.terminate?.();
-	} catch (cause) {
-		console.error("Could not close Firestore", cause);
+	if (deps.terminate) {
+		const { terminate } = deps;
+		// Through a promise, so a synchronous throw is a failure like any other.
+		const closed = await within(
+			Promise.resolve().then(async () => {
+				await terminate();
+				return true;
+			}),
+			false,
+		);
+		if (!closed) console.error("Could not close Firestore in time");
 	}
 	await wipeFirestoreDatabases("idb" in deps ? deps.idb : defaultIdb());
 	try {
