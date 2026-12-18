@@ -1,0 +1,98 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+
+/**
+ * ADR 0030: the app can be installed. The manifest, its icons and the links in
+ * `app.html` are static files, so a test reads them as they ship.
+ */
+const web = new URL("../", import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, web), "utf8");
+
+interface Icon {
+	src: string;
+	sizes: string;
+	type: string;
+	purpose?: string;
+}
+interface Manifest {
+	name: string;
+	short_name: string;
+	start_url: string;
+	scope: string;
+	display: string;
+	theme_color: string;
+	background_color: string;
+	icons: Icon[];
+}
+
+const manifest = JSON.parse(read("public/manifest.webmanifest")) as Manifest;
+
+describe("manifest.webmanifest", () => {
+	test("names the app and opens it standalone inside /app/", () => {
+		expect(manifest.name).toBe("planu");
+		expect(manifest.short_name).toBe("planu");
+		expect(manifest.display).toBe("standalone");
+		expect(manifest.scope).toBe("/app/");
+		expect(manifest.start_url.startsWith(manifest.scope)).toBe(true);
+	});
+
+	test("has the brand colours of the theme", () => {
+		expect(manifest.theme_color).toBe("#c8402b");
+		expect(manifest.background_color).toBe("#fff9f2");
+	});
+
+	test("offers 192 and 512 icons plus a maskable one, all present", () => {
+		const has = (sizes: string, purpose: string) =>
+			manifest.icons.some(
+				(icon) =>
+					icon.sizes === sizes &&
+					(icon.purpose ?? "any") === purpose &&
+					icon.type === "image/png",
+			);
+		expect(has("192x192", "any")).toBe(true);
+		expect(has("512x512", "any")).toBe(true);
+		expect(has("512x512", "maskable")).toBe(true);
+		for (const icon of manifest.icons) {
+			expect(existsSync(new URL(`public${icon.src}`, web)), icon.src).toBe(
+				true,
+			);
+		}
+	});
+});
+
+describe("app.html", () => {
+	const html = read("app.html");
+
+	test("links the manifest and declares the theme colour", () => {
+		expect(html).toMatch(
+			/<link\s+rel="manifest"\s+href="\/manifest\.webmanifest"/,
+		);
+		expect(html).toMatch(/<meta\s+name="theme-color"\s+content="#c8402b"/);
+	});
+
+	test("has an apple touch icon for iOS", () => {
+		expect(html).toMatch(/rel="apple-touch-icon"\s+href="\/icons\//);
+	});
+});
+
+describe("hosting", () => {
+	test("serves the manifest with its own media type", () => {
+		const config = JSON.parse(
+			readFileSync(new URL("../../firebase.json", web), "utf8"),
+		) as {
+			hosting: {
+				headers: {
+					source: string;
+					headers: { key: string; value: string }[];
+				}[];
+			};
+		};
+		const rule = config.hosting.headers.find(
+			(entry) => entry.source === "/manifest.webmanifest",
+		);
+		expect(rule?.headers).toContainEqual({
+			key: "Content-Type",
+			value: "application/manifest+json",
+		});
+	});
+});
