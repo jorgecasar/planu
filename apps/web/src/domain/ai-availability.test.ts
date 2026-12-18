@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import {
+	aiNeedsNetwork,
 	canOffer,
 	checkAvailability,
 	needsDownload,
@@ -49,4 +50,17 @@ test("un fallo al consultar se trata como no disponible", async () => {
 	});
 	expect(await checkAvailability()).toBeUndefined();
 	vi.unstubAllGlobals();
+});
+
+test("sin red, la IA necesita red salvo que el modelo ya esté en el dispositivo", () => {
+	expect(aiNeedsNetwork(false, "available")).toBe(false);
+	expect(aiNeedsNetwork(false, "downloadable")).toBe(true);
+	expect(aiNeedsNetwork(false, "downloading")).toBe(true);
+	expect(aiNeedsNetwork(false, "unavailable")).toBe(true);
+	expect(aiNeedsNetwork(false, undefined)).toBe(true);
+});
+
+test("con red nunca se bloquea por conexión", () => {
+	expect(aiNeedsNetwork(true, "downloadable")).toBe(false);
+	expect(aiNeedsNetwork(true, undefined)).toBe(false);
 });

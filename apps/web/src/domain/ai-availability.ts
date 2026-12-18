@@ -55,3 +55,16 @@ export function needsDownload(
 ): boolean {
 	return availability === "downloadable" || availability === "downloading";
 }
+
+/**
+ * Whether generating would need a network the person does not have. A model
+ * that is already on the device works offline; one still to download, or the
+ * cloud fallback, does not. `false` while availability is unknown only when
+ * online: offline with no information, nothing on the device can be assumed.
+ */
+export function aiNeedsNetwork(
+	online: boolean,
+	availability: ModelAvailability | undefined,
+): boolean {
+	return !online && availability !== "available";
+}

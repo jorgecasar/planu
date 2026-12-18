@@ -856,3 +856,19 @@ test("tras reautenticarse, el reintento correcto suelta el guardia", async () =>
 	expect(session.reauthenticate).toHaveBeenCalledWith("secret");
 	expect(deletionGuard.takeNotice()).toBe("account-deleted");
 });
+
+test("sin red, «Delete account» se desactiva y lo explica", async () => {
+	const el = document.createElement("planu-profile-view");
+	Object.assign(el, {
+		user: { ...UNVERIFIED, provider: "google.com", emailVerified: true },
+		session: fakeSession(),
+		connectivity: { online: () => false, subscribe: () => () => {} },
+	});
+	document.body.append(el);
+	await el.updateComplete;
+
+	expect(button(el, "Delete account")?.hasAttribute("disabled")).toBe(true);
+	expect(el.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
+		/connection/i,
+	);
+});

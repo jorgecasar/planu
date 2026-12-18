@@ -942,3 +942,25 @@ test("a reload that fails after a change is reported, not swallowed", async () =
 		).not.toBeNull(),
 	);
 });
+
+test("sin red no se puede invitar y se explica", async () => {
+	const el = document.createElement("planu-share-dialog");
+	Object.assign(el, {
+		user: OWNER,
+		sharing: fakeSharing(async () => null),
+		event: EVENT,
+		open: true,
+		connectivity: { online: () => false, subscribe: () => () => {} },
+	});
+	document.body.append(el);
+	const submit = await vi.waitFor(() => {
+		const found = el.shadowRoot?.querySelector("wa-button[type=submit]");
+		if (!found) throw new Error("not drawn yet");
+		return found;
+	});
+
+	expect(submit.hasAttribute("disabled")).toBe(true);
+	expect(el.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
+		/connection/i,
+	);
+});

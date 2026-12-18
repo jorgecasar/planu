@@ -8,8 +8,8 @@ import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
-import { css, html, LitElement } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import type { InferenceSourceName } from "../../domain/ai-policy.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
@@ -67,6 +67,11 @@ import {
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
+import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
+import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
@@ -326,6 +331,12 @@ export class PlanuEventsView extends LitElement {
 		}
 	}
 
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
 	override render() {
 		const all = this.eventsSnapshot?.events ?? [];
 		const visible = filterEvents(
@@ -395,9 +406,21 @@ export class PlanuEventsView extends LitElement {
           .events=${visible}
         ></planu-calendar-export>
         </div>
-        <wa-button class="new" variant="brand" @click=${this.#onNew}>
+        <wa-button
+          class="new"
+          variant="brand"
+          ?disabled=${!this.#network.online}
+          @click=${this.#onNew}
+        >
           ${msg("New event")}
         </wa-button>
+        ${
+					this.#network.online
+						? nothing
+						: html`<p data-offline>
+              ${msg("Creating an event needs a connection.")}
+            </p>`
+				}
       </div>
 
       ${this.#renderList(visible, all)}

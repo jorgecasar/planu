@@ -6,6 +6,7 @@ import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
 import "./auth/login-view.js";
 import "./consent/consent-banner.js";
+import "./offline-notice.js";
 import "./update-notice.js";
 
 import { consume, provide } from "@lit/context";
@@ -378,6 +379,7 @@ export class PlanuApp extends LitElement {
 				</a>
 			</nav>
 			${this.user ? this.#renderHeader(this.user) : null}
+			<planu-offline-notice></planu-offline-notice>
 			<main tabindex="-1">
 				${this.#renderBackLink()}
 				${

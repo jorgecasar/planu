@@ -8,7 +8,7 @@ import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { sessionContext, userContext } from "../../application/context.js";
 import {
 	type DeleteAccountStep,
@@ -35,6 +35,11 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "./change-email-form.js";
 import "./display-name-form.js";
 import "./export-data-button.js";
+import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
+import { ConnectivityController } from "../connectivity-controller.js";
 import { ReauthStep } from "./reauth-step.js";
 
 /** Client-side wait between verification emails (spec 189, Q2b). */
@@ -136,6 +141,12 @@ export class PlanuProfileView extends LitElement {
 	@state() private needsReauth = false;
 	readonly #reauth = new ReauthStep(this);
 
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
 	override render() {
 		const user = this.user ?? this.#deletingUser;
 		if (!user) return null;
@@ -178,10 +189,18 @@ export class PlanuProfileView extends LitElement {
 						<wa-button
 							variant="danger"
 							appearance="plain"
+							?disabled=${!this.#network.online}
 							@click=${this.#askDelete}
 						>
 							${msg("Delete account")}
 						</wa-button>
+						${
+							this.#network.online
+								? nothing
+								: html`<p data-offline>
+										${msg("Deleting your account needs a connection. Try again when you are back online.")}
+									</p>`
+						}
 					</div>
 
 					<div class="wa-cluster wa-gap-s wa-font-size-s">

@@ -12,7 +12,12 @@ import {
 	icsFileName,
 	isExportable,
 } from "../../domain/build-ics.js";
+import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
 import { googleCalendarUrl } from "../../domain/google-calendar-url.js";
+import { ConnectivityController } from "../connectivity-controller.js";
 import { downloadTextFile } from "../download-file.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
@@ -143,6 +148,12 @@ export class PlanuCalendarExport extends LitElement {
 		clearTimeout(this.#warningTimer);
 	}
 
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
 	override render() {
 		const single = this.#single;
 		// With no events there's nothing to export and the dropdown gets
@@ -165,8 +176,15 @@ export class PlanuCalendarExport extends LitElement {
 				</wa-dropdown-item>
 				${
 					single
-						? html`<wa-dropdown-item value="google">
-								${msg("Add to Google Calendar")}
+						? html`<wa-dropdown-item
+								value="google"
+								?disabled=${!this.#network.online}
+							>
+								${
+									this.#network.online
+										? msg("Add to Google Calendar")
+										: msg("Add to Google Calendar (needs a connection)")
+								}
 							</wa-dropdown-item>`
 						: nothing
 				}

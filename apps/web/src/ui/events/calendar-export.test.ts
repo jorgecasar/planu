@@ -296,3 +296,25 @@ test("el disparador es plano en la tarjeta y se puede pedir con borde", async ()
 	await card.updateComplete;
 	expect(trigger(card)).toBe("outlined");
 });
+
+test("sin red, «Añadir a Google Calendar» se desactiva y lo explica; el .ics sigue", async () => {
+	const el = document.createElement(
+		"planu-calendar-export",
+	) as PlanuCalendarExport;
+	Object.assign(el, {
+		events: [event()],
+		mode: "event",
+		connectivity: { online: () => false, subscribe: () => () => {} },
+	});
+	document.body.append(el);
+	await el.updateComplete;
+
+	const items = [
+		...(el.shadowRoot?.querySelectorAll("wa-dropdown-item") ?? []),
+	];
+	const google = items.find((i) => i.getAttribute("value") === "google");
+	const ics = items.find((i) => i.getAttribute("value") === "ics");
+	expect(google?.hasAttribute("disabled")).toBe(true);
+	expect(google?.textContent).toMatch(/connection/i);
+	expect(ics?.hasAttribute("disabled")).toBe(false);
+});

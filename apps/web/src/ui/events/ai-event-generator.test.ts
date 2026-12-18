@@ -437,3 +437,58 @@ test("el shadow root aplica la hoja de estilos de su propio módulo", async () =
 
 	el.remove();
 });
+
+async function mountOffline(
+	availability: ModelAvailability,
+): Promise<PlanuAiEventGenerator> {
+	await import("./ai-event-generator.js");
+	const el = document.createElement(
+		"planu-ai-event-generator",
+	) as PlanuAiEventGenerator;
+	setState(el, "imageStore", fakeImageStore());
+	setState(el, "user", DEFAULT_USER);
+	setState(el, "aiModel", aiModel);
+	setState(el, "connectivity", {
+		online: () => false,
+		subscribe: () => () => {},
+	});
+	// The availability check runs when it connects: this is what it finds.
+	(
+		globalThis as unknown as {
+			LanguageModel: { availability: () => Promise<ModelAvailability> };
+		}
+	).LanguageModel.availability = async () => availability;
+	document.body.append(el);
+	await el.updateComplete;
+	await vi.waitFor(() => {
+		if (
+			(el as unknown as { availability?: string }).availability !== availability
+		)
+			throw new Error("availability not read yet");
+	});
+	setState(el, "text", "Cena el viernes a las 21:00");
+	await el.updateComplete;
+	return el;
+}
+
+test("sin red y con el modelo por descargar, desactiva generar y lo explica", async () => {
+	const el = await mountOffline("downloadable");
+
+	expect(findButton(el, "Generate from text").hasAttribute("disabled")).toBe(
+		true,
+	);
+	expect(el.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
+		/connection/i,
+	);
+	el.remove();
+});
+
+test("sin red pero con el modelo ya en el dispositivo, sigue disponible", async () => {
+	const el = await mountOffline("available");
+
+	expect(findButton(el, "Generate from text").hasAttribute("disabled")).toBe(
+		false,
+	);
+	expect(el.shadowRoot?.querySelector("[data-offline]")).toBeNull();
+	el.remove();
+});

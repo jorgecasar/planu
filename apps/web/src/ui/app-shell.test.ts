@@ -545,3 +545,15 @@ test("pulsar Back to my plans vuelve a la lista y deja el foco en el contenido",
 	expect(el.shadowRoot?.activeElement?.tagName).toBe("MAIN");
 	el.remove();
 });
+
+test("con la sesión abierta, la aplicación lleva el aviso de falta de conexión", async () => {
+	window.history.pushState({}, "", "/app/profile");
+	const el = document.createElement("planu-app") as PlanuApp;
+	document.body.append(el);
+	resolveSessionTo(el, someone);
+
+	await vi.waitFor(() => {
+		expect(el.shadowRoot?.querySelector("planu-offline-notice")).not.toBeNull();
+	});
+	el.remove();
+});
