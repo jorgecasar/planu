@@ -96,3 +96,35 @@ describe("hosting", () => {
 		});
 	});
 });
+
+describe("service worker", () => {
+	const config = JSON.parse(
+		readFileSync(new URL("../../firebase.json", web), "utf8"),
+	) as {
+		hosting: {
+			headers: { source: string; headers: { key: string; value: string }[] }[];
+		};
+	};
+	const rule = config.hosting.headers.find(
+		(entry) => entry.source === "/sw.js",
+	);
+
+	test("is never served from the HTTP cache, so a new version is found on the next visit", () => {
+		expect(rule?.headers).toContainEqual({
+			key: "Cache-Control",
+			value: "no-cache",
+		});
+	});
+
+	test("may control /app/ although the file lives at the root", () => {
+		expect(rule?.headers).toContainEqual({
+			key: "Service-Worker-Allowed",
+			value: "/app/",
+		});
+	});
+
+	test("is built by the vite plugin, not typed by hand", () => {
+		expect(read("vite.config.ts")).toMatch(/serviceWorker\(\)/);
+		expect(existsSync(new URL("sw-plugin.ts", web))).toBe(true);
+	});
+});

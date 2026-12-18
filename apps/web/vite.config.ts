@@ -6,6 +6,7 @@ import type { Plugin, PluginOption } from "vite";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 import { assertAppCheckKey } from "./app-check-key.js";
+import { serviceWorker } from "./sw-plugin.js";
 
 // Los .env viven en la raíz del monorepo, no en apps/web. Sin esto Vite los
 // busca junto a este fichero y la app arranca sin configuración de Firebase.
@@ -54,7 +55,7 @@ export default defineConfig(({ mode, command }) => {
 		siteKey: env["VITE_APP_CHECK_SITE_KEY"],
 	});
 
-	const plugins: PluginOption[] = [appRoutes()];
+	const plugins: PluginOption[] = [appRoutes(), serviceWorker()];
 
 	if (upload) {
 		// Fallar aquí y no más tarde. Subir source maps sin release es el fallo

@@ -59,6 +59,23 @@ try {
 		"./infrastructure/firebase/observability.js"
 	);
 	startObservability(initializeFirebase().app);
+
+	// The service worker (ADR 0030) is for the deployed app only: in dev it
+	// would cache files the dev server changes all the time.
+	if (import.meta.env.PROD) {
+		const { startServiceWorker } = await import(
+			"./infrastructure/service-worker/start.js"
+		);
+		void startServiceWorker({
+			container: navigator.serviceWorker,
+			host: document.body,
+			loadNotice: async () => {
+				await import("./ui/update-notice.js");
+				return document.createElement("planu-update-notice");
+			},
+			reload: () => location.reload(),
+		});
+	}
 } catch (error) {
 	// Without a failure path the page stays blank. Report and show a message.
 	console.error(error);

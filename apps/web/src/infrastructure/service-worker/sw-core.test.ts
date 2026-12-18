@@ -1,0 +1,102 @@
+import { expect, test } from "vitest";
+import {
+	isShellCache,
+	type RouteInput,
+	routeFor,
+	SHELL_CACHE_PREFIX,
+	SHELL_URL,
+} from "./sw-core.js";
+
+const precached: ReadonlySet<string> = new Set([
+	SHELL_URL,
+	"/assets/app-abc12345.js",
+	"/fonts/nunito-latin.woff2",
+]);
+
+const input = (over: Partial<RouteInput> = {}): RouteInput => ({
+	method: "GET",
+	url: "https://planu.test/assets/app-abc12345.js",
+	mode: "no-cors",
+	origin: "https://planu.test",
+	precached,
+	...over,
+});
+
+test("a precached file is served from the cache first", () => {
+	expect(routeFor(input())).toBe("cache-first");
+	expect(
+		routeFor(input({ url: "https://planu.test/fonts/nunito-latin.woff2" })),
+	).toBe("cache-first");
+});
+
+test("a navigation inside /app answers with the shell", () => {
+	for (const path of [
+		"/app",
+		"/app/",
+		"/app/profile",
+		"/app/login?mode=signup",
+	]) {
+		expect(
+			routeFor(input({ url: `https://planu.test${path}`, mode: "navigate" })),
+		).toBe("app-shell");
+	}
+});
+
+test("a navigation outside /app is left alone: the landing is not the app", () => {
+	for (const path of ["/", "/es/", "/privacy.html", "/application"]) {
+		expect(
+			routeFor(input({ url: `https://planu.test${path}`, mode: "navigate" })),
+		).toBe("ignore");
+	}
+});
+
+test("only GET requests are touched", () => {
+	expect(routeFor(input({ method: "POST" }))).toBe("ignore");
+	expect(
+		routeFor(
+			input({ method: "PUT", mode: "navigate", url: "https://planu.test/app" }),
+		),
+	).toBe("ignore");
+});
+
+test("another origin is never touched: Firebase, Functions, Sentry, Google", () => {
+	for (const url of [
+		"https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel",
+		"https://identitytoolkit.googleapis.com/v1/accounts:lookup",
+		"https://europe-west1-planu-app.cloudfunctions.net/generateWithCloudAi",
+		"https://o1.ingest.sentry.io/api/1/envelope/",
+		"https://www.google.com/recaptcha/enterprise.js",
+	]) {
+		expect(routeFor(input({ url }))).toBe("ignore");
+	}
+});
+
+test("the Firebase Auth handler under /__/ is never touched, even same origin", () => {
+	for (const path of [
+		"/__/auth/handler",
+		"/__/auth/iframe",
+		"/__/firebase/init.json",
+	]) {
+		expect(routeFor(input({ url: `https://planu.test${path}` }))).toBe(
+			"ignore",
+		);
+		expect(
+			routeFor(input({ url: `https://planu.test${path}`, mode: "navigate" })),
+		).toBe("ignore");
+	}
+});
+
+test("a file that is not precached goes to the network", () => {
+	expect(
+		routeFor(input({ url: "https://planu.test/assets/landing/hero-en.webp" })),
+	).toBe("ignore");
+	expect(
+		routeFor(input({ url: "https://planu.test/assets/old-chunk-deadbeef.js" })),
+	).toBe("ignore");
+});
+
+test("only the shell caches are the service worker's to delete", () => {
+	expect(isShellCache(`${SHELL_CACHE_PREFIX}abc`)).toBe(true);
+	expect(isShellCache("firebase-heartbeat-store")).toBe(false);
+	expect(isShellCache("workbox-precache")).toBe(false);
+});
