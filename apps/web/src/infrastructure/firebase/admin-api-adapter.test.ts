@@ -16,7 +16,10 @@ vi.mock("firebase/app-check", () => ({
 	ReCaptchaEnterpriseProvider,
 }));
 vi.mock("firebase/functions", () => ({ getFunctions, httpsCallable }));
-vi.mock("../config.js", () => ({ APP_CHECK_SITE_KEY: "6Lfake-site-key" }));
+vi.mock("../config.js", () => ({
+	APP_CHECK_SITE_KEY: "6Lfake-site-key",
+	localBackends: () => true,
+}));
 
 const { createAdminApiAdapter } = await import("./admin-api-adapter.js");
 const { AdminApiError } = await import("../../application/ports/admin-api.js");

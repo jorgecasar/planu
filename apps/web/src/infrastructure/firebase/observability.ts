@@ -16,6 +16,7 @@ import {
 	type ConsentState,
 	type ConsentStore,
 } from "../../domain/consent.js";
+import { localBackends } from "../config.js";
 import {
 	afterMainPaint,
 	startErrorTracking,
@@ -83,7 +84,7 @@ export function startObservability(
 	app: FirebaseApp,
 	consent: ConsentStore = appConsent(),
 ): void {
-	if (import.meta.env.DEV) return;
+	if (localBackends()) return;
 
 	afterMainPaint(() => {
 		gateByConsent(consent, errorTrackingToggle());

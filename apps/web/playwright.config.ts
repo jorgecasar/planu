@@ -1,4 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_KEY } from "./e2e/verified-account.js";
+
+const OFFLINE_PORT = 4174;
 
 export default defineConfig({
 	testDir: "./e2e",
@@ -32,13 +35,50 @@ export default defineConfig({
 		baseURL: `http://localhost:${process.env["PORT"] || 3000}`,
 		trace: "on-first-retry",
 	},
-	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-	webServer: {
-		command: "npm run dev",
-		// Not the root: that is reserved for the landing and serves nothing yet,
-		// so Playwright would wait for a 404 until it timed out and report it as
-		// "the server never started".
-		url: `http://localhost:${process.env["PORT"] || 3000}/app`,
-		reuseExistingServer: !process.env["CI"],
-	},
+	projects: [
+		{
+			name: "chromium",
+			testIgnore: "**/offline/**",
+			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			// The service worker only exists in a production build, so these specs
+			// run against one (the second web server below), not the dev server.
+			name: "offline",
+			testMatch: "**/offline/**/*.spec.ts",
+			use: {
+				...devices["Desktop Chrome"],
+				baseURL: `http://localhost:${OFFLINE_PORT}`,
+			},
+		},
+	],
+	webServer: [
+		{
+			command: "npm run dev",
+			// Not the root: that is reserved for the landing and serves nothing yet,
+			// so Playwright would wait for a 404 until it timed out and report it as
+			// "the server never started".
+			url: `http://localhost:${process.env["PORT"] || 3000}/app`,
+			reuseExistingServer: !process.env["CI"],
+		},
+		{
+			// A production build wired to the emulators, served as it is deployed
+			// (`serve-dist.js` routes /app like the hosting rewrite). The flag is
+			// only ever set here: an arch test keeps it out of the deploy.
+			command: `npx vite build --outDir dist/e2e-offline && DIST_DIR=dist/e2e-offline node ../../scripts/serve-dist.js ${OFFLINE_PORT}`,
+			url: `http://localhost:${OFFLINE_PORT}/app`,
+			reuseExistingServer: !process.env["CI"],
+			timeout: 240_000,
+			env: {
+				VITE_USE_EMULATORS: "true",
+				VITE_FIREBASE_API_KEY: API_KEY,
+				VITE_FIREBASE_AUTH_DOMAIN: "planu-app.firebaseapp.com",
+				VITE_FIREBASE_PROJECT_ID: "planu-app",
+				VITE_FIREBASE_STORAGE_BUCKET: "planu-app.firebasestorage.app",
+				VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000",
+				VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000",
+				VITE_AI_CLOUD_FALLBACK: "false",
+			},
+		},
+	],
 });

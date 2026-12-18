@@ -33,7 +33,12 @@ import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { errorReporterContext } from "../../application/ports/error-reporter.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { appConsent } from "../../domain/consent.js";
-import { DATABASE_ID, EMULATORS, firebaseConfig } from "../config.js";
+import {
+	DATABASE_ID,
+	EMULATORS,
+	firebaseConfig,
+	localBackends,
+} from "../config.js";
 import { createSentryErrorReporter } from "../sentry/error-reporter.js";
 import { createAdminApiAdapter } from "./admin-api-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
@@ -111,7 +116,7 @@ export function initializeFirebase(): CoreServices {
 		persistence: browserLocalPersistence,
 	});
 
-	if (import.meta.env.DEV) {
+	if (localBackends()) {
 		connectAuthEmulator(auth, `http://localhost:${EMULATORS.auth}`, {
 			disableWarnings: true,
 		});
@@ -193,7 +198,7 @@ export function loadDataServices(
 		);
 		const storage = storageModule.getStorage(app);
 
-		if (import.meta.env.DEV) {
+		if (localBackends()) {
 			connectFirestoreEmulator(firestore, "localhost", EMULATORS.firestore);
 			storageModule.connectStorageEmulator(
 				storage,

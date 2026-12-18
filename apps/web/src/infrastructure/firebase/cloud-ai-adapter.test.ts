@@ -27,7 +27,10 @@ vi.mock("firebase/app-check", () => ({
 	ReCaptchaEnterpriseProvider,
 }));
 vi.mock("firebase/functions", () => ({ getFunctions, httpsCallable }));
-vi.mock("../config.js", () => ({ APP_CHECK_SITE_KEY: "6Lfake-site-key" }));
+vi.mock("../config.js", () => ({
+	APP_CHECK_SITE_KEY: "6Lfake-site-key",
+	localBackends: () => true,
+}));
 
 const { createCloudAiAdapter } = await import("./cloud-ai-adapter.js");
 const { CloudAiError } = await import("../../application/ports/cloud-ai.js");

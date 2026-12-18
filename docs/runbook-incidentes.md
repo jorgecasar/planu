@@ -236,3 +236,47 @@ Volver el producto afectado a **Supervisión** desde la misma pantalla de la
 consola de Firebase. No requiere despliegue ni cambio de código. Después, apuntar
 la causa (clave ausente, dominio no autorizado en la clave de reCAPTCHA
 Enterprise, cliente antiguo) y registrar el incidente según §9 si hubo impacto.
+
+## 12. Service worker: actualizar o retirar una versión mala
+
+Aplica al `sw.js` propio de la app (ADR 0030). Los ficheros con huella en el nombre no cambian nunca; lo que puede quedarse atascado es el propio worker o el shell guardado.
+
+### Cómo llega una versión nueva
+
+1. Cada despliegue genera un `sw.js` distinto (lleva la lista de ficheros y un nombre de caché derivado de su huella). Se sirve con `Cache-Control: no-cache`, así que el navegador lo comprueba en cada navegación a `/app`.
+2. El worker nuevo se instala en segundo plano y **espera**: no se activa solo. La página enseña «Hay una versión nueva de planu» con «Actualizar ahora» y «Más tarde».
+3. Al aceptar, la página le envía `SKIP_WAITING`, el worker toma el control y la página se recarga una vez. Al activarse borra las cachés `planu-shell-*` de versiones anteriores.
+4. Las navegaciones a `/app/**` van **primero a la red**: con conexión siempre se recibe el `app.html` del despliegue actual. El shell guardado solo se usa sin red.
+
+### Comprobar qué hay desplegado
+
+- `curl -sI https://planu-app.web.app/sw.js` debe dar `Cache-Control: no-cache` y `Service-Worker-Allowed: /app`.
+- En el navegador: DevTools → Application → Service Workers (estado y ámbito `/app`) y Cache Storage (`planu-shell-<huella>`).
+
+### Si una versión mala quedó cacheada
+
+1. **Desplegar la corrección.** Con conexión, el `app.html` nuevo llega en la siguiente navegación y el `sw.js` nuevo se descarga a la vez. Quien ve el aviso de versión nueva solo tiene que aceptarlo.
+2. **Si el worker en sí está roto** (no arranca la página, o sirve algo que no es): desplegar un `sw.js` que se retira a sí mismo, con este contenido exacto, en `apps/web/public/sw.js` (el build lo sobrescribe con el real, así que hay que sustituir el plugin `serviceWorker()` en `vite.config.ts` durante el incidente):
+
+   ```js
+   self.addEventListener("install", () => self.skipWaiting());
+   self.addEventListener("activate", (event) => {
+   	event.waitUntil(
+   		(async () => {
+   			await self.registration.unregister();
+   			for (const name of await caches.keys()) await caches.delete(name);
+   			for (const client of await self.clients.matchAll())
+   				client.navigate(client.url);
+   		})(),
+   	);
+   });
+   ```
+
+   Los navegadores lo recogen en la siguiente navegación a `/app` (como mucho en 24 h, el límite que impone el estándar para el script del worker). Quita el worker y las cachés; la app vuelve a funcionar como una web normal.
+3. **A una persona concreta**, para desatascarla ya: Chrome → Ajustes → Configuración de sitios → `planu-app.web.app` → *Borrar datos y restablecer*. Esto también borra la copia local de sus eventos; se recupera del servidor al volver a entrar.
+4. Después, retirar el `sw.js` de emergencia y desplegar el worker corregido: los navegadores que lo retiraron se volverán a registrar solos en la siguiente visita.
+
+### Qué no hacer
+
+- No subir `Cache-Control` de `/sw.js` ni de `/app.html`: sin `no-cache` el navegador no vería la corrección.
+- No añadir cachés de respuestas de Firebase o Functions al worker: ADR 0030 las excluye a propósito (datos de otras personas y de sesión).

@@ -213,6 +213,43 @@ describe("FirebaseEventRepository", () => {
 		expect(written).not.toHaveProperty("roles");
 	});
 
+	test("update() sin red no espera al servidor: el cambio ya está en el dispositivo", async () => {
+		// Offline, Firestore's promise only settles when the server confirms,
+		// so waiting for it would leave the editor on "Saving" until the
+		// connection came back.
+		setDocMock.mockReturnValueOnce(new Promise(() => {}));
+		const offline = new FirebaseEventRepository({} as Firestore, () => false);
+
+		await expect(
+			offline.update("event-1", { ...BASE_VALUES, title: "Editado" }),
+		).resolves.toBeUndefined();
+		expect(setDocMock).toHaveBeenCalled();
+	});
+
+	test("update() sin red no deja sin tratar un rechazo posterior del servidor", async () => {
+		const unhandled = vi.fn();
+		window.addEventListener("unhandledrejection", unhandled);
+		setDocMock.mockReturnValueOnce(
+			Promise.reject(new Error("permission-denied")),
+		);
+		const offline = new FirebaseEventRepository({} as Firestore, () => false);
+
+		await offline.update("event-1", { ...BASE_VALUES, title: "Editado" });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		window.removeEventListener("unhandledrejection", unhandled);
+		expect(unhandled).not.toHaveBeenCalled();
+	});
+
+	test("update() con red espera la confirmación y propaga su fallo", async () => {
+		setDocMock.mockRejectedValueOnce(new Error("permission-denied"));
+		const online = new FirebaseEventRepository({} as Firestore, () => true);
+
+		await expect(
+			online.update("event-1", { ...BASE_VALUES, title: "Editado" }),
+		).rejects.toThrow("permission-denied");
+	});
+
 	describe("delete()", () => {
 		const rows = (count: number, prefix: string) => ({
 			docs: Array.from({ length: count }, (_, i) => ({
