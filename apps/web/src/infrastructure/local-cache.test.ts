@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import {
 	CACHE_OWNER_KEY,
 	clearLocalCache,
-	persistentSettings,
+	openFirestore,
 	prepareLocalCache,
 	wipeFirestoreDatabases,
 } from "./local-cache.js";
@@ -197,26 +197,60 @@ test("a failure while clearing never throws, so signing out always goes on", asy
 	error.mockRestore();
 });
 
-test("settings ask for a persistent cache shared by every tab", () => {
+/** The few Firestore functions `openFirestore` calls, recorded. */
+function fakeSdk(options: { initializeThrows?: boolean } = {}) {
+	const calls: string[] = [];
 	const sdk = {
 		persistentMultipleTabManager: () => "multi-tab",
 		persistentLocalCache: (settings: { tabManager: string }) => ({
 			kind: "persistent",
 			...settings,
 		}),
+		initializeFirestore: (
+			_app: string,
+			settings: { localCache?: unknown },
+			databaseId: string,
+		) => {
+			calls.push(`initialize:${databaseId}:${JSON.stringify(settings)}`);
+			if (options.initializeThrows) throw new Error("already initialised");
+			return "initialized";
+		},
+		getFirestore: (_app: string, databaseId: string) => {
+			calls.push(`get:${databaseId}`);
+			return "existing";
+		},
 	};
+	return { sdk, calls };
+}
 
-	expect(persistentSettings(sdk, true)).toEqual({
-		localCache: { kind: "persistent", tabManager: "multi-tab" },
-	});
+test("Firestore opens with a persistent cache shared by every tab", () => {
+	const { sdk, calls } = fakeSdk();
+
+	expect(openFirestore(sdk, "app", "planu", true, true)).toBe("initialized");
+	expect(calls).toEqual([
+		'initialize:planu:{"localCache":{"kind":"persistent","tabManager":"multi-tab"}}',
+	]);
 });
 
-test("without IndexedDB the settings are empty, so Firestore stays in memory", () => {
-	const sdk = {
-		persistentMultipleTabManager: vi.fn(() => "multi-tab"),
-		persistentLocalCache: vi.fn(),
-	};
+test("Firestore stays in memory when the copy cannot be used", () => {
+	const { sdk, calls } = fakeSdk();
 
-	expect(persistentSettings(sdk, false)).toEqual({});
-	expect(sdk.persistentLocalCache).not.toHaveBeenCalled();
+	openFirestore(sdk, "app", "planu", false, true);
+
+	expect(calls).toEqual(["initialize:planu:{}"]);
+});
+
+test("Firestore stays in memory without IndexedDB", () => {
+	const { sdk, calls } = fakeSdk();
+
+	openFirestore(sdk, "app", "planu", true, false);
+
+	expect(calls).toEqual(["initialize:planu:{}"]);
+});
+
+test("an instance that already exists is used when it cannot be initialised again", () => {
+	const { sdk, calls } = fakeSdk({ initializeThrows: true });
+
+	expect(openFirestore(sdk, "app", "planu", true, true)).toBe("existing");
+	expect(calls.at(-1)).toBe("get:planu");
 });

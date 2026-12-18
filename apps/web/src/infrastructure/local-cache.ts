@@ -128,21 +128,42 @@ export async function clearLocalCache(
 }
 
 /**
- * Firestore settings for a local copy shared by every tab. Empty where
- * there is no IndexedDB, and Firestore keeps its in-memory copy. The SDK
- * functions come in as an argument so this file never imports Firebase.
+ * Opens Firestore with a local copy in IndexedDB shared by every tab, so events
+ * can be read and edited without a connection. Firestore keeps its in-memory
+ * copy when `usable` is false (the previous person's copy could not be verified
+ * as gone) or the browser has no IndexedDB. Initialising twice with other
+ * settings throws; the instance that exists is used then. The SDK functions come
+ * in as an argument so this file never imports Firebase.
  */
-export function persistentSettings<Cache, Manager>(
+export function openFirestore<App, Firestore, Cache, Manager>(
 	sdk: {
+		initializeFirestore(
+			app: App,
+			settings: { localCache?: Cache },
+			databaseId: string,
+		): Firestore;
+		getFirestore(app: App, databaseId: string): Firestore;
 		persistentLocalCache(settings: { tabManager: Manager }): Cache;
 		persistentMultipleTabManager(): Manager;
 	},
+	app: App,
+	databaseId: string,
+	usable: boolean,
 	hasIndexedDb: boolean = defaultIdb() !== undefined,
-): { localCache?: Cache } {
-	if (!hasIndexedDb) return {};
-	return {
-		localCache: sdk.persistentLocalCache({
-			tabManager: sdk.persistentMultipleTabManager(),
-		}),
-	};
+): Firestore {
+	try {
+		return sdk.initializeFirestore(
+			app,
+			usable && hasIndexedDb
+				? {
+						localCache: sdk.persistentLocalCache({
+							tabManager: sdk.persistentMultipleTabManager(),
+						}),
+					}
+				: {},
+			databaseId,
+		);
+	} catch {
+		return sdk.getFirestore(app, databaseId);
+	}
 }

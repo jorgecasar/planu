@@ -181,16 +181,12 @@ export function loadDataServices(
 		// and edited without a connection.
 		const cache = await import("../local-cache.js");
 		const usable = await cache.prepareLocalCache(ownerUid);
-		const { getFirestore, initializeFirestore } = firestoreModule;
-		// A copy that could not be verified as the person's own stays unused.
-		const settings = usable ? cache.persistentSettings(firestoreModule) : {};
-		let firestore: Firestore;
-		try {
-			// It throws when Firestore was already initialised with other settings.
-			firestore = initializeFirestore(app, settings, DATABASE_ID);
-		} catch {
-			firestore = getFirestore(app, DATABASE_ID);
-		}
+		const firestore = cache.openFirestore(
+			firestoreModule,
+			app,
+			DATABASE_ID,
+			usable,
+		);
 		const storage = storageModule.getStorage(app);
 
 		if (import.meta.env.DEV) {
