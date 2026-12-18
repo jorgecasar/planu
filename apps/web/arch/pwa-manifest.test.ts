@@ -40,6 +40,8 @@ describe("manifest.webmanifest", () => {
 		expect(manifest.display).toBe("standalone");
 		expect(manifest.scope).toBe("/app");
 		expect(manifest.start_url.startsWith(manifest.scope)).toBe(true);
+		// The router's routes are exact: the icon must open one of them, not `/app/`.
+		expect(manifest.start_url).toBe(HOME_PATH);
 	});
 
 	// Android shows the browser bar over an installed app whenever the page is
