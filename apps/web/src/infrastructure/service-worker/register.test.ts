@@ -42,7 +42,7 @@ test("registers /sw.js for /app/ only", async () => {
 		reload: vi.fn(),
 	});
 
-	expect(container.register).toHaveBeenCalledWith("/sw.js", { scope: "/app/" });
+	expect(container.register).toHaveBeenCalledWith("/sw.js", { scope: "/app" });
 });
 
 test("the first install does not announce anything: there is nothing to update", async () => {

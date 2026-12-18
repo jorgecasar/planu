@@ -71,7 +71,7 @@
 					},
 					{
 						"key": "Service-Worker-Allowed",
-						"value": "/app/"
+						"value": "/app"
 					}
 				]
 			},

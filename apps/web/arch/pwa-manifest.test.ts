@@ -1,5 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import {
+	ADMIN_PATH,
+	HOME_PATH,
+	LOGIN_PATH,
+	PROFILE_PATH,
+} from "../src/ui/auth/guard.js";
 
 /**
  * ADR 0030: the app can be installed. The manifest, its icons and the links in
@@ -28,12 +34,21 @@ interface Manifest {
 const manifest = JSON.parse(read("public/manifest.webmanifest")) as Manifest;
 
 describe("manifest.webmanifest", () => {
-	test("names the app and opens it standalone inside /app/", () => {
+	test("names the app and opens it standalone inside /app", () => {
 		expect(manifest.name).toBe("planu");
 		expect(manifest.short_name).toBe("planu");
 		expect(manifest.display).toBe("standalone");
-		expect(manifest.scope).toBe("/app/");
+		expect(manifest.scope).toBe("/app");
 		expect(manifest.start_url.startsWith(manifest.scope)).toBe(true);
+	});
+
+	// Android shows the browser bar over an installed app whenever the page is
+	// outside its scope. The app's own home is `/app`, without a trailing slash,
+	// so a scope of `/app/` left it outside right after signing in.
+	test("keeps every route of the app inside its scope", () => {
+		for (const path of [HOME_PATH, LOGIN_PATH, PROFILE_PATH, ADMIN_PATH]) {
+			expect(path.startsWith(manifest.scope), path).toBe(true);
+		}
 	});
 
 	test("has the brand colours of the theme", () => {
@@ -116,10 +131,10 @@ describe("service worker", () => {
 		});
 	});
 
-	test("may control /app/ although the file lives at the root", () => {
+	test("may control /app although the file lives at the root", () => {
 		expect(rule?.headers).toContainEqual({
 			key: "Service-Worker-Allowed",
-			value: "/app/",
+			value: "/app",
 		});
 	});
 
