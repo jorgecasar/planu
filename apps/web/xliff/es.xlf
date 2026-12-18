@@ -1674,6 +1674,18 @@
   <source>Back to my plans</source>
         <target>Volver a mis planes</target>
 </trans-unit>
+<trans-unit id="sf0e05f099bd580b2">
+  <source>A new version of planu is ready.</source>
+  <target>Hay una versión nueva de planu.</target>
+</trans-unit>
+<trans-unit id="s5671fb95bc3d5b04">
+  <source>Update now</source>
+  <target>Actualizar ahora</target>
+</trans-unit>
+<trans-unit id="sb718fbf789a9f5c9">
+  <source>Later</source>
+  <target>Más tarde</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

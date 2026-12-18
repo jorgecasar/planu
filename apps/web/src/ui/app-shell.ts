@@ -6,6 +6,7 @@ import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
 import "./auth/login-view.js";
 import "./consent/consent-banner.js";
+import "./update-notice.js";
 
 import { consume, provide } from "@lit/context";
 import { msg } from "@lit/localize";
