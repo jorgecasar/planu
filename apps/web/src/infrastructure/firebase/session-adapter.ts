@@ -120,7 +120,12 @@ export class FirebaseSessionAdapter implements SessionPort {
 	/** Never rejects: ending a session must not depend on the browser's storage. */
 	async #clearLocal(): Promise<void> {
 		// `clearLocalCache` already logs what it could not do.
-		await this.#clearLocalData?.().catch(() => {});
+		// Bounded too: a cleanup that never answers must not keep the person
+		// signed in. `clearLocalCache` has its own, shorter limits inside.
+		await Promise.race([
+			this.#clearLocalData?.().catch(() => {}),
+			new Promise<void>((resolve) => setTimeout(resolve, 8000)),
+		]);
 	}
 
 	async signIn(email: string, password: string): Promise<void> {

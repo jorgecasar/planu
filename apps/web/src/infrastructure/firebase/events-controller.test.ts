@@ -197,6 +197,76 @@ test("un fallo del snapshot pasa el estado a error", () => {
 	expect(controller.snapshot).toEqual({ status: "error", events: [] });
 });
 
+describe("fallos pasajeros de la primera petición", () => {
+	const transient = () =>
+		Object.assign(new Error("denied"), { code: "permission-denied" });
+
+	test("un rechazo pasajero no enseña el error: reintenta y acaba en ready", () => {
+		vi.useFakeTimers();
+		const controller = readyController();
+
+		spy.fail?.(transient());
+		expect(controller.snapshot.status).toBe("loading");
+		expect(spy.subscriptions).toBe(1);
+
+		vi.advanceTimersByTime(1000);
+		expect(spy.subscriptions).toBe(2);
+		spy.emit?.([{ id: "e1", data: EVENT_DOCUMENT }]);
+
+		expect(controller.snapshot.status).toBe("ready");
+		vi.useRealTimers();
+	});
+
+	test("si sigue fallando tras los reintentos, entonces sí es un error", () => {
+		vi.useFakeTimers();
+		const controller = readyController();
+
+		for (let attempt = 0; attempt < 3; attempt++) {
+			spy.fail?.(transient());
+			vi.advanceTimersByTime(10_000);
+		}
+		expect(controller.snapshot.status).toBe("loading");
+		spy.fail?.(transient());
+
+		expect(controller.snapshot.status).toBe("error");
+		vi.useRealTimers();
+	});
+
+	test("un fallo con otro código sigue siendo un error inmediato", () => {
+		const controller = readyController();
+
+		spy.fail?.(Object.assign(new Error("x"), { code: "invalid-argument" }));
+
+		expect(controller.snapshot.status).toBe("error");
+	});
+
+	test("soltar el interés cancela el reintento pendiente", () => {
+		vi.useFakeTimers();
+		const controller = readyController();
+		spy.fail?.(transient());
+
+		controller.setInterested(false);
+		vi.advanceTimersByTime(10_000);
+
+		expect(spy.subscriptions).toBe(1);
+		vi.useRealTimers();
+	});
+
+	test("tras recuperarse, un fallo posterior vuelve a tener sus reintentos", () => {
+		vi.useFakeTimers();
+		readyController();
+		spy.fail?.(transient());
+		vi.advanceTimersByTime(1000);
+		spy.emit?.([]);
+
+		spy.fail?.(transient());
+		vi.advanceTimersByTime(1000);
+
+		expect(spy.subscriptions).toBe(3);
+		vi.useRealTimers();
+	});
+});
+
 test("cambiar de uid resuscribe; repetir el mismo no", () => {
 	const controller = readyController();
 	expect(spy.subscriptions).toBe(1);

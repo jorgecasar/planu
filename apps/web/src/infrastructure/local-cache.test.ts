@@ -254,3 +254,66 @@ test("an instance that already exists is used when it cannot be initialised agai
 	expect(openFirestore(sdk, "app", "planu", true, true)).toBe("existing");
 	expect(calls.at(-1)).toBe("get:planu");
 });
+
+// Nothing here may wait for the browser forever: signing out and starting up
+// both sit behind these steps.
+test("un borrado que nunca responde no deja esperando: se da por no hecho", async () => {
+	vi.useFakeTimers();
+	const idb = {
+		databases: async () => [{ name: "firestore/[DEFAULT]/planu-app/main" }],
+		deleteDatabase: () => ({}),
+	} as unknown as IDBFactory;
+
+	const result = wipeFirestoreDatabases(idb);
+	await vi.advanceTimersByTimeAsync(10_000);
+
+	await expect(result).resolves.toBe(false);
+	vi.useRealTimers();
+});
+
+test("si el navegador no llega a listar las bases, se da por no verificado", async () => {
+	vi.useFakeTimers();
+	const idb = {
+		databases: () => new Promise(() => {}),
+		deleteDatabase: vi.fn(),
+	} as unknown as IDBFactory;
+
+	const result = wipeFirestoreDatabases(idb);
+	await vi.advanceTimersByTimeAsync(10_000);
+
+	await expect(result).resolves.toBe(false);
+	vi.useRealTimers();
+});
+
+test("cerrar Firestore sin respuesta no impide borrar la copia ni quitar el dueño", async () => {
+	vi.useFakeTimers();
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+
+	const done = clearLocalCache({
+		terminate: () => new Promise(() => {}),
+		idb,
+		storage,
+	});
+	await vi.advanceTimersByTimeAsync(10_000);
+	await done;
+
+	expect(deleted).toEqual(["firestore/[DEFAULT]/planu-app/main"]);
+	expect(map.has(CACHE_OWNER_KEY)).toBe(false);
+	vi.useRealTimers();
+});
+
+test("si cerrar Firestore lanza al instante, la copia se borra igualmente", async () => {
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+
+	await clearLocalCache({
+		terminate: () => {
+			throw new Error("closed already");
+		},
+		idb,
+		storage,
+	});
+
+	expect(deleted).toEqual(["firestore/[DEFAULT]/planu-app/main"]);
+});

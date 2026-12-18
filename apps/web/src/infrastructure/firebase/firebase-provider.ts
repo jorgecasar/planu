@@ -137,7 +137,11 @@ function reportAppCheckFailure(reason: "start" | "token"): void {
  * running, if any, so the databases can be dropped right away.
  */
 async function clearLocalData(): Promise<void> {
-	const services = await data?.catch(() => undefined);
+	// Not forever: Firestore may be the very thing that is stuck.
+	const services = await Promise.race([
+		data?.catch(() => undefined),
+		new Promise<undefined>((resolve) => setTimeout(resolve, 2000)),
+	]);
 	if (services) dataOwner = null;
 	const { clearLocalCache } = await import("../local-cache.js");
 	await clearLocalCache({
