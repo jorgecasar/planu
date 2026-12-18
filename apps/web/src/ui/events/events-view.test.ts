@@ -402,3 +402,23 @@ test("sin red, «New event» se desactiva y lo explica", async () => {
 	);
 	view.remove();
 });
+
+test("el aviso de error enseña el código técnico para poder diagnosticarlo", async () => {
+	const view = document.createElement(
+		"planu-events-view",
+	) as unknown as ViewProbe;
+	Object.assign(view, {
+		eventsSnapshot: {
+			status: "error",
+			events: [],
+			errorCode: "permission-denied",
+		},
+		user: { uid: "u1" },
+	});
+	document.body.append(view);
+	await view.updateComplete;
+
+	const alert = view.shadowRoot?.querySelector("[role=alert]");
+	expect(alert?.textContent).toContain("permission-denied");
+	view.remove();
+});
