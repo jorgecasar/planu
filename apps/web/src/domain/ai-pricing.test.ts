@@ -61,17 +61,18 @@ test("the Vertex price of the model in use is marked as unverified", () => {
 	expect(CLOUD_AI_PRICE_NOTE).toMatch(/estimate/i);
 });
 
-test("gemini-3.1-flash-lite is priced at 0.25 input and 1.50 output USD per 1M, flagged unverified", () => {
+test("gemini-3.1-flash-lite is priced at 0.275 input and 1.65 output USD per 1M, verified on the Vertex AI catalogue", () => {
 	const price = priceOf("gemini-3.1-flash-lite");
 
-	expect(price?.inputPerMillion).toBe(0.25);
-	expect(price?.outputPerMillion).toBe(1.5);
-	expect(price?.verified).toBe(false);
+	expect(price?.inputPerMillion).toBe(0.275);
+	expect(price?.outputPerMillion).toBe(1.65);
+	expect(price?.verified).toBe(true);
+	expect(price?.source).toMatch(/Cloud Billing/);
 	expect(
 		estimateCost({
 			model: "gemini-3.1-flash-lite",
 			promptTokens: 1_000_000,
 			candidatesTokens: 1_000_000,
 		}),
-	).toBeCloseTo(1.75, 10);
+	).toBeCloseTo(1.925, 10);
 });

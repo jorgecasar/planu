@@ -19,6 +19,7 @@
 - Precio usado: `gemini-2.5-flash-lite`, 0,10 USD/M tokens de entrada y 0,40 USD/M de salida (la salida incluye los tokens de razonamiento). Verificado el 2026-12-13 en la página de precios de la **Gemini Developer API** (nivel de pago, estándar).
 - **No verificado:** el precio en **Vertex AI** (europe-west1), que es lo que llama la función; se asume igual al de la Developer API (`verified: false` en la tabla). Tampoco están verificados los límites del nivel gratuito.
 - **Cómo verificarlo:** con la primera factura de Cloud Billing, dividir el importe del SKU de Vertex AI Gemini 2.5 Flash Lite entre los tokens de `aiUsage` del mismo periodo (el informe los suma) y comparar con la tabla; si difiere, corregir `ai-pricing.ts` y poner `verified: true`.
+- **Actualización 2026-12-18 (HU-709):** el precio de `gemini-3.1-flash-lite` (el modelo en uso) se verificó en el catálogo de Cloud Billing de Vertex AI, SKUs regionales «Text Input» y «Text Output - Predictions»: 0,275 USD/M de entrada y 1,65 USD/M de salida (antes 0,25 y 1,5, de catálogos de terceros). Queda `verified: true`. No está verificado que las imágenes de entrada cuesten lo mismo que el texto. El importe real de la factura sigue sin compararse por SKU: no hay exportación de facturación a BigQuery.
 
 ## Límites
 
