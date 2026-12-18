@@ -69,10 +69,7 @@ try {
 		void startServiceWorker({
 			container: navigator.serviceWorker,
 			host: document.body,
-			loadNotice: async () => {
-				await import("./ui/update-notice.js");
-				return document.createElement("planu-update-notice");
-			},
+			loadNotice: async () => document.createElement("planu-update-notice"),
 			reload: () => location.reload(),
 		});
 	}

@@ -1,19 +1,22 @@
 import { msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { webAwesomeStyles } from "./styles/web-awesome.js";
 
 /**
  * Tells the person a new version of planu is ready (ADR 0030). Nothing reloads
  * by itself: the page changes only after they press the button, so they never
- * lose an edit half made. Loaded on demand, only when the service worker
+ * lose an edit half made. Created only when the service worker
  * reports a waiting version.
  *
- * It uses native buttons on purpose: importing Web Awesome components here
- * moved shared Web Awesome code into another chunk and past its size budget.
+ * `app-shell` imports it, so it ships in that chunk: a chunk of its own made
+ * Rollup regroup the shared Web Awesome code past its size budget. It uses
+ * native buttons for the same reason, and it stays hidden until a version waits.
  */
 @customElement("planu-update-notice")
 export class PlanuUpdateNotice extends LitElement {
 	static override styles = [
+		webAwesomeStyles,
 		css`
 		:host {
 			display: block;
