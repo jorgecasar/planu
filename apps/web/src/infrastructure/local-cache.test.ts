@@ -1,0 +1,222 @@
+import { expect, test, vi } from "vitest";
+import {
+	CACHE_OWNER_KEY,
+	clearLocalCache,
+	persistentSettings,
+	prepareLocalCache,
+	wipeFirestoreDatabases,
+} from "./local-cache.js";
+
+/** An IndexedDB factory that remembers which databases it was asked to drop. */
+function fakeIdb(names: string[], outcome: "success" | "blocked" = "success") {
+	const deleted: string[] = [];
+	const idb = {
+		databases: async () => names.map((name) => ({ name })),
+		deleteDatabase: (name: string) => {
+			deleted.push(name);
+			const request: {
+				onsuccess: (() => void) | null;
+				onerror: (() => void) | null;
+				onblocked: (() => void) | null;
+			} = { onsuccess: null, onerror: null, onblocked: null };
+			queueMicrotask(() =>
+				outcome === "success" ? request.onsuccess?.() : request.onblocked?.(),
+			);
+			return request;
+		},
+	};
+	return { idb: idb as unknown as IDBFactory, deleted };
+}
+
+function fakeStorage(initial: Record<string, string> = {}) {
+	const map = new Map(Object.entries(initial));
+	const storage = {
+		getItem: (key: string) => map.get(key) ?? null,
+		setItem: (key: string, value: string) => void map.set(key, value),
+		removeItem: (key: string) => void map.delete(key),
+	};
+	return { storage: storage as unknown as Storage, map };
+}
+
+test("drops only the Firestore databases", async () => {
+	const { idb, deleted } = fakeIdb([
+		"firestore/[DEFAULT]/planu-app/main",
+		"firebaseLocalStorageDb",
+		"firestore/[DEFAULT]/planu-app/main-other",
+	]);
+
+	const verified = await wipeFirestoreDatabases(idb);
+
+	expect(verified).toBe(true);
+	expect(deleted).toEqual([
+		"firestore/[DEFAULT]/planu-app/main",
+		"firestore/[DEFAULT]/planu-app/main-other",
+	]);
+});
+
+test("a blocked deletion is not waited for and is not counted as done", async () => {
+	const { idb } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"], "blocked");
+	await expect(wipeFirestoreDatabases(idb)).resolves.toBe(false);
+});
+
+test("another person's start does not use a copy whose deletion is blocked", async () => {
+	const { idb } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"], "blocked");
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+
+	const usable = await prepareLocalCache("uid-b", { idb, storage });
+
+	expect(usable).toBe(false);
+	expect(map.get(CACHE_OWNER_KEY)).toBe("uid-a");
+});
+
+test("a browser that cannot list databases cannot verify the wipe and does not throw", async () => {
+	const idb = { deleteDatabase: vi.fn() } as unknown as IDBFactory;
+	await expect(wipeFirestoreDatabases(idb)).resolves.toBe(false);
+	expect(idb.deleteDatabase).not.toHaveBeenCalled();
+});
+
+test("no IndexedDB at all is not an error", async () => {
+	await expect(wipeFirestoreDatabases(undefined)).resolves.toBe(true);
+});
+
+test("when the old copy cannot be verified as gone, the new owner is not marked and the cache is not used", async () => {
+	const idb = {
+		databases: () => Promise.reject(new Error("denied")),
+		deleteDatabase: vi.fn(),
+	} as unknown as IDBFactory;
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+	const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+	const usable = await prepareLocalCache("uid-b", { idb, storage });
+
+	expect(usable).toBe(false);
+	expect(map.get(CACHE_OWNER_KEY)).toBe("uid-a");
+	error.mockRestore();
+});
+
+test("a first start marks the owner and wipes the leftovers of nobody", async () => {
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage, map } = fakeStorage();
+
+	const usable = await prepareLocalCache("uid-a", { idb, storage });
+
+	expect(usable).toBe(true);
+	expect(deleted).toHaveLength(1);
+	expect(map.get(CACHE_OWNER_KEY)).toBe("uid-a");
+});
+
+test("the same owner keeps the cache", async () => {
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+
+	const usable = await prepareLocalCache("uid-a", { idb, storage });
+
+	expect(usable).toBe(true);
+	expect(deleted).toEqual([]);
+});
+
+test("another person signing in finds an empty cache", async () => {
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+
+	await prepareLocalCache("uid-b", { idb, storage });
+
+	expect(deleted).toHaveLength(1);
+	expect(map.get(CACHE_OWNER_KEY)).toBe("uid-b");
+});
+
+test("clearing closes Firestore first, drops the databases and forgets the owner", async () => {
+	const order: string[] = [];
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+
+	await clearLocalCache({
+		idb,
+		storage,
+		terminate: async () => {
+			order.push(`terminate:${deleted.length}`);
+		},
+	});
+
+	expect(order).toEqual(["terminate:0"]);
+	expect(deleted).toHaveLength(1);
+	expect(map.has(CACHE_OWNER_KEY)).toBe(false);
+});
+
+test("clearing without closing Firestore still drops the databases", async () => {
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+
+	await clearLocalCache({ idb, storage });
+
+	expect(deleted).toHaveLength(1);
+	expect(map.has(CACHE_OWNER_KEY)).toBe(false);
+});
+
+test("a failure while closing Firestore does not stop the databases and the owner from going", async () => {
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+	const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+	await clearLocalCache({
+		idb,
+		storage,
+		terminate: async () => {
+			throw new Error("boom");
+		},
+	});
+
+	expect(deleted).toHaveLength(1);
+	expect(map.has(CACHE_OWNER_KEY)).toBe(false);
+	error.mockRestore();
+});
+
+test("a browser that refuses to list databases cannot verify the wipe and does not throw", async () => {
+	const idb = {
+		databases: () => Promise.reject(new Error("denied")),
+		deleteDatabase: vi.fn(),
+	} as unknown as IDBFactory;
+
+	await expect(wipeFirestoreDatabases(idb)).resolves.toBe(false);
+});
+
+test("a failure while clearing never throws, so signing out always goes on", async () => {
+	const { idb } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage } = fakeStorage();
+	const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+	await expect(
+		clearLocalCache({
+			idb,
+			storage,
+			terminate: async () => {
+				throw new Error("boom");
+			},
+		}),
+	).resolves.toBeUndefined();
+	error.mockRestore();
+});
+
+test("settings ask for a persistent cache shared by every tab", () => {
+	const sdk = {
+		persistentMultipleTabManager: () => "multi-tab",
+		persistentLocalCache: (settings: { tabManager: string }) => ({
+			kind: "persistent",
+			...settings,
+		}),
+	};
+
+	expect(persistentSettings(sdk, true)).toEqual({
+		localCache: { kind: "persistent", tabManager: "multi-tab" },
+	});
+});
+
+test("without IndexedDB the settings are empty, so Firestore stays in memory", () => {
+	const sdk = {
+		persistentMultipleTabManager: vi.fn(() => "multi-tab"),
+		persistentLocalCache: vi.fn(),
+	};
+
+	expect(persistentSettings(sdk, false)).toEqual({});
+	expect(sdk.persistentLocalCache).not.toHaveBeenCalled();
+});

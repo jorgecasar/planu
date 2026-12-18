@@ -4,6 +4,7 @@ import {
 	reload,
 	sendEmailVerification,
 	sendPasswordResetEmail,
+	signOut,
 	updateProfile,
 	verifyBeforeUpdateEmail,
 } from "firebase/auth";
@@ -25,6 +26,7 @@ vi.mock("firebase/auth", async (importOriginal) => ({
 	updateProfile: vi.fn(),
 	reload: vi.fn(),
 	deleteUser: vi.fn(),
+	signOut: vi.fn(),
 }));
 
 // Pure and synchronous: builds the errors by hand, without touching the
@@ -385,4 +387,65 @@ test("sendPasswordResetEmail() translates other failures without leaking the raw
 	expect(error).toBeInstanceOf(SessionError);
 	expect(error.code).toBe("network-error");
 	expect(error.message).not.toContain("SECRET_TRACE");
+});
+
+test("signOut() closes Firestore and clears the local copy before ending the session", async () => {
+	const order: string[] = [];
+	vi.mocked(signOut)
+		.mockClear()
+		.mockImplementationOnce(async () => {
+			order.push("signOut");
+		});
+	const auth = { currentUser: { uid: "u1" } };
+	const adapter = new FirebaseSessionAdapter(auth as never, {
+		clearLocalData: async () => {
+			order.push("clear");
+		},
+	});
+
+	await adapter.signOut();
+
+	expect(order).toEqual(["clear", "signOut"]);
+});
+
+test("signOut() ends the session even when the local copy could not be cleared", async () => {
+	vi.mocked(signOut).mockClear().mockResolvedValueOnce(undefined);
+	const adapter = new FirebaseSessionAdapter({} as never, {
+		clearLocalData: async () => {
+			throw new Error("boom");
+		},
+	});
+
+	await adapter.signOut();
+
+	expect(signOut).toHaveBeenCalledOnce();
+});
+
+test("deleteAccount() closes Firestore and clears the local copy after the account is gone", async () => {
+	vi.mocked(deleteUser).mockClear().mockResolvedValueOnce(undefined);
+	const clearLocalData = vi.fn(async () => {});
+	const adapter = new FirebaseSessionAdapter(
+		{ currentUser: { uid: "u1" } } as never,
+		{ clearLocalData },
+	);
+
+	await adapter.deleteAccount("u1");
+
+	expect(clearLocalData).toHaveBeenCalledOnce();
+});
+
+test("deleteAccount() leaves the local copy alone when the deletion failed", async () => {
+	vi.mocked(deleteUser)
+		.mockClear()
+		.mockRejectedValueOnce(new FirebaseError("auth/requires-recent-login", ""));
+	const clearLocalData = vi.fn(async () => {});
+	const adapter = new FirebaseSessionAdapter(
+		{ currentUser: { uid: "u1" } } as never,
+		{ clearLocalData },
+	);
+
+	await expect(adapter.deleteAccount("u1")).rejects.toBeInstanceOf(
+		SessionError,
+	);
+	expect(clearLocalData).not.toHaveBeenCalled();
 });
