@@ -53,7 +53,7 @@ export async function registerServiceWorker(
 	});
 
 	try {
-		const registration = await container.register("/sw.js", { scope: "/app/" });
+		const registration = await container.register("/sw.js", { scope: "/app" });
 		// Waiting behind a running version: an update that arrived while the page
 		// was closed.
 		if (registration.waiting && container.controller) {

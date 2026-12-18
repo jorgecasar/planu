@@ -4,7 +4,7 @@
 	"description": "Plan your events and share them only with the people you choose.",
 	"id": "/app/",
 	"start_url": "/app/",
-	"scope": "/app/",
+	"scope": "/app",
 	"display": "standalone",
 	"orientation": "any",
 	"theme_color": "#c8402b",
