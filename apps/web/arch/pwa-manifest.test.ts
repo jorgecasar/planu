@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
 	ADMIN_PATH,
@@ -143,5 +143,25 @@ describe("service worker", () => {
 	test("is built by the vite plugin, not typed by hand", () => {
 		expect(read("vite.config.ts")).toMatch(/serviceWorker\(\)/);
 		expect(existsSync(new URL("sw-plugin.ts", web))).toBe(true);
+	});
+});
+
+describe("local backends in a production build", () => {
+	// `VITE_USE_EMULATORS` points a production build at the emulators for the
+	// offline e2e. In anything deployed it would send people to localhost.
+	test("only the e2e config and the code that reads it mention it", () => {
+		const root = new URL("../../../", import.meta.url);
+		const workflows = readdirSync(new URL(".github/workflows/", root));
+		for (const file of workflows) {
+			const text = readFileSync(
+				new URL(`.github/workflows/${file}`, root),
+				"utf8",
+			);
+			expect(text, file).not.toContain("VITE_USE_EMULATORS");
+		}
+		expect(readFileSync(new URL("firebase.json", root), "utf8")).not.toContain(
+			"VITE_USE_EMULATORS",
+		);
+		expect(read("playwright.config.ts")).toContain("VITE_USE_EMULATORS");
 	});
 });

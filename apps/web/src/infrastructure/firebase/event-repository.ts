@@ -18,6 +18,7 @@ import type {
 	CreatedEvent,
 	EventRepositoryPort,
 } from "../../application/ports/event-repository.js";
+import { appConnectivity } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import {
 	INVITES_COLLECTION,
@@ -62,8 +63,14 @@ function eventsHeld(snapshot: { data(): Record<string, unknown> | undefined }) {
 export class FirebaseEventRepository implements EventRepositoryPort {
 	readonly #firestore: Firestore;
 
-	constructor(firestore: Firestore) {
+	readonly #online: () => boolean;
+
+	constructor(
+		firestore: Firestore,
+		online: () => boolean = () => appConnectivity().online(),
+	) {
 		this.#firestore = firestore;
+		this.#online = online;
 	}
 
 	async create(values: PlanuEvent, ownerUid: string): Promise<CreatedEvent> {
@@ -99,9 +106,23 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// invited editor their permission, because to the rules that is
 		// transferring ownership; and membership is not touched from here, which
 		// is what the share dialog is for.
-		await setDoc(doc(this.#firestore, "events", id), toContent(values), {
-			merge: true,
-		});
+		const write = setDoc(
+			doc(this.#firestore, "events", id),
+			toContent(values),
+			{
+				merge: true,
+			},
+		);
+		// Offline, Firestore settles this promise only when the server confirms,
+		// which can be hours away. The change is already stored on the device and
+		// shown, and it is sent when the connection returns (ADR 0030), so the
+		// editor must not wait. A server that later refuses it has nobody left to
+		// tell, so the rejection is dropped rather than left unhandled.
+		if (!this.#online()) {
+			write.catch(() => {});
+			return;
+		}
+		await write;
 	}
 
 	async delete(id: string, ownerUid: string): Promise<void> {

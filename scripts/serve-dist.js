@@ -20,7 +20,11 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)), "dist");
+// `DIST_DIR` serves another build, such as the app's own (`apps/web/dist/...`),
+// which the offline end-to-end tests need with its real service worker.
+const ROOT = process.env["DIST_DIR"]
+	? resolve(process.env["DIST_DIR"])
+	: resolve(fileURLToPath(new URL("..", import.meta.url)), "dist");
 const PORT = Number(process.argv[2] ?? process.env["LANDING_PORT"] ?? 4173);
 
 const TYPES = {

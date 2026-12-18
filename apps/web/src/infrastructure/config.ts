@@ -70,3 +70,17 @@ export const EMULATORS = {
 	firestore: 8181,
 	storage: 9199,
 } as const;
+
+/**
+ * Whether Auth, Firestore and Storage talk to the local emulators, with no App
+ * Check and no observability: the dev server always does; a production build
+ * only when it was made on purpose for the end-to-end tests that need the real
+ * service worker (`VITE_USE_EMULATORS=true`, set only by `playwright.config.ts`
+ * and checked by an arch test: it must never reach a deployed build).
+ */
+export function localBackends(): boolean {
+	// Typed here, not in `vite-env.d.ts`: it is a build switch, not configuration.
+	const flag = (import.meta.env as { VITE_USE_EMULATORS?: string })
+		.VITE_USE_EMULATORS;
+	return import.meta.env.DEV || flag === "true";
+}

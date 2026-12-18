@@ -60,18 +60,18 @@ try {
 	);
 	startObservability(initializeFirebase().app);
 
-	// The service worker (ADR 0030) is switched off while failures after its
-	// release are diagnosed (HU-727): the page retires any registered worker and
-	// its caches instead of registering one. To bring it back, restore the
-	// `startServiceWorker` call that this replaced (see git history of #720).
+	// The service worker (ADR 0030) is for the deployed app only: in dev it
+	// would cache files the dev server changes all the time.
 	if (import.meta.env.PROD) {
-		const { retireServiceWorkers } = await import(
-			"./infrastructure/service-worker/retire.js"
+		const { startServiceWorker } = await import(
+			"./infrastructure/service-worker/start.js"
 		);
-		void retireServiceWorkers(
-			navigator.serviceWorker,
-			"caches" in globalThis ? caches : undefined,
-		);
+		void startServiceWorker({
+			container: navigator.serviceWorker,
+			host: document.body,
+			loadNotice: async () => document.createElement("planu-update-notice"),
+			reload: () => location.reload(),
+		});
 	}
 } catch (error) {
 	// Without a failure path the page stays blank. Report and show a message.

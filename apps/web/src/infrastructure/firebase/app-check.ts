@@ -1,6 +1,6 @@
 import type { FirebaseApp } from "firebase/app";
 import type { AppCheck } from "firebase/app-check";
-import { APP_CHECK_SITE_KEY } from "../config.js";
+import { APP_CHECK_SITE_KEY, localBackends } from "../config.js";
 
 /**
  * One start per app, shared by the app startup and the cloud AI adapter:
@@ -80,7 +80,7 @@ export function startAppCheck(
 	if (existing) return existing;
 
 	const start = (async () => {
-		if (import.meta.env.DEV) {
+		if (localBackends()) {
 			(
 				self as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }
 			).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
@@ -112,7 +112,7 @@ export async function startAppCheckAtStartup(
 	app: FirebaseApp,
 	siteKey: string = APP_CHECK_SITE_KEY,
 	{
-		dev = import.meta.env.DEV,
+		dev = localBackends(),
 		onFailure,
 	}: { dev?: boolean; onFailure?: (reason: AppCheckFailure) => void } = {},
 ): Promise<void> {
