@@ -194,7 +194,22 @@ test("un fallo del snapshot pasa el estado a error", () => {
 
 	spy.fail?.(new Error("permission-denied"));
 
-	expect(controller.snapshot).toEqual({ status: "error", events: [] });
+	expect(controller.snapshot).toEqual({
+		status: "error",
+		events: [],
+		errorCode: "unknown",
+	});
+});
+
+test("el error lleva el código de Firestore para poder diagnosticarlo", () => {
+	const controller = readyController();
+
+	spy.fail?.(Object.assign(new Error("x"), { code: "invalid-argument" }));
+
+	expect(controller.snapshot).toMatchObject({
+		status: "error",
+		errorCode: "invalid-argument",
+	});
 });
 
 describe("fallos pasajeros de la primera petición", () => {

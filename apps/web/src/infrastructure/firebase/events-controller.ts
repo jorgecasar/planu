@@ -200,7 +200,14 @@ export class EventsController implements ReactiveController {
 	#lastEvents: StoredEvent[] = NO_EVENTS;
 
 	get snapshot(): EventsSnapshot {
-		if (this.#error) return { status: "error", events: NO_EVENTS };
+		if (this.#error) {
+			const { code } = this.#error as { code?: string };
+			return {
+				status: "error",
+				events: NO_EVENTS,
+				errorCode: code ?? "unknown",
+			};
+		}
 
 		// Either Firestore hasn't finished loading yet, the subscription's
 		// first snapshot hasn't arrived, or nobody is currently interested

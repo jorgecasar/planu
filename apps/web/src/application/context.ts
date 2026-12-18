@@ -46,6 +46,8 @@ export interface EventsSnapshot {
 	status: EventsStatus;
 	/** Already translated: `Timestamp` becomes `Date` before this exists. */
 	events: StoredEvent[];
+	/** Only with `status: "error"`: the technical code, to diagnose a failure. */
+	errorCode?: string;
 }
 
 /**

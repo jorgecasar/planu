@@ -474,6 +474,11 @@ export class PlanuEventsView extends LitElement {
         ${msg(
 					"Your events could not be loaded. Check your connection and reload.",
 				)}
+        ${
+					this.eventsSnapshot?.errorCode
+						? html`<small>(${this.eventsSnapshot.errorCode})</small>`
+						: nothing
+				}
       </wa-callout>`;
 		}
 		if (state === "loading") return this.#renderSkeletons();
