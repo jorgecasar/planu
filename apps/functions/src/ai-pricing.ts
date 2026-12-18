@@ -13,9 +13,9 @@ export interface ModelPrice {
 
 export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
 	"gemini-3.1-flash-lite": {
-		inputPerMillion: 0.25,
-		outputPerMillion: 1.5,
-		verified: false,
+		inputPerMillion: 0.275,
+		outputPerMillion: 1.65,
+		verified: true,
 	},
 	"gemini-2.5-flash-lite": {
 		inputPerMillion: 0.1,
