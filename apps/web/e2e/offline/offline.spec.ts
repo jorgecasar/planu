@@ -66,9 +66,9 @@ test("sin red la app abre, enseña los eventos y deja editarlos; al volver se en
 	await expect(
 		page.getByRole("heading", { name: "Cena de equipo" }),
 	).toBeVisible();
-	await expect(
-		page.getByRole("status").filter({ hasText: /offline/i }),
-	).toBeVisible();
+	// The fixed notice shows the state; it is not a live region (the toast
+	// announces changes, and there is none when the page opens offline).
+	await expect(page.getByText(/You are offline\./)).toBeVisible();
 	await expect(page.getByRole("button", { name: "New event" })).toBeDisabled();
 
 	await page.getByRole("button", { name: "Edit" }).click();
