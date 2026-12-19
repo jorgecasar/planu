@@ -1718,6 +1718,18 @@
   <source>You are offline. A new event needs a connection; you can still edit the ones you have.</source>
   <target>Estás sin conexión. Un evento nuevo necesita conexión; los que ya tienes sí puedes editarlos.</target>
 </trans-unit>
+<trans-unit id="sa60786902b0d805c">
+  <source>You are working offline. Your changes are saved on this device.</source>
+  <target>Estás trabajando sin conexión. Tus cambios se guardan en este dispositivo.</target>
+</trans-unit>
+<trans-unit id="se26fe21a01a6761b">
+  <source>Back online. Sending your changes.</source>
+  <target>Conexión recuperada. Enviando tus cambios.</target>
+</trans-unit>
+<trans-unit id="s5e8250fb85d64c23">
+  <source>Close</source>
+  <target>Cerrar</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

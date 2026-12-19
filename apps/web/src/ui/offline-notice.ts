@@ -5,9 +5,9 @@ import { appConnectivity, type Connectivity } from "../domain/connectivity.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
 
 /**
- * Says so when the browser is offline (ADR 0030). The `role="status"` region
- * is always in the page and only its text changes: a live region added
- * together with its text is often not announced, one that already exists is.
+ * Shows, while the browser is offline, that it is (ADR 0030). It is the
+ * persistent state, and deliberately not a live region: announcing the change
+ * is the job of `planu-connectivity-toast` (ADR 0031).
  */
 @customElement("planu-offline-notice")
 export class PlanuOfflineNotice extends LitElement {
@@ -49,7 +49,9 @@ export class PlanuOfflineNotice extends LitElement {
 	}
 
 	override render() {
-		return html`<div role="status">${
+		// Not a live region: the toast announces the change (ADR 0031), and two
+		// regions would read it twice. This one is the state, always visible.
+		return html`<div data-offline-state>${
 			this.online
 				? ""
 				: msg(

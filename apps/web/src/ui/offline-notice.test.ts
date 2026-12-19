@@ -38,13 +38,16 @@ afterEach(() => {
 	for (const el of mounted.splice(0)) el.remove();
 });
 
+// Not a live region: the toast is the only one that announces (ADR 0031), so
+// the same change is not read twice. The text is still there to be seen.
 const status = (el: PlanuOfflineNotice) =>
-	el.shadowRoot?.querySelector("[role='status']");
+	el.shadowRoot?.querySelector("[data-offline-state]");
 
-test("con conexión no muestra nada, pero la región de estado existe", async () => {
+test("con conexión no muestra nada, pero el contenedor existe y no es región viva", async () => {
 	const el = await mount(source(true));
 	expect(status(el)).not.toBeNull();
 	expect(status(el)?.textContent?.trim()).toBe("");
+	expect(el.shadowRoot?.querySelector("[role], [aria-live]")).toBeNull();
 });
 
 test("sin conexión lo dice y explica qué pasa con los cambios", async () => {
