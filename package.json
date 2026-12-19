@@ -36,12 +36,12 @@
 		"node": ">=24"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.10",
+		"@biomejs/biome": "2.6.11",
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
 		"esbuild": "^0.28.2",
 		"firebase-admin": "^14.6.0",
-		"firebase-tools": "^15.38.1",
+		"firebase-tools": "^15.40.0",
 		"typescript": "^5.9.3"
 	}
 }

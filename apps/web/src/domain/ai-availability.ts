@@ -8,10 +8,7 @@
 
 /** States returned by `LanguageModel.availability()`. */
 export type ModelAvailability =
-	| "unavailable"
-	| "downloadable"
-	| "downloading"
-	| "available";
+	"unavailable" | "downloadable" | "downloading" | "available";
 
 interface LanguageModelGlobal {
 	availability(): Promise<ModelAvailability>;
