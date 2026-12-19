@@ -7,7 +7,10 @@ const spy = {
 	subscriptions: 0,
 	unsubscriptions: 0,
 	emit: undefined as
-		| ((docs: { id: string; data: DocumentData }[]) => void)
+		| ((
+				docs: { id: string; data: DocumentData }[],
+				fromCache?: boolean,
+		  ) => void)
 		| undefined,
 	fail: undefined as ((error: unknown) => void) | undefined,
 };
@@ -42,8 +45,11 @@ vi.mock("firebase/firestore", () => ({
 		onError: (error: unknown) => void,
 	) => {
 		spy.subscriptions++;
-		spy.emit = (docs) => {
-			onNext({ docs: docs.map((d) => ({ id: d.id, data: () => d.data })) });
+		spy.emit = (docs, fromCache = false) => {
+			onNext({
+				docs: docs.map((d) => ({ id: d.id, data: () => d.data })),
+				metadata: { fromCache },
+			});
 		};
 		spy.fail = onError;
 		return () => {
@@ -244,6 +250,36 @@ describe("fallos pasajeros de la primera petición", () => {
 		spy.fail?.(transient());
 
 		expect(controller.snapshot.status).toBe("error");
+		vi.useRealTimers();
+	});
+
+	test("con la lista ya mostrada, un fallo pasajero no la quita: no hay parpadeo a cargando", () => {
+		vi.useFakeTimers();
+		const controller = readyController();
+		spy.emit?.([{ id: "e1", data: EVENT_DOCUMENT }]);
+
+		spy.fail?.(transient());
+		expect(controller.snapshot.status).toBe("ready");
+		expect(controller.snapshot.events).toHaveLength(1);
+
+		vi.advanceTimersByTime(1000);
+		expect(spy.subscriptions).toBe(2);
+		expect(controller.snapshot.status).toBe("ready");
+		vi.useRealTimers();
+	});
+
+	test("los resultados que solo vienen de la caché no reinician los reintentos: no hay bucle", () => {
+		vi.useFakeTimers();
+		readyController();
+
+		// Each attempt answers from the cache and then the server refuses it.
+		for (let round = 0; round < 10; round++) {
+			spy.emit?.([{ id: "e1", data: EVENT_DOCUMENT }], true);
+			spy.fail?.(transient());
+			vi.advanceTimersByTime(10_000);
+		}
+
+		expect(spy.subscriptions).toBeLessThanOrEqual(4);
 		vi.useRealTimers();
 	});
 
