@@ -64,8 +64,10 @@ export function dateRules(today: Date, timeZone = userTimeZone()): string {
 - Write times as the local clock time in that zone: never add "Z", "UTC" or an offset such as "+01:00". Resolve "next Friday", "in June" or any date without a year against it.
 - If the year is missing, use the current one; if that date has already passed, use the next year.
 - Write dates in ISO 8601 and nothing else: YYYY-MM-DD, or YYYY-MM-DDTHH:mm when there is a time. Never in words, never in any other format.
-- Something that happens on a single day — a dinner, a meeting, a concert — starts and ends that day: write the same value in both fields.
-- A single date, or a single date with a time and no end time ("el sábado 20 a las 21:00"), is a one-day event: endDate equal to startDate. Copy the same value, including the same time when there is one.
+- Something that happens on a single day — a dinner, a meeting, a concert — starts and ends that day: the end is on the same day as the start.
+- A single date without a time is a one-day event: endDate equal to startDate. Copy the same value.
+- A single date with a time and no end time ("el sábado 20 a las 21:00") lasts one hour: endDate is startDate plus one hour, never the same instant.
+- When the source gives several dates for the same event ("del 12 al 14 de marzo", "12, 13 y 14 de marzo", a programme with several days), the earliest is the start and the latest is the end, each with its own time when it has one. Do not stop at the first date you find.
 - Leave the end empty ONLY when the source clearly says the event is open-ended, such as "starting", "from ... onwards", "empieza el" or "a partir del". A date or a time alone never means open-ended.
 - A deadline — "before June 30", "until Friday", "by the 15th" — is an end, not a start: fill the end and leave the start empty.
 - Never write a date the source does not give. Copying the start into the end is allowed: it is not inventing a date.`;
@@ -161,6 +163,9 @@ const ISO_INSTANT =
  * with an explicit `00:00` time produce the same local instant, but mean
  * different things — all-day versus a midnight appointment.
  */
+/** One hour, the shortest an event with a start time lasts. */
+const HOUR_MS = 60 * 60 * 1000;
+
 function toDate(value: unknown): { date: Date; hasTime: boolean } | null {
 	if (typeof value !== "string") return null;
 	const text = value.trim();
@@ -230,7 +235,16 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 	}
 
 	const start = toDate(record["startDate"]);
-	const end = toDate(record["endDate"]);
+	const parsedEnd = toDate(record["endDate"]);
+	// A time with no end time is not an instant: the model repeats the start in
+	// the end, and an event that lasts zero minutes is no use in a calendar.
+	// It lasts an hour, which the person adjusts in the editor if it is wrong.
+	const end =
+		start?.hasTime &&
+		parsedEnd?.hasTime &&
+		parsedEnd.date.getTime() === start.date.getTime()
+			? { ...parsedEnd, date: new Date(start.date.getTime() + HOUR_MS) }
+			: parsedEnd;
 
 	return {
 		title,
