@@ -1,6 +1,6 @@
 {
   "kj_version": "5.56.0",
-  "generated_at": "2026-12-17T08:08:58.982Z",
+  "generated_at": "2026-12-19T00:04:35.759Z",
   "generation": {
     "profile": "standard",
     "cmds": {
@@ -10,14 +10,11 @@
     "baseBranch": "main",
     "commitConvention": "project",
     "bodySha256": {
-      "pre-commit": "1464fbf787aaa7a95560be0a6d2c1a732af8324e474e1c1281c72995f4567bf6",
+      "pre-commit": "91da39cc6d1759c0ae672c05fc654cb274605e7741f1dfbae2f497c2fc19dbda",
       "prepare-commit-msg": "512e318ea978f08b0affcc141a852f995aadc86403983fc18e7cb82cabd8201b",
       "commit-msg": "f31a1cbe7bf9ab1d25a192638f6989405aec391af7bb9775c271136172bda655",
       "pre-push": "e00817240d78e9d98f2077ccbd6456f54e85179d65c53779c762246efece374a",
       "post-merge": "505929256173f50ec6c73c32a95ddb29afb936889978b859371f4cc6de013f4d"
-    },
-    "previousTemplate": {
-      "pre-commit": "5.54.0"
     }
   },
   "who": {
@@ -31,7 +28,7 @@
     },
     {
       "file": ".claude/settings.local.json",
-      "sha256": "480213266c3afe2833742d350720ad9abbadc4f17922555dbe273df6c31e0226",
+      "sha256": "6d0dcfe9045aaaaf9b48e1856529e993f626d4f9fa7334ecdd898065db59fe89",
       "local": true
     },
     {
@@ -64,7 +61,7 @@
     },
     {
       "file": ".karajan/hooks/pre-commit",
-      "sha256": "90242e36c0f731f5e12dbd518df30165c92b747634d4c827db8318cc2927a961"
+      "sha256": "cdc00cf4d2648b223fe2058fe83490329168d2288542c0063eb3327b4e5a4411"
     },
     {
       "file": ".karajan/hooks/pre-push",
@@ -76,18 +73,18 @@
     }
   ],
   "signature": {
-    "cid": "c78a82efccffe302dc169f135f149dd4",
-    "nonce": "c7abb0bfc442cf3cb4e03efe256bb4ec",
+    "cid": "fda67d271e2323b7802089ae5d7ed853",
+    "nonce": "17a61ffa545ad6f1af6efae9a37ace18",
     "project": "jorgecasar/planu",
-    "filesHash": "5163011f6d1c7cd5116af1bc3619e27b991dfc1e76606682380f68fb4a051aa4",
+    "filesHash": "80c1f22677858ef59c68f59414bbde94a65ae0cc4d885f27ff94668a0111e4e7",
     "v": 2,
     "kjVersion": "5.56.0",
-    "issuedMs": 1797494896002,
-    "expiresMs": 1797495046002,
+    "issuedMs": 1797638661067,
+    "expiresMs": 1797638811067,
     "type": "webauthn",
     "credentialId": "7DAqkaLoc1yKn4yjU7vD7w",
     "authenticatorData": "rXNnteqvZsxVFoAzmjFmd-OrJ0TSokRWHcqrVw7x-rQdAAAAAA",
-    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiNWNnRkp0WVUyZzRfTW02Y09Kd2ZlTTZfVnBiYXNfb3BobG1Fck1SSVQ0VSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlLCJvdGhlcl9rZXlzX2Nhbl9iZV9hZGRlZF9oZXJlIjoiZG8gbm90IGNvbXBhcmUgY2xpZW50RGF0YUpTT04gYWdhaW5zdCBhIHRlbXBsYXRlLiBTZWUgaHR0cHM6Ly9nb28uZ2wveWFiUGV4In0",
-    "signature": "MEYCIQC8odXeDEzI_ZcdQQxNUPRnA1TDcZArugO67oYrUxQ-iAIhAPOVBgFczmiPMZxuTcfBcaJrMNL27YDolf83oPShVvLN"
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiVmZEZ2FXVHpiN3ZkTjJ6ak9EWjkzTzUyWUZTTU8yMHo3MHBlaTdUMWFOcyIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+    "signature": "MEUCIQCCSnAZZQNqYFeBEKDQleOwwbz94N8MRtdmTjZUlLRm4wIgEhyLXI9GMzuWI8k_U1KFOIxAKdSR6tquxIwS7hO1Lkw"
   }
 }

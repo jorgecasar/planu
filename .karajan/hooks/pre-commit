@@ -22,8 +22,14 @@ elif [ ! -f .karajan/identity.local.yml ] && command -v kj >/dev/null 2>&1; then
   echo 'kj harden: no identity declared for this clone — run kj identity set (advisory)'
 fi
 # Lint + format the working tree with the project's native tools.
+kj_unstaged=$(git diff --name-only)
+kj_check_failed() {
+  if [ -z "$kj_unstaged" ]; then printf 'kj harden: %s\n' "$1"; exit 1; fi
+  printf 'kj harden: %s, but it read unstaged changes: not blocking, CI lint stays the gate. Unstaged:\n' "$1"
+  printf '%s\n' "$kj_unstaged" | sed 's/^/  /'
+}
 if command -v npm >/dev/null 2>&1; then
-  npm run -s lint || { echo 'kj harden: lint failed'; exit 1; }
+  npm run -s lint || kj_check_failed 'lint failed'
 else
   echo 'kj harden: lint skipped: npm not found'
 fi
@@ -45,14 +51,18 @@ fi
 # enter a commit, however they were staged (a blanket `git add -A` put a
 # Claude scheduler lock into main). Checked on the staged list itself,
 # deletions left out: untracking a runtime file is the fix (KJC-BUG-0307).
-if git diff --cached --name-only --diff-filter=d | grep -qE '^(\.claude/[^/]*\.lock|\.claude/scheduled_tasks\.lock|\.kj/|\.karajan/identity\.local\.yml|\.karajan/harness/sentinel-state\.json)'; then
+if git diff --cached --name-only --diff-filter=d -- ':(glob).claude/*.lock' ':(glob).kj/**' .karajan/identity.local.yml .karajan/harness/sentinel-state.json | grep -q .; then
   echo 'kj harden: agent runtime files are staged (.claude/*.lock, .kj/, identity.local.yml, sentinel-state.json) — unstage them: git restore --staged <path>'; exit 1
+fi
+# HU-5699: a pair notebook (.karajan/notebooks/) never enters a commit, whatever its name.
+if git diff --cached --name-only --diff-filter=d -- .karajan/notebooks/ | grep -q .; then
+  echo 'kj harden: a pair notebook is staged (.karajan/notebooks/), unstage it: git restore --staged <path>'; exit 1
 fi
 # KJC-TSK-1234 (ADR 0032): the project's kj.config.yml travels with the repo, so its staged
 # version is checked for secrets by kj, which parses the YAML (raw text can spell a key in
 # too many ways). HU-3530: the hooks of kj apply to whoever has kj; without it the check is
 # skipped with a notice, never silently and never blocking.
-if git diff --cached --name-only --diff-filter=d | grep -qx '.karajan/kj.config.yml'; then
+if git diff --cached --name-only --diff-filter=d -- .karajan/kj.config.yml | grep -q .; then
   if command -v kj >/dev/null 2>&1; then
     git show ':.karajan/kj.config.yml' | kj config --check-secrets - || { echo 'kj harden: keep tokens and passwords out of the shared kj.config.yml'; exit 1; }
   else
