@@ -13,7 +13,9 @@ const KiB = 1024;
  *   share-dialog  5.77 (17.8)     -> 6.4
  *   decorate      6.08 (16.0)     -> 6.7
  *   permissions   9.68 (37.3)     -> 10.7
- *   app-shell     10.03 (35.1)    -> 11.1
+ *   app-shell     10.03 (35.1)    -> 11.1; raised to 11.7 on 2026-12-19: the
+ *                 connection toast (ADR 0031) lives in it, +0.5 KiB gzip, and
+ *                 it cannot be a lazy entry (that blows the `input` chunk)
  *   es            12.95 (29.4)    -> 14.3
  *   event-editor  15.58 (48.1)    -> 17.2
  *   dropdown      16.40 (56.3)    -> 18.1
@@ -41,7 +43,7 @@ export const BUDGET: BudgetConfig = {
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(11.1 * KiB),
+		"app-shell": Math.round(11.7 * KiB),
 		es: Math.round(14.3 * KiB),
 		"event-editor": Math.round(17.2 * KiB),
 		dropdown: Math.round(18.1 * KiB),
