@@ -178,6 +178,7 @@ export const templates = {
 	s5f7fdc5768073758: str`© ${0} planu. Construido con Lit, Web Awesome y Firebase.`,
 	s5f950c2d92134895: `Ningún evento coincide con la búsqueda, las etiquetas o el filtro de fechas.`,
 	s5fc543ac7fbc15cc: `Correo de la cuenta`,
+	s6037b49ed842cd3b: `Estás sin conexión. Un evento nuevo necesita conexión; los que ya tienes sí puedes editarlos.`,
 	s604c6f4bd1e9aaee: `Tu cuenta se ha borrado.`,
 	s605ee697fb58f12b: `Qué puedes hacer con planu`,
 	s60f37ccab7bbf7ce: `Esta cuenta está deshabilitada.`,

@@ -65,12 +65,16 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 
 	readonly #online: () => boolean;
 
+	readonly #graceMs: number;
+
 	constructor(
 		firestore: Firestore,
 		online: () => boolean = () => appConnectivity().online(),
+		graceMs = 4000,
 	) {
 		this.#firestore = firestore;
 		this.#online = online;
+		this.#graceMs = graceMs;
 	}
 
 	async create(values: PlanuEvent, ownerUid: string): Promise<CreatedEvent> {
@@ -81,6 +85,13 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// It reads the counter and writes the new value with the event, so two
 		// quick writes do not read the same number: Firestore retries the one
 		// that lost, which a batch built on a stale read would not.
+		//
+		// A transaction needs the server, so offline there is nothing to wait
+		// for: it fails at once and the editor says why, instead of staying on
+		// "Saving".
+		if (!this.#online()) {
+			throw new Error("offline: creating an event needs a connection");
+		}
 		const quota = this.#quotaRef(ownerUid);
 		const ref = doc(collection(this.#firestore, "events"));
 		await runTransaction(this.#firestore, async (tx) => {
@@ -118,11 +129,24 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// shown, and it is sent when the connection returns (ADR 0030), so the
 		// editor must not wait. A server that later refuses it has nobody left to
 		// tell, so the rejection is dropped rather than left unhandled.
-		if (!this.#online()) {
-			write.catch(() => {});
-			return;
+		//
+		// `navigator.onLine` is not enough: with a network that is up but leads
+		// nowhere it says yes and the server never answers. So even online the
+		// wait has a limit; a refusal that comes sooner (rules) still reaches
+		// the editor.
+		write.catch(() => {});
+		if (!this.#online()) return;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			await Promise.race([
+				write,
+				new Promise<void>((resolve) => {
+					timer = setTimeout(resolve, this.#graceMs);
+				}),
+			]);
+		} finally {
+			clearTimeout(timer);
 		}
-		await write;
 	}
 
 	async delete(id: string, ownerUid: string): Promise<void> {

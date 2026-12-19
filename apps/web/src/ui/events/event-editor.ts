@@ -41,6 +41,10 @@ import {
 	type InferenceSourceName,
 } from "../../domain/ai-policy.js";
 import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
+import {
 	type DateFields,
 	fromDateFields,
 	toDateFields,
@@ -146,6 +150,10 @@ export class PlanuEventEditor extends LitElement {
 	@state() private typedDates: Partial<DateFields> = {};
 
 	@state() private saving = false;
+
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
 	@state() private error = "";
 
 	private readonly tagField = new TagField(this, {
@@ -539,6 +547,15 @@ export class PlanuEventEditor extends LitElement {
 
 		if (!parsed.success) {
 			this.error = parsed.error.issues[0]?.message ?? msg("Check the form.");
+			return;
+		}
+
+		// Creating needs the server (a transaction); editing is stored on the
+		// device and syncs later. Say so before trying, not after a failure.
+		if (this.event === undefined && !this.connectivity.online()) {
+			this.error = msg(
+				"You are offline. A new event needs a connection; you can still edit the ones you have.",
+			);
 			return;
 		}
 

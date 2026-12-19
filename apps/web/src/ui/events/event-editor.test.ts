@@ -1589,3 +1589,23 @@ test("igualar las fechas con una hora de fin anterior arrastra la hora de fin", 
 
 	el.remove();
 });
+
+test("sin conexión, guardar un evento nuevo avisa y no llama al servidor", async () => {
+	const create = vi.fn(() => new Promise<never>(() => {}));
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", { create });
+		setState(editor, "user", { uid: "abc" });
+		setState(editor, "connectivity", {
+			online: () => false,
+			subscribe: () => () => {},
+		});
+		editor.open = true;
+	});
+
+	await fillTitle(el, "Cena de prueba");
+	submit(el);
+
+	await vi.waitFor(() => expect(errorText(el)).toMatch(/connection|conexión/i));
+	expect(create).not.toHaveBeenCalled();
+	el.remove();
+});

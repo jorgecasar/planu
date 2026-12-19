@@ -1714,6 +1714,10 @@
   <source>You are offline. Inviting, changing access and sending invitations need a connection.</source>
   <target>Estás sin conexión. Invitar, cambiar accesos y enviar invitaciones necesita conexión.</target>
 </trans-unit>
+<trans-unit id="s6037b49ed842cd3b">
+  <source>You are offline. A new event needs a connection; you can still edit the ones you have.</source>
+  <target>Estás sin conexión. Un evento nuevo necesita conexión; los que ya tienes sí puedes editarlos.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
