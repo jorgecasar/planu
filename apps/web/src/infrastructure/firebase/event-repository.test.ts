@@ -241,6 +241,18 @@ describe("FirebaseEventRepository", () => {
 		expect(unhandled).not.toHaveBeenCalled();
 	});
 
+	test("update() con una red que no responde tampoco espera para siempre", async () => {
+		// `navigator.onLine` can say yes while nothing gets out (a Wi-Fi without
+		// internet, a flaky connection): the change is stored on the device all
+		// the same, so the editor stops waiting after a grace period.
+		setDocMock.mockReturnValueOnce(new Promise(() => {}));
+		const flaky = new FirebaseEventRepository({} as Firestore, () => true, 20);
+
+		await expect(
+			flaky.update("event-1", { ...BASE_VALUES, title: "Editado" }),
+		).resolves.toBeUndefined();
+	});
+
 	test("update() con red espera la confirmación y propaga su fallo", async () => {
 		setDocMock.mockRejectedValueOnce(new Error("permission-denied"));
 		const online = new FirebaseEventRepository({} as Firestore, () => true);
@@ -372,5 +384,18 @@ describe("FirebaseEventRepository", () => {
 			},
 		);
 		expect(batch.commit).toHaveBeenCalledOnce();
+	});
+});
+
+describe("create sin conexión", () => {
+	test("falla al instante en vez de esperar al servidor", async () => {
+		const repository = new FirebaseEventRepository(
+			{} as unknown as Firestore,
+			() => false,
+		);
+
+		await expect(repository.create(BASE_VALUES, "u1")).rejects.toThrow(
+			/offline/i,
+		);
 	});
 });
