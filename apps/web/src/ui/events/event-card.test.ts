@@ -496,6 +496,37 @@ test("focusEntry pone el foco en el primer botón de las acciones", async () => 
 
 // ── Cover thumbnail (HU-640) ─────────────────────────────────────────────────
 
+test("una portada que no carga se cambia por un hueco neutro, sin icono de imagen rota", async () => {
+	const url =
+		"https://firebasestorage.googleapis.com.invalid/v0/b/b/o/events%2Fu1%2Fa.jpg";
+	const el = await mount(event({ imageUrl: url }));
+	const img = el.shadowRoot?.querySelector("img") as HTMLImageElement;
+	img.dispatchEvent(new globalThis.Event("error"));
+	await el.updateComplete;
+	expect(el.shadowRoot?.querySelector("img")).toBeNull();
+	const placeholder = el.shadowRoot?.querySelector(
+		".cover-placeholder",
+	) as HTMLElement;
+	expect(placeholder.getAttribute("slot")).toBe("media");
+	expect(placeholder.getAttribute("aria-hidden")).toBe("true");
+	expect(getComputedStyle(placeholder).aspectRatio).toBe("16 / 9");
+	el.remove();
+});
+
+test("al cambiar la portada se vuelve a intentar cargarla", async () => {
+	const el = await mount(event({ imageUrl: "https://x.invalid/a.jpg" }));
+	el.shadowRoot
+		?.querySelector("img")
+		?.dispatchEvent(new globalThis.Event("error"));
+	await el.updateComplete;
+	el.event = event({ imageUrl: "https://x.invalid/b.jpg" });
+	await el.updateComplete;
+	expect(el.shadowRoot?.querySelector("img")?.getAttribute("src")).toBe(
+		"https://x.invalid/b.jpg",
+	);
+	el.remove();
+});
+
 test("la portada de la tarjeta es una miniatura recortada de caja fija", async () => {
 	const el = await mount(
 		event({ imageUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }),

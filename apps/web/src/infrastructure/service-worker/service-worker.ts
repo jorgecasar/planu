@@ -1,4 +1,10 @@
-import { isShellCache, routeFor, SHELL_URL } from "./sw-core.js";
+import {
+	COVER_CACHE,
+	isShellCache,
+	MAX_COVERS,
+	routeFor,
+	SHELL_URL,
+} from "./sw-core.js";
 
 /**
  * The service worker of the installable app (ADR 0030), without touching
@@ -6,8 +12,9 @@ import { isShellCache, routeFor, SHELL_URL } from "./sw-core.js";
  * Cache API and a `fetch` it controls. `sw-entry.ts` is the only file that
  * passes the real `self`.
  *
- * Only the shell is kept: the files `precache` lists, put in at install. Data is
- * never stored here; it lives in Firestore's own local copy.
+ * Kept: the shell (the files `precache` lists, put in at install) and a bounded
+ * set of event covers. Data is never stored here; it lives in Firestore's own
+ * local copy.
  */
 
 /** The slice of `ServiceWorkerGlobalScope` this uses. */
@@ -88,11 +95,16 @@ export function createWorker(scope: WorkerScope, config: WorkerConfig): void {
 			method: request.method,
 			url: request.url,
 			mode: request.mode,
+			destination: request.destination,
 			origin: scope.location.origin,
 			precached,
 		});
 		if (route === "ignore") return;
 
+		if (route === "cover") {
+			event.respondWith(cover(request));
+			return;
+		}
 		event.respondWith(
 			route === "cache-first" ? fromCache(request) : appShell(request),
 		);
@@ -117,6 +129,52 @@ export function createWorker(scope: WorkerScope, config: WorkerConfig): void {
 			const shell = await lookup(SHELL_URL);
 			if (shell) return shell;
 			throw cause;
+		}
+	}
+
+	/**
+	 * A cover URL carries its own token and changes with every upload, so a kept
+	 * copy never goes stale. Only a readable answer is kept: CORS, status 200 and
+	 * an image. An `<img>` makes a no-cors request whose answer is opaque, and an
+	 * opaque answer can be neither checked nor trusted, so the worker asks again
+	 * with CORS and no credentials. If that fails the plain request still goes
+	 * through (the image shows) but nothing is kept.
+	 */
+	async function cover(request: Request): Promise<Response> {
+		const cache = await scope.caches.open(COVER_CACHE);
+		const hit = await cache.match(request.url);
+		if (hit) return hit;
+		try {
+			const response = await scope.fetch(
+				new Request(request.url, { mode: "cors", credentials: "omit" }),
+			);
+			if (isKeepable(response)) {
+				try {
+					await cache.put(request.url, response.clone());
+					await trim(cache);
+				} catch {
+					// Quota or a closed cache: the image still shows, just not kept.
+				}
+			}
+			return response;
+		} catch {
+			return scope.fetch(request);
+		}
+	}
+
+	function isKeepable(response: Response): boolean {
+		return (
+			response.type === "cors" &&
+			response.status === 200 &&
+			(response.headers.get("content-type") ?? "").startsWith("image/")
+		);
+	}
+
+	/** `keys()` lists in insertion order, so the first ones are the oldest. */
+	async function trim(cache: Cache): Promise<void> {
+		const keys = await cache.keys();
+		for (const key of keys.slice(0, Math.max(0, keys.length - MAX_COVERS))) {
+			await cache.delete(key);
 		}
 	}
 }

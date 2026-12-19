@@ -19,8 +19,8 @@ Dos hechos del código marcan el alcance:
 3. **Service worker propio, sin dependencias.** Un solo fichero, `/sw.js`, servido con `Cache-Control: no-cache` y `Service-Worker-Allowed: /app`. El build genera la lista de ficheros con hash de `dist` y la inyecta; el nombre de la caché lleva el hash del build.
    - Ficheros con hash de `/assets/**`: caché primero.
    - Navegaciones a `/app/**`: red primero, con el shell cacheado como respaldo sin red.
-   - **Solo intercepta peticiones GET del mismo origen.** Todo lo demás pasa sin tocar: Firebase Auth (`/__/auth/**`), Firestore, Storage, Functions, App Check, reCAPTCHA, Sentry y Analytics. Una respuesta de datos nunca se guarda en la caché del service worker.
-   - Las portadas de los eventos vienen de Storage, son de otro origen y no se cachean: sin red se muestra el hueco de la imagen.
+   - **Solo intercepta peticiones GET del mismo origen.** Todo lo demás pasa sin tocar: Firebase Auth (`/__/auth/**`), Firestore, Storage, Functions, App Check, reCAPTCHA, Sentry y Analytics. Una respuesta de datos nunca se guarda en la caché del service worker (las portadas son imágenes, no datos).
+   - Las portadas de los eventos son la única excepción de otro origen; ver la enmienda de HU-737 al final.
    - No se usa `vite-plugin-pwa` ni Workbox: se evita una dependencia más en la cadena de suministro y en `npm audit`; el coste es mantener unas decenas de líneas con pruebas.
 4. **Actualización controlada.** Una versión nueva se instala en espera, la aplicación avisa («Hay una versión nueva») con un botón que envía `SKIP_WAITING` y recarga. No hay `skipWaiting` automático, para no cambiar el código bajo una pestaña con un formulario abierto. Convive con `reload-on-stale-chunk`: si un fragmento ya no existe, se recarga una vez, como ahora. Si una versión mala queda cacheada, el runbook describe cómo desplegar un `sw.js` que se desregistre y vacíe las cachés.
 5. **Caché local de Firestore.** `initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }, DATABASE_ID)`. Si IndexedDB no está disponible (modo privado, navegador antiguo), cae a memoria y la aplicación sigue como hoy. Las escuchas ya usan `onSnapshot`: sin red entregan la caché con `metadata.fromCache`.
@@ -42,9 +42,22 @@ Dos hechos del código marcan el alcance:
 - Un service worker con error puede dejar a las pestañas en una versión vieja; el aviso de actualización, el `no-cache` de `/sw.js` y el procedimiento del runbook son la defensa.
 - Cada nuevo origen que use la aplicación pasa sin caché por defecto; no hay que mantener una lista de excepciones.
 - La CSP no cambia: `worker-src` y `manifest-src` caen en `default-src 'self'`.
-- Las portadas no se ven sin red.
+- Las portadas se ven sin red si ya se vieron con red (enmienda HU-737).
 
 ## Pendiente del responsable
 
 - Confirmar el color del tema y el icono (se parte de `logo.svg`).
 - Revisión legal del texto sobre almacenamiento local (#438).
+
+## Enmienda HU-737: portadas sin conexión
+
+**Decidido por el responsable.** Esta enmienda revisa el punto 3: las portadas ya no se quedan sin verse sin red.
+
+- **Qué se guarda.** Solo peticiones GET de una `<img>` (`destination === "image"`) a `https://firebasestorage.googleapis.com/v0/b/<bucket>/o/events…`, es decir, objetos bajo `events/` (la ruta de `storage.rules`). Nada más de otro origen: ni Auth, ni Firestore, ni Functions, ni otros ficheros de Storage.
+- **Portadas privadas.** Las reglas solo dejan leer a su dueño, así que la URL de descarga lleva un `token` propio; la URL completa es la clave de la caché. El worker no añade credenciales (`credentials: "omit"`) ni cabeceras: solo guarda lo que el navegador ya pidió con esa URL. Cambiar la portada genera una URL nueva, así que una copia nunca queda desfasada.
+- **Sin respuestas opacas.** Una `<img>` hace una petición `no-cors` con respuesta opaca, que no se puede comprobar. El worker repite la petición con `mode: "cors"` y solo guarda si la respuesta es `cors`, con estado 200 y `content-type` `image/*`. Si el CORS falla, la petición original sigue (la imagen se ve con red) y no se guarda nada. Si la descarga con CORS no funcionara en el bucket, el efecto es no guardar nada, no un fallo; en ese caso habría que configurar CORS del bucket (`gsutil cors`), y es lo único que debe comprobar el responsable.
+- **Límite.** Caché propia `planu-covers-v1`, de hasta 60 portadas; al guardar una nueva se borran las más antiguas (orden de inserción). No empieza por `planu-shell-`, así que un despliegue no la vacía.
+- **Privacidad.** Se borra al cerrar sesión, al borrar la cuenta y cuando entra una persona distinta de la última, junto con la copia de Firestore (`local-cache.ts`). Como esa copia, queda en el dispositivo mientras haya sesión y entra en la revisión legal (#438).
+- **Sin copia.** Si no hay copia ni red, la tarjeta cambia la imagen por un bloque neutro de la misma proporción en vez del icono de imagen rota. No hay texto nuevo: es decorativo (`aria-hidden`).
+- **No se fija el bucket** en el worker: el host de Storage y la ruta `events/` bastan, y la CSP (`img-src`) ya limita los orígenes de imagen. El bucket no está disponible en el build del worker sin cargar el entorno.
+- **Alternativas descartadas:** guardar las imágenes como `data:` en IndexedDB (más código en el bundle de la aplicación) y aceptar respuestas opacas (ocupan mucho espacio de cuota y no se pueden comprobar).

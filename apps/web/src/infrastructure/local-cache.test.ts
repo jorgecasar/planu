@@ -6,6 +6,7 @@ import {
 	prepareLocalCache,
 	wipeFirestoreDatabases,
 } from "./local-cache.js";
+import { COVER_CACHE } from "./service-worker/sw-core.js";
 
 /** An IndexedDB factory that remembers which databases it was asked to drop. */
 function fakeIdb(names: string[], outcome: "success" | "blocked" = "success") {
@@ -316,4 +317,39 @@ test("si cerrar Firestore lanza al instante, la copia se borra igualmente", asyn
 	});
 
 	expect(deleted).toEqual(["firestore/[DEFAULT]/planu-app/main"]);
+});
+
+test("signing out drops the kept event covers", async () => {
+	await caches.open(COVER_CACHE);
+	await clearLocalCache({
+		idb: undefined,
+		storage: fakeStorage().storage,
+	});
+	expect(await caches.keys()).not.toContain(COVER_CACHE);
+});
+
+test("clearing covers never throws when the Cache API refuses", async () => {
+	const covers = {
+		delete: async () => {
+			throw new Error("denied");
+		},
+	} as unknown as CacheStorage;
+	await expect(
+		clearLocalCache({ idb: undefined, storage: fakeStorage().storage, covers }),
+	).resolves.toBeUndefined();
+});
+
+test("another person signing in does not find the previous person's covers", async () => {
+	await caches.open(COVER_CACHE);
+	const { storage } = fakeStorage({ [CACHE_OWNER_KEY]: "old" });
+	await prepareLocalCache("new", { idb: undefined, storage });
+	expect(await caches.keys()).not.toContain(COVER_CACHE);
+});
+
+test("the same person keeps the covers", async () => {
+	await caches.open(COVER_CACHE);
+	const { storage } = fakeStorage({ [CACHE_OWNER_KEY]: "me" });
+	await prepareLocalCache("me", { idb: undefined, storage });
+	expect(await caches.keys()).toContain(COVER_CACHE);
+	await caches.delete(COVER_CACHE);
 });

@@ -75,6 +75,13 @@ export class PlanuEventCard extends LitElement {
 			object-fit: cover;
 		}
 
+		/* Stands in for a cover that cannot be loaded (offline, no kept copy). */
+		.cover-placeholder {
+			inline-size: 100%;
+			aspect-ratio: 16 / 9;
+			background: var(--wa-color-neutral-fill-quiet);
+		}
+
 		p {
 			margin: 0 0 var(--wa-space-s);
 		}
@@ -199,6 +206,8 @@ export class PlanuEventCard extends LitElement {
 	@state() private leaving = false;
 	@state() private confirmingLeave = false;
 	@state() private error = "";
+	/** The cover URL that failed to load; a new URL is tried again. */
+	@state() private failedCover = "";
 
 	/**
 	 * Kept apart from `error`, which is only ever painted inside the delete
@@ -343,21 +352,35 @@ export class PlanuEventCard extends LitElement {
 		</ul>`;
 	}
 
+	#renderCover() {
+		const { imageUrl } = this.event;
+		if (!imageUrl) return nothing;
+		// Offline with no kept copy the image fails: a neutral block, not the
+		// browser's broken-image icon.
+		if (imageUrl === this.failedCover) {
+			return html`<div
+				slot="media"
+				class="cover-placeholder"
+				aria-hidden="true"
+			></div>`;
+		}
+		return html`<img
+			slot="media"
+			src=${imageUrl}
+			alt=""
+			loading="lazy"
+			decoding="async"
+			@error=${() => {
+				this.failedCover = imageUrl;
+			}}
+		/>`;
+	}
+
 	override render() {
 		const { event } = this;
 		return html`
 			<wa-card>
-				${
-					event.imageUrl
-						? html`<img
-								slot="media"
-								src=${event.imageUrl}
-								alt=""
-								loading="lazy"
-								decoding="async"
-							/>`
-						: nothing
-				}
+				${this.#renderCover()}
 
 				<div slot="header" class="heading">
 					${this.#renderDateBlock()}
