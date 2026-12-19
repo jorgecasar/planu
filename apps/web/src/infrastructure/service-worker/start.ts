@@ -7,12 +7,15 @@ export interface StartOptions {
 	/** Loads the notice element on demand, so it costs nothing until needed. */
 	loadNotice(): Promise<HTMLElement & { apply?: () => void }>;
 	reload(): void;
+	/** See `RegisterOptions.watch`. */
+	watch?(check: () => void): void;
 }
 
 /** Registers the worker and shows the update notice when a version is waiting. */
 export async function startServiceWorker(options: StartOptions): Promise<void> {
 	await registerServiceWorker(options.container, {
 		reload: options.reload,
+		...(options.watch ? { watch: options.watch } : {}),
 		onUpdateReady(apply) {
 			void options.loadNotice().then((notice) => {
 				notice.apply = apply;

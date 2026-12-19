@@ -25,6 +25,15 @@ test("avisa de la versión nueva en una región de estado", async () => {
 	expect(status?.textContent).toMatch(/new version/i);
 });
 
+test("el aviso queda fijo abajo, encima del contenido: si no, la app ocupa la pantalla y no se ve", async () => {
+	const el = await mount(() => {});
+
+	const style = getComputedStyle(el);
+	expect(style.position).toBe("fixed");
+	expect(style.bottom).toBe("0px");
+	expect(Number(style.zIndex)).toBeGreaterThanOrEqual(20);
+});
+
 test("pulsar actualizar aplica la versión y deshabilita el botón", async () => {
 	const apply = vi.fn();
 	const el = await mount(apply);
