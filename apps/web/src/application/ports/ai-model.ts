@@ -2,8 +2,7 @@ import { createContext } from "@lit/context";
 import type { InferenceModeName } from "../../domain/ai-policy.js";
 
 export type EventPart =
-	| { text: string }
-	| { inlineData: { mimeType: string; data: string } };
+	{ text: string } | { inlineData: { mimeType: string; data: string } };
 
 /** The minimum a generative model needs, without the SDK's real type. */
 export interface ModelLike {

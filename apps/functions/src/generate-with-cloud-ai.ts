@@ -24,8 +24,7 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 export type CloudPart =
-	| { text: string }
-	| { inlineData: { mimeType: string; data: string } };
+	{ text: string } | { inlineData: { mimeType: string; data: string } };
 
 export interface TokenUsage {
 	promptTokenCount: number;
