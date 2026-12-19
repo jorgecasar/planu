@@ -70,6 +70,7 @@ export function dateRules(today: Date, timeZone = userTimeZone()): string {
 - When the source gives several dates for the same event ("del 12 al 14 de marzo", "12, 13 y 14 de marzo", a programme with several days), the earliest is the start and the latest is the end, each with its own time when it has one. Do not stop at the first date you find.
 - Leave the end empty ONLY when the source clearly says the event is open-ended, such as "starting", "from ... onwards", "empieza el" or "a partir del". A date or a time alone never means open-ended.
 - A deadline — "before June 30", "until Friday", "by the 15th" — is an end, not a start: fill the end and leave the start empty.
+- A range written without a year can cross New Year ("20 NOV - 06 ENE", "del 20 de noviembre al 6 de enero"). When the end is earlier in the calendar than the start, the end belongs to the year after the start's: the end year is always the start year plus one, never the same year.
 - Never write a date the source does not give. Copying the start into the end is allowed: it is not inventing a date.`;
 }
 
@@ -251,10 +252,44 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 		description: asText("description"),
 		location: asText("location"),
 		startDate: start?.date ?? null,
-		endDate: end?.date ?? null,
+		endDate: afterStart(start?.date ?? null, end?.date ?? null),
 		tags: parseTags(record["tags"]),
 		allDay: !(start?.hasTime || end?.hasTime),
 	};
+}
+
+/** The calendar day alone: a same-day end with an earlier time is not before. */
+function startOfDay(date: Date): number {
+	return new Date(
+		date.getFullYear(),
+		date.getMonth(),
+		date.getDate(),
+	).getTime();
+}
+
+/**
+ * A poster that says "20 NOV - 06 ENE" has no year, and the model can give both
+ * dates the same one: an end before the start. When one more year puts it
+ * after the start, that is what the poster meant; otherwise it is left as it
+ * came, for the person to see in the editor. It applies only when both dates
+ * share the year.
+ */
+function afterStart(start: Date | null, end: Date | null): Date | null {
+	if (!start || !end || startOfDay(end) >= startOfDay(start)) return end;
+	// Only the year the model repeated is fixed: an end in another year is a
+	// year the source or the model chose on purpose.
+	if (end.getFullYear() !== start.getFullYear()) return end;
+	const next = new Date(
+		end.getFullYear() + 1,
+		end.getMonth(),
+		end.getDate(),
+		end.getHours(),
+		end.getMinutes(),
+	);
+	// 29 February has no twin the next year: `Date` would slide it to 1 March,
+	// a date the source never gave.
+	if (next.getMonth() !== end.getMonth()) return end;
+	return startOfDay(next) >= startOfDay(start) ? next : end;
 }
 
 /** Asks the model for the event data shown in the image. */
