@@ -72,6 +72,9 @@ export class EventsController implements ReactiveController {
 	#interested = false;
 	#queryKey: string | undefined;
 	#retries = 0;
+
+	/** Whether this query has shown a list: a retry then must not blank it. */
+	#delivered = false;
 	#retryTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(host: ReactiveControllerHost) {
@@ -99,6 +102,7 @@ export class EventsController implements ReactiveController {
 	#setQuery(next: Query<DocumentData> | null): void {
 		if (next === null && this.#query === null) return;
 		this.#query = next;
+		this.#delivered = false;
 		this.#subscribe();
 	}
 
@@ -107,11 +111,14 @@ export class EventsController implements ReactiveController {
 		const watched = this.#query;
 		if (!this.#connected || !watched) {
 			this.#data = [];
+			this.#delivered = false;
 			this.#loading = false;
 			this.#host.requestUpdate();
 			return;
 		}
-		this.#loading = true;
+		// A retry keeps the list on screen: going back to "loading" each time is
+		// what made the page flicker between the skeleton and the list.
+		this.#loading = !this.#delivered;
 		this.#error = null;
 		this.#host.requestUpdate();
 		this.#unsubscribe = onSnapshot(
@@ -123,7 +130,11 @@ export class EventsController implements ReactiveController {
 				}));
 				this.#loading = false;
 				this.#error = null;
-				this.#retries = 0;
+				this.#delivered = true;
+				// Only the server's word counts as recovered: an answer from the
+				// cache followed by a refusal would otherwise restart the retries
+				// for ever.
+				if (!snapshot.metadata?.fromCache) this.#retries = 0;
 				this.#host.requestUpdate();
 			},
 			(error) => {
@@ -137,6 +148,13 @@ export class EventsController implements ReactiveController {
 					return;
 				}
 				console.error(`Events listing failed (${code ?? "no code"})`);
+				// With a list already shown, keep it (maybe stale) rather than
+				// replace it with an error.
+				if (this.#delivered) {
+					this.#loading = false;
+					this.#host.requestUpdate();
+					return;
+				}
 				this.#error = error;
 				this.#loading = false;
 				this.#host.requestUpdate();
