@@ -20,6 +20,12 @@ export class PlanuUpdateNotice extends LitElement {
 		css`
 		:host {
 			display: block;
+			/* Fixed, above the toast: appended after the app, a plain block sat
+			   below a page that fills the screen and nobody ever saw it. */
+			position: fixed;
+			inset-inline: 0;
+			inset-block-end: 0;
+			z-index: 20;
 		}
 		div[role="status"] {
 			padding: var(--wa-space-m) var(--wa-space-l);

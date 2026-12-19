@@ -45,6 +45,41 @@ test("registers /sw.js for /app/ only", async () => {
 	expect(container.register).toHaveBeenCalledWith("/sw.js", { scope: "/app" });
 });
 
+test("una app abierta comprueba si hay versión nueva cada vez que la página lo pide", async () => {
+	const container = new FakeContainer();
+	let check: (() => void) | undefined;
+
+	await registerServiceWorker(container, {
+		onUpdateReady: vi.fn(),
+		reload: vi.fn(),
+		watch(next) {
+			check = next;
+		},
+	});
+	expect(container.registration.update).not.toHaveBeenCalled();
+
+	check?.();
+	check?.();
+
+	expect(container.registration.update).toHaveBeenCalledTimes(2);
+});
+
+test("un fallo al comprobar la versión nueva no rompe nada", async () => {
+	const container = new FakeContainer();
+	container.registration.update.mockRejectedValueOnce(new Error("offline"));
+	let check: (() => void) | undefined;
+	await registerServiceWorker(container, {
+		onUpdateReady: vi.fn(),
+		reload: vi.fn(),
+		watch(next) {
+			check = next;
+		},
+	});
+
+	expect(() => check?.()).not.toThrow();
+	await new Promise((resolve) => setTimeout(resolve, 10));
+});
+
 test("the first install does not announce anything: there is nothing to update", async () => {
 	const container = new FakeContainer();
 	const onUpdateReady = vi.fn();

@@ -71,6 +71,14 @@ try {
 			host: document.body,
 			loadNotice: async () => document.createElement("planu-update-notice"),
 			reload: () => location.reload(),
+			// An installed app can stay open for days and the browser only looks
+			// for a new version on a navigation.
+			watch(check) {
+				document.addEventListener("visibilitychange", () => {
+					if (document.visibilityState === "visible") check();
+				});
+				setInterval(check, 30 * 60 * 1000);
+			},
 		});
 	}
 } catch (error) {

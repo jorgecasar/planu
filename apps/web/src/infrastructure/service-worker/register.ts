@@ -28,6 +28,12 @@ export interface RegisterOptions {
 	/** Called when a new version is ready; `apply` makes it take over. */
 	onUpdateReady(apply: () => void): void;
 	reload(): void;
+	/**
+	 * Hands over the function that looks for a new version. The page calls it
+	 * when it comes back to the foreground and now and then: the browser only
+	 * looks on a navigation, and an installed app can stay open for days.
+	 */
+	watch?(check: () => void): void;
 }
 
 export async function registerServiceWorker(
@@ -59,6 +65,11 @@ export async function registerServiceWorker(
 		if (registration.waiting && container.controller) {
 			announce(registration.waiting);
 		}
+		options.watch?.(() => {
+			registration.update().catch(() => {
+				// Offline or the server is unreachable: the next check will do.
+			});
+		});
 		registration.addEventListener("updatefound", () => {
 			const worker = registration.installing;
 			worker?.addEventListener("statechange", () => {
