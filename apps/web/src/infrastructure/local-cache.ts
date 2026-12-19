@@ -5,6 +5,8 @@
  * startup, and whoever needs to close Firestore hands in `terminate`.
  */
 
+import { COVER_CACHE } from "./service-worker/sw-core.js";
+
 /** Firestore names its databases `firestore/<key>/<project>/main`. */
 const FIRESTORE_DB_PREFIX = "firestore/";
 
@@ -14,6 +16,18 @@ export const CACHE_OWNER_KEY = "planu.cache-owner";
 export interface LocalCacheDeps {
 	idb?: IDBFactory | undefined;
 	storage?: Storage | undefined;
+	/** The Cache API that holds the event covers (ADR 0030). */
+	covers?: CacheStorage | undefined;
+}
+
+/** Drops the covers the service worker kept. Never throws, never waits long. */
+async function wipeCovers(deps: LocalCacheDeps): Promise<void> {
+	const covers = "covers" in deps ? deps.covers : globalThis.caches;
+	if (!covers) return;
+	await within(
+		Promise.resolve().then(() => covers.delete(COVER_CACHE)),
+		false,
+	);
 }
 
 function defaultIdb(): IDBFactory | undefined {
@@ -121,6 +135,7 @@ export async function prepareLocalCache(
 			"idb" in deps ? deps.idb : defaultIdb(),
 		);
 		if (!verified) return false;
+		await wipeCovers(deps);
 	}
 	try {
 		storage?.setItem(CACHE_OWNER_KEY, uid);
@@ -156,6 +171,7 @@ export async function clearLocalCache(
 		if (!closed) console.error("Could not close Firestore in time");
 	}
 	await wipeFirestoreDatabases("idb" in deps ? deps.idb : defaultIdb());
+	await wipeCovers(deps);
 	try {
 		const storage = "storage" in deps ? deps.storage : defaultStorage();
 		storage?.removeItem(CACHE_OWNER_KEY);

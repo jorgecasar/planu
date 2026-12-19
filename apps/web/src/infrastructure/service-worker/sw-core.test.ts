@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+	isCoverUrl,
 	isShellCache,
 	type RouteInput,
 	routeFor,
@@ -17,6 +18,7 @@ const input = (over: Partial<RouteInput> = {}): RouteInput => ({
 	method: "GET",
 	url: "https://planu.test/assets/app-abc12345.js",
 	mode: "no-cors",
+	destination: "",
 	origin: "https://planu.test",
 	precached,
 	...over,
@@ -99,4 +101,33 @@ test("only the shell caches are the service worker's to delete", () => {
 	expect(isShellCache(`${SHELL_CACHE_PREFIX}abc`)).toBe(true);
 	expect(isShellCache("firebase-heartbeat-store")).toBe(false);
 	expect(isShellCache("workbox-precache")).toBe(false);
+});
+
+const COVER =
+	"https://firebasestorage.googleapis.com/v0/b/planu-app.firebasestorage.app/o/events%2Fuid1%2Fa.jpg?alt=media&token=t0k3n";
+
+test("an event cover requested by an image is a cover", () => {
+	expect(routeFor(input({ url: COVER, destination: "image" }))).toBe("cover");
+});
+
+test("the Storage host is not touched unless an <img> asks for an event cover", () => {
+	expect(routeFor(input({ url: COVER }))).toBe("ignore");
+	expect(routeFor(input({ url: COVER, destination: "script" }))).toBe("ignore");
+	expect(
+		routeFor(input({ url: COVER, destination: "image", method: "POST" })),
+	).toBe("ignore");
+	const other = COVER.replace("events%2Fuid1%2Fa.jpg", "private%2Fa.jpg");
+	expect(routeFor(input({ url: other, destination: "image" }))).toBe("ignore");
+});
+
+test("images from other hosts are never covers", () => {
+	for (const url of [
+		"https://evil.test/v0/b/b/o/events%2Fa.jpg",
+		"https://lh3.googleusercontent.com/a.jpg",
+		"https://firebasestorage.googleapis.com.evil.test/v0/b/b/o/events%2Fa.jpg",
+		"http://firebasestorage.googleapis.com/v0/b/b/o/events%2Fa.jpg",
+	]) {
+		expect(routeFor(input({ url, destination: "image" }))).toBe("ignore");
+		expect(isCoverUrl(new URL(url))).toBe(false);
+	}
 });
