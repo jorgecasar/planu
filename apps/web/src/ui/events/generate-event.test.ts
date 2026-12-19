@@ -344,9 +344,21 @@ test("la imagen se reduce antes de enviarla a la IA", async () => {
 
 test("las reglas de fecha: una sola fecha es un evento de un día y el fin copia el inicio", () => {
 	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
-	expect(rules).toContain("A single date, or a single date with a time");
+	expect(rules).toContain("A single date without a time is a one-day event");
 	expect(rules).toContain("endDate equal to startDate");
 	expect(rules).toMatch(/copy the same value/i);
+	// With a time the end is an hour later, never the same instant.
+	expect(rules).toMatch(/plus one hour/i);
+});
+
+test("las reglas de fecha: con varias fechas el inicio es la primera y el fin la última", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	expect(rules).toMatch(/several dates/i);
+	expect(rules).toMatch(/earliest.*start/i);
+	expect(rules).toMatch(/latest.*end/i);
+	// A range written as "12 al 14" and a list "12, 13 y 14" are the same case.
+	expect(rules).toContain("del 12 al 14");
+	expect(rules).toContain("12, 13 y 14");
 });
 
 test("las reglas de fecha: el fin sólo se deja vacío si el texto lo deja abierto", () => {
@@ -358,4 +370,49 @@ test("las reglas de fecha: el fin sólo se deja vacío si el texto lo deja abier
 test("las reglas de fecha: copiar el inicio en el fin no cuenta como inventar", () => {
 	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
 	expect(rules).toContain("Copying the start into the end is allowed");
+});
+
+test("con hora y sin hora de fin, el evento dura al menos una hora", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Cumple de Javi",
+			description: "",
+			location: "",
+			startDate: "2027-12-17T17:00",
+			endDate: "2027-12-17T17:00",
+		}),
+	);
+
+	expect(draft.startDate).toEqual(new Date(2027, 11, 17, 17, 0));
+	expect(draft.endDate).toEqual(new Date(2027, 11, 17, 18, 0));
+	expect(draft.allDay).toBe(false);
+});
+
+test("sin hora, el fin igual al inicio sigue siendo un evento de un día", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Concierto",
+			description: "",
+			location: "",
+			startDate: "2027-07-07",
+			endDate: "2027-07-07",
+		}),
+	);
+
+	expect(draft.endDate).toEqual(new Date(2027, 6, 7));
+	expect(draft.allDay).toBe(true);
+});
+
+test("un fin con hora distinta del inicio se respeta tal cual", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Cena",
+			description: "",
+			location: "",
+			startDate: "2027-12-17T21:00",
+			endDate: "2027-12-17T23:30",
+		}),
+	);
+
+	expect(draft.endDate).toEqual(new Date(2027, 11, 17, 23, 30));
 });
