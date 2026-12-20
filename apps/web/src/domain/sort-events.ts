@@ -1,4 +1,5 @@
 import { msg } from "@lit/localize";
+import { effectiveEnd } from "./effective-end.js";
 import type { PlanuEvent } from "./event.js";
 
 /** The three criteria the listing can be sorted by. */
@@ -159,72 +160,6 @@ function isUndated(event: PlanuEvent): boolean {
 const startOf = (event: PlanuEvent): Date | null =>
 	event.startDate ?? event.endDate ?? null;
 
-/** The last instant of `date`'s local day, at millisecond precision. */
-function endOfDay(date: Date): Date {
-	return new Date(
-		date.getFullYear(),
-		date.getMonth(),
-		date.getDate(),
-		23,
-		59,
-		59,
-		999,
-	);
-}
-
-/**
- * When an event stops being ongoing. `null` means "not yet".
- *
- * Here the `startOf` shortcut — the end that's present stands in for both —
- * does **not** apply, and that cost a review: with `endDate ?? startDate`,
- * roadworks that started on June 10th and have no declared end moved to
- * "past" on the 11th, while still ongoing. The monthly grid kept painting
- * them on today's date, because `eventSpan` decides differently, so **the
- * same event showed up ongoing on the calendar and archived on the agenda
- * and on the cards**. It's only visible when the three views are put side by
- * side, which is exactly what the task that closes the phase exists for.
- *
- * The calendar's semantics rule, which are the ones the user chose in T20,
- * with a T47 adjustment: **for an all-day event, the instant that closes it
- * is the end of its local day (23:59:59.999), not its start.** Without the
- * adjustment, an all-day event's `endDate` today is midnight, and at 00:01
- * it's already "past" for the rest of the day it's supposed to be happening
- * on. This could only be distinguished from a point-in-time midnight
- * appointment once `allDay` existed — `eventSchema()` supplies it with
- * `default(true)`, so it always arrives resolved here — hence this fix
- * arriving with this task and not before.
- *
- * - **With no end and a time** (`allDay: false`), it's still ongoing: it
- *   isn't a point in time, it's something that started and hasn't finished.
- *   It's never past — the case the review above already covered.
- * - **With no end and all-day** (`allDay: true`), it's a single-day event:
- *   it closes at the end of that same day. An all-day event, unlike a timed
- *   appointment, doesn't allow an "open end": the editor doesn't offer that
- *   combination (decision 4 of the hours spec), so no declared end can only
- *   mean "lasts that day".
- * - **With no start**, the end is a deadline and it's the one that closes it.
- * - **With the end before the start** — inconsistent data the schema rejects
- *   but that could have been saved before it existed — it collapses to the
- *   start, the same as `eventSpan` does. Otherwise the event fell into the
- *   past fold under a future day's heading.
- *
- * What does **not** change is the order: `sortKey` still looks at `startOf`,
- * so an event is placed in the list by where it starts, not by where it
- * ends.
- */
-function activeUntil(event: PlanuEvent): Date | null {
-	const start = event.startDate ?? null;
-	const end = event.endDate ?? null;
-	const { allDay } = event;
-	const wrap = (date: Date) => (allDay ? endOfDay(date) : date);
-
-	if (start && end) {
-		return wrap(end.getTime() >= start.getTime() ? end : start);
-	}
-	if (start) return allDay ? wrap(start) : null;
-	return end ? wrap(end) : null;
-}
-
 /**
  * The key each criterion sorts by.
  *
@@ -295,7 +230,8 @@ export function sortEvents<T extends PlanuEvent>(
  *
  * Past means having **finished** before `now`, not having started: a
  * three-day conference is still upcoming on the second day, and one with no
- * declared end never becomes past (see `activeUntil`). The boundary is
+ * declared end is past once its day (all-day) or start + 2 h has gone by (see
+ * `effectiveEnd`). The boundary is
  * inclusive, just like in `filterEvents`, so something that ends exactly at
  * `now` still counts as upcoming.
  *
@@ -306,7 +242,7 @@ export function sortEvents<T extends PlanuEvent>(
 export function groupOf(event: PlanuEvent, now: Date): EventGroupName {
 	if (isUndated(event)) return "undated";
 
-	const end = activeUntil(event);
+	const end = effectiveEnd(event);
 	return end !== null && end.getTime() < now.getTime() ? "past" : "upcoming";
 }
 

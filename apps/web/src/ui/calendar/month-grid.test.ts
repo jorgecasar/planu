@@ -299,10 +299,8 @@ test("cada día de un evento largo dice si viene de antes y si sigue después", 
 	expect(flow(20260630)).toEqual([
 		{ fromBefore: true, toAfter: true },
 		{ fromBefore: false, toAfter: false },
-		{ fromBefore: false, toAfter: true },
+		{ fromBefore: false, toAfter: false },
 	]);
-	// The grid's last cell: the open-ended event is still ongoing past it.
-	expect(flow(20260705)).toEqual([{ fromBefore: true, toAfter: true }]);
 	expect(flow(20260701)?.[0]).toEqual({ fromBefore: true, toAfter: false });
 });
 
@@ -329,10 +327,7 @@ test("un evento sin fechas no ocupa ninguna celda y sale aparte", () => {
 	expect(grid.undated.map((found) => found.title)).toEqual(["Algún día"]);
 });
 
-test("sin fecha de fin, el evento sigue en curso hasta el final de la rejilla", () => {
-	// A start with no end isn't a point in time: it's something that started
-	// and hasn't finished. It's painted as far as the grid reaches, filler
-	// included.
+test("sin fecha de fin, un evento de todo el día se pinta solo su día", () => {
 	const grid = buildMonthGrid(
 		[event("Obras en la calle", "2026-06-10")],
 		local("2026-06-15"),
@@ -341,25 +336,21 @@ test("sin fecha de fin, el evento sigue en curso hasta el final de la rejilla", 
 
 	expect(titlesOn(grid, 20260609)).toEqual([]);
 	expect(titlesOn(grid, 20260610)).toEqual(["Obras en la calle"]);
-	expect(titlesOn(grid, 20260625)).toEqual(["Obras en la calle"]);
-	expect(titlesOn(grid, 20260630)).toEqual(["Obras en la calle"]);
-
-	// And through the last cell painted, which already belongs to the next
-	// month.
-	const ultima = cells(grid).at(-1);
-	expect(ultima?.events.map((e) => e.title)).toEqual(["Obras en la calle"]);
+	expect(titlesOn(grid, 20260611)).toEqual([]);
+	expect(titlesOn(grid, 20260625)).toEqual([]);
 });
 
-test("sin fecha de fin, sigue apareciendo en los meses siguientes", () => {
-	// What sets it apart from a one-day event: it doesn't get left behind.
-	const grid = buildMonthGrid(
-		[event("Obras en la calle", "2026-06-10")],
-		local("2026-09-15"),
-		"es",
-	);
+test("sin fecha de fin, un evento con hora se pinta hasta start + 2 h", () => {
+	const timed = { ...event("Cena", "2026-06-10T21:00"), allDay: false };
+	const late = { ...event("Verbena", "2026-06-12T23:00"), allDay: false };
+	const grid = buildMonthGrid([timed, late], local("2026-06-15"), "es");
 
-	expect(titlesOn(grid, 20260901)).toEqual(["Obras en la calle"]);
-	expect(titlesOn(grid, 20260930)).toEqual(["Obras en la calle"]);
+	expect(titlesOn(grid, 20260610)).toEqual(["Cena"]);
+	expect(titlesOn(grid, 20260611)).toEqual([]);
+	expect(titlesOn(grid, 20260612)).toEqual(["Verbena"]);
+	expect(titlesOn(grid, 20260613)).toEqual(["Verbena"]);
+	expect(titlesOn(grid, 20260614)).toEqual([]);
+	expect(titlesOn(grid, 20260625)).toEqual([]);
 });
 
 test("sin fecha de inicio, va desde hoy hasta el fin", () => {
