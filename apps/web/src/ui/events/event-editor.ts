@@ -34,7 +34,12 @@ import type { EventRepositoryPort } from "../../application/ports/event-reposito
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { saveEvent } from "../../application/save-event.js";
-import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
+import {
+	aiNeedsNetwork,
+	canOffer,
+	checkAvailability,
+	type ModelAvailability,
+} from "../../domain/ai-availability.js";
 import {
 	describeCloudUsage,
 	describeInferenceSource,
@@ -55,6 +60,7 @@ import {
 	type StoredEvent,
 } from "../../domain/event.js";
 import { getLocale } from "../../i18n/localization.js";
+import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
@@ -189,6 +195,11 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	@state() private aiAvailable = false;
 
+	/** What the device itself says; offline, only `available` keeps working. */
+	@state() private localAvailability: ModelAvailability | undefined;
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
 	/**
 	 * Whether "Write it by hand" was clicked on the embedded AI block for the
 	 * event currently being created. Reset on every open (see
@@ -249,8 +260,9 @@ export class PlanuEventEditor extends LitElement {
 	 * next —a download that finishes, for example—.
 	 */
 	async #refreshAiAvailability(): Promise<void> {
+		this.localAvailability = await checkAvailability();
 		this.aiAvailable =
-			canOffer(await checkAvailability()) ||
+			canOffer(this.localAvailability) ||
 			(await cloudReachable(this.user, this.cloudAi !== undefined));
 	}
 
@@ -373,6 +385,10 @@ export class PlanuEventEditor extends LitElement {
 						this.tagSuggestions.render({
 							available: this.aiAvailable,
 							full,
+							offline: aiNeedsNetwork(
+								this.#network.online,
+								this.localAvailability,
+							),
 							onSuggest: () => void this.#onSuggestTags(),
 							onAccept: (tag) => this.#addAiSuggestedTag(tag),
 						}),

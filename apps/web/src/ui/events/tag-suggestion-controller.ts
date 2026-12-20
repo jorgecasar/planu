@@ -28,6 +28,11 @@ export interface TagSuggestionView {
 	available: boolean;
 	/** No room for another tag: the button stays, disabled. */
 	full: boolean;
+	/**
+	 * Offline with nothing on the device to run it: the button stays, disabled,
+	 * and says why.
+	 */
+	offline?: boolean;
 	onSuggest: () => void;
 	onAccept: (tag: string) => void;
 }
@@ -158,7 +163,13 @@ export class TagSuggestionController implements ReactiveController {
 	}
 
 	/** The button, the download's progress and what the AI proposed. */
-	render({ available, full, onSuggest, onAccept }: TagSuggestionView) {
+	render({
+		available,
+		full,
+		offline = false,
+		onSuggest,
+		onAccept,
+	}: TagSuggestionView) {
 		return html`
 			<!-- The button is deliberately explicit: automatic on typing
 			     would require a debounce with cancellation, and tying it to
@@ -173,7 +184,7 @@ export class TagSuggestionController implements ReactiveController {
 							type="button"
 							size="s"
 							appearance="outlined"
-							?disabled=${this.#suggesting || full}
+							?disabled=${this.#suggesting || full || offline}
 							@click=${onSuggest}
 						>
 							${
@@ -184,6 +195,13 @@ export class TagSuggestionController implements ReactiveController {
 										: msg("Suggest tags with AI")
 							}
 						</wa-button>`
+					: nothing
+			}
+			${
+				available && offline
+					? html`<p data-offline>
+							${msg("You are offline. Suggesting tags needs a connection unless the AI model is already on your device.")}
+						</p>`
 					: nothing
 			}
 			${
