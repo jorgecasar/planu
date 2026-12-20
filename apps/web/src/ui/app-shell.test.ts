@@ -570,3 +570,76 @@ test("abrir /app/ (como hace el icono de la app instalada) enseña la lista, no 
 	expect(window.location.pathname).toBe("/app");
 	el.remove();
 });
+
+test("abrir /app/events/new enseña la página de evento nuevo y conserva el modo", async () => {
+	const el = await mountSignedIn("/app/events/new?mode=text", someone);
+
+	// The page's chunk (editor and generator included) loads on first use.
+	await vi.waitFor(
+		() =>
+			expect(
+				el.shadowRoot?.querySelector("planu-new-event-page"),
+			).not.toBeNull(),
+		{ timeout: 5000 },
+	);
+	expect(window.location.pathname).toBe("/app/events/new");
+	expect(window.location.search).toBe("?mode=text");
+	expect(backLink(el)).not.toBeNull();
+	el.remove();
+});
+
+test("abrir /app/events/new/ con barra final lleva a la canónica conservando query y hash", async () => {
+	const el = await mountSignedIn("/app/events/new/?mode=image#x", someone);
+
+	// The page's chunk (editor and generator included) loads on first use.
+	await vi.waitFor(
+		() =>
+			expect(
+				el.shadowRoot?.querySelector("planu-new-event-page"),
+			).not.toBeNull(),
+		{ timeout: 5000 },
+	);
+	expect(window.location.pathname).toBe("/app/events/new");
+	expect(window.location.search).toBe("?mode=image");
+	expect(window.location.hash).toBe("#x");
+	el.remove();
+});
+
+test("abrir /app/events o /app/events/ lleva a la lista", async () => {
+	for (const path of ["/app/events", "/app/events/"]) {
+		const el = await mountSignedIn(path, someone);
+		await vi.waitFor(() =>
+			expect(el.shadowRoot?.querySelector("planu-events-view")).not.toBeNull(),
+		);
+		expect(window.location.pathname).toBe("/app");
+		el.remove();
+	}
+});
+
+test("una página que pide planu-navigate con replace vuelve a la lista sin apilar historial", async () => {
+	const el = await mountSignedIn("/app/events/new", someone);
+	const page = await vi.waitFor(
+		() => {
+			const found = el.shadowRoot?.querySelector("planu-new-event-page");
+			if (!found) throw new Error("no page yet");
+			return found;
+		},
+		{ timeout: 5000 },
+	);
+	const length = window.history.length;
+
+	page.dispatchEvent(
+		new CustomEvent("planu-navigate", {
+			detail: { path: "/app", replace: true },
+			bubbles: true,
+			composed: true,
+		}),
+	);
+
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe("/app");
+		expect(el.shadowRoot?.querySelector("planu-events-view")).not.toBeNull();
+	});
+	expect(window.history.length).toBe(length);
+	el.remove();
+});

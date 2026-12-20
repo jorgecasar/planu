@@ -113,9 +113,19 @@ export class PlanuEventEditor extends LitElement {
 	/** Where the generation resolved, to tell the user about it. */
 	@property({ attribute: false }) draftSource: InferenceSourceName | undefined;
 
-	/** Tokens the server counted for a cloud generation; never set on device. */
-	@state() private draftUsage: CloudAiUsage | undefined;
-	@state() private coverUploadFailed = false;
+	/**
+	 * Tokens the server counted for a cloud generation; never set on device.
+	 * Set here by the embedded AI block, or by the "New event" page that ran
+	 * the generator itself, as `coverUploadFailed` is.
+	 */
+	@property({ attribute: false }) draftUsage: CloudAiUsage | undefined;
+	@property({ type: Boolean }) coverUploadFailed = false;
+
+	/**
+	 * Never offer the embedded AI block: the "New event" page already asked
+	 * how to create it, and "by hand" was the answer.
+	 */
+	@property({ type: Boolean }) withoutAi = false;
 
 	/**
 	 * Whether `draft` is T33's sample event and not something the AI
@@ -276,6 +286,7 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	get #showAiBlock(): boolean {
 		return (
+			!this.withoutAi &&
 			this.event === undefined &&
 			this.draft === undefined &&
 			this.aiAvailable &&

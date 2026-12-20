@@ -1,0 +1,203 @@
+import { afterEach, expect, test, vi } from "vitest";
+import type { ModelAvailability } from "../../domain/ai-availability.js";
+import { busyGuard } from "../../domain/busy-guard.js";
+import type { Connectivity } from "../../domain/connectivity.js";
+import type { GeneratedDraft } from "./ai-event-generator.js";
+import "./new-event-page.js";
+import type { PlanuNewEventPage } from "./new-event-page.js";
+
+const online: Connectivity = {
+	online: () => true,
+	subscribe: () => () => {},
+};
+
+function setAvailability(availability: ModelAvailability): void {
+	(
+		globalThis as unknown as {
+			LanguageModel?: { availability: () => Promise<ModelAvailability> };
+		}
+	).LanguageModel = { availability: async () => availability };
+}
+
+let mounted: PlanuNewEventPage | undefined;
+
+afterEach(() => {
+	mounted?.remove();
+	mounted = undefined;
+});
+
+async function mount(
+	search = "",
+	connectivity: Connectivity = online,
+): Promise<PlanuNewEventPage> {
+	window.history.replaceState(null, "", `/app/events/new${search}`);
+	const el = document.createElement(
+		"planu-new-event-page",
+	) as PlanuNewEventPage;
+	el.connectivity = connectivity;
+	document.body.append(el);
+	mounted = el;
+	await el.updateComplete;
+	return el;
+}
+
+const option = (el: PlanuNewEventPage, mode: string) =>
+	el.shadowRoot?.querySelector<HTMLElement>(`[data-mode="${mode}"]`) ?? null;
+
+test("sin modo, ofrece tres opciones separadas: imagen, texto y a mano", async () => {
+	setAvailability("available");
+	const el = await mount();
+
+	await vi.waitFor(() => expect(option(el, "image")).not.toBeNull());
+	expect(option(el, "text")).not.toBeNull();
+	expect(option(el, "manual")).not.toBeNull();
+	expect(el.shadowRoot?.querySelector("planu-ai-event-generator")).toBeNull();
+});
+
+test("sin conexión y sin modelo local, sólo se ofrece escribirlo a mano", async () => {
+	setAvailability("downloadable");
+	const el = await mount("", {
+		online: () => false,
+		subscribe: () => () => {},
+	});
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	await el.updateComplete;
+
+	expect(option(el, "manual")).not.toBeNull();
+	expect(option(el, "image")).toBeNull();
+	expect(option(el, "text")).toBeNull();
+});
+
+test("elegir una opción pone el modo en la URL y lo muestra", async () => {
+	setAvailability("available");
+	const el = await mount();
+	await vi.waitFor(() => expect(option(el, "image")).not.toBeNull());
+
+	option(el, "image")?.click();
+	await el.updateComplete;
+
+	expect(window.location.search).toBe("?mode=image");
+	const generator = el.shadowRoot?.querySelector("planu-ai-event-generator");
+	expect(generator?.mode).toBe("image");
+});
+
+test("atrás desde un modo vuelve a las tres opciones", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=text");
+	expect(el.shadowRoot?.querySelector("planu-ai-event-generator")?.mode).toBe(
+		"text",
+	);
+
+	window.history.replaceState(null, "", "/app/events/new");
+	window.dispatchEvent(new PopStateEvent("popstate"));
+	await el.updateComplete;
+
+	await vi.waitFor(() => expect(option(el, "manual")).not.toBeNull());
+	expect(el.shadowRoot?.querySelector("planu-ai-event-generator")).toBeNull();
+});
+
+test("mode=manual abre el editor sin el bloque de IA", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=manual");
+
+	const editor = el.shadowRoot?.querySelector("planu-event-editor");
+	expect(editor?.open).toBe(true);
+	expect(editor?.withoutAi).toBe(true);
+});
+
+test("un modo desconocido se trata como sin modo", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=whatever");
+	await vi.waitFor(() => expect(option(el, "manual")).not.toBeNull());
+});
+
+test("lo generado abre el editor con el borrador, la fuente y el aviso de portada", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=image");
+	const generator = el.shadowRoot?.querySelector("planu-ai-event-generator");
+
+	generator?.dispatchEvent(
+		new CustomEvent<GeneratedDraft>("planu-event-generated", {
+			detail: {
+				event: { title: "Concierto" },
+				source: "on_device",
+				coverUploadFailed: true,
+			},
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+
+	const editor = el.shadowRoot?.querySelector("planu-event-editor");
+	expect(editor?.open).toBe(true);
+	expect(editor?.draft).toEqual({ title: "Concierto" });
+	expect(editor?.draftSource).toBe("on_device");
+	expect(editor?.coverUploadFailed).toBe(true);
+});
+
+test("«Write it by hand» en el generador pasa al modo a mano", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=text");
+	el.shadowRoot?.querySelector("planu-ai-event-generator")?.dispatchEvent(
+		new CustomEvent("planu-generator-dismiss", {
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+
+	expect(window.location.search).toBe("?mode=manual");
+	expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(true);
+});
+
+test("cerrar el editor pide volver a la lista sin apilar historial", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=manual");
+	const asked: unknown[] = [];
+	el.addEventListener("planu-navigate", (e) =>
+		asked.push((e as CustomEvent).detail),
+	);
+
+	el.shadowRoot
+		?.querySelector("planu-event-editor")
+		?.dispatchEvent(new CustomEvent("planu-editor-close"));
+
+	expect(asked).toEqual([{ path: "/app", replace: true }]);
+});
+
+test("con texto escrito o el formulario a mano abierto, la app no se actualiza sola", async () => {
+	setAvailability("available");
+	const releases: Array<ReturnType<typeof vi.fn>> = [];
+	const hold = vi.spyOn(busyGuard, "hold").mockImplementation(() => {
+		const release = vi.fn();
+		releases.push(release);
+		return release;
+	});
+	const el = await mount("?mode=text");
+	const generator = el.shadowRoot?.querySelector("planu-ai-event-generator");
+	releases.length = 0;
+
+	(generator as unknown as { text: string }).text = "Concierto el sábado";
+	await generator?.updateComplete;
+	expect(releases).toHaveLength(1);
+	expect(releases[0]).not.toHaveBeenCalled();
+
+	el.shadowRoot?.querySelector("planu-ai-event-generator")?.dispatchEvent(
+		new CustomEvent("planu-generator-dismiss", {
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+	const editor = el.shadowRoot?.querySelector("planu-event-editor");
+	await editor?.updateComplete;
+	expect(releases[0]).toHaveBeenCalledOnce();
+	expect(releases).toHaveLength(2);
+	expect(releases[1]).not.toHaveBeenCalled();
+
+	el.remove();
+	mounted = undefined;
+	expect(releases[1]).toHaveBeenCalledOnce();
+	hold.mockRestore();
+});

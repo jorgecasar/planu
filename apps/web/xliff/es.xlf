@@ -1734,6 +1734,26 @@
   <source>You are offline. Suggesting tags needs a connection unless the AI model is already on your device.</source>
   <target>Sin conexión. Sugerir etiquetas necesita conexión, salvo que el modelo de IA ya esté en tu dispositivo.</target>
 </trans-unit>
+<trans-unit id="sa3a042445be96633">
+  <source>Analyze</source>
+  <target>Analizar</target>
+</trans-unit>
+<trans-unit id="s3fe77eb8fb30bc7c">
+  <source>Change image</source>
+  <target>Cambiar imagen</target>
+</trans-unit>
+<trans-unit id="sdec2ce217a49ab34">
+  <source>How do you want to create it?</source>
+  <target>¿Cómo quieres crearlo?</target>
+</trans-unit>
+<trans-unit id="sfee84793e01f0af1">
+  <source>From an image</source>
+  <target>Desde una imagen</target>
+</trans-unit>
+<trans-unit id="sf686d1a2556422bd">
+  <source>From a text</source>
+  <target>Desde un texto</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
