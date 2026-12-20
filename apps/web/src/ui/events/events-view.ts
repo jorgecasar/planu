@@ -84,6 +84,9 @@ import {
 } from "./focus-after-removal.js";
 
 /** Characters in the longest option label: sizes the sort select to fit it. */
+/** "New event" (`/app/events/new`), loaded on demand: see `app-shell.ts`. */
+export const loadNewEventPage = () => import("./new-event-page.js");
+
 export function widestLabel(options: readonly { label: string }[]): number {
 	return Math.max(0, ...options.map((option) => option.label.length));
 }

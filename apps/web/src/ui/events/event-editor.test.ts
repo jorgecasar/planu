@@ -1146,6 +1146,19 @@ test("sin IA disponible, el bloque no aparece y el formulario vacío sigue igual
 	el.remove();
 });
 
+test("con withoutAi (la página de evento nuevo, modo a mano), el bloque no aparece aunque haya IA", async () => {
+	const el = await mount((editor) => {
+		setState(editor, "aiAvailable", true);
+		editor.withoutAi = true;
+		editor.open = true;
+	});
+
+	expect(aiBlock(el)).toBeNull();
+	expect(field(el, "title")).not.toBeNull();
+
+	el.remove();
+});
+
 test("editando un evento existente, el bloque no aparece aunque haya IA disponible", async () => {
 	const el = await mount((editor) => {
 		setState(editor, "aiAvailable", true);

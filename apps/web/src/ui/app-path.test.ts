@@ -17,3 +17,13 @@ test("no toca nada fuera de /app", () => {
 	expect(canonicalAppPath("/es/")).toBeNull();
 	expect(canonicalAppPath("/application/")).toBeNull();
 });
+
+test("/app/events no es una página: lleva a la lista, con o sin barra final", () => {
+	expect(canonicalAppPath("/app/events")).toBe("/app");
+	expect(canonicalAppPath("/app/events/")).toBe("/app");
+});
+
+test("la página de evento nuevo es canónica sin barra final", () => {
+	expect(canonicalAppPath("/app/events/new")).toBeNull();
+	expect(canonicalAppPath("/app/events/new/")).toBe("/app/events/new");
+});

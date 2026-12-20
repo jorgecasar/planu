@@ -40,6 +40,9 @@ test("a navigation inside /app answers with the shell", () => {
 		"/app/",
 		"/app/profile",
 		"/app/login?mode=signup",
+		"/app/events/new",
+		"/app/events/new/",
+		"/app/events/new?mode=image",
 	]) {
 		expect(
 			routeFor(input({ url: `https://planu.test${path}`, mode: "navigate" })),

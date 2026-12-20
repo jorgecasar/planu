@@ -32,6 +32,7 @@ import {
 	guardRedirect,
 	HOME_PATH,
 	LOGIN_PATH,
+	NEW_EVENT_PATH,
 	PROFILE_PATH,
 } from "./auth/guard.js";
 import { signOutToLanding } from "./auth/landing-path.js";
@@ -61,6 +62,20 @@ const SESSION_CHECK_TIMEOUT_MS = 8000;
  * from an origin the CSP blocks (same reason as `event-card.ts`). */
 const ARROW_LEFT_PATH =
 	"M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z";
+
+/**
+ * The listing's chunk, shared by its route and "New event": that page is
+ * loaded through it (`loadNewEventPage`) so its dependency map lives there and
+ * not in this always-loaded chunk.
+ */
+const loadEventsView = () => import("./events/events-view.js");
+
+/** What a page asks for with `planu-navigate`: it knows no router. */
+export interface NavigateRequest {
+	path: string;
+	/** Replace the current entry, so Back does not return to it. */
+	replace?: boolean;
+}
 
 /** Application root: routing, header and session guard. */
 @customElement("planu-app")
@@ -192,6 +207,10 @@ export class PlanuApp extends LitElement {
 		);
 	}
 
+	#onNavigateRequest(event: CustomEvent<NavigateRequest>): void {
+		void this.#navigate(event.detail.path, {}, event.detail.replace);
+	}
+
 	/**
 	 * Private routes are loaded on demand.
 	 *
@@ -202,8 +221,16 @@ export class PlanuApp extends LitElement {
 	readonly #router = new Router(this, [
 		{
 			path: HOME_PATH,
-			enter: () => this.enterPrivate(() => import("./events/events-view.js")),
+			enter: () => this.enterPrivate(loadEventsView),
 			render: () => html`<planu-events-view></planu-events-view>`,
+		},
+		{
+			path: NEW_EVENT_PATH,
+			enter: () =>
+				this.enterPrivate(() =>
+					loadEventsView().then((view) => view.loadNewEventPage()),
+				),
+			render: () => html`<planu-new-event-page></planu-new-event-page>`,
 		},
 		{
 			path: LOGIN_PATH,
@@ -340,10 +367,15 @@ export class PlanuApp extends LitElement {
 	 * previous view kept showing: after signing up, the login form appeared
 	 * under the header until the listing arrived.
 	 */
-	async #navigate(path: string, state: object = {}): Promise<void> {
+	async #navigate(
+		path: string,
+		state: object = {},
+		replace?: boolean,
+	): Promise<void> {
 		if (window.location.pathname === path) return;
 
-		window.history.pushState(state, "", path);
+		if (replace) window.history.replaceState(state, "", path);
+		else window.history.pushState(state, "", path);
 		await this.#resolveRoute(path);
 	}
 
@@ -392,7 +424,7 @@ export class PlanuApp extends LitElement {
 			${this.user ? this.#renderHeader(this.user) : null}
 			<planu-offline-notice></planu-offline-notice>
 			<planu-connectivity-toast></planu-connectivity-toast>
-			<main tabindex="-1">
+			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest}>
 				${this.#renderBackLink()}
 				${
 					this.loadFailed
@@ -425,10 +457,9 @@ export class PlanuApp extends LitElement {
 		this.renderRoot.querySelector<HTMLElement>("main")?.focus();
 	}
 
-	/** Profile and admin have no other way back to the plans list. */
+	/** Signed in, every page but the list has no other way back to it. */
 	#renderBackLink() {
-		const path = window.location.pathname;
-		if (path !== PROFILE_PATH && path !== ADMIN_PATH) return nothing;
+		if (!this.user || window.location.pathname === HOME_PATH) return nothing;
 		return html`<a class="back-link" href=${HOME_PATH} @click=${this.#onPlansLink}>
 			<svg viewBox="0 0 448 512" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d=${ARROW_LEFT_PATH}></path></svg>
 			${msg("Back to my plans")}

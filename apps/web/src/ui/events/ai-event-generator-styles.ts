@@ -31,6 +31,12 @@ export const aiEventGeneratorStyles = css`
 			gap: var(--wa-space-s);
 		}
 
+		.confirm {
+			display: flex;
+			flex-wrap: wrap;
+			gap: var(--wa-space-s);
+		}
+
 		img {
 			inline-size: 100%;
 			block-size: 12rem;

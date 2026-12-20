@@ -83,6 +83,13 @@ function addUsage(
 	};
 }
 
+/**
+ * Which inputs the generator offers. `both` is the block embedded in the
+ * editor; `image` and `text` are the separate options of the "New event"
+ * page (#761), where a picture is only previewed until the person confirms.
+ */
+export type GeneratorMode = "both" | "image" | "text";
+
 /** What the generator hands off to the editor. */
 export interface GeneratedDraft {
 	event: Partial<PlanuEvent>;
@@ -162,6 +169,11 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	@state() private availability: ModelAvailability | undefined;
 
+	/** A picture shown and waiting for «Analyze» (`image` mode only). */
+	@state() private pendingImage: File | undefined;
+
+	@property({ attribute: false }) mode: GeneratorMode = "both";
+
 	/** Injected so tests can use their own; the app-wide one by default. */
 	@property({ attribute: false })
 	connectivity: Connectivity = appConnectivity();
@@ -211,6 +223,10 @@ export class PlanuAiEventGenerator extends LitElement {
 		if (!file || this.#disposed || !this.aiModel) return;
 		this.initialImage = undefined;
 		this.#showPreview(file);
+		if (this.mode === "image") {
+			this.pendingImage = file;
+			return;
+		}
 		if (aiNeedsNetwork(this.#network.online, this.availability)) return;
 		await this.#fromImage(file);
 	}
@@ -293,21 +309,65 @@ export class PlanuAiEventGenerator extends LitElement {
 						: nothing
 				}
 
-				<div class="drop">
+				${this.mode === "text" ? nothing : this.#renderImage(noNetwork)}
+
+				${this.mode === "both" ? html`<wa-divider></wa-divider>` : nothing}
+
+				${this.mode === "image" ? nothing : this.#renderText(noNetwork)}
+
+				<!-- A single place for the status, and the text is decided by the
+				     input that triggered it. It used to live inside the image
+				     block, so generating from text would announce that a photo
+				     was being read. -->
+				${this.#renderWorking()}
+
+				<wa-button type="button" appearance="outlined" @click=${this.#dismiss}>
+					${msg("Write it by hand")}
+				</wa-button>
+			</fieldset>
+		`;
+	}
+
+	#renderImage(noNetwork: boolean) {
+		const pending = this.pendingImage !== undefined;
+		return html`<div class="drop">
 					<label for="ai-image">${msg("Event image")}</label>
 					${this.preview ? html`<img src=${this.preview} alt=${msg("Cover image preview")} />` : nothing}
 					<input
 						id="ai-image"
 						type="file"
 						accept="image/png, image/jpeg"
+						?hidden=${pending}
 						?disabled=${this.busy || noNetwork}
 						@change=${this.#onFile}
 					/>
-				</div>
+					${
+						pending
+							? html`<div class="confirm">
+									<wa-button
+										type="button"
+										variant="brand"
+										?disabled=${this.busy || noNetwork}
+										@click=${this.#onAnalyze}
+									>
+										${msg("Analyze")}
+									</wa-button>
+									<wa-button
+										type="button"
+										appearance="outlined"
+										?disabled=${this.busy}
+										@click=${this.#onChangeImage}
+									>
+										${msg("Change image")}
+									</wa-button>
+								</div>`
+							: nothing
+					}
+				</div>`;
+	}
 
-				<wa-divider></wa-divider>
-
-				<div class="paste">
+	#renderText(noNetwork: boolean) {
+		return html`<div class="paste">
 					<!-- No \`maxlength\`, and it's not an oversight: the native
 					     attribute **trims the paste** without saying anything, which
 					     is exactly the silent truncation this limit exists to
@@ -346,15 +406,13 @@ export class PlanuAiEventGenerator extends LitElement {
 					>
 						${msg("Generate from text")}
 					</wa-button>
-				</div>
+				</div>`;
+	}
 
-				<!-- A single place for the status, and the text is decided by the
-				     input that triggered it. It used to live inside the image
-				     block, so generating from text would announce that a photo
-				     was being read. -->
-				${
-					this.busy || this.downloading || this.preparing
-						? html`<div class="working">
+	#renderWorking() {
+		return html`${
+			this.busy || this.downloading || this.preparing
+				? html`<div class="working">
 								<wa-spinner></wa-spinner>
 								<div>
 									<p class="what">
@@ -374,19 +432,13 @@ export class PlanuAiEventGenerator extends LitElement {
 									</p>
 								</div>
 							</div>`
-						: nothing
-				}
+				: nothing
+		}
 				${
 					this.uploading || this.downloading
 						? html`<wa-progress-bar value=${this.progress}></wa-progress-bar>`
 						: nothing
-				}
-
-				<wa-button type="button" appearance="outlined" @click=${this.#dismiss}>
-					${msg("Write it by hand")}
-				</wa-button>
-			</fieldset>
-		`;
+				}`;
 	}
 
 	/** The session with the model, on-device only; see `ai-model-session.ts`. */
@@ -418,6 +470,12 @@ export class PlanuAiEventGenerator extends LitElement {
 		if (!file || !this.aiModel) return;
 
 		this.#showPreview(file);
+		if (this.mode === "image") {
+			// Only a preview: the person confirms with «Analyze».
+			this.pendingImage = file;
+			input.value = "";
+			return;
+		}
 
 		try {
 			await this.#fromImage(file);
@@ -427,6 +485,16 @@ export class PlanuAiEventGenerator extends LitElement {
 			// nothing.
 			input.value = "";
 		}
+	}
+
+	async #onAnalyze(): Promise<void> {
+		const file = this.pendingImage;
+		if (!file || !this.aiModel) return;
+		await this.#fromImage(file);
+	}
+
+	#onChangeImage(): void {
+		this.shadowRoot?.querySelector<HTMLInputElement>("#ai-image")?.click();
 	}
 
 	#showPreview(file: File): void {

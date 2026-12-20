@@ -588,3 +588,66 @@ test("con una imagen esperando o texto escrito la app no se actualiza sola", asy
 	expect(releases[1]).toHaveBeenCalledOnce();
 	hold.mockRestore();
 });
+
+// --- Modes, for the "New event" page (#761) --------------------------------
+
+async function mountInMode(mode: "image" | "text") {
+	await import("./ai-event-generator.js");
+	const el = document.createElement(
+		"planu-ai-event-generator",
+	) as PlanuAiEventGenerator;
+	setState(el, "imageStore", fakeImageStore());
+	setState(el, "user", DEFAULT_USER);
+	setState(el, "aiModel", aiModel);
+	el.mode = mode;
+	const drafts: GeneratedDraft[] = [];
+	el.addEventListener("planu-event-generated", (e) =>
+		drafts.push((e as CustomEvent<GeneratedDraft>).detail),
+	);
+	document.body.append(el);
+	await el.updateComplete;
+	return { el, drafts };
+}
+
+test("en modo imagen, elegir una foto sólo la previsualiza: no se analiza hasta pulsar Analyze", async () => {
+	generateContent.mockClear();
+	const { el, drafts } = await mountInMode("image");
+
+	selectFile(el, new File(["test"], "cover.png", { type: "image/png" }));
+	await el.updateComplete;
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	expect(el.shadowRoot?.querySelector(".drop img")).not.toBeNull();
+	expect(generateContent).not.toHaveBeenCalled();
+	expect(drafts).toHaveLength(0);
+	findButton(el, "Change image");
+
+	findButton(el, "Analyze").click();
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+	expect(generateContent).toHaveBeenCalledOnce();
+	el.remove();
+});
+
+test("en modo imagen, Change image abre de nuevo el selector de archivo", async () => {
+	const { el } = await mountInMode("image");
+	selectFile(el, new File(["test"], "cover.png", { type: "image/png" }));
+	await el.updateComplete;
+
+	const input = el.shadowRoot?.querySelector<HTMLInputElement>("#ai-image");
+	const click = vi.spyOn(input as HTMLInputElement, "click");
+	findButton(el, "Change image").click();
+	expect(click).toHaveBeenCalledOnce();
+	el.remove();
+});
+
+test("en modo imagen no se ofrece pegar texto, y en modo texto no se ofrece imagen", async () => {
+	const image = await mountInMode("image");
+	expect(image.el.shadowRoot?.querySelector("#ai-image")).not.toBeNull();
+	expect(image.el.shadowRoot?.querySelector("wa-textarea")).toBeNull();
+	image.el.remove();
+
+	const text = await mountInMode("text");
+	expect(text.el.shadowRoot?.querySelector("#ai-image")).toBeNull();
+	expect(text.el.shadowRoot?.querySelector("wa-textarea")).not.toBeNull();
+	text.el.remove();
+});

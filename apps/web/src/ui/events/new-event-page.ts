@@ -1,0 +1,248 @@
+import "@awesome.me/webawesome/dist/components/button/button.js";
+import "./ai-event-generator.js";
+import "./event-editor.js";
+
+import { consume } from "@lit/context";
+import { msg } from "@lit/localize";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import {
+	type EventsSnapshot,
+	eventsContext,
+	eventsInterestContext,
+	userContext,
+} from "../../application/context.js";
+import {
+	type CloudAiPort,
+	type CloudAiUsage,
+	cloudAiContext,
+} from "../../application/ports/cloud-ai.js";
+import type { SessionUser } from "../../application/ports/session.js";
+import {
+	aiNeedsNetwork,
+	canOffer,
+	checkAvailability,
+	type ModelAvailability,
+} from "../../domain/ai-availability.js";
+import type { InferenceSourceName } from "../../domain/ai-policy.js";
+import {
+	appConnectivity,
+	type Connectivity,
+} from "../../domain/connectivity.js";
+import type { PlanuEvent } from "../../domain/event.js";
+import { collectTags } from "../../domain/tags.js";
+import type { NavigateRequest } from "../app-shell.js";
+import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
+import { ConnectivityController } from "../connectivity-controller.js";
+import { webAwesomeStyles } from "../styles/web-awesome.js";
+import type { GeneratedDraft } from "./ai-event-generator.js";
+import { cloudReachable } from "./ai-model-session.js";
+
+/** The ways to create an event, as the `mode` query parameter spells them. */
+export type NewEventMode = "image" | "text" | "manual";
+
+const MODES: readonly NewEventMode[] = ["image", "text", "manual"];
+
+/** The mode the address asks for; `undefined` (the three options) otherwise. */
+export function parseNewEventMode(search: string): NewEventMode | undefined {
+	const mode = new URLSearchParams(search).get("mode");
+	return MODES.find((known) => known === mode);
+}
+
+/**
+ * "New event" as a page of its own (`/app/events/new`, #761): first the three
+ * ways to create it, each a separate option, then the chosen one. The mode
+ * lives in the address (`?mode=`), so Back returns to the options and a link
+ * can open one directly. The editor opens from here once there is something
+ * to review, or straight away to write it by hand.
+ */
+@customElement("planu-new-event-page")
+export class PlanuNewEventPage extends LitElement {
+	static override styles = [
+		webAwesomeStyles,
+		css`
+			:host {
+				display: block;
+				max-inline-size: 40rem;
+				margin-inline: auto;
+				padding: var(--wa-space-l);
+			}
+
+			h2 {
+				margin-block: 0 var(--wa-space-m);
+			}
+
+			.options {
+				display: flex;
+				flex-direction: column;
+				gap: var(--wa-space-m);
+			}
+		`,
+	];
+
+	@consume({ context: userContext, subscribe: true })
+	private user: SessionUser | null | undefined;
+
+	@consume({ context: cloudAiContext, subscribe: true })
+	private cloudAi: CloudAiPort | undefined;
+
+	@consume({ context: eventsContext, subscribe: true })
+	private eventsSnapshot: EventsSnapshot | undefined;
+
+	/** See `events-view.ts`: the subscription opens only while someone looks. */
+	@consume({ context: eventsInterestContext, subscribe: true })
+	private setEventsInterest: ((interested: boolean) => void) | undefined;
+
+	/** Injected so tests can use their own; the app-wide one by default. */
+	@property({ attribute: false })
+	connectivity: Connectivity = appConnectivity();
+
+	#network = new ConnectivityController(this, () => this.connectivity);
+
+	@state() private mode: NewEventMode | undefined;
+	@state() private aiAvailable = false;
+	@state() private localAvailability: ModelAvailability | undefined;
+	@state() private draft: Partial<PlanuEvent> | undefined;
+	@state() private draftSource: InferenceSourceName | undefined;
+	@state() private draftUsage: CloudAiUsage | undefined;
+	@state() private coverUploadFailed = false;
+
+	readonly #onPopState = (): void => {
+		this.#readMode();
+	};
+
+	override connectedCallback(): void {
+		super.connectedCallback();
+		this.#readMode();
+		window.addEventListener("popstate", this.#onPopState);
+		this.setEventsInterest?.(true);
+		void this.#refreshAiAvailability();
+	}
+
+	override disconnectedCallback(): void {
+		super.disconnectedCallback();
+		window.removeEventListener("popstate", this.#onPopState);
+		this.setEventsInterest?.(false);
+	}
+
+	#readMode(): void {
+		this.mode = parseNewEventMode(window.location.search);
+		this.draft = undefined;
+		this.draftSource = undefined;
+		this.draftUsage = undefined;
+		this.coverUploadFailed = false;
+	}
+
+	/** Same check as the listing's: a button that always fails is worse than none. */
+	async #refreshAiAvailability(): Promise<void> {
+		const local = await checkAvailability();
+		const available =
+			canOffer(local) ||
+			(await cloudReachable(this.user, this.cloudAi !== undefined));
+		if (!this.isConnected) return;
+		this.localAvailability = local;
+		this.aiAvailable = available;
+	}
+
+	/** Offline, the AI is offered only when its model is already on the device. */
+	get #aiOffered(): boolean {
+		return (
+			this.aiAvailable &&
+			!aiNeedsNetwork(this.#network.online, this.localAvailability)
+		);
+	}
+
+	#choose(mode: NewEventMode, replace = false): void {
+		const url = `${NEW_EVENT_PATH}?mode=${mode}`;
+		if (replace) window.history.replaceState(null, "", url);
+		else window.history.pushState(null, "", url);
+		this.#readMode();
+	}
+
+	override render() {
+		const all = this.eventsSnapshot?.events ?? [];
+		return html`
+			<h2>${msg("New event")}</h2>
+			${this.mode === undefined ? this.#renderOptions() : nothing}
+			${
+				this.mode === "image" || this.mode === "text"
+					? html`<planu-ai-event-generator
+							.mode=${this.mode}
+							@planu-event-generated=${this.#onGenerated}
+							@planu-generator-dismiss=${() => this.#choose("manual", true)}
+						></planu-ai-event-generator>`
+					: nothing
+			}
+			<planu-event-editor
+				.knownTags=${collectTags(all)}
+				.open=${this.mode === "manual" || this.draft !== undefined}
+				.draft=${this.draft}
+				.draftSource=${this.draftSource}
+				.draftUsage=${this.draftUsage}
+				?coverUploadFailed=${this.coverUploadFailed}
+				?withoutAi=${true}
+				?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
+				@planu-editor-close=${this.#onEditorClose}
+			></planu-event-editor>
+		`;
+	}
+
+	#renderOptions() {
+		return html`<p>${msg("How do you want to create it?")}</p>
+			<div class="options">
+				${
+					this.#aiOffered
+						? html`<wa-button
+									data-mode="image"
+									variant="brand"
+									@click=${() => this.#choose("image")}
+								>
+									${msg("From an image")}
+								</wa-button>
+								<wa-button
+									data-mode="text"
+									variant="brand"
+									appearance="outlined"
+									@click=${() => this.#choose("text")}
+								>
+									${msg("From a text")}
+								</wa-button>`
+						: nothing
+				}
+				<wa-button
+					data-mode="manual"
+					appearance="outlined"
+					@click=${() => this.#choose("manual")}
+				>
+					${msg("Write it by hand")}
+				</wa-button>
+			</div>`;
+	}
+
+	#onGenerated(domEvent: Event): void {
+		const { event, source, usage, coverUploadFailed } = (
+			domEvent as CustomEvent<GeneratedDraft>
+		).detail;
+		this.draft = event;
+		this.draftSource = source;
+		this.draftUsage = usage;
+		this.coverUploadFailed = coverUploadFailed === true;
+	}
+
+	/** Saved or cancelled, the page is done: back to the list, not to here. */
+	#onEditorClose(): void {
+		this.dispatchEvent(
+			new CustomEvent<NavigateRequest>("planu-navigate", {
+				detail: { path: HOME_PATH, replace: true },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
+}
+
+declare global {
+	interface HTMLElementTagNameMap {
+		"planu-new-event-page": PlanuNewEventPage;
+	}
+}
