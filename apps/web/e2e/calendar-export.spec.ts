@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
 import { openCardMenu } from "./tests/card-actions.js";
+import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
 /**
@@ -27,7 +28,7 @@ async function createEvent(
 		endTime?: string;
 	},
 ): Promise<void> {
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await expect(page.getByLabel("Title")).toBeVisible();
 
 	await page.getByLabel("Title").fill(title);
@@ -45,7 +46,7 @@ async function createEvent(
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	// El diálogo es modal: hasta que termina su animación de cierre el resto de
 	// la página sigue inerte y cualquier interacción se pierde.
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 /** Pulsa una opción del menú de exportación y devuelve el fichero descargado. */

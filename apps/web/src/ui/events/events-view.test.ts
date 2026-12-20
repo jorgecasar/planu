@@ -130,7 +130,6 @@ type ViewProbe = HTMLElement & {
 	eventsSnapshot: unknown;
 	user: unknown;
 	editorOpen: boolean;
-	editing: unknown;
 	draft: unknown;
 	draftIsSample: boolean;
 	sharedImage: File | undefined;
@@ -255,40 +254,61 @@ test("sin ningún evento se ofrece crear uno, y «probar un ejemplo» abre el ed
 	await dispose(view);
 });
 
-test("«Nuevo evento» abre el editor vacío y borra el borrador de antes", async () => {
-	const view = await mountView("ready");
-	view.shadowRoot
-		?.querySelector("planu-empty-state")
-		?.dispatchEvent(new CustomEvent("planu-try-sample"));
-	await view.updateComplete;
-	expect(view.draftIsSample).toBe(true);
+/** Collects what the view asks the shell to navigate to. */
+function navigations(view: ViewProbe): unknown[] {
+	const seen: unknown[] = [];
+	view.addEventListener("planu-navigate", (e) =>
+		seen.push((e as CustomEvent).detail),
+	);
+	return seen;
+}
+
+test("«Nuevo evento» lleva a /app/events/new, no abre el editor de la lista", async () => {
+	const view = await mountView("ready", [stored("a")]);
+	const seen = navigations(view);
 
 	view.shadowRoot?.querySelector<HTMLElement>("wa-button.new")?.click();
 	await view.updateComplete;
 
-	expect(view.editorOpen).toBe(true);
-	expect(view.draft).toBeUndefined();
-	expect(view.draftIsSample).toBe(false);
-	expect(view.editing).toBeUndefined();
-	await dispose(view);
+	expect(seen).toEqual([{ path: "/app/events/new" }]);
+	expect(view.editorOpen).toBe(false);
+	view.remove();
 });
 
-test("editar desde una tarjeta o elegir un evento sin fecha abre el editor con ese evento", async () => {
+test("desde el estado vacío, crear va a mano y la IA a las opciones de /app/events/new", async () => {
+	const view = await mountView("ready");
+	const seen = navigations(view);
+	const empty = view.shadowRoot?.querySelector("planu-empty-state");
+
+	empty?.dispatchEvent(new CustomEvent("planu-create-event"));
+	empty?.dispatchEvent(new CustomEvent("planu-open-generator"));
+
+	expect(seen).toEqual([
+		{ path: "/app/events/new?mode=manual" },
+		{ path: "/app/events/new" },
+	]);
+	expect(view.editorOpen).toBe(false);
+	view.remove();
+});
+
+test("editar desde una tarjeta o elegir un evento sin fecha lleva a su página de edición", async () => {
 	const event = stored("a");
 	for (const type of ["planu-edit-event", "planu-event-picked"]) {
 		const view = await mountView("ready", [event]);
+		const seen = navigations(view);
 		view.dispatchEvent(new CustomEvent(type, { detail: event }));
 		await view.updateComplete;
-		expect(view.editorOpen).toBe(true);
-		expect(view.editing).toBe(event);
-		await dispose(view);
+		expect(seen).toEqual([{ path: "/app/events/a/edit" }]);
+		expect(view.editorOpen).toBe(false);
+		view.remove();
 	}
 });
 
-test("cerrar el editor deja de editar", async () => {
-	const event = stored("a");
-	const view = await mountView("ready", [event]);
-	view.dispatchEvent(new CustomEvent("planu-edit-event", { detail: event }));
+test("cerrar el editor del ejemplo lo cierra", async () => {
+	const view = await mountView("ready");
+	view.shadowRoot
+		?.querySelector("planu-empty-state")
+		?.dispatchEvent(new CustomEvent("planu-try-sample"));
 	await view.updateComplete;
 
 	view.shadowRoot
@@ -297,7 +317,6 @@ test("cerrar el editor deja de editar", async () => {
 	await view.updateComplete;
 
 	expect(view.editorOpen).toBe(false);
-	expect(view.editing).toBeUndefined();
 	await dispose(view);
 });
 
@@ -436,7 +455,6 @@ test("una imagen compartida abre «Nuevo evento» con la imagen puesta", async (
 
 	expect(view.sharedImage).toBe(sharedFile);
 	expect(view.draft).toBeUndefined();
-	expect(view.editing).toBeUndefined();
 	await view.updateComplete;
 	const editor = view.shadowRoot?.querySelector("planu-event-editor") as
 		| (HTMLElement & { sharedImage?: File })

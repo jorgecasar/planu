@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { cardAction } from "./tests/card-actions.js";
+import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { expectNoHorizontalScroll } from "./tests/reflow.js";
 import { signUpVerified } from "./verified-account.js";
 
@@ -18,13 +19,13 @@ test("events list, empty and with an event, does not scroll sideways at 320 px",
 	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
 	await expectNoHorizontalScroll(page, "empty list");
 
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Summer concert");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Summer concert" }),
 	).toBeVisible();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 	await expectNoHorizontalScroll(page, "list with an event");
 
 	await cardAction(page, "Share");

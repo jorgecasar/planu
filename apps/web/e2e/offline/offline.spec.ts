@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.js";
+import {
+	expectBackOnList,
+	openEditorByHand,
+	openEditorOfEvent,
+} from "../tests/new-event.js";
 import { signUpVerified } from "../verified-account.js";
 
 /**
@@ -13,11 +18,11 @@ const FIRESTORE_EVENTS =
 	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents/events";
 
 async function createEvent(page: Page, title: string): Promise<void> {
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 /**
@@ -71,7 +76,7 @@ test("sin red la app abre, enseña los eventos y deja editarlos; al volver se en
 	await expect(page.getByText(/You are offline\./)).toBeVisible();
 	await expect(page.getByRole("button", { name: "New event" })).toBeDisabled();
 
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 	await page.getByLabel("Title").fill("Cena de empresa");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(

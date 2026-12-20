@@ -11,7 +11,6 @@ import { msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
-import type { InferenceSourceName } from "../../domain/ai-policy.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
 import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
@@ -71,6 +70,8 @@ import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
+import type { NavigateRequest } from "../app-shell.js";
+import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
 import { claimSharedImage } from "../shared-image-inbox.js";
@@ -83,10 +84,13 @@ import {
 	untilRemoved,
 } from "./focus-after-removal.js";
 
-/** Characters in the longest option label: sizes the sort select to fit it. */
-/** "New event" (`/app/events/new`), loaded on demand: see `app-shell.ts`. */
-export const loadNewEventPage = () => import("./new-event-page.js");
+/**
+ * The pages under `/app/events/` ("New event", editing one), loaded on
+ * demand: see `app-shell.ts`.
+ */
+export const loadEventRoute = () => import("./event-route.js");
 
+/** Characters in the longest option label: sizes the sort select to fit it. */
 export function widestLabel(options: readonly { label: string }[]): number {
 	return Math.max(0, ...options.map((option) => option.label.length));
 }
@@ -227,15 +231,11 @@ export class PlanuEventsView extends LitElement {
 	@state() private editorOpen = false;
 	/** The editor's chunk loads on first use, not with the listing. */
 	#loadEditor = loadDialog(() => import("./event-editor.js"));
-	@state() private editing: StoredEvent | undefined;
 	@state() private draft: Partial<PlanuEvent> | undefined;
-	@state() private draftSource: InferenceSourceName | undefined;
 
 	/**
-	 * Whether `draft` is T33's sample event. Kept apart from `draftSource`
-	 * because that field already means "it was generated, but where isn't
-	 * known"; the sample wasn't generated at all, so reusing it would
-	 * announce it as AI's work.
+	 * Whether `draft` is T33's sample event, the one draft this view still
+	 * opens itself: creating and editing have their own pages (#761).
 	 */
 	@state() private draftIsSample = false;
 
@@ -300,9 +300,7 @@ export class PlanuEventsView extends LitElement {
 	async #openWithSharedImage(): Promise<void> {
 		const image = await claimSharedImage();
 		if (!image || !this.isConnected) return;
-		this.editing = undefined;
 		this.draft = undefined;
-		this.draftSource = undefined;
 		this.draftIsSample = false;
 		this.sharedImage = image;
 		this.editorOpen = true;
@@ -338,19 +336,20 @@ export class PlanuEventsView extends LitElement {
 
 	constructor() {
 		super();
-		// The card doesn't know about the editor: it emits and this view decides.
+		// The card doesn't know where editing happens: it emits and this view
+		// sends it to the event's own page (`/app/events/:id/edit`).
 		// The monthly grid emits `planu-event-picked` when the user picks one
 		// of the undated events that don't fit any cell, and it deliberately
-		// doesn't decide what to do with it. Here it's decided: **open the
-		// editor**, which is the same thing clicking the card does in the
+		// doesn't decide what to do with it. Here it's decided: **edit it**,
+		// which is the same thing clicking the card does in the
 		// card grid. The alternative —taking the calendar to the event's
 		// month— doesn't exist: an undated event has no month to go to, and
 		// giving it one is exactly what the user would have to decide in the
 		// editor.
 		for (const type of ["planu-edit-event", "planu-event-picked"]) {
 			this.addEventListener(type, (domEvent) => {
-				this.editing = (domEvent as CustomEvent<StoredEvent>).detail;
-				this.editorOpen = true;
+				const { id } = (domEvent as CustomEvent<StoredEvent>).detail;
+				this.#navigateTo(editEventPath(id));
 			});
 		}
 	}
@@ -380,6 +379,7 @@ export class PlanuEventsView extends LitElement {
 
       <div class="toolbar">
         <planu-event-filters
+          .ownerId=${this.user?.uid}
           .availableTags=${knownTags}
           @planu-filters-change=${this.#onFilters}
         ></planu-event-filters>
@@ -452,10 +452,8 @@ export class PlanuEventsView extends LitElement {
       <planu-event-editor
         .knownTags=${knownTags}
         .open=${this.editorOpen}
-        .event=${this.editing}
         .draft=${this.draft}
         .sharedImage=${this.sharedImage}
-        .draftSource=${this.draftSource}
         ?isSample=${this.draftIsSample}
         ?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
         @planu-editor-close=${this.#onEditorClose}
@@ -469,7 +467,6 @@ export class PlanuEventsView extends LitElement {
 
 	#onEditorClose(): void {
 		this.editorOpen = false;
-		this.editing = undefined;
 		this.sharedImage = undefined;
 	}
 
@@ -481,9 +478,7 @@ export class PlanuEventsView extends LitElement {
 	 */
 	#onEmptySample(): void {
 		this.sharedImage = undefined;
-		this.editing = undefined;
 		this.draft = sampleEventDraft();
-		this.draftSource = undefined;
 		this.draftIsSample = true;
 		this.editorOpen = true;
 	}
@@ -605,7 +600,7 @@ export class PlanuEventsView extends LitElement {
 					? html`<p>${this.#emptyFilteredMessage(state)}</p>`
 					: html`<planu-empty-state
             ?aiAvailable=${this.aiAvailable}
-            @planu-create-event=${this.#onNew}
+            @planu-create-event=${() => this.#navigateTo(`${NEW_EVENT_PATH}?mode=manual`)}
             @planu-open-generator=${this.#onNew}
             @planu-try-sample=${this.#onEmptySample}
           ></planu-empty-state>`
@@ -667,20 +662,20 @@ export class PlanuEventsView extends LitElement {
 		writeViewMode(chosen);
 	}
 
-	/**
-	 * Also clears the draft. Without this, a sample or an AI generation
-	 * cancelled without saving would stay in `this.draft` — the editor is a
-	 * single instance that gets reused (see the `#tagGeneration` note in
-	 * `event-editor.ts`) — and a later manual entry would reopen with that
-	 * same data, with no warning as to why.
-	 */
+	/** "New event" is a page of its own (`/app/events/new`, #761). */
 	#onNew(): void {
-		this.sharedImage = undefined;
-		this.editing = undefined;
-		this.draft = undefined;
-		this.draftSource = undefined;
-		this.draftIsSample = false;
-		this.editorOpen = true;
+		this.#navigateTo(NEW_EVENT_PATH);
+	}
+
+	/** This view knows no router: the shell navigates (`planu-navigate`). */
+	#navigateTo(path: string): void {
+		this.dispatchEvent(
+			new CustomEvent<NavigateRequest>("planu-navigate", {
+				detail: { path },
+				bubbles: true,
+				composed: true,
+			}),
+		);
 	}
 }
 

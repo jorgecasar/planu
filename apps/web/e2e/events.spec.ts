@@ -3,6 +3,11 @@ import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
 import { cardAction } from "./tests/card-actions.js";
 import { closeFilters, openFilters } from "./tests/filters.js";
+import {
+	expectBackOnList,
+	openEditorByHand,
+	openEditorOfEvent,
+} from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
 /**
@@ -18,10 +23,9 @@ async function signUp(page: Page): Promise<void> {
 	await signUpVerified(page);
 }
 
-/** Abre el editor: un único botón lleva directo al formulario. */
+/** «New event» → «Write it by hand»: the editor of a new event (#761). */
 async function openEditor(page: Page): Promise<void> {
-	await page.getByRole("button", { name: "New event" }).click();
-	await expect(page.getByLabel("Title")).toBeVisible();
+	await openEditorByHand(page);
 }
 
 async function createEvent(page: Page, title: string): Promise<void> {
@@ -31,10 +35,8 @@ async function createEvent(page: Page, title: string): Promise<void> {
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
-	// El diálogo es modal: hasta que la animación de cierre termina, el resto de
-	// la página sigue inerte y cualquier interacción se pierde. Se espera al
-	// <dialog> nativo y no al formulario, que se desmonta de inmediato.
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	// Guardar devuelve al listado (#761): el editor ya no es un diálogo sobre él.
+	await expectBackOnList(page);
 }
 
 /** Como `createEvent`, pero pasando por el campo de etiquetas. */
@@ -56,7 +58,7 @@ async function createTaggedEvent(
 	}
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 test("una cuenta nueva empieza sin eventos", async ({ page }) => {
@@ -109,7 +111,7 @@ test("editar un evento actualiza la tarjeta", async ({ page }) => {
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 	await page.getByLabel("Title").fill("Concierto de invierno");
 	await page.getByRole("button", { name: "Save event" }).click();
 
@@ -154,7 +156,7 @@ test("editar carga los datos del evento en el formulario", async ({ page }) => {
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 
 	await expect(page.getByLabel("Title")).toHaveValue("Concierto de verano");
 	await expect(page.getByLabel("Location")).toHaveValue("Madrid");
@@ -333,8 +335,8 @@ test("el campo de etiquetas del editor no tiene violaciones de accesibilidad", a
 	// un test verde que no mira nada:
 	//
 	// La cadena es de cuatro saltos y no de dos. Cada elemento entra en el
-	// shadow root del anterior, y el editor vive dentro del de la vista, que
-	// vive dentro del de la aplicación. Empezando en `planu-event-editor`, axe
+	// shadow root del anterior, y el editor vive dentro del de la página de
+	// «New event», que vive dentro del de la aplicación. Empezando en `planu-event-editor`, axe
 	// aborta con «No elements found» — que es lo que pasó, y lo que dejó este
 	// comentario describiendo un acotado que no estaba puesto.
 	//
@@ -345,7 +347,7 @@ test("el campo de etiquetas del editor no tiene violaciones de accesibilidad", a
 	// se ha mirado».
 	const resultados = await axeBuilder(page)
 		.include([
-			["planu-app", "planu-events-view", "planu-event-editor", ".tags"],
+			["planu-app", "planu-new-event-page", "planu-event-editor", ".tags"],
 		])
 		.analyze();
 	expect(resultados.violations).toEqual([]);
@@ -367,10 +369,10 @@ test("una etiqueta seleccionada no desaparece al dejar de usarse", async ({
 
 	// Se edita el evento y se le quita la etiqueta, así que el vocabulario del
 	// usuario se queda vacío y `availableTags` con él.
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 	await page.getByRole("button", { name: "Remove tag música" }).click();
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 
 	// Pintando sólo `availableTags`, la casilla desaparecía del DOM con el
 	// filtro todavía puesto: el listado se quedaba vacío para siempre y no había
@@ -479,7 +481,7 @@ async function createTaggedDatedEvent(
 	await campo.fill(tag);
 	await campo.press("Enter");
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 async function createDatedEvent(
@@ -492,7 +494,7 @@ async function createDatedEvent(
 	await page.getByLabel("Start date").fill(dayFromToday(offset));
 	await page.getByLabel("End date").fill(dayFromToday(offset));
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 test("buscar abre el pliegue aunque haya resultados futuros también", async ({
@@ -660,12 +662,12 @@ test("crear un evento con hora, reabrirlo y ver la hora puesta", async ({
 	await page.getByLabel("End date").fill("2026-07-04");
 	await page.getByLabel("End time").fill("23:00");
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 
 	// The card already says the hour, without repeating the date since it falls on the same day.
 	await expect(page.getByText("Jul 4, 2026, 7:30 PM – 11:00 PM")).toBeVisible();
 
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 	await expect(page.getByLabel("Start time")).toHaveValue("19:30");
 	await expect(page.getByLabel("End time")).toHaveValue("23:00");
 });
@@ -679,12 +681,12 @@ test("crear un evento sin hora no muestra ninguna al reabrirlo", async ({
 	await page.getByLabel("Start date").fill("2026-08-01");
 	await page.getByLabel("End date").fill("2026-08-15");
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 
 	// No hour on the card, all-day.
 	await expect(page.getByText("Aug 1, 2026 – Aug 15, 2026")).toBeVisible();
 
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 	await expect(page.getByLabel("Start time")).toHaveValue("");
 	await expect(page.getByLabel("End time")).toHaveValue("");
 });
@@ -753,7 +755,7 @@ test("un evento heredado sin el campo allDay se muestra como día completo", asy
 	await page.getByLabel("Start date").fill("2026-09-01");
 	await page.getByLabel("End date").fill("2026-09-03");
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 
 	await stripAllDay(page, "Evento heredado");
 	await page.reload();
@@ -773,18 +775,18 @@ test("borrar las dos horas devuelve el evento a día completo", async ({
 	await page.getByLabel("End date").fill("2026-07-04");
 	await page.getByLabel("End time").fill("23:00");
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 	await page.getByLabel("Start time").fill("");
 	await page.getByLabel("End time").fill("");
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 
 	// Now it says only the date, with no hour.
 	await expect(page.getByText("Jul 4, 2026 – Jul 4, 2026")).toBeVisible();
 
-	await page.getByRole("button", { name: "Edit" }).click();
+	await openEditorOfEvent(page);
 	await expect(page.getByLabel("Start time")).toHaveValue("");
 	await expect(page.getByLabel("End time")).toHaveValue("");
 });

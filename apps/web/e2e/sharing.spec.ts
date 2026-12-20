@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
 import { cardAction, openCardMenu } from "./tests/card-actions.js";
 import { closeFilters, openFilters } from "./tests/filters.js";
+import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { createVerifiedAccount, newEmail, signIn } from "./verified-account.js";
 
 /**
@@ -14,13 +15,13 @@ const newTitle = (base: string) =>
 	`${base} ${Math.random().toString(36).slice(2, 7)}`;
 
 async function createEvent(page: Page, title: string): Promise<void> {
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 interface EmulatorDocument {

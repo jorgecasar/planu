@@ -1754,6 +1754,22 @@
   <source>From a text</source>
   <target>Desde un texto</target>
 </trans-unit>
+<trans-unit id="s9e484a22bb4f4f52">
+  <source>Event not found</source>
+  <target>Evento no encontrado</target>
+</trans-unit>
+<trans-unit id="s21ad8b330a5d3dd9">
+  <source>It may have been deleted, or it was never shared with you.</source>
+  <target>Puede que se haya borrado o que nunca se compartiera contigo.</target>
+</trans-unit>
+<trans-unit id="sc479c0f195b59f72">
+  <source>Change option</source>
+  <target>Cambiar de opción</target>
+</trans-unit>
+<trans-unit id="s021f54916e9abeec">
+  <source>The AI is not available right now.</source>
+  <target>La IA no está disponible ahora.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
+import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
 const PHONE = { width: 390, height: 844 };
@@ -10,7 +11,7 @@ async function createEvent(
 	title: string,
 	extra: { start?: string; description?: string; tags?: string[] } = {},
 ): Promise<void> {
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await expect(page.getByLabel("Title")).toBeVisible();
 	await page.getByLabel("Title").fill(title);
 	if (extra.description)
@@ -21,7 +22,7 @@ async function createEvent(
 		await page.getByRole("textbox", { name: "Tags" }).press("Enter");
 	}
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
 

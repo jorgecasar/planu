@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { atEachViewport, axeBuilder, expectNoViolations } from "./tests/axe.js";
+import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
 // Main screens, scanned with the pinned WCAG 2.1 A/AA tags at a desktop and a
@@ -25,13 +26,13 @@ test("events list, empty and with an event, passes on desktop and mobile", async
 		expectNoViolations(page, `empty ${name}`),
 	);
 
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Summer concert");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Summer concert" }),
 	).toBeVisible();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 
 	await atEachViewport(page, (name) =>
 		expectNoViolations(page, `with event ${name}`),

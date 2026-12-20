@@ -605,6 +605,22 @@ test("abrir /app/events/new/ con barra final lleva a la canónica conservando qu
 	el.remove();
 });
 
+test("abrir /app/events/:id/edit (con o sin barra final) carga la ruta de eventos", async () => {
+	for (const path of ["/app/events/abc/edit", "/app/events/abc/edit/"]) {
+		const el = await mountSignedIn(path, someone);
+		await vi.waitFor(
+			() =>
+				expect(
+					el.shadowRoot?.querySelector("planu-event-route"),
+				).not.toBeNull(),
+			{ timeout: 5000 },
+		);
+		expect(window.location.pathname).toBe("/app/events/abc/edit");
+		expect(backLink(el)).not.toBeNull();
+		el.remove();
+	}
+});
+
 test("abrir /app/events o /app/events/ lleva a la lista", async () => {
 	for (const path of ["/app/events", "/app/events/"]) {
 		const el = await mountSignedIn(path, someone);

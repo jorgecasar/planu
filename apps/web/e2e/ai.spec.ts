@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
+import {
+	chooseNewEventMode,
+	expectBackOnList,
+	openNewEventPage,
+} from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
 /** PNG de 1x1 píxel, suficiente para ejercitar la subida. */
@@ -19,7 +24,7 @@ async function signUp(page: Page): Promise<void> {
 	await signUpVerified(page);
 }
 
-test("con IA disponible, la imagen y el título salen a la vez en el mismo diálogo, sin menú previo", async ({
+test("con IA disponible, «New event» ofrece imagen, texto y a mano en su página, sin menú", async ({
 	page,
 }) => {
 	await page.addInitScript(() => {
@@ -29,13 +34,24 @@ test("con IA disponible, la imagen y el título salen a la vez en el mismo diál
 		});
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openNewEventPage(page);
 
-	// Ya no hay que decidir a ciegas entre "a mano" o "con IA": el único botón
-	// lleva directo al formulario, con las dos ofertas dentro.
+	// Tres opciones separadas, ninguna a ciegas dentro de un menú.
 	await expect(page.getByRole("menuitem")).toHaveCount(0);
-	await expect(page.getByLabel("Event image")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "From an image" }),
+	).toBeVisible();
+	await expect(page.getByRole("button", { name: "From a text" })).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Write it by hand" }),
+	).toBeVisible();
+	await expect(page.getByLabel("Title")).toBeHidden();
+
+	// A mano abre el editor, ya sin el bloque de IA dentro.
+	await chooseNewEventMode(page, "Write it by hand");
+	await expect(page).toHaveURL(/\/app\/events\/new\?mode=manual$/);
 	await expect(page.getByLabel("Title")).toBeVisible();
+	await expect(page.getByLabel("Event image")).toBeHidden();
 });
 
 test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", async ({
@@ -48,11 +64,12 @@ test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", 
 		});
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openNewEventPage(page);
+	await chooseNewEventMode(page, "From a text");
+	await expect(page).toHaveURL(/\/app\/events\/new\?mode=text$/);
 
-	// Las dos entradas conviven en el mismo diálogo: si el campo de texto
-	// hubiera sustituido al de imagen, esto lo diría.
-	await expect(page.getByLabel("Event image")).toBeVisible();
+	// Cada vía es una opción propia: en la del texto no hay selector de imagen.
+	await expect(page.getByLabel("Event image")).toBeHidden();
 
 	const generar = page.getByRole("button", { name: "Generate from text" });
 	// Sin texto no hay nada que generar: el botón lo dice en vez de fallar luego.
@@ -81,7 +98,12 @@ test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", 
 		{ ignoreCase: true },
 	);
 
+	// La salida es «Write it by hand»: abre el editor vacío, y cancelarlo
+	// devuelve al listado.
+	await page.getByRole("button", { name: "Write it by hand" }).click();
+	await expect(page.getByLabel("Title")).toBeVisible();
 	await page.getByRole("button", { name: "Cancel" }).click();
+	await expectBackOnList(page);
 	await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
 });
 
@@ -98,7 +120,8 @@ test("pasarse del tope se explica, en vez de recortar el pegado en silencio", as
 		});
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openNewEventPage(page);
+	await chooseNewEventMode(page, "From a text");
 
 	const campo = page.getByLabel("Or paste the text of the event");
 	await campo.fill("a".repeat(2500));
@@ -130,7 +153,8 @@ test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
 		});
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openNewEventPage(page);
+	await chooseNewEventMode(page, "From an image");
 
 	// Y se avisa de la descarga antes de empezar, no después.
 	await expect(
@@ -142,6 +166,8 @@ test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
 		mimeType: "image/png",
 		buffer: PIXEL,
 	});
+	// La imagen se confirma antes de analizarla: elegirla no gasta nada.
+	await page.getByRole("button", { name: "Analyze" }).click();
 
 	// En este entorno no hay IA integrada ni backend en la nube configurado.
 	// Lo importante es que el fallo se explique y deje salida, no que reviente.
@@ -150,7 +176,10 @@ test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
 		{ ignoreCase: true },
 	);
 
+	await page.getByRole("button", { name: "Write it by hand" }).click();
+	await expect(page.getByLabel("Title")).toBeVisible();
 	await page.getByRole("button", { name: "Cancel" }).click();
+	await expectBackOnList(page);
 	await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
 });
 
@@ -189,13 +218,15 @@ test("una imagen con hora llega al editor con la hora puesta", async ({
 		endDate: "2026-07-04T23:30",
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openNewEventPage(page);
+	await chooseNewEventMode(page, "From an image");
 
 	await page.getByLabel("Event image").setInputFiles({
 		name: "cartel.png",
 		mimeType: "image/png",
 		buffer: PIXEL,
 	});
+	await page.getByRole("button", { name: "Analyze" }).click();
 
 	await expect(page.getByLabel("Title")).toHaveValue("Cena de fin de curso");
 	// What this test guards: the hour arrives already set, not empty. Without
@@ -215,13 +246,15 @@ test("una imagen sin hora deja los campos de hora vacíos, no en 00:00", async (
 		endDate: "2026-06-22",
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openNewEventPage(page);
+	await chooseNewEventMode(page, "From an image");
 
 	await page.getByLabel("Event image").setInputFiles({
 		name: "cartel.png",
 		mimeType: "image/png",
 		buffer: PIXEL,
 	});
+	await page.getByRole("button", { name: "Analyze" }).click();
 
 	await expect(page.getByLabel("Title")).toHaveValue("Feria del libro");
 	await expect(page.getByLabel("Start time")).toHaveValue("");
@@ -234,7 +267,7 @@ test("una imagen sin hora deja los campos de hora vacíos, no en 00:00", async (
 // rama tiene su propia estructura DOM (fieldset, leyenda, controles propios) y
 // necesita su propio escaneo — uno no cubre al otro.
 
-test("el formulario con el bloque de IA visible no tiene violaciones de accesibilidad", async ({
+test("la página «New event» con las tres opciones no tiene violaciones de accesibilidad", async ({
 	page,
 }) => {
 	await page.addInitScript(() => {
@@ -244,23 +277,50 @@ test("el formulario con el bloque de IA visible no tiene violaciones de accesibi
 		});
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
-	await expect(page.getByLabel("Event image")).toBeVisible();
-	// Visible is not settled: axe measures contrast against the dialog while it
-	// is still fading in and reads a different ratio on every run.
-	await expect(page.locator("wa-dialog[open] .dialog")).toHaveCSS(
-		"opacity",
-		"1",
-	);
+	await openNewEventPage(page);
+	await expect(
+		page.getByRole("button", { name: "From an image" }),
+	).toBeVisible();
 
 	const resultados = await axeBuilder(page)
-		.include([["planu-app", "planu-events-view", "planu-event-editor"]])
+		.include([["planu-app", "planu-new-event-page"]])
 		.analyze();
 	expect(resultados.violations).toEqual([]);
 	expect(resultados.passes.length).toBeGreaterThan(0);
 });
 
-test("el formulario sin IA disponible no tiene violaciones de accesibilidad", async ({
+test("el bloque de IA de la página, con imagen y con texto, no tiene violaciones de accesibilidad", async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(globalThis, "LanguageModel", {
+			value: { availability: async () => "available" },
+			configurable: true,
+		});
+	});
+	await signUp(page);
+	await openNewEventPage(page);
+	for (const [option, field] of [
+		["From an image", "Event image"],
+		["From a text", "Or paste the text of the event"],
+	] as const) {
+		await chooseNewEventMode(page, option);
+		await expect(page.getByLabel(field)).toBeVisible();
+
+		const resultados = await axeBuilder(page)
+			.include([["planu-app", "planu-new-event-page"]])
+			.analyze();
+		expect(resultados.violations).toEqual([]);
+		expect(resultados.passes.length).toBeGreaterThan(0);
+		// Back returns to the three options (the mode lives in the address).
+		await page.goBack();
+		await expect(
+			page.getByRole("button", { name: "From an image" }),
+		).toBeVisible();
+	}
+});
+
+test("el editor de la página «New event» no tiene violaciones de accesibilidad", async ({
 	page,
 }) => {
 	await page.addInitScript(() => {
@@ -270,11 +330,18 @@ test("el formulario sin IA disponible no tiene violaciones de accesibilidad", as
 		});
 	});
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openNewEventPage(page);
+	await chooseNewEventMode(page, "Write it by hand");
 	await expect(page.getByLabel("Title")).toBeVisible();
+	// Visible is not settled: axe measures contrast against the dialog while it
+	// is still fading in and reads a different ratio on every run.
+	await expect(page.locator("wa-dialog[open] .dialog")).toHaveCSS(
+		"opacity",
+		"1",
+	);
 
 	const resultados = await axeBuilder(page)
-		.include([["planu-app", "planu-events-view", "planu-event-editor"]])
+		.include([["planu-app", "planu-new-event-page", "planu-event-editor"]])
 		.analyze();
 	expect(resultados.violations).toEqual([]);
 	expect(resultados.passes.length).toBeGreaterThan(0);

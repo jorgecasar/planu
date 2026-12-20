@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { cardAction } from "./tests/card-actions.js";
+import { openEditorByHand } from "./tests/new-event.js";
 import { createVerifiedAccount, newEmail, signIn } from "./verified-account.js";
 
 test("after inviting, the owner can mail or copy a link that carries no email", async ({
@@ -12,7 +13,7 @@ test("after inviting, the owner can mail or copy a link that carries no email", 
 	const title = `Evento ${Math.random().toString(36).slice(2, 7)}`;
 	await createVerifiedAccount(page, owner);
 	await signIn(page, owner);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();

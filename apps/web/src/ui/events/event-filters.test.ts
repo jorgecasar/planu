@@ -467,3 +467,39 @@ test("una fecha escrita fuera del rango se ajusta al límite de la otra", async 
 
 	el.remove();
 });
+
+test("los filtros se recuperan al volver (crear o editar), y no pasan a otra cuenta", async () => {
+	const first = await mount(["arte", "cine"]);
+	first.ownerId = "u-filters";
+	await first.updateComplete;
+	await click(first, "arte");
+	first.remove();
+
+	const back = document.createElement(
+		"planu-event-filters",
+	) as PlanuEventFilters;
+	back.availableTags = ["arte", "cine"];
+	back.ownerId = "u-filters";
+	const seen = listen(back);
+	document.body.append(back);
+	await back.updateComplete;
+	await settle();
+	await back.updateComplete;
+
+	expect(seen.at(-1)?.tags).toEqual(["arte"]);
+	expect(isChecked(back, "arte")).toBe(true);
+	back.remove();
+
+	const other = document.createElement(
+		"planu-event-filters",
+	) as PlanuEventFilters;
+	other.availableTags = ["arte", "cine"];
+	other.ownerId = "u-other";
+	const none = listen(other);
+	document.body.append(other);
+	await other.updateComplete;
+	await settle();
+	expect(none).toHaveLength(0);
+	expect(isChecked(other, "arte")).toBe(false);
+	other.remove();
+});

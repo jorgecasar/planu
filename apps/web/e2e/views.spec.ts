@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
 import { closeFilters, openFilters } from "./tests/filters.js";
+import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
 /**
@@ -17,8 +18,7 @@ async function signUp(page: Page): Promise<void> {
 }
 
 async function openEditor(page: Page): Promise<void> {
-	await page.getByRole("button", { name: "New event" }).click();
-	await expect(page.getByLabel("Title")).toBeVisible();
+	await openEditorByHand(page);
 }
 
 /**
@@ -56,7 +56,7 @@ async function createDatedEvent(
 	await page.getByLabel("Start date").fill(dayFromToday(offset));
 	await page.getByLabel("End date").fill(dayFromToday(offset));
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 /** Same as `createEventToday`, but with times: for T49's views. */
@@ -73,14 +73,14 @@ async function createEventTodayWithTime(
 	await page.getByLabel("End date").fill(dayFromToday(0));
 	await page.getByLabel("End time").fill(endTime);
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 async function createUndatedEvent(page: Page, title: string): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expectBackOnList(page);
 }
 
 async function switchTo(page: Page, view: string): Promise<void> {

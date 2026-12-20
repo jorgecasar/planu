@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
+import { openEditorByHand } from "./tests/new-event.js";
 import {
 	API_KEY,
 	AUTH_EMULATOR,
@@ -137,7 +138,7 @@ test("descargar mis datos entrega un JSON con el evento propio (HU-448)", async 
 	page,
 }) => {
 	await signUp(page);
-	await page.getByRole("button", { name: "New event" }).click();
+	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Mi evento exportado");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expect(
