@@ -31,6 +31,8 @@ export class CoverField {
 	progress = 0;
 	/** Polite announcement of the last removal, for screen readers. */
 	status = "";
+	/** The URL that failed to load; a different URL is tried again. */
+	#failedUrl = "";
 
 	readonly #fileInput = createRef<HTMLInputElement>();
 	readonly #host: Host;
@@ -103,12 +105,31 @@ export class CoverField {
 			: msg("Cover image preview");
 	}
 
+	#renderPreview() {
+		const url = this.imageUrl;
+		if (!url) return nothing;
+		// Offline the image fails: a neutral block, not the browser's
+		// broken-image icon (as on the event card).
+		if (url === this.#failedUrl) {
+			return html`<div class="cover-placeholder" aria-hidden="true"></div>`;
+		}
+		return html`<img
+			src=${url}
+			alt=${this.#alt()}
+			decoding="async"
+			@error=${() => {
+				this.#failedUrl = url;
+				this.#host.requestUpdate();
+			}}
+		/>`;
+	}
+
 	/** Its markup goes in the host's shadow root, styled by `coverFieldStyles`. */
 	render() {
 		return html`
 			<div class="cover">
 				<label for="cover">${msg("Cover image")}</label>
-				${this.imageUrl ? html`<img src=${this.imageUrl} alt=${this.#alt()} decoding="async" />` : nothing}
+				${this.#renderPreview()}
 				<input
 					id="cover"
 					${ref(this.#fileInput)}
@@ -157,6 +178,14 @@ export const coverFieldStyles = css`
 		max-block-size: min(50dvh, 24rem);
 		object-fit: contain;
 		object-position: center;
+		background: var(--wa-color-neutral-fill-quiet);
+		border-radius: var(--wa-border-radius-m);
+	}
+
+	/* Stands in for a preview that cannot be loaded (offline). */
+	.cover-placeholder {
+		inline-size: 100%;
+		aspect-ratio: 16 / 9;
 		background: var(--wa-color-neutral-fill-quiet);
 		border-radius: var(--wa-border-radius-m);
 	}

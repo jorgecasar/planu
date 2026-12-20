@@ -207,3 +207,18 @@ test("la vista previa declara dimensiones y decodifica en async", async () => {
 	expect(img.decoding).toBe("async");
 	host.remove();
 });
+
+test("si la vista previa no carga, se ve un bloque neutro y no el icono roto; otra URL se reintenta", () => {
+	const { cover, host } = setup();
+	cover.reset(URL_OK);
+	const root = paint(cover);
+	root.querySelector("img")?.dispatchEvent(new Event("error"));
+	expect(host.requestUpdate).toHaveBeenCalled();
+	const failed = paint(cover);
+	expect(failed.querySelector("img")).toBeNull();
+	expect(failed.querySelector(".cover-placeholder")).not.toBeNull();
+	cover.reset("https://example.com/other.png");
+	const retried = paint(cover);
+	expect(retried.querySelector("img")).not.toBeNull();
+	expect(retried.querySelector(".cover-placeholder")).toBeNull();
+});
