@@ -68,6 +68,7 @@ export function dateRules(today: Date, timeZone = userTimeZone()): string {
 - A single date without a time is a one-day event: endDate equal to startDate. Copy the same value.
 - A single date with a time and no end time ("el sábado 20 a las 21:00") lasts one hour: endDate is startDate plus one hour, never the same instant.
 - When the source gives several dates for the same event ("del 12 al 14 de marzo", "12, 13 y 14 de marzo", a programme with several days), the earliest is the start and the latest is the end, each with its own time when it has one. Do not stop at the first date you find.
+- Two dates side by side on a poster are the start and the end of one period even with no dash, "al" or other separator between them (two boxes reading "20 NOV" and "06 ENE"): never keep only the first.
 - Leave the end empty ONLY when the source clearly says the event is open-ended, such as "starting", "from ... onwards", "empieza el" or "a partir del". A date or a time alone never means open-ended.
 - A deadline — "before June 30", "until Friday", "by the 15th" — is an end, not a start: fill the end and leave the start empty.
 - A range written without a year can cross New Year ("20 NOV - 06 ENE", "del 20 de noviembre al 6 de enero"). When the end is earlier in the calendar than the start, the end belongs to the year after the start's: the end year is always the start year plus one, never the same year.
