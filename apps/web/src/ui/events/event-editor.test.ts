@@ -4,6 +4,7 @@ import type {
 	AiModelRequest,
 	ModelLike,
 } from "../../application/ports/ai-model.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../../domain/tags.js";
 import "./event-editor.js";
 import type { PlanuEventEditor } from "./event-editor.js";
@@ -1660,4 +1661,40 @@ test("una imagen compartida se entrega al bloque de IA para que rellene el event
 	expect(block?.initialImage).toBe(file);
 
 	el.remove();
+});
+
+test("con el editor abierto la app no se actualiza sola, y al cerrarlo sí", async () => {
+	const releases: Array<ReturnType<typeof vi.fn>> = [];
+	const hold = vi.spyOn(busyGuard, "hold").mockImplementation(() => {
+		const release = vi.fn();
+		releases.push(release);
+		return release;
+	});
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+	expect(releases).toHaveLength(1);
+	expect(releases[0]).not.toHaveBeenCalled();
+
+	el.open = false;
+	await el.updateComplete;
+	expect(releases[0]).toHaveBeenCalledOnce();
+
+	el.open = true;
+	await el.updateComplete;
+	expect(releases).toHaveLength(2);
+	el.remove();
+	expect(releases[1]).toHaveBeenCalledOnce();
+
+	// Moved in the page while open: it holds again when reconnected.
+	const moved = await mount((editor) => {
+		editor.open = true;
+	});
+	const before = releases.length;
+	moved.remove();
+	document.body.append(moved);
+	await moved.updateComplete;
+	expect(releases).toHaveLength(before + 1);
+	moved.remove();
+	hold.mockRestore();
 });

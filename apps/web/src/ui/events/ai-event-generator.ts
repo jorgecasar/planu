@@ -44,6 +44,7 @@ import {
 	progressMessage,
 	type WorkingOn,
 } from "../../domain/ai-progress.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import {
 	appConnectivity,
 	type Connectivity,
@@ -214,8 +215,22 @@ export class PlanuAiEventGenerator extends LitElement {
 		await this.#fromImage(file);
 	}
 
+	#releaseBusy: (() => void) | undefined;
+
+	/** A picture waiting, text typed or an analysis running: do not reload. */
+	override willUpdate(): void {
+		const working = this.busy || this.preview !== "" || this.text.trim() !== "";
+		if (working && !this.#releaseBusy) this.#releaseBusy = busyGuard.hold();
+		if (!working && this.#releaseBusy) {
+			this.#releaseBusy();
+			this.#releaseBusy = undefined;
+		}
+	}
+
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
+		this.#releaseBusy?.();
+		this.#releaseBusy = undefined;
 		this.#disposed = true;
 		this.#revokePreview();
 	}
