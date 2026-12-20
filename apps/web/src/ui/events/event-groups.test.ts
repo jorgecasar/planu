@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { StoredEvent } from "../../domain/event.js";
-import type { EventGroups } from "../../domain/sort-events.js";
+import type { HomeSections } from "../../domain/home-sections.js";
 import "./event-groups.js";
+import type { PlanuEventCard } from "./event-card.js";
 import type { PlanuEventGroups } from "./event-groups.js";
 
 const event = (title: string): StoredEvent => ({
@@ -21,8 +22,9 @@ const event = (title: string): StoredEvent => ({
 });
 
 const groups = (
-	overrides: Partial<EventGroups<StoredEvent>> = {},
-): EventGroups<StoredEvent> => ({
+	overrides: Partial<HomeSections<StoredEvent>> = {},
+): HomeSections<StoredEvent> => ({
+	endingSoon: [],
 	upcoming: [],
 	undated: [],
 	past: [],
@@ -60,22 +62,71 @@ const headings = (el: PlanuEventGroups) =>
 		.filter((h) => (h as HTMLElement).checkVisibility())
 		.map((h) => h.textContent?.trim());
 
-test("cada grupo con contenido trae su encabezado", async () => {
+test("cada sección con contenido trae su encabezado, en el orden del inicio", async () => {
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({
+		groupsEl.sections = groups({
+			next: event("Concierto"),
+			endingSoon: [{ event: event("Expo"), daysLeft: 3 }],
 			upcoming: [event("Futuro")],
-			undated: [event("Sin fecha")],
+			undated: [event("Ramen"), event("Belenes")],
 			past: [event("Pasado")],
 		});
 	});
 
-	expect(headings(el)).toEqual(["Upcoming", "Without a date", "Past"]);
+	expect(headings(el)).toEqual([
+		"Next up",
+		"Ending soon",
+		"Upcoming",
+		"Not planned yet (2)",
+		"Past",
+	]);
+	el.remove();
+});
+
+test("lo próximo va en grande y el resto en tarjetas compactas", async () => {
+	const el = await mount((groupsEl) => {
+		groupsEl.sections = groups({
+			next: event("Concierto"),
+			upcoming: [event("Futuro")],
+			undated: [event("Ramen")],
+		});
+	});
+
+	expect(
+		[...cards(el)].map((card) => [
+			(card as PlanuEventCard).event.title,
+			card.hasAttribute("compact"),
+		]),
+	).toEqual([
+		["Concierto", false],
+		["Futuro", true],
+		["Ramen", true],
+	]);
+	el.remove();
+});
+
+test("lo que se acaba dice cuántos días le quedan", async () => {
+	const el = await mount((groupsEl) => {
+		groupsEl.sections = groups({
+			endingSoon: [
+				{ event: event("Hoy"), daysLeft: 0 },
+				{ event: event("Uno"), daysLeft: 1 },
+				{ event: event("Tres"), daysLeft: 3 },
+			],
+		});
+	});
+
+	expect([...cards(el)].map((card) => (card as PlanuEventCard).note)).toEqual([
+		"Last day",
+		"1 day left",
+		"3 days left",
+	]);
 	el.remove();
 });
 
 test("un grupo vacío no deja un encabezado suelto", async () => {
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({ upcoming: [event("Futuro")] });
+		groupsEl.sections = groups({ upcoming: [event("Futuro")] });
 	});
 
 	expect(headings(el)).toEqual(["Upcoming"]);
@@ -85,7 +136,7 @@ test("un grupo vacío no deja un encabezado suelto", async () => {
 
 test("el pasado sale plegado cuando hay algo más que mirar", async () => {
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({
+		groupsEl.sections = groups({
 			upcoming: [event("Futuro")],
 			past: [event("Pasado")],
 		});
@@ -99,7 +150,7 @@ test("el pasado sale abierto si es lo único que hay", async () => {
 	// With the fold closed, this screen shows neither a single card nor
 	// the empty-list message: just an accordion strip.
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({ past: [event("Pasado")] });
+		groupsEl.sections = groups({ past: [event("Pasado")] });
 	});
 
 	expect(details(el)?.open).toBe(true);
@@ -108,7 +159,7 @@ test("el pasado sale abierto si es lo único que hay", async () => {
 
 test("el pasado sale abierto cuando el usuario ha acotado el listado", async () => {
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({
+		groupsEl.sections = groups({
 			upcoming: [event("Futuro")],
 			past: [event("Feria de abril")],
 		});
@@ -121,7 +172,7 @@ test("el pasado sale abierto cuando el usuario ha acotado el listado", async () 
 
 test("todos los eventos se pintan, también los del pliegue", async () => {
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({
+		groupsEl.sections = groups({
 			upcoming: [event("A")],
 			undated: [event("B")],
 			past: [event("C"), event("D")],
@@ -137,7 +188,7 @@ test("el encabezado del pasado no va dentro del summary del wa-details", async (
 	// declares a button's children presentational: a heading there
 	// wouldn't exist for heading navigation. Axe doesn't catch it.
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({ past: [event("Pasado")] });
+		groupsEl.sections = groups({ past: [event("Pasado")] });
 	});
 
 	const heading = el.shadowRoot?.querySelector("h2");
@@ -152,7 +203,7 @@ test("la tarjeta cuelga del grupo y no es su hermana", async () => {
 	// event ended up at the same level as the group and heading navigation
 	// gave no structure at all.
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({ upcoming: [event("Concierto")] });
+		groupsEl.sections = groups({ upcoming: [event("Concierto")] });
 	});
 
 	const card = el.shadowRoot?.querySelector("planu-event-card");
@@ -171,7 +222,7 @@ test("las tarjetas se pintan, no sólo existen en el DOM", async () => {
 	// that set `display: none` on `.grid` left green the test that claims
 	// "all events get painted".
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({
+		groupsEl.sections = groups({
 			upcoming: [event("Futuro")],
 			undated: [event("Sin fecha")],
 		});
@@ -191,7 +242,7 @@ test("el pliegue se abre por el atributo, que es como lo usa la vista", async ()
 	// opens. The other tests assign the property, which is the one path
 	// production doesn't use.
 	const el = await mount((groupsEl) => {
-		groupsEl.groups = groups({
+		groupsEl.sections = groups({
 			past: [event("Pasado")],
 			upcoming: [event("Futuro")],
 		});
@@ -209,13 +260,13 @@ test("el rótulo del pliegue tiene singular de verdad", async () => {
 	// "Show 1 past events" was the most common case, and it isn't
 	// decoration: it's the accessible name of the `<summary role="button">`.
 	const uno = await mount((groupsEl) => {
-		groupsEl.groups = groups({ past: [event("Pasado")] });
+		groupsEl.sections = groups({ past: [event("Pasado")] });
 	});
 	expect(details(uno)?.getAttribute("summary")).toBe("Show 1 past event");
 	uno.remove();
 
 	const dos = await mount((groupsEl) => {
-		groupsEl.groups = groups({ past: [event("Uno"), event("Dos")] });
+		groupsEl.sections = groups({ past: [event("Uno"), event("Dos")] });
 	});
 	expect(
 		dos.shadowRoot?.querySelector("wa-details")?.getAttribute("summary"),

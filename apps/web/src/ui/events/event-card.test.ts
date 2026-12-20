@@ -28,8 +28,8 @@ const event = (overrides: Partial<StoredEvent> = {}): StoredEvent => ({
 async function mount(
 	stored: StoredEvent,
 	uid: string | null = "u1",
+	el = document.createElement("planu-event-card") as PlanuEventCard,
 ): Promise<PlanuEventCard> {
-	const el = document.createElement("planu-event-card") as PlanuEventCard;
 	el.event = stored;
 	(el as unknown as { user: unknown }).user = uid ? { uid } : null;
 	document.body.append(el);
@@ -562,4 +562,55 @@ test("sin red, compartir, salir y borrar se desactivan y el menú lo explica", a
 		/connection/i,
 	);
 	el.remove();
+});
+
+// ── Compact card (#777) ──────────────────────────────────────────────────────
+
+test("la tarjeta compacta deja la portada, la descripción y las etiquetas para el detalle", async () => {
+	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.compact = true;
+	const compact = await mount(
+		event({
+			description: "Al aire libre",
+			imageUrl: "https://example.com/cartel.jpg",
+			tags: ["música"],
+			startDate: new Date(2026, 5, 12),
+		}),
+		"u1",
+		el,
+	);
+	const root = compact.shadowRoot;
+
+	expect(compact.hasAttribute("compact")).toBe(true);
+	expect(root?.querySelector("img, .description, .tags")).toBeNull();
+	expect(root?.querySelector("h3")?.textContent?.trim()).toBe(
+		"Concierto de verano",
+	);
+	// The actions stay: «Edit» and the «⋯» menu.
+	const buttons = [...(root?.querySelectorAll(".actions wa-button") ?? [])];
+	expect(
+		buttons.map((b) => b.textContent?.replace(/\s+/g, " ").trim()),
+	).toEqual([
+		"Edit Concierto de verano",
+		"More actions for “Concierto de verano”",
+	]);
+	// And no empty padded body left under the row.
+	const card = root?.querySelector("wa-card") as HTMLElement & {
+		updateComplete: Promise<unknown>;
+	};
+	await card.updateComplete;
+	const body = card.shadowRoot?.querySelector('[part~="body"]');
+	expect(body && getComputedStyle(body).display).toBe("none");
+	compact.remove();
+});
+
+test("la nota de la tarjeta se lee junto a sus fechas", async () => {
+	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.note = "3 days left";
+	const card = await mount(event(), "u1", el);
+
+	expect(card.shadowRoot?.querySelector(".meta .note")?.textContent).toBe(
+		"3 days left",
+	);
+	card.remove();
 });

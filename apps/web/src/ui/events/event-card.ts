@@ -10,6 +10,7 @@ import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import {
 	eventRepositoryContext,
 	userContext,
@@ -160,6 +161,28 @@ export class PlanuEventCard extends LitElement {
 			margin-inline-start: auto;
 		}
 
+		:host([compact]) wa-card {
+			--spacing: var(--wa-space-s);
+		}
+
+		/* Nothing in the body but a failed-leave alert: no empty padded band. */
+		:host([compact]) wa-card:not(.alerting)::part(body) {
+			display: none;
+		}
+
+		:host([compact]) .title-block {
+			flex: 1;
+		}
+
+		:host([compact]) .actions {
+			flex: none;
+		}
+
+		.note {
+			color: var(--wa-color-warning-on-quiet);
+			font-weight: var(--wa-font-weight-semibold);
+		}
+
 		/* Two lines are a preview; the editor holds the rest. */
 		.description {
 			display: -webkit-box;
@@ -193,6 +216,13 @@ export class PlanuEventCard extends LitElement {
 	];
 
 	@property({ attribute: false }) event!: StoredEvent;
+
+	/** A row for the home screen's lists (#777): no cover, description or
+	 * tags, and the actions beside the title instead of in a footer. */
+	@property({ type: Boolean, reflect: true }) compact = false;
+
+	/** A line of status under the dates, such as "3 days left" (#777). */
+	@property({ attribute: false }) note = "";
 
 	@consume({ context: eventRepositoryContext, subscribe: true })
 	private eventRepository: EventRepositoryPort | undefined;
@@ -377,10 +407,25 @@ export class PlanuEventCard extends LitElement {
 	}
 
 	override render() {
-		const { event } = this;
+		const { event, compact } = this;
+		const actions = html`<div
+			slot=${ifDefined(compact ? undefined : "footer")}
+			class="actions wa-cluster wa-gap-xs"
+		>
+			${this.#renderRoleBadge()}
+			${
+				canEdit(event, this.#uid)
+					? html`<wa-button appearance="plain" @click=${this.#onEdit}>
+							${msg("Edit")}
+							<span class="wa-visually-hidden">${event.title}</span>
+						</wa-button>`
+					: nothing
+			}
+			${this.#renderActions()}
+		</div>`;
 		return html`
-			<wa-card>
-				${this.#renderCover()}
+			<wa-card class=${this.leaveError ? "alerting" : ""}>
+				${compact ? nothing : this.#renderCover()}
 
 				<div slot="header" class="heading">
 					${this.#renderDateBlock()}
@@ -400,26 +445,22 @@ export class PlanuEventCard extends LitElement {
 						<div class="meta">
 							<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
 							${event.location ? html`<span>${event.location}</span>` : nothing}
+							${this.note ? html`<span class="note">${this.note}</span>` : nothing}
 						</div>
 					</div>
+					${compact ? actions : nothing}
 				</div>
 
-				${event.description ? html`<p class="description">${event.description}</p>` : nothing}
-
-				${this.#renderTags()}
-
-				<div slot="footer" class="actions wa-cluster wa-gap-xs">
-					${this.#renderRoleBadge()}
-					${
-						canEdit(event, this.#uid)
-							? html`<wa-button appearance="plain" @click=${this.#onEdit}>
-									${msg("Edit")}
-									<span class="wa-visually-hidden">${event.title}</span>
-								</wa-button>`
-							: nothing
-					}
-					${this.#renderActions()}
-				</div>
+				${
+					compact
+						? nothing
+						: html`${
+								event.description
+									? html`<p class="description">${event.description}</p>`
+									: nothing
+							}
+							${this.#renderTags()} ${actions}`
+				}
 
 				${
 					this.leaveError

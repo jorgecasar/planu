@@ -83,8 +83,11 @@ async function createUndatedEvent(page: Page, title: string): Promise<void> {
 	await expectBackOnList(page);
 }
 
+/** The view switch lives in the «Filters» drawer since #777. */
 async function switchTo(page: Page, view: string): Promise<void> {
+	await openFilters(page);
 	await page.getByRole("radio", { name: view, exact: true }).click();
+	await closeFilters(page);
 }
 
 /**
@@ -160,10 +163,12 @@ test("cualquiera de las tres vistas sobrevive a la recarga", async ({
 		).toBeVisible();
 		// Y el conmutador dice dónde está: dejarlo marcando otra cosa sería peor
 		// que no recordar nada.
+		await openFilters(page);
 		await expect(
 			page.getByRole("radio", { name: view as string, exact: true }),
 			`vista ${view}`,
 		).toBeChecked();
+		await closeFilters(page);
 	}
 });
 
@@ -180,8 +185,10 @@ test("la agenda respeta el orden elegido", async ({ page }) => {
 	const ascendente = await days.allInnerTexts();
 	expect(ascendente).toHaveLength(2);
 
+	await openFilters(page);
 	await page.getByRole("combobox", { name: "Sort by" }).click();
 	await page.getByRole("option", { name: "Date, latest first" }).click();
+	await closeFilters(page);
 
 	await expect(days).toHaveText([...ascendente].reverse());
 });

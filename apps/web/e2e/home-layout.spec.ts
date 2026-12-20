@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
+import { closeFilters, openFilters } from "./tests/filters.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
@@ -47,7 +48,7 @@ function dayFromToday(offset: number): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-test("en el móvil, el primer evento y «Nuevo evento» se ven sin hacer scroll", async ({
+test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin hacer scroll", async ({
 	page,
 }) => {
 	await page.setViewportSize(PHONE);
@@ -61,51 +62,61 @@ test("en el móvil, el primer evento y «Nuevo evento» se ven sin hacer scroll"
 	await createEvent(page, "Ideas para el viaje");
 	await page.reload();
 
+	// #777: the next plan first, under its own heading; the rest compact.
+	await expect(page.getByRole("heading", { name: "Next up" })).toBeVisible();
 	const first = page.locator("planu-event-card").first();
-	await expect(first).toBeVisible();
+	await expect(first.getByRole("heading")).toHaveText("Concierto de verano");
 	expect(await inViewport(page, first.getByRole("heading"))).toBe(true);
-	const newEvent = page.getByRole("button", { name: "New event" });
-	expect(await inViewport(page, newEvent)).toBe(true);
 	const firstActions = first.getByRole("button", { name: /^More actions/ });
 	expect(await inViewport(page, firstActions)).toBe(true);
-	const actionsBox = await firstActions.boundingBox();
-	const newBox = await newEvent.boundingBox();
-	expect((actionsBox?.y ?? 0) + (actionsBox?.height ?? 0)).toBeLessThanOrEqual(
-		newBox?.y ?? 0,
-	);
-
-	// Fixed to the bottom edge: still there with the list scrolled to its
-	// last card, and not covering that card's actions.
-	const last = page.locator("planu-event-card").last();
-	await page.evaluate(() =>
-		window.scrollTo(0, document.documentElement.scrollHeight),
-	);
-	expect(await inViewport(page, last)).toBe(true);
-	expect(await inViewport(page, newEvent)).toBe(true);
-	const lastBox = await last.boundingBox();
-	const buttonBox = await newEvent.boundingBox();
-	expect((lastBox?.y ?? 0) + (lastBox?.height ?? 0)).toBeLessThanOrEqual(
-		buttonBox?.y ?? 0,
-	);
-
-	// The export notice (one undated event is left out) sits above it.
-	await page.getByRole("button", { name: "Export calendar" }).click();
-	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
-	// Not scanned mid-fade: the menu leaves with an animation.
+	expect(
+		await inViewport(
+			page,
+			page.getByRole("heading", { name: "Cena de empresa" }),
+		),
+	).toBe(true);
 	await expect(
-		page.getByRole("menuitem", { name: "Download .ics file" }),
-	).toBeHidden();
-	await expect(page.getByRole("alert")).toBeVisible();
-	const notice = await page.getByRole("alert").boundingBox();
-	expect((notice?.y ?? 0) + (notice?.height ?? 0)).toBeLessThanOrEqual(
-		buttonBox?.y ?? 0,
-	);
+		page.getByRole("heading", { name: "Not planned yet (1)" }),
+	).toBeVisible();
+
+	// Search and «Filters» share one row: view, order and export wait in it.
+	const search = await page
+		.getByRole("searchbox", { name: "Search" })
+		.boundingBox();
+	const filters = await page
+		.getByRole("button", { name: /^Filters/ })
+		.boundingBox();
+	expect(
+		Math.abs(
+			(search?.y ?? 0) +
+				(search?.height ?? 0) -
+				((filters?.y ?? 0) + (filters?.height ?? 0)),
+		),
+	).toBeLessThan(8);
+	await expect(page.getByRole("radiogroup", { name: "View" })).toBeHidden();
+
+	// Inline, never fixed over the list or the privacy banner.
+	const newEvent = page.getByRole("button", { name: "New event" });
+	expect(await inViewport(page, newEvent)).toBe(true);
+	expect(
+		await page
+			.locator("planu-events-view wa-button.new")
+			.evaluate((el) => getComputedStyle(el).position),
+	).not.toBe("fixed");
+	const consent = page.getByRole("region", { name: "Your privacy choices" });
+	if ((await consent.count()) > 0) {
+		await consent
+			.getByRole("button", { name: "Allow", exact: true })
+			.click({ trial: true });
+	}
 
 	const results = await axeBuilder(page).analyze();
 	expect(results.violations).toEqual([]);
 });
 
-test("en escritorio, «Nuevo evento» sigue en la barra", async ({ page }) => {
+test("en escritorio, «Nuevo evento» va en la misma fila que la búsqueda", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await signUpVerified(page);
 
@@ -114,66 +125,30 @@ test("en escritorio, «Nuevo evento» sigue en la barra", async ({ page }) => {
 	expect(
 		await newEvent.evaluate((el) => getComputedStyle(el).position),
 	).not.toBe("fixed");
-	// Same row as the view and sort controls, not detached from them.
-	const views = await page
-		.locator("planu-events-view wa-radio-group.views")
+	const search = await page
+		.getByRole("searchbox", { name: "Search" })
 		.boundingBox();
 	const button = await newEvent.boundingBox();
-	expect(Math.abs((views?.y ?? 0) - (button?.y ?? 0))).toBeLessThan(40);
-});
-
-/**
- * The home screen's layout (GH-188): what fits above the first event.
- *
- * Geometry, not DOM: every control here was already in the page before
- * this issue, and the problem was where they ended up.
- */
-
-test("vista y orden caben en una fila compacta", async ({ page }) => {
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await signUpVerified(page);
-
-	const views = page.locator("planu-events-view wa-radio-group.views");
-	const sort = page.locator("planu-events-view .view-row wa-select");
-	await expect(views).toBeVisible();
-
-	const viewsBox = await views.boundingBox();
-	const sortBox = await sort.boundingBox();
-	// Same row: the two controls share a vertical centre.
 	expect(
 		Math.abs(
-			(viewsBox?.y ?? 0) +
-				(viewsBox?.height ?? 0) / 2 -
-				((sortBox?.y ?? 0) + (sortBox?.height ?? 0) / 2),
+			(search?.y ?? 0) +
+				(search?.height ?? 0) -
+				((button?.y ?? 0) + (button?.height ?? 0)),
 		),
-	).toBeLessThan(4);
-	// Compact: a label above the buttons instead of beside them would
-	// roughly double this.
-	expect(viewsBox?.height ?? 0).toBeLessThan(44);
+	).toBeLessThan(8);
 });
 
-test("en el móvil, las etiquetas de vista y orden no se parten", async ({
+test("vista, orden y exportar se abren en el cajón de «Filters»", async ({
 	page,
 }) => {
-	// At 390 the three controls cannot share one row with their labels
-	// visible (254 + 208 px against 336), so each takes a compact row; what
-	// must not happen is «Sort by» breaking onto two lines.
-	await page.setViewportSize({ width: 390, height: 844 });
+	await page.setViewportSize(PHONE);
 	await signUpVerified(page);
 
-	for (const control of ["wa-radio-group.views", "wa-select"]) {
-		const lines = await page
-			.locator(`planu-events-view .view-row ${control}`)
-			.evaluate((el) => {
-				const label = el.shadowRoot?.querySelector(
-					'[part~="form-control-label"]',
-				);
-				if (!label) return 0;
-				const { fontSize, lineHeight } = getComputedStyle(label);
-				const line =
-					Number.parseFloat(lineHeight) || 1.5 * Number.parseFloat(fontSize);
-				return Math.round(label.getBoundingClientRect().height / line);
-			});
-		expect(lines, control).toBe(1);
-	}
+	await openFilters(page);
+	await expect(page.getByRole("radiogroup", { name: "View" })).toBeVisible();
+	await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Export calendar" }),
+	).toBeVisible();
+	await closeFilters(page);
 });
