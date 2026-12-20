@@ -4,6 +4,7 @@ import "../styles/fonts.css";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { sortOptions } from "../../domain/sort-events.js";
 import { initLocale } from "../../i18n/localization.js";
+import { expectSharedImage } from "../shared-image-inbox.js";
 import "./events-view.js";
 import { widestLabel } from "./events-view.js";
 
@@ -132,6 +133,7 @@ type ViewProbe = HTMLElement & {
 	editing: unknown;
 	draft: unknown;
 	draftIsSample: boolean;
+	sharedImage: File | undefined;
 };
 
 const stored = (id: string, overrides: Record<string, unknown> = {}) => ({
@@ -421,4 +423,57 @@ test("el aviso de error enseña el código técnico para poder diagnosticarlo", 
 	const alert = view.shadowRoot?.querySelector("[role=alert]");
 	expect(alert?.textContent).toContain("permission-denied");
 	view.remove();
+});
+
+// --- An image shared to the app (Web Share Target) --------------------------
+
+const sharedFile = new File(["x"], "shared-image.png", { type: "image/png" });
+
+test("una imagen compartida abre «Nuevo evento» con la imagen puesta", async () => {
+	expectSharedImage(Promise.resolve(sharedFile));
+	const view = await mountView("ready");
+	await vi.waitFor(() => expect(view.editorOpen).toBe(true));
+
+	expect(view.sharedImage).toBe(sharedFile);
+	expect(view.draft).toBeUndefined();
+	expect(view.editing).toBeUndefined();
+	await view.updateComplete;
+	const editor = view.shadowRoot?.querySelector("planu-event-editor") as
+		| (HTMLElement & { sharedImage?: File })
+		| null;
+	expect(editor?.sharedImage).toBe(sharedFile);
+
+	editor?.dispatchEvent(new CustomEvent("planu-editor-close"));
+	await view.updateComplete;
+	expect(view.sharedImage).toBeUndefined();
+	await dispose(view);
+});
+
+test("sin imagen compartida, o ya recogida, el editor no se abre solo", async () => {
+	expectSharedImage(Promise.resolve(null));
+	const view = await mountView("ready");
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(view.editorOpen).toBe(false);
+	view.remove();
+
+	const other = await mountView("ready");
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(other.editorOpen).toBe(false);
+	other.remove();
+});
+
+test("una imagen compartida abre el editor aunque no haya conexión", async () => {
+	expectSharedImage(Promise.resolve(sharedFile));
+	const view = document.createElement(
+		"planu-events-view",
+	) as unknown as ViewProbe;
+	(view as unknown as { connectivity: unknown }).connectivity = {
+		online: () => false,
+		subscribe: () => () => {},
+	};
+	view.eventsSnapshot = { status: "ready", events: [] };
+	view.user = { uid: "u1" };
+	document.body.append(view);
+	await vi.waitFor(() => expect(view.editorOpen).toBe(true));
+	await dispose(view);
 });

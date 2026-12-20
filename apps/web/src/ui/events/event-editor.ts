@@ -103,6 +103,12 @@ export class PlanuEventEditor extends LitElement {
 	/** Values proposed by the AI to prefill a new event. */
 	@property({ attribute: false }) draft: Partial<PlanuEvent> | undefined;
 
+	/**
+	 * A picture shared to the app, to be read by the embedded AI block as if it
+	 * had been picked there. Set by the view for the one open that received it.
+	 */
+	@property({ attribute: false }) sharedImage: File | undefined;
+
 	/** Where the generation resolved, to tell the user about it. */
 	@property({ attribute: false }) draftSource: InferenceSourceName | undefined;
 
@@ -350,6 +356,7 @@ export class PlanuEventEditor extends LitElement {
 						this.#showAiBlock
 							? html`
 									<planu-ai-event-generator
+										.initialImage=${this.sharedImage}
 										@planu-event-generated=${this.#onAiGenerated}
 										@planu-generator-dismiss=${this.#onAiDismiss}
 									></planu-ai-event-generator>

@@ -1,11 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
+	SHARE_PATH,
+	SHARED_PARAM,
+	SHARED_REDIRECT_PATH,
+} from "../src/infrastructure/service-worker/sw-core.js";
+import {
 	ADMIN_PATH,
 	HOME_PATH,
 	LOGIN_PATH,
 	PROFILE_PATH,
 } from "../src/ui/auth/guard.js";
+import { SHARED_PARAM as UI_SHARED_PARAM } from "../src/ui/shared-image-inbox.js";
 
 /**
  * ADR 0030: the app can be installed. The manifest, its icons and the links in
@@ -29,6 +35,12 @@ interface Manifest {
 	theme_color: string;
 	background_color: string;
 	icons: Icon[];
+	share_target?: {
+		action: string;
+		method: string;
+		enctype: string;
+		params: { files: { name: string; accept: string[] }[] };
+	};
 }
 
 const manifest = JSON.parse(read("public/manifest.webmanifest")) as Manifest;
@@ -51,6 +63,24 @@ describe("manifest.webmanifest", () => {
 		for (const path of [HOME_PATH, LOGIN_PATH, PROFILE_PATH, ADMIN_PATH]) {
 			expect(path.startsWith(manifest.scope), path).toBe(true);
 		}
+	});
+
+	// Web Share Target: sharing an image to the app opens "New event". The worker
+	// catches the POST, so the action must be one it routes and inside the scope.
+	test("receives shared images with a POST to a path of the worker inside the scope", () => {
+		const target = manifest.share_target;
+		expect(target?.action).toBe(SHARE_PATH);
+		expect(target?.action.startsWith(`${manifest.scope}/`)).toBe(true);
+		expect(target?.method).toBe("POST");
+		expect(target?.enctype).toBe("multipart/form-data");
+		expect(target?.params.files).toEqual([
+			{ name: "image", accept: ["image/*"] },
+		]);
+	});
+
+	test("the redirect after a share carries the flag the page reads, inside the scope", () => {
+		expect(UI_SHARED_PARAM).toBe(SHARED_PARAM);
+		expect(SHARED_REDIRECT_PATH).toBe(`${HOME_PATH}?${SHARED_PARAM}=1`);
 	});
 
 	test("has the brand colours of the theme", () => {

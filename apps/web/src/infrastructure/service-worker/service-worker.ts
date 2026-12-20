@@ -1,8 +1,13 @@
 import {
 	COVER_CACHE,
+	isSharedImage,
 	isShellCache,
 	MAX_COVERS,
 	routeFor,
+	SHARE_CACHE,
+	SHARED_AT_HEADER,
+	SHARED_KEY,
+	SHARED_REDIRECT_PATH,
 	SHELL_URL,
 } from "./sw-core.js";
 
@@ -101,6 +106,10 @@ export function createWorker(scope: WorkerScope, config: WorkerConfig): void {
 		});
 		if (route === "ignore") return;
 
+		if (route === "share-target") {
+			event.respondWith(shareTarget(request));
+			return;
+		}
 		if (route === "cover") {
 			event.respondWith(cover(request));
 			return;
@@ -109,6 +118,35 @@ export function createWorker(scope: WorkerScope, config: WorkerConfig): void {
 			route === "cache-first" ? fromCache(request) : appShell(request),
 		);
 	});
+
+	/**
+	 * An image shared to the app. It goes into a cache of its own, one entry,
+	 * and nowhere else: this never reaches the network. The answer is always a
+	 * redirect to the app, so a failed or unusable share still opens it; only
+	 * the one that kept an image carries the flag the page looks for.
+	 */
+	async function shareTarget(request: Request): Promise<Response> {
+		const origin = scope.location.origin;
+		const app = Response.redirect(`${origin}/app`, 303);
+		try {
+			const entry = (await request.formData()).get("image");
+			if (!isSharedImage(entry)) return app;
+			const cache = await scope.caches.open(SHARE_CACHE);
+			for (const key of await cache.keys()) await cache.delete(key);
+			await cache.put(
+				SHARED_KEY,
+				new Response(entry, {
+					headers: {
+						"Content-Type": entry.type,
+						[SHARED_AT_HEADER]: String(Date.now()),
+					},
+				}),
+			);
+			return Response.redirect(`${origin}${SHARED_REDIRECT_PATH}`, 303);
+		} catch {
+			return app;
+		}
+	}
 
 	/** The cache keys are paths, so a `?v=` or the origin never makes a miss. */
 	async function lookup(path: string): Promise<Response | undefined> {

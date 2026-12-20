@@ -492,3 +492,71 @@ test("sin red pero con el modelo ya en el dispositivo, sigue disponible", async 
 	expect(el.shadowRoot?.querySelector("[data-offline]")).toBeNull();
 	el.remove();
 });
+
+// --- An image that arrives from the share sheet (Web Share Target) ---------
+
+async function mountWithSharedImage(
+	file: File,
+	over: { online?: boolean; availability?: ModelAvailability } = {},
+) {
+	await import("./ai-event-generator.js");
+	const store = fakeImageStore();
+	const el = document.createElement(
+		"planu-ai-event-generator",
+	) as PlanuAiEventGenerator;
+	setState(el, "imageStore", store);
+	setState(el, "user", DEFAULT_USER);
+	setState(el, "aiModel", aiModel);
+	setState(el, "connectivity", {
+		online: () => over.online ?? true,
+		subscribe: () => () => {},
+	});
+	(
+		globalThis as unknown as {
+			LanguageModel: { availability: () => Promise<ModelAvailability> };
+		}
+	).LanguageModel.availability = async () => over.availability ?? "available";
+	const drafts: GeneratedDraft[] = [];
+	el.addEventListener("planu-event-generated", (e) =>
+		drafts.push((e as CustomEvent<GeneratedDraft>).detail),
+	);
+	(el as unknown as { initialImage: File }).initialImage = file;
+	document.body.append(el);
+	await el.updateComplete;
+	return { el, store, drafts };
+}
+
+test("una imagen compartida se procesa sola, como la del botón, y es la portada", async () => {
+	generateContent.mockClear();
+	const file = new File(["poster"], "shared-image.png", { type: "image/png" });
+	const { el, store, drafts } = await mountWithSharedImage(file);
+
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+	expect(generateContent).toHaveBeenCalledOnce();
+	expect(store.calls).toHaveLength(1);
+	expect(store.calls[0]?.file).toBe(file);
+	expect(drafts[0]?.event.imageUrl).toBe(
+		"https://example.com/uploaded-image.png",
+	);
+	el.remove();
+});
+
+test("una imagen compartida sin red y con IA que necesita red no se envía y avisa", async () => {
+	generateContent.mockClear();
+	const file = new File(["poster"], "shared-image.png", { type: "image/png" });
+	const { el, store, drafts } = await mountWithSharedImage(file, {
+		online: false,
+		availability: "downloadable",
+	});
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.querySelector("[data-offline]")).not.toBeNull(),
+	);
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	expect(generateContent).not.toHaveBeenCalled();
+	expect(store.calls).toHaveLength(0);
+	expect(drafts).toHaveLength(0);
+	// The person still sees which picture arrived.
+	expect(el.shadowRoot?.querySelector("img")).not.toBeNull();
+	el.remove();
+});

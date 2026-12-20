@@ -1,9 +1,12 @@
 import { expect, test } from "vitest";
 import {
 	isCoverUrl,
+	isSharedImage,
 	isShellCache,
+	MAX_SHARED_BYTES,
 	type RouteInput,
 	routeFor,
+	SHARE_PATH,
 	SHELL_CACHE_PREFIX,
 	SHELL_URL,
 } from "./sw-core.js";
@@ -130,4 +133,39 @@ test("images from other hosts are never covers", () => {
 		expect(routeFor(input({ url, destination: "image" }))).toBe("ignore");
 		expect(isCoverUrl(new URL(url))).toBe(false);
 	}
+});
+
+test("a POST to the share target is the worker's, whatever the mode", () => {
+	expect(
+		routeFor(input({ method: "POST", url: `https://planu.test${SHARE_PATH}` })),
+	).toBe("share-target");
+});
+
+test("a POST to the share target of another origin, or another path, is left alone", () => {
+	expect(
+		routeFor(input({ method: "POST", url: `https://evil.test${SHARE_PATH}` })),
+	).toBe("ignore");
+	expect(
+		routeFor(input({ method: "POST", url: "https://planu.test/app/other" })),
+	).toBe("ignore");
+	expect(
+		routeFor(input({ method: "GET", url: `https://planu.test${SHARE_PATH}` })),
+	).not.toBe("share-target");
+});
+
+test("the share target lives inside the scope of the app", () => {
+	expect(SHARE_PATH.startsWith("/app/")).toBe(true);
+});
+
+test("only a non-empty image up to the limit is a shared image", () => {
+	const file = (type: string, size: number) =>
+		new File([new Uint8Array(size)], "x", { type });
+	expect(isSharedImage(file("image/png", 10))).toBe(true);
+	expect(isSharedImage(file("image/jpeg", MAX_SHARED_BYTES))).toBe(true);
+	expect(isSharedImage(file("image/jpeg", MAX_SHARED_BYTES + 1))).toBe(false);
+	expect(isSharedImage(file("image/png", 0))).toBe(false);
+	expect(isSharedImage(file("application/pdf", 10))).toBe(false);
+	expect(isSharedImage(file("", 10))).toBe(false);
+	expect(isSharedImage("text")).toBe(false);
+	expect(isSharedImage(null)).toBe(false);
 });

@@ -5,7 +5,7 @@
  * startup, and whoever needs to close Firestore hands in `terminate`.
  */
 
-import { COVER_CACHE } from "./service-worker/sw-core.js";
+import { COVER_CACHE, SHARE_CACHE } from "./service-worker/sw-core.js";
 
 /** Firestore names its databases `firestore/<key>/<project>/main`. */
 const FIRESTORE_DB_PREFIX = "firestore/";
@@ -20,13 +20,18 @@ export interface LocalCacheDeps {
 	covers?: CacheStorage | undefined;
 }
 
-/** Drops the covers the service worker kept. Never throws, never waits long. */
+/** Drops the covers (and any image shared and not yet read) the service worker kept. Never throws, never waits long. */
 async function wipeCovers(deps: LocalCacheDeps): Promise<void> {
 	const covers = "covers" in deps ? deps.covers : globalThis.caches;
 	if (!covers) return;
-	await within(
-		Promise.resolve().then(() => covers.delete(COVER_CACHE)),
-		false,
+	// The image of a share nobody picked up goes with them.
+	await Promise.all(
+		[COVER_CACHE, SHARE_CACHE].map((name) =>
+			within(
+				Promise.resolve().then(() => covers.delete(name)),
+				false,
+			),
+		),
 	);
 }
 

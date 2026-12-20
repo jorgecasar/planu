@@ -3,6 +3,11 @@ import { createWorker, type WorkerScope } from "./service-worker.js";
 import {
 	COVER_CACHE,
 	MAX_COVERS,
+	MAX_SHARED_BYTES,
+	SHARE_CACHE,
+	SHARE_PATH,
+	SHARED_AT_HEADER,
+	SHARED_KEY,
 	SHELL_CACHE_PREFIX,
 	SHELL_URL,
 } from "./sw-core.js";
@@ -54,7 +59,12 @@ function lifecycleEvent() {
 
 function fetchEvent(
 	url: string,
-	init: { method?: string; mode?: RequestMode; destination?: string } = {},
+	init: {
+		method?: string;
+		mode?: RequestMode;
+		destination?: string;
+		formData?: () => Promise<FormData>;
+	} = {},
 ) {
 	// `mode: "navigate"` cannot be set on a constructed Request: a stand-in with
 	// what the worker reads.
@@ -63,6 +73,7 @@ function fetchEvent(
 		method: init.method ?? "GET",
 		mode: init.mode ?? "no-cors",
 		destination: init.destination ?? "",
+		formData: init.formData,
 	} as unknown as Request;
 	let response: Promise<Response> | undefined;
 	return {
@@ -336,4 +347,124 @@ test("an opaque answer is shown but never kept", async () => {
 	world.listeners.get("fetch")?.(event as never);
 	await response();
 	expect(await coverKeys()).toEqual([]);
+});
+
+function shareEvent(form: () => Promise<FormData>) {
+	return fetchEvent(`${ORIGIN}${SHARE_PATH}`, {
+		method: "POST",
+		mode: "navigate",
+		formData: form,
+	});
+}
+const formWith = (value: FormDataEntryValue, name = "image") => {
+	const data = new FormData();
+	data.append(name, value);
+	return async () => data;
+};
+
+async function sharedEntries() {
+	const cache = await caches.open(SHARE_CACHE);
+	return cache.keys();
+}
+
+test("a shared image is kept in its own cache and the person is sent to the app", async () => {
+	const world = fakeScope(online);
+	createWorker(world.scope, { precache: PRECACHE, cacheName: CACHE });
+	const file = new File(["png-bytes"], "poster.png", { type: "image/png" });
+	const share = shareEvent(formWith(file));
+
+	world.listeners.get("fetch")?.(share.event as never);
+	const response = await share.response();
+
+	expect(response?.status).toBe(303);
+	expect(response?.headers.get("Location")).toBe(`${ORIGIN}/app?shared=1`);
+	const cache = await caches.open(SHARE_CACHE);
+	const kept = await cache.match(SHARED_KEY);
+	expect(kept?.headers.get("Content-Type")).toBe("image/png");
+	expect(Number(kept?.headers.get(SHARED_AT_HEADER))).toBeGreaterThan(0);
+	expect(await kept?.text()).toBe("png-bytes");
+	expect(await sharedEntries()).toHaveLength(1);
+	// Never sent anywhere: the worker does not touch the network for it.
+	expect(world.fetchSpy).not.toHaveBeenCalled();
+});
+
+test("a second share replaces the first: there is only ever one image", async () => {
+	const world = fakeScope(online);
+	createWorker(world.scope, { precache: PRECACHE, cacheName: CACHE });
+	for (const text of ["first", "second"]) {
+		const share = shareEvent(
+			formWith(new File([text], "a.png", { type: "image/png" })),
+		);
+		world.listeners.get("fetch")?.(share.event as never);
+		await share.response();
+	}
+
+	expect(await sharedEntries()).toHaveLength(1);
+	const cache = await caches.open(SHARE_CACHE);
+	expect(await (await cache.match(SHARED_KEY))?.text()).toBe("second");
+});
+
+test("a share without a valid image redirects to the app and keeps nothing", async () => {
+	const world = fakeScope(online);
+	createWorker(world.scope, { precache: PRECACHE, cacheName: CACHE });
+	const cases: Array<() => Promise<FormData>> = [
+		formWith(new File(["%PDF"], "a.pdf", { type: "application/pdf" })),
+		formWith(new File([""], "a.png", { type: "image/png" })),
+		formWith(
+			new File([new Uint8Array(MAX_SHARED_BYTES + 1)], "a.png", {
+				type: "image/png",
+			}),
+		),
+		formWith("just text"),
+		formWith(new File(["x"], "a.png", { type: "image/png" }), "other"),
+		async () => {
+			throw new TypeError("body already used");
+		},
+	];
+	for (const form of cases) {
+		const share = shareEvent(form);
+		world.listeners.get("fetch")?.(share.event as never);
+		const response = await share.response();
+		expect(response?.status).toBe(303);
+		expect(response?.headers.get("Location")).toBe(`${ORIGIN}/app`);
+	}
+	expect(await sharedEntries()).toHaveLength(0);
+});
+
+test("a share that cannot be stored still redirects, without the shared flag", async () => {
+	const failing = {
+		...caches,
+		open: async () => {
+			throw new Error("quota");
+		},
+		keys: caches.keys.bind(caches),
+		delete: caches.delete.bind(caches),
+	} as unknown as CacheStorage;
+	const world = fakeScope(online);
+	createWorker(
+		{ ...world.scope, caches: failing },
+		{
+			precache: PRECACHE,
+			cacheName: CACHE,
+		},
+	);
+	const share = shareEvent(
+		formWith(new File(["x"], "a.png", { type: "image/png" })),
+	);
+	world.listeners.get("fetch")?.(share.event as never);
+
+	expect((await share.response())?.headers.get("Location")).toBe(
+		`${ORIGIN}/app`,
+	);
+});
+
+test("activate keeps the share cache across deploys", async () => {
+	await caches.open(SHARE_CACHE);
+	const world = fakeScope(online);
+	createWorker(world.scope, { precache: PRECACHE, cacheName: CACHE });
+	const { event, settled } = lifecycleEvent();
+	world.listeners.get("activate")?.(event as never);
+	await settled();
+
+	expect(await caches.keys()).toContain(SHARE_CACHE);
 });
