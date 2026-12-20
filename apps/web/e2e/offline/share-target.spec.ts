@@ -3,11 +3,12 @@ import { expect, test } from "../fixtures.js";
 import { signUpVerified } from "../verified-account.js";
 
 /**
- * Web Share Target: an image shared to the installed app opens "New event".
- * The share sheet POSTs a multipart form to `/app/share-target`; the service
- * worker keeps the image for the page, redirects to `/app?shared=1`, and
- * the page reads it, deletes it and cleans the address. Runs against the
- * production build, where the worker exists.
+ * Web Share Target: an image or a text shared to the installed app opens "New
+ * event". The share sheet POSTs a multipart form to `/app/share-target`; the
+ * service worker keeps it for the page, redirects to
+ * `/app/events/new?mode=image|text&shared=1`, and the page reads it, deletes
+ * it and cleans the address. Nothing is analysed until the person confirms.
+ * Runs against the production build, where the worker exists.
  */
 
 const SHARE_CACHE = "planu-share-v1";
@@ -55,13 +56,35 @@ async function share(page: Page, type: string, base64: string): Promise<void> {
 	);
 }
 
+/** A text share: the fields the manifest names, posted as a multipart form. */
+async function shareText(
+	page: Page,
+	fields: Record<string, string>,
+): Promise<void> {
+	await page.evaluate((fields) => {
+		const form = document.createElement("form");
+		form.method = "POST";
+		form.enctype = "multipart/form-data";
+		form.action = "/app/share-target";
+		for (const [name, value] of Object.entries(fields)) {
+			const input = document.createElement("input");
+			input.type = "hidden";
+			input.name = name;
+			input.value = value;
+			form.append(input);
+		}
+		document.body.append(form);
+		form.submit();
+	}, fields);
+}
+
 const keptImages = (page: Page) =>
 	page.evaluate(
 		async (name) => (await caches.keys()).includes(name),
 		SHARE_CACHE,
 	);
 
-test("compartir una imagen abre «Nuevo evento», limpia la dirección y borra la imagen", async ({
+test("compartir una imagen abre «Nuevo evento» desde imagen para confirmarla, limpia la dirección y la borra", async ({
 	page,
 }) => {
 	await signUpVerified(page);
@@ -69,8 +92,34 @@ test("compartir una imagen abre «Nuevo evento», limpia la dirección y borra l
 
 	await share(page, "image/png", PNG);
 
-	await expect(page.locator("planu-event-editor dialog")).toBeVisible();
-	await expect(page).toHaveURL(/\/app$/);
+	await expect(page).toHaveURL(/\/app\/events\/new\?mode=image$/);
+	await expect(
+		page.locator("planu-ai-event-generator .drop img"),
+	).toBeVisible();
+	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	expect(await keptImages(page)).toBe(false);
+});
+
+test("compartir un texto o enlace abre «Nuevo evento» con el texto escrito, sin analizarlo", async ({
+	page,
+}) => {
+	await signUpVerified(page);
+	await waitForWorker(page);
+
+	await shareText(page, {
+		title: "Cena",
+		text: "Viernes a las 21:00",
+		url: "https://example.com/cena",
+	});
+
+	await expect(page).toHaveURL(/\/app\/events\/new\?mode=text$/);
+	await expect(
+		page.locator("planu-ai-event-generator wa-textarea"),
+	).toHaveJSProperty(
+		"value",
+		"Cena\nViernes a las 21:00\nhttps://example.com/cena",
+	);
+	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
 	expect(await keptImages(page)).toBe(false);
 });
 

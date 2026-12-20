@@ -84,3 +84,19 @@ medias: ni el editor abierto, ni una imagen o texto pendientes de analizar, ni
 un análisis en curso. Esas pantallas retienen un `busyGuard` (dominio) mientras
 dura su trabajo. Con algo retenido nunca se recarga sola; la próxima apertura
 ya es la versión nueva.
+
+## Enmienda: compartir con la app (#758, ampliada en #764)
+
+El manifiesto declara un `share_target` (POST `multipart/form-data` a
+`/app/share-target`) con una imagen (`image/*`) o con `title`, `text` y `url`.
+El worker lo atiende sin red: guarda una sola entrada (la imagen, o el texto
+unido por líneas, sin vacíos ni el enlace repetido y con un tope de 5000
+caracteres) en la caché propia `planu-share-v1`, que no empieza por
+`planu-shell-`, y redirige con 303 a `/app/events/new?mode=image&shared=1` o
+`?mode=text&shared=1`. `main.ts` quita la marca y lee la entrada una vez;
+la caché se borra siempre al leerla, se ignora si tiene más de 10 minutos y se
+borra al cerrar sesión o cambiar de persona (`local-cache.ts`). Nada se
+analiza solo: la imagen se previsualiza y el texto se escribe en el área, y la
+persona confirma; sin red ni modelo local se ven con el aviso de que hace falta
+conexión. Un worker anterior a #764 redirige a `/app?shared=1`; la lista sigue
+abriendo «Nuevo evento» con esa imagen durante la actualización.

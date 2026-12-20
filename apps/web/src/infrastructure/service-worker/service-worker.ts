@@ -6,9 +6,12 @@ import {
 	routeFor,
 	SHARE_CACHE,
 	SHARED_AT_HEADER,
+	SHARED_IMAGE_REDIRECT_PATH,
 	SHARED_KEY,
-	SHARED_REDIRECT_PATH,
+	SHARED_TEXT_KEY,
+	SHARED_TEXT_REDIRECT_PATH,
 	SHELL_URL,
+	sharedText,
 } from "./sw-core.js";
 
 /**
@@ -120,29 +123,41 @@ export function createWorker(scope: WorkerScope, config: WorkerConfig): void {
 	});
 
 	/**
-	 * An image shared to the app. It goes into a cache of its own, one entry,
-	 * and nowhere else: this never reaches the network. The answer is always a
-	 * redirect to the app, so a failed or unusable share still opens it; only
-	 * the one that kept an image carries the flag the page looks for.
+	 * An image or a text shared to the app. It goes into a cache of its own,
+	 * one entry, and nowhere else: this never reaches the network. The answer
+	 * is always a redirect to the app, so a failed or unusable share still
+	 * opens it; only one that kept something lands on "New event" with the
+	 * flag the page looks for. An image wins over the text shared with it.
 	 */
 	async function shareTarget(request: Request): Promise<Response> {
 		const origin = scope.location.origin;
 		const app = Response.redirect(`${origin}/app`, 303);
 		try {
-			const entry = (await request.formData()).get("image");
-			if (!isSharedImage(entry)) return app;
+			const form = await request.formData();
+			const image = form.get("image");
+			const text = isSharedImage(image)
+				? ""
+				: sharedText(["title", "text", "url"].map((name) => form.get(name)));
+			if (!isSharedImage(image) && text === "") return app;
 			const cache = await scope.caches.open(SHARE_CACHE);
 			for (const key of await cache.keys()) await cache.delete(key);
+			const at = { [SHARED_AT_HEADER]: String(Date.now()) };
+			if (isSharedImage(image)) {
+				await cache.put(
+					SHARED_KEY,
+					new Response(image, {
+						headers: { "Content-Type": image.type, ...at },
+					}),
+				);
+				return Response.redirect(`${origin}${SHARED_IMAGE_REDIRECT_PATH}`, 303);
+			}
 			await cache.put(
-				SHARED_KEY,
-				new Response(entry, {
-					headers: {
-						"Content-Type": entry.type,
-						[SHARED_AT_HEADER]: String(Date.now()),
-					},
+				SHARED_TEXT_KEY,
+				new Response(text, {
+					headers: { "Content-Type": "text/plain;charset=utf-8", ...at },
 				}),
 			);
-			return Response.redirect(`${origin}${SHARED_REDIRECT_PATH}`, 303);
+			return Response.redirect(`${origin}${SHARED_TEXT_REDIRECT_PATH}`, 303);
 		} catch {
 			return app;
 		}

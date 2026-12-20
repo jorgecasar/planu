@@ -189,6 +189,14 @@ export class PlanuAiEventGenerator extends LitElement {
 	initialImage: File | undefined;
 
 	/**
+	 * A text that already arrived (shared to the app, #764): written into the
+	 * text area on mount and never analysed by itself. The person reviews it
+	 * and asks for the analysis, offline included (the notice explains).
+	 */
+	@property({ attribute: false })
+	initialText: string | undefined;
+
+	/**
 	 * One per component instance: rebuilding it on every open would repeat the
 	 * model download.
 	 */
@@ -208,6 +216,7 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	override connectedCallback(): void {
 		super.connectedCallback();
+		this.text ||= this.initialText ?? "";
 		// Mounting is already clear intent: Chrome recommends preparing the
 		// model here rather than on clicking generate, so the download
 		// happens while the user picks the photo instead of after.

@@ -2,13 +2,15 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
 	SHARE_PATH,
+	SHARED_IMAGE_REDIRECT_PATH,
 	SHARED_PARAM,
-	SHARED_REDIRECT_PATH,
+	SHARED_TEXT_REDIRECT_PATH,
 } from "../src/infrastructure/service-worker/sw-core.js";
 import {
 	ADMIN_PATH,
 	HOME_PATH,
 	LOGIN_PATH,
+	NEW_EVENT_PATH,
 	PROFILE_PATH,
 } from "../src/ui/auth/guard.js";
 import { SHARED_PARAM as UI_SHARED_PARAM } from "../src/ui/shared-image-inbox.js";
@@ -39,7 +41,12 @@ interface Manifest {
 		action: string;
 		method: string;
 		enctype: string;
-		params: { files: { name: string; accept: string[] }[] };
+		params: {
+			title?: string;
+			text?: string;
+			url?: string;
+			files: { name: string; accept: string[] }[];
+		};
 	};
 }
 
@@ -65,9 +72,9 @@ describe("manifest.webmanifest", () => {
 		}
 	});
 
-	// Web Share Target: sharing an image to the app opens "New event". The worker
+	// Web Share Target: sharing an image, a text or a link to the app opens "New event". The worker
 	// catches the POST, so the action must be one it routes and inside the scope.
-	test("receives shared images with a POST to a path of the worker inside the scope", () => {
+	test("receives shared images and texts with a POST to a path of the worker inside the scope", () => {
 		const target = manifest.share_target;
 		expect(target?.action).toBe(SHARE_PATH);
 		expect(target?.action.startsWith(`${manifest.scope}/`)).toBe(true);
@@ -76,11 +83,21 @@ describe("manifest.webmanifest", () => {
 		expect(target?.params.files).toEqual([
 			{ name: "image", accept: ["image/*"] },
 		]);
+		// The worker reads these exact field names (`service-worker.ts`).
+		expect(target?.params.title).toBe("title");
+		expect(target?.params.text).toBe("text");
+		expect(target?.params.url).toBe("url");
 	});
 
-	test("the redirect after a share carries the flag the page reads, inside the scope", () => {
+	test("the redirect after a share opens «New event» in its mode, with the flag the page reads", () => {
 		expect(UI_SHARED_PARAM).toBe(SHARED_PARAM);
-		expect(SHARED_REDIRECT_PATH).toBe(`${HOME_PATH}?${SHARED_PARAM}=1`);
+		expect(SHARED_IMAGE_REDIRECT_PATH).toBe(
+			`${NEW_EVENT_PATH}?mode=image&${SHARED_PARAM}=1`,
+		);
+		expect(SHARED_TEXT_REDIRECT_PATH).toBe(
+			`${NEW_EVENT_PATH}?mode=text&${SHARED_PARAM}=1`,
+		);
+		expect(NEW_EVENT_PATH.startsWith(`${manifest.scope}/`)).toBe(true);
 	});
 
 	test("has the brand colours of the theme", () => {
