@@ -61,3 +61,16 @@ Dos hechos del código marcan el alcance:
 - **Sin copia.** Si no hay copia ni red, la tarjeta cambia la imagen por un bloque neutro de la misma proporción en vez del icono de imagen rota. No hay texto nuevo: es decorativo (`aria-hidden`).
 - **No se fija el bucket** en el worker: el host de Storage y la ruta `events/` bastan, y la CSP (`img-src`) ya limita los orígenes de imagen. El bucket no está disponible en el build del worker sin cargar el entorno.
 - **Alternativas descartadas:** guardar las imágenes como `data:` en IndexedDB (más código en el bundle de la aplicación) y aceptar respuestas opacas (ocupan mucho espacio de cuota y no se pueden comprobar).
+
+## Enmienda #756: detectar la pérdida de conexión con un sondeo
+
+**Problema.** En una PWA instalada en Android, al activar el modo avión con la app abierta el navegador puede no entregar `offline` y dejar `navigator.onLine` en `true`: no cambiaba ni la barra, ni el aviso, ni la IA.
+
+**Decisión.** `domain/connectivity.ts` mantiene su interfaz (`online()`, `subscribe`), pero la fuente de la app añade, además de `online`/`offline`:
+
+- el evento `change` de `navigator.connection` (Network Information API), si existe, solo como pista para sondear;
+- un sondeo: `HEAD` con `cache: "no-store"` y tiempo máximo de 4 s a `/health.txt` (`public/health.txt`, mismo origen). El worker no lo intercepta (solo atiende `GET`, y no está en la precaché) y el hosting lo sirve como estático.
+- **Cuándo.** Al volver a primer plano, al recibir `online`/`change`, cada 10 s con la página visible y creyéndose online, y cada 5 s si se cree offline o tras un fallo (para detectar la vuelta o confirmar). Con la página oculta no se sondea.
+- **Histéresis.** Offline con el evento `offline` o con dos fallos seguidos del sondeo; online con un sondeo correcto o el evento `online`. Un fallo suelto no cambia nada.
+- **Coste.** Una petición `HEAD` de unos pocos bytes cada 10 s con la app visible; nada en segundo plano. Solo corre mientras hay alguien suscrito.
+- **Pruebas.** `fetch`, temporizadores y documento se inyectan en `createConnectivity`; `appConnectivity()` es el único sitio que usa `window`/`navigator` reales.
