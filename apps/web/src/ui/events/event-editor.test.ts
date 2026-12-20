@@ -1647,3 +1647,17 @@ test("sin conexión pero con el modelo en el dispositivo, sugerir etiquetas sigu
 
 	el.remove();
 });
+
+test("una imagen compartida se entrega al bloque de IA para que rellene el evento", async () => {
+	const file = new File(["x"], "shared-image.png", { type: "image/png" });
+	const el = await mount((editor) => {
+		setState(editor, "aiAvailable", true);
+		editor.sharedImage = file;
+		editor.open = true;
+	});
+
+	const block = aiBlock(el) as unknown as { initialImage?: File } | null;
+	expect(block?.initialImage).toBe(file);
+
+	el.remove();
+});

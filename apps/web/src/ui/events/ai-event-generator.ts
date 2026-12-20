@@ -168,6 +168,14 @@ export class PlanuAiEventGenerator extends LitElement {
 	#network = new ConnectivityController(this, () => this.connectivity);
 
 	/**
+	 * A picture that already arrived (shared to the app from another one):
+	 * read as soon as the model is ready, exactly as if it had been picked
+	 * with the button. Read once, on mount; a new one means a new element.
+	 */
+	@property({ attribute: false })
+	initialImage: File | undefined;
+
+	/**
 	 * One per component instance: rebuilding it on every open would repeat the
 	 * model download.
 	 */
@@ -190,7 +198,20 @@ export class PlanuAiEventGenerator extends LitElement {
 		// Mounting is already clear intent: Chrome recommends preparing the
 		// model here rather than on clicking generate, so the download
 		// happens while the user picks the photo instead of after.
-		void this.#warmUp();
+		void this.#warmUp().then(() => this.#useInitialImage());
+	}
+
+	/**
+	 * Takes the shared picture. Offline with a model that needs the network it
+	 * is only shown: nothing is sent, and the offline notice says why.
+	 */
+	async #useInitialImage(): Promise<void> {
+		const file = this.initialImage;
+		if (!file || this.#disposed || !this.aiModel) return;
+		this.initialImage = undefined;
+		this.#showPreview(file);
+		if (aiNeedsNetwork(this.#network.online, this.availability)) return;
+		await this.#fromImage(file);
 	}
 
 	override disconnectedCallback(): void {
@@ -381,25 +402,34 @@ export class PlanuAiEventGenerator extends LitElement {
 		const file = input.files?.[0];
 		if (!file || !this.aiModel) return;
 
-		this.#revokePreview();
-		this.preview = URL.createObjectURL(file);
+		this.#showPreview(file);
 
 		try {
-			await this.#generate({
-				on: "image",
-				extract: (generate) => generateEventFromImage(generate, file),
-				// The poster the event was extracted from is its natural cover.
-				cover: file,
-				unreadable: msg(
-					"The image could not be read as an event. Try a clearer photo.",
-				),
-			});
+			await this.#fromImage(file);
 		} finally {
 			// Without this, picking the same photo twice doesn't trigger
 			// `change`, and the second attempt would look like it does
 			// nothing.
 			input.value = "";
 		}
+	}
+
+	#showPreview(file: File): void {
+		this.#revokePreview();
+		this.preview = URL.createObjectURL(file);
+	}
+
+	/** The image path, the same for a picked file and a shared one. */
+	async #fromImage(file: File): Promise<void> {
+		await this.#generate({
+			on: "image",
+			extract: (generate) => generateEventFromImage(generate, file),
+			// The poster the event was extracted from is its natural cover.
+			cover: file,
+			unreadable: msg(
+				"The image could not be read as an event. Try a clearer photo.",
+			),
+		});
 	}
 
 	/** Whether the pasted text exceeds the limit. `generate-from-text.ts` checks it again. */

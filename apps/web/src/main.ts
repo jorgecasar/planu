@@ -9,6 +9,10 @@ import {
 } from "./domain/startup-buffer.js";
 import { initLocale } from "./i18n/localization.js";
 import { localizeDocumentDescription } from "./ui/document-description.js";
+import {
+	consumeSharedParam,
+	expectSharedImage,
+} from "./ui/shared-image-inbox.js";
 import { showStartupFailure } from "./ui/startup-failure.js";
 
 // The very first thing, and synchronous: from here on any error stays
@@ -46,6 +50,18 @@ localizeDocumentDescription();
 // provider announces itself. Attaching it here, before either import()
 // starts, means it is listening no matter which chunk wins the race.
 new ContextRoot().attach(document.body);
+
+// An image shared to the app (Web Share Target): the service worker kept it for
+// a few seconds and redirected here with a flag. The flag goes from the address
+// at once, before any redirect to the login could drop it, and the picture is
+// read (and deleted from the cache) whether or not anyone signs in.
+if (consumeSharedParam(location, history)) {
+	expectSharedImage(
+		import("./infrastructure/shared-image.js").then(({ takeSharedImage }) =>
+			takeSharedImage(),
+		),
+	);
+}
 
 try {
 	const [{ initializeFirebase }] = await Promise.all([

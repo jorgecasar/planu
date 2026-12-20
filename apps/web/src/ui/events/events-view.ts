@@ -73,6 +73,7 @@ import {
 } from "../../domain/connectivity.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
+import { claimSharedImage } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import {
@@ -234,6 +235,9 @@ export class PlanuEventsView extends LitElement {
 	 * announce it as AI's work.
 	 */
 	@state() private draftIsSample = false;
+
+	/** An image shared to the app, for the editor opened because of it. */
+	@state() private sharedImage: File | undefined;
 	@state() private aiAvailable = false;
 
 	/**
@@ -282,6 +286,23 @@ export class PlanuEventsView extends LitElement {
 		// so explicitly instead of the subscription just always being open.
 		this.setEventsInterest?.(true);
 		void this.refreshAiAvailability();
+		void this.#openWithSharedImage();
+	}
+
+	/**
+	 * The app was opened from the share sheet with an image (`main.ts` read it
+	 * from the worker's cache): "New event" opens with it, and the AI block
+	 * fills the form in. Offline too: the editor says the AI needs a connection.
+	 */
+	async #openWithSharedImage(): Promise<void> {
+		const image = await claimSharedImage();
+		if (!image || !this.isConnected) return;
+		this.editing = undefined;
+		this.draft = undefined;
+		this.draftSource = undefined;
+		this.draftIsSample = false;
+		this.sharedImage = image;
+		this.editorOpen = true;
 	}
 
 	/**
@@ -430,6 +451,7 @@ export class PlanuEventsView extends LitElement {
         .open=${this.editorOpen}
         .event=${this.editing}
         .draft=${this.draft}
+        .sharedImage=${this.sharedImage}
         .draftSource=${this.draftSource}
         ?isSample=${this.draftIsSample}
         ?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
@@ -445,6 +467,7 @@ export class PlanuEventsView extends LitElement {
 	#onEditorClose(): void {
 		this.editorOpen = false;
 		this.editing = undefined;
+		this.sharedImage = undefined;
 	}
 
 	/**
@@ -454,6 +477,7 @@ export class PlanuEventsView extends LitElement {
 	 * itself.
 	 */
 	#onEmptySample(): void {
+		this.sharedImage = undefined;
 		this.editing = undefined;
 		this.draft = sampleEventDraft();
 		this.draftSource = undefined;
@@ -648,6 +672,7 @@ export class PlanuEventsView extends LitElement {
 	 * same data, with no warning as to why.
 	 */
 	#onNew(): void {
+		this.sharedImage = undefined;
 		this.editing = undefined;
 		this.draft = undefined;
 		this.draftSource = undefined;

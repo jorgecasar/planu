@@ -6,7 +6,7 @@ import {
 	prepareLocalCache,
 	wipeFirestoreDatabases,
 } from "./local-cache.js";
-import { COVER_CACHE } from "./service-worker/sw-core.js";
+import { COVER_CACHE, SHARE_CACHE } from "./service-worker/sw-core.js";
 
 /** An IndexedDB factory that remembers which databases it was asked to drop. */
 function fakeIdb(names: string[], outcome: "success" | "blocked" = "success") {
@@ -352,4 +352,25 @@ test("the same person keeps the covers", async () => {
 	await prepareLocalCache("me", { idb: undefined, storage });
 	expect(await caches.keys()).toContain(COVER_CACHE);
 	await caches.delete(COVER_CACHE);
+});
+
+test("signing out drops an image that was shared and never picked up", async () => {
+	await caches.open(SHARE_CACHE);
+	await clearLocalCache({ idb: undefined, storage: fakeStorage().storage });
+	expect(await caches.keys()).not.toContain(SHARE_CACHE);
+});
+
+test("another person signing in does not find the previous person's shared image", async () => {
+	await caches.open(SHARE_CACHE);
+	const { storage } = fakeStorage({ [CACHE_OWNER_KEY]: "old" });
+	await prepareLocalCache("new", { idb: undefined, storage });
+	expect(await caches.keys()).not.toContain(SHARE_CACHE);
+});
+
+test("the same person signing in keeps the image they just shared", async () => {
+	await caches.open(SHARE_CACHE);
+	const { storage } = fakeStorage({ [CACHE_OWNER_KEY]: "me" });
+	await prepareLocalCache("me", { idb: undefined, storage });
+	expect(await caches.keys()).toContain(SHARE_CACHE);
+	await caches.delete(SHARE_CACHE);
 });

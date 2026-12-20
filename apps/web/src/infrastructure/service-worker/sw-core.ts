@@ -17,6 +17,44 @@ export const SHELL_CACHE_PREFIX = "planu-shell-";
  */
 export const COVER_CACHE = "planu-covers-v1";
 
+/**
+ * Where an image shared to the app waits for a few seconds (Web Share Target).
+ * Its name does not start with `SHELL_CACHE_PREFIX`: a deploy must not empty it
+ * under a share in flight. It holds one entry at most, is emptied by the page
+ * the moment it reads it, and is dropped when the session ends
+ * (`local-cache.ts`).
+ */
+export const SHARE_CACHE = "planu-share-v1";
+
+/** The `share_target.action` of the manifest: inside the scope `/app`. */
+export const SHARE_PATH = "/app/share-target";
+
+/** Where the page lands after a share that kept an image. */
+export const SHARED_REDIRECT_PATH = "/app?shared=1";
+
+/** The query parameter that tells the page an image is waiting. */
+export const SHARED_PARAM = "shared";
+
+/** The one key of the share cache. */
+export const SHARED_KEY = "/app/share-target/image";
+
+/** When the image was kept (ms since epoch), so a forgotten one is ignored. */
+export const SHARED_AT_HEADER = "X-Planu-Shared-At";
+
+/** A bigger image is not kept: the AI shrinks it anyway. */
+export const MAX_SHARED_BYTES = 10 * 1024 * 1024;
+
+/** Whether `value` is an image the app can take: `image/*`, not empty, not huge. */
+export function isSharedImage(value: unknown): value is File {
+	return (
+		typeof File !== "undefined" &&
+		value instanceof File &&
+		value.type.startsWith("image/") &&
+		value.size > 0 &&
+		value.size <= MAX_SHARED_BYTES
+	);
+}
+
 /** At most this many covers are kept; the oldest go first. */
 export const MAX_COVERS = 60;
 
@@ -36,6 +74,8 @@ export function isCoverUrl(url: URL): boolean {
 }
 
 export type Route =
+	/** An image shared to the app: kept for the page, then redirected to it. */
+	| "share-target"
 	/** An event cover: the kept copy first, the network (and keep it) if missing. */
 	| "cover"
 	/** A precached file: the cache first, the network only if it is missing. */
@@ -59,11 +99,17 @@ export interface RouteInput {
 }
 
 /**
- * Only same-origin GET requests are taken, plus the event covers an `<img>`
+ * Only same-origin GET requests (and the POST of the share target) are taken, plus the event covers an `<img>`
  * asks for. Everything else (Firebase, Functions, App Check, Sentry, Google)
  * goes straight to the network, so a response of data is never stored.
  */
 export function routeFor(input: RouteInput): Route {
+	if (input.method === "POST") {
+		const target = new URL(input.url);
+		return target.origin === input.origin && target.pathname === SHARE_PATH
+			? "share-target"
+			: "ignore";
+	}
 	if (input.method !== "GET") return "ignore";
 	const url = new URL(input.url);
 	if (input.destination === "image" && isCoverUrl(url)) return "cover";
