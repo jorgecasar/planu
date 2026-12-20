@@ -651,3 +651,66 @@ test("en modo imagen no se ofrece pegar texto, y en modo texto no se ofrece imag
 	expect(text.el.shadowRoot?.querySelector("wa-textarea")).not.toBeNull();
 	text.el.remove();
 });
+
+// --- Text shared to the app (#764) ------------------------------------------
+
+async function mountWithSharedText(text: string, online = true) {
+	await import("./ai-event-generator.js");
+	const el = document.createElement(
+		"planu-ai-event-generator",
+	) as PlanuAiEventGenerator;
+	setState(el, "imageStore", fakeImageStore());
+	setState(el, "user", DEFAULT_USER);
+	setState(el, "aiModel", aiModel);
+	setState(el, "connectivity", {
+		online: () => online,
+		subscribe: () => () => {},
+	});
+	(
+		globalThis as unknown as {
+			LanguageModel: { availability: () => Promise<ModelAvailability> };
+		}
+	).LanguageModel.availability = async () =>
+		online ? "available" : "downloadable";
+	el.mode = "text";
+	el.initialText = text;
+	const drafts: GeneratedDraft[] = [];
+	el.addEventListener("planu-event-generated", (e) =>
+		drafts.push((e as CustomEvent<GeneratedDraft>).detail),
+	);
+	document.body.append(el);
+	await el.updateComplete;
+	return { el, drafts };
+}
+
+test("un texto compartido rellena el área de texto y NO se analiza solo", async () => {
+	generateContent.mockClear();
+	const { el, drafts } = await mountWithSharedText("Cena el viernes 21:00");
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	const area = el.shadowRoot?.querySelector<HTMLElement & { value: string }>(
+		"wa-textarea",
+	);
+	expect(area?.value).toBe("Cena el viernes 21:00");
+	expect(generateContent).not.toHaveBeenCalled();
+	expect(drafts).toHaveLength(0);
+
+	findButton(el, "Generate from text").click();
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+	el.remove();
+});
+
+test("un texto compartido sin red y sin modelo local se muestra con el aviso", async () => {
+	generateContent.mockClear();
+	const { el } = await mountWithSharedText("Cena el viernes", false);
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.querySelector("[data-offline]")).not.toBeNull(),
+	);
+
+	const area = el.shadowRoot?.querySelector<HTMLElement & { value: string }>(
+		"wa-textarea",
+	);
+	expect(area?.value).toBe("Cena el viernes");
+	expect(generateContent).not.toHaveBeenCalled();
+	el.remove();
+});

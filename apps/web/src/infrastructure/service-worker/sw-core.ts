@@ -18,31 +18,46 @@ export const SHELL_CACHE_PREFIX = "planu-shell-";
 export const COVER_CACHE = "planu-covers-v1";
 
 /**
- * Where an image shared to the app waits for a few seconds (Web Share Target).
- * Its name does not start with `SHELL_CACHE_PREFIX`: a deploy must not empty it
- * under a share in flight. It holds one entry at most, is emptied by the page
- * the moment it reads it, and is dropped when the session ends
- * (`local-cache.ts`).
+ * Where an image or a text shared to the app waits for a few seconds (Web
+ * Share Target). Its name does not start with `SHELL_CACHE_PREFIX`: a deploy
+ * must not empty it under a share in flight. It holds one entry at most (an
+ * image or a text, never both), is emptied by the page the moment it reads it,
+ * and is dropped when the session ends (`local-cache.ts`).
  */
 export const SHARE_CACHE = "planu-share-v1";
 
 /** The `share_target.action` of the manifest: inside the scope `/app`. */
 export const SHARE_PATH = "/app/share-target";
 
-/** Where the page lands after a share that kept an image. */
-export const SHARED_REDIRECT_PATH = "/app?shared=1";
-
-/** The query parameter that tells the page an image is waiting. */
+/** The query parameter that tells the page something shared is waiting. */
 export const SHARED_PARAM = "shared";
 
-/** The one key of the share cache. */
+/**
+ * Where the page lands after a share that kept an image or a text: "New
+ * event" in the matching mode. The flag is what makes `main.ts` read it. A
+ * worker older than #764 sent `/app?shared=1`; the page still takes that one.
+ */
+export const SHARED_IMAGE_REDIRECT_PATH = `/app/events/new?mode=image&${SHARED_PARAM}=1`;
+export const SHARED_TEXT_REDIRECT_PATH = `/app/events/new?mode=text&${SHARED_PARAM}=1`;
+
+/** The key of a shared image in the share cache. */
 export const SHARED_KEY = "/app/share-target/image";
 
-/** When the image was kept (ms since epoch), so a forgotten one is ignored. */
+/** The key of a shared text (or link) in the share cache. */
+export const SHARED_TEXT_KEY = "/app/share-target/text";
+
+/** When the image or text was kept (ms since epoch), so a forgotten one is ignored. */
 export const SHARED_AT_HEADER = "X-Planu-Shared-At";
 
 /** A bigger image is not kept: the AI shrinks it anyway. */
 export const MAX_SHARED_BYTES = 10 * 1024 * 1024;
+
+/**
+ * A longer text is cut. Above the generator's own limit on purpose: that one
+ * shows the excess and lets the person trim it, rather than cutting silently;
+ * this only stops an unbounded paste from being stored.
+ */
+export const MAX_SHARED_TEXT_LENGTH = 5000;
 
 /** Whether `value` is an image the app can take: `image/*`, not empty, not huge. */
 export function isSharedImage(value: unknown): value is File {
@@ -53,6 +68,21 @@ export function isSharedImage(value: unknown): value is File {
 		value.size > 0 &&
 		value.size <= MAX_SHARED_BYTES
 	);
+}
+
+/**
+ * The text of a share: its `title`, `text` and `url` fields, trimmed, the empty
+ * ones and the ones already said (a link the text carries) left out, one per
+ * line and capped. `""` when there is nothing to keep.
+ */
+export function sharedText(fields: readonly unknown[]): string {
+	let joined = "";
+	for (const field of fields) {
+		const part = typeof field === "string" ? field.trim() : "";
+		if (part === "" || joined.includes(part)) continue;
+		joined = joined ? `${joined}\n${part}` : part;
+	}
+	return joined.slice(0, MAX_SHARED_TEXT_LENGTH);
 }
 
 /** At most this many covers are kept; the oldest go first. */

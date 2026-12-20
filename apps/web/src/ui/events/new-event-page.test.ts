@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { ModelAvailability } from "../../domain/ai-availability.js";
 import { busyGuard } from "../../domain/busy-guard.js";
 import type { Connectivity } from "../../domain/connectivity.js";
+import { expectSharedImage } from "../shared-image-inbox.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
 import "./new-event-page.js";
 import type { PlanuNewEventPage } from "./new-event-page.js";
@@ -200,4 +201,50 @@ test("con texto escrito o el formulario a mano abierto, la app no se actualiza s
 	mounted = undefined;
 	expect(releases[1]).toHaveBeenCalledOnce();
 	hold.mockRestore();
+});
+
+// --- Shared to the app (Web Share Target, #764) -----------------------------
+
+const generatorOf = (el: PlanuNewEventPage) =>
+	el.shadowRoot?.querySelector("planu-ai-event-generator") ?? null;
+
+test("un texto compartido llega al generador en modo texto, sin analizarse", async () => {
+	setAvailability("available");
+	expectSharedImage(Promise.resolve("Cena el viernes"));
+	const el = await mount("?mode=text");
+
+	await vi.waitFor(() =>
+		expect(generatorOf(el)?.initialText).toBe("Cena el viernes"),
+	);
+	expect(generatorOf(el)?.mode).toBe("text");
+	expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(false);
+});
+
+test("una imagen compartida llega al generador en modo imagen, para confirmarla", async () => {
+	setAvailability("available");
+	const file = new File(["x"], "shared-image.png", { type: "image/png" });
+	expectSharedImage(Promise.resolve(file));
+	const el = await mount("?mode=image");
+
+	await vi.waitFor(() => expect(generatorOf(el)?.initialImage).toBe(file));
+	expect(generatorOf(el)?.mode).toBe("image");
+});
+
+test("lo compartido manda sobre el modo de la dirección", async () => {
+	setAvailability("available");
+	expectSharedImage(Promise.resolve("Cena"));
+	const el = await mount("?mode=image");
+
+	await vi.waitFor(() => expect(generatorOf(el)?.mode).toBe("text"));
+	expect(generatorOf(el)?.initialText).toBe("Cena");
+	expect(window.location.search).toBe("?mode=text");
+});
+
+test("sin nada compartido el generador aparece sin texto ni imagen", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=text");
+
+	expect(generatorOf(el)).not.toBeNull();
+	expect(generatorOf(el)?.initialText).toBeUndefined();
+	expect(generatorOf(el)?.initialImage).toBeUndefined();
 });

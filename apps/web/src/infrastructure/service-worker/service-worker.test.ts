@@ -8,6 +8,7 @@ import {
 	SHARE_PATH,
 	SHARED_AT_HEADER,
 	SHARED_KEY,
+	SHARED_TEXT_KEY,
 	SHELL_CACHE_PREFIX,
 	SHELL_URL,
 } from "./sw-core.js";
@@ -367,7 +368,7 @@ async function sharedEntries() {
 	return cache.keys();
 }
 
-test("a shared image is kept in its own cache and the person is sent to the app", async () => {
+test("a shared image is kept in its own cache and the person is sent to «New event» from an image", async () => {
 	const world = fakeScope(online);
 	createWorker(world.scope, { precache: PRECACHE, cacheName: CACHE });
 	const file = new File(["png-bytes"], "poster.png", { type: "image/png" });
@@ -377,7 +378,9 @@ test("a shared image is kept in its own cache and the person is sent to the app"
 	const response = await share.response();
 
 	expect(response?.status).toBe(303);
-	expect(response?.headers.get("Location")).toBe(`${ORIGIN}/app?shared=1`);
+	expect(response?.headers.get("Location")).toBe(
+		`${ORIGIN}/app/events/new?mode=image&shared=1`,
+	);
 	const cache = await caches.open(SHARE_CACHE);
 	const kept = await cache.match(SHARED_KEY);
 	expect(kept?.headers.get("Content-Type")).toBe("image/png");
@@ -416,6 +419,7 @@ test("a share without a valid image redirects to the app and keeps nothing", asy
 			}),
 		),
 		formWith("just text"),
+		formWith("   ", "text"),
 		formWith(new File(["x"], "a.png", { type: "image/png" }), "other"),
 		async () => {
 			throw new TypeError("body already used");
@@ -429,6 +433,63 @@ test("a share without a valid image redirects to the app and keeps nothing", asy
 		expect(response?.headers.get("Location")).toBe(`${ORIGIN}/app`);
 	}
 	expect(await sharedEntries()).toHaveLength(0);
+});
+
+const textForm = (fields: Record<string, string>) => {
+	const data = new FormData();
+	for (const [name, value] of Object.entries(fields)) data.append(name, value);
+	return async () => data;
+};
+
+test("a shared text or link is kept in the share cache and opens «New event» from a text", async () => {
+	const world = fakeScope(online);
+	createWorker(world.scope, { precache: PRECACHE, cacheName: CACHE });
+	const share = shareEvent(
+		textForm({
+			title: " Cena ",
+			text: "Viernes 21:00 en casa",
+			url: "https://x.test/cena",
+		}),
+	);
+
+	world.listeners.get("fetch")?.(share.event as never);
+	const response = await share.response();
+
+	expect(response?.status).toBe(303);
+	expect(response?.headers.get("Location")).toBe(
+		`${ORIGIN}/app/events/new?mode=text&shared=1`,
+	);
+	const cache = await caches.open(SHARE_CACHE);
+	const kept = await cache.match(SHARED_TEXT_KEY);
+	expect(kept?.headers.get("Content-Type")).toMatch(/^text\/plain/);
+	expect(Number(kept?.headers.get(SHARED_AT_HEADER))).toBeGreaterThan(0);
+	expect(await kept?.text()).toBe(
+		"Cena\nViernes 21:00 en casa\nhttps://x.test/cena",
+	);
+	expect(await sharedEntries()).toHaveLength(1);
+	expect(world.fetchSpy).not.toHaveBeenCalled();
+});
+
+test("an image wins over text shared with it, and a new share replaces the old one", async () => {
+	const world = fakeScope(online);
+	createWorker(world.scope, { precache: PRECACHE, cacheName: CACHE });
+	const first = shareEvent(textForm({ text: "old" }));
+	world.listeners.get("fetch")?.(first.event as never);
+	await first.response();
+
+	const data = new FormData();
+	data.append("text", "caption");
+	data.append("image", new File(["png"], "a.png", { type: "image/png" }));
+	const second = shareEvent(async () => data);
+	world.listeners.get("fetch")?.(second.event as never);
+	const response = await second.response();
+
+	expect(response?.headers.get("Location")).toBe(
+		`${ORIGIN}/app/events/new?mode=image&shared=1`,
+	);
+	const cache = await caches.open(SHARE_CACHE);
+	expect(await sharedEntries()).toHaveLength(1);
+	expect(await cache.match(SHARED_KEY)).toBeDefined();
 });
 
 test("a share that cannot be stored still redirects, without the shared flag", async () => {

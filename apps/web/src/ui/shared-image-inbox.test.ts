@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+	claimShared,
 	claimSharedImage,
 	consumeSharedParam,
 	expectSharedImage,
@@ -61,4 +62,21 @@ test("consumeSharedParam leaves any other address alone", () => {
 		),
 	).toBe(false);
 	expect(calls).toEqual([]);
+});
+
+test("claimShared hands out a shared text too, once; nothing announced is undefined", async () => {
+	expect(claimShared()).toBeUndefined();
+	expectSharedImage(Promise.resolve("Cena el viernes"));
+	expect(await claimShared()).toBe("Cena el viernes");
+	expect(claimShared()).toBeUndefined();
+});
+
+test("claimSharedImage ignores a shared text", async () => {
+	expectSharedImage(Promise.resolve("Cena"));
+	expect(await claimSharedImage()).toBeNull();
+});
+
+test("a failed read claimed with claimShared is nothing", async () => {
+	expectSharedImage(Promise.reject(new Error("boom")));
+	expect(await claimShared()).toBeNull();
 });

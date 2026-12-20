@@ -4,11 +4,13 @@ import {
 	isSharedImage,
 	isShellCache,
 	MAX_SHARED_BYTES,
+	MAX_SHARED_TEXT_LENGTH,
 	type RouteInput,
 	routeFor,
 	SHARE_PATH,
 	SHELL_CACHE_PREFIX,
 	SHELL_URL,
+	sharedText,
 } from "./sw-core.js";
 
 const precached: ReadonlySet<string> = new Set([
@@ -171,4 +173,23 @@ test("only a non-empty image up to the limit is a shared image", () => {
 	expect(isSharedImage(file("", 10))).toBe(false);
 	expect(isSharedImage("text")).toBe(false);
 	expect(isSharedImage(null)).toBe(false);
+});
+
+test("the shared text joins title, text and link, trimmed, skipping empty ones", () => {
+	expect(sharedText(["  Concierto ", "Sábado 20:00", "https://x.test/e"])).toBe(
+		"Concierto\nSábado 20:00\nhttps://x.test/e",
+	);
+	expect(sharedText([null, "  ", "Solo esto"])).toBe("Solo esto");
+	expect(sharedText([undefined, new File(["x"], "a.txt"), ""])).toBe("");
+});
+
+test("the shared text does not repeat a link the text already carries", () => {
+	expect(
+		sharedText(["", "Mira esto https://x.test/e", "https://x.test/e"]),
+	).toBe("Mira esto https://x.test/e");
+});
+
+test("the shared text is capped, never kept unbounded", () => {
+	const long = "a".repeat(MAX_SHARED_TEXT_LENGTH + 50);
+	expect(sharedText([long])).toHaveLength(MAX_SHARED_TEXT_LENGTH);
 });

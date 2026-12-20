@@ -34,6 +34,7 @@ import { collectTags } from "../../domain/tags.js";
 import type { NavigateRequest } from "../app-shell.js";
 import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
+import { claimShared } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
@@ -107,6 +108,15 @@ export class PlanuNewEventPage extends LitElement {
 	@state() private draftUsage: CloudAiUsage | undefined;
 	@state() private coverUploadFailed = false;
 
+	/**
+	 * What was shared to the app (Web Share Target, #764), for the generator
+	 * to show: never analysed by itself, the person confirms. While it is
+	 * being read the generator waits, so it mounts with it.
+	 */
+	@state() private sharedImage: File | undefined;
+	@state() private sharedText: string | undefined;
+	@state() private readingShare = false;
+
 	readonly #onPopState = (): void => {
 		this.#readMode();
 	};
@@ -114,6 +124,11 @@ export class PlanuNewEventPage extends LitElement {
 	override connectedCallback(): void {
 		super.connectedCallback();
 		this.#readMode();
+		const shared = claimShared();
+		if (shared) {
+			this.readingShare = true;
+			void this.#receive(shared);
+		}
 		window.addEventListener("popstate", this.#onPopState);
 		this.setEventsInterest?.(true);
 		void this.#refreshAiAvailability();
@@ -131,6 +146,20 @@ export class PlanuNewEventPage extends LitElement {
 		this.draftSource = undefined;
 		this.draftUsage = undefined;
 		this.coverUploadFailed = false;
+		this.sharedImage = undefined;
+		this.sharedText = undefined;
+	}
+
+	/** The shared item decides the mode: the address only guessed it. */
+	async #receive(shared: Promise<File | string | null>): Promise<void> {
+		const item = await shared;
+		this.readingShare = false;
+		if (!item || !this.isConnected) return;
+		const text = typeof item === "string";
+		const mode = text ? "text" : "image";
+		if (this.mode !== mode) this.#choose(mode, true);
+		if (text) this.sharedText = item;
+		else this.sharedImage = item;
 	}
 
 	/** Same check as the listing's: a button that always fails is worse than none. */
@@ -165,9 +194,11 @@ export class PlanuNewEventPage extends LitElement {
 			<h2>${msg("New event")}</h2>
 			${this.mode === undefined ? this.#renderOptions() : nothing}
 			${
-				this.mode === "image" || this.mode === "text"
+				(this.mode === "image" || this.mode === "text") && !this.readingShare
 					? html`<planu-ai-event-generator
 							.mode=${this.mode}
+							.initialImage=${this.sharedImage}
+							.initialText=${this.sharedText}
 							@planu-event-generated=${this.#onGenerated}
 							@planu-generator-dismiss=${() => this.#choose("manual", true)}
 						></planu-ai-event-generator>`
