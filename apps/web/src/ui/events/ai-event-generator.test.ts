@@ -5,6 +5,7 @@ import type {
 } from "../../application/ports/ai-model.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type { ModelAvailability } from "../../domain/ai-availability.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import type {
 	GeneratedDraft,
 	PlanuAiEventGenerator,
@@ -559,4 +560,31 @@ test("una imagen compartida sin red y con IA que necesita red no se envía y avi
 	// The person still sees which picture arrived.
 	expect(el.shadowRoot?.querySelector("img")).not.toBeNull();
 	el.remove();
+});
+
+test("con una imagen esperando o texto escrito la app no se actualiza sola", async () => {
+	const releases: Array<ReturnType<typeof vi.fn>> = [];
+	const hold = vi.spyOn(busyGuard, "hold").mockImplementation(() => {
+		const release = vi.fn();
+		releases.push(release);
+		return release;
+	});
+	const { el } = await mountGenerator();
+	releases.length = 0;
+
+	setState(el, "text", "Concierto el sábado");
+	await el.updateComplete;
+	expect(releases).toHaveLength(1);
+	expect(releases[0]).not.toHaveBeenCalled();
+
+	setState(el, "text", "");
+	await el.updateComplete;
+	expect(releases[0]).toHaveBeenCalledOnce();
+
+	setState(el, "preview", "blob:preview");
+	await el.updateComplete;
+	expect(releases).toHaveLength(2);
+	el.remove();
+	expect(releases[1]).toHaveBeenCalledOnce();
+	hold.mockRestore();
 });

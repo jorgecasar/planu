@@ -74,3 +74,13 @@ Dos hechos del código marcan el alcance:
 - **Histéresis.** Offline con el evento `offline` o con dos fallos seguidos del sondeo; online con un sondeo correcto o el evento `online`. Un fallo suelto no cambia nada.
 - **Coste.** Una petición `HEAD` de unos pocos bytes cada 10 s con la app visible; nada en segundo plano. Solo corre mientras hay alguien suscrito.
 - **Pruebas.** `fetch`, temporizadores y documento se inyectan en `createConnectivity`; `appConnectivity()` es el único sitio que usa `window`/`navigator` reales.
+
+## Enmienda: actualizar sola cuando es seguro (HU-759)
+
+El aviso con «Actualizar ahora» se queda como respaldo, pero una app instalada
+puede pasar días abierta y el aviso se ignora. Cuando hay una versión
+esperando y la app pasa a segundo plano, se aplica sola si no hay nada a
+medias: ni el editor abierto, ni una imagen o texto pendientes de analizar, ni
+un análisis en curso. Esas pantallas retienen un `busyGuard` (dominio) mientras
+dura su trabajo. Con algo retenido nunca se recarga sola; la próxima apertura
+ya es la versión nueva.

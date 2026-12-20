@@ -87,6 +87,13 @@ try {
 			host: document.body,
 			loadNotice: async () => document.createElement("planu-update-notice"),
 			reload: () => location.reload(),
+			// Out of sight and nothing half done: the update costs nothing now,
+			// and the next opening is already the new version.
+			onReady(apply) {
+				void import("./infrastructure/service-worker/apply-when-safe.js").then(
+					(module) => module.applyWhenSafe(apply),
+				);
+			},
 			// An installed app can stay open for days and the browser only looks
 			// for a new version on a navigation.
 			watch(check) {

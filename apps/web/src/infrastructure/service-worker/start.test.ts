@@ -51,3 +51,20 @@ test("sin versión en espera no carga el aviso", async () => {
 
 	expect(loadNotice).not.toHaveBeenCalled();
 });
+
+test("entrega el apply también a onReady, para aplicarlo sin que lo pulse nadie", async () => {
+	const host = document.createElement("div");
+	const notice = document.createElement("div");
+	const onReady = vi.fn();
+
+	await startServiceWorker({
+		container: fakeContainer(),
+		host,
+		loadNotice: async () => notice,
+		reload: () => {},
+		onReady,
+	});
+
+	expect(onReady).toHaveBeenCalledOnce();
+	expect(typeof onReady.mock.calls[0]?.[0]).toBe("function");
+});

@@ -45,6 +45,7 @@ import {
 	describeInferenceSource,
 	type InferenceSourceName,
 } from "../../domain/ai-policy.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import {
 	appConnectivity,
 	type Connectivity,
@@ -214,7 +215,29 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	@state() private aiBlockDismissed = false;
 
+	#releaseBusy: (() => void) | undefined;
+
+	override connectedCallback(): void {
+		super.connectedCallback();
+		// Reconnected with the form still open: it holds the update back again.
+		if (this.open && !this.#releaseBusy) this.#releaseBusy = busyGuard.hold();
+	}
+
+	override disconnectedCallback(): void {
+		super.disconnectedCallback();
+		this.#releaseBusy?.();
+		this.#releaseBusy = undefined;
+	}
+
 	override willUpdate(changed: Map<string, unknown>): void {
+		// An open form holds an update back: it would reload under the person.
+		if (changed.has("open")) {
+			if (this.open && !this.#releaseBusy) this.#releaseBusy = busyGuard.hold();
+			if (!this.open && this.#releaseBusy) {
+				this.#releaseBusy();
+				this.#releaseBusy = undefined;
+			}
+		}
 		// A new form (reopened, other event, new draft) starts from its own
 		// dates, not from what was typed into the previous one.
 		if (changed.has("open") || changed.has("event") || changed.has("draft")) {
