@@ -202,14 +202,18 @@ test("recargar la página estando autenticado mantiene la sesión y el listado",
 	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
 });
 
-test("una etiqueta se guarda, se normaliza y se ve en la tarjeta", async ({
+test("una etiqueta se guarda, se normaliza y se ofrece en el filtro", async ({
 	page,
 }) => {
 	await signUp(page);
 	// Con mayúsculas y espacios de sobra: debe llegar normalizada al listado.
 	await createTaggedEvent(page, "Concierto de verano", ["  Música  "]);
 
-	await expect(page.getByRole("listitem").getByText("música")).toBeVisible();
+	// Sin fecha va a «Not planned yet» en tarjeta compacta, que deja las
+	// etiquetas para el detalle (#777): el filtro dice cómo se guardó.
+	await openFilters(page);
+	await expect(page.getByRole("checkbox", { name: "música" })).toBeVisible();
+	await closeFilters(page);
 });
 
 test("el filtro por etiquetas combina con Y y se puede limpiar", async ({

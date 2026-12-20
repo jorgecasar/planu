@@ -76,7 +76,7 @@ export class PlanuEventFilters extends LitElement {
 		}
 
 		wa-input[type="search"] {
-			flex: 1 1 12rem;
+			flex: 1 1 6rem;
 			min-inline-size: 0;
 		}
 
@@ -252,6 +252,9 @@ export class PlanuEventFilters extends LitElement {
 				</div>
 
 				${this.#renderTags()}
+				<!-- How the list is shown (view, order, export): whoever holds the
+				     list puts it here, so the toolbar stays one row (#777). -->
+				<slot name="list-options"></slot>
 				</div>
 				</wa-drawer>
 

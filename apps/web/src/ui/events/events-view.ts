@@ -32,8 +32,8 @@ import {
 	isNarrowed,
 	type OwnershipFilter,
 } from "../../domain/filter-events.js";
+import { homeSections } from "../../domain/home-sections.js";
 import {
-	groupEvents,
 	parseSortPreference,
 	type SortPreference,
 	sameSortPreference,
@@ -90,11 +90,6 @@ import {
  */
 export const loadEventRoute = () => import("./event-route.js");
 
-/** Characters in the longest option label: sizes the sort select to fit it. */
-export function widestLabel(options: readonly { label: string }[]): number {
-	return Math.max(0, ...options.map((option) => option.label.length));
-}
-
 /** Listing of the user's events, with search and date filtering. */
 @customElement("planu-events-view")
 export class PlanuEventsView extends LitElement {
@@ -113,90 +108,39 @@ export class PlanuEventsView extends LitElement {
       margin-block-start: var(--wa-space-l);
     }
 
+    /* One row (#777): search and «Filters», whose drawer also holds the
+       view, the order and the export, then «New event». It wraps under the
+       search only where the three do not fit; it is never fixed over the
+       list, where it covered the privacy banner's buttons. */
     .toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: end;
-      justify-content: space-between;
       gap: var(--wa-space-s) var(--wa-space-m);
     }
 
-    /* View and order are ways of looking at the list, not queries: one
-       compact row. Each label sits beside its control instead of above it;
-       hiding it would save more, but axe rejects form controls labelled
-       only by hidden text (label-title-only). */
-    .view-row {
-      display: flex;
-      min-inline-size: 0;
-      max-inline-size: 100%;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--wa-space-s) var(--wa-space-m);
+    planu-event-filters {
+      flex: 1 1 10rem;
     }
 
-    .view-row > *::part(form-control) {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--wa-space-xs);
+    .new {
+      flex: none;
     }
 
-    .view-row > *::part(form-control-input) {
-      flex: 1 1 auto;
-      min-inline-size: 0;
-    }
-
-    .view-row > *::part(form-control-label) {
+    [data-offline] {
+      flex-basis: 100%;
       margin: 0;
-      padding: 0;
-      font-size: var(--wa-font-size-s);
-      white-space: nowrap;
     }
 
-    /* Nunito runs wider than the old Alegreya: when the label and the
-       control no longer fit on one line the control wraps under the label and
-       takes the whole row, instead of clipping its value. */
-    .view-row > wa-select::part(form-control-input) {
-      flex-basis: calc(var(--sort-chars, 20) * 1ch + 4rem);
-    }
-
-    /*
-     * As wide as its longest option, not a fixed 14rem: "Fecha, lo más
-     * próximo primero" was cut mid-word. The extra covers the padding and
-     * the caret, and 9ch the label that now sits beside the control inside
-     * the same box (Spanish "Ordenar por" is the longest). WA has no native
-     * way to size a select to its content.
-     */
-    wa-select {
-      flex: 0 1 auto;
-      inline-size: calc(var(--sort-chars, 20) * 1ch + 4rem + 9ch);
-      max-inline-size: 100%;
+    .list-options {
+      display: grid;
+      gap: var(--wa-space-l);
     }
 
     /* A placeholder for a card, so it takes the card's corners, not the
        pill the indicator defaults to. */
     wa-skeleton::part(indicator) {
       border-radius: var(--wa-panel-border-radius);
-    }
-
-    /* On a phone the main action leaves the toolbar for the bottom edge,
-       where the thumb is, and stays there while the list scrolls. The host
-       pads its end so the last card is never left under it. */
-    @media (max-width: 40rem) {
-      :host {
-        padding-block-end: calc(var(--wa-space-l) + 4rem);
-      }
-
-      .new {
-        position: fixed;
-        z-index: 5;
-        inset-inline: var(--wa-space-m);
-        inset-block-end: var(--wa-space-m);
-      }
-
-      .new::part(base) {
-        box-shadow: var(--wa-shadow-l);
-      }
     }
 
     .empty {
@@ -382,54 +326,52 @@ export class PlanuEventsView extends LitElement {
           .ownerId=${this.user?.uid}
           .availableTags=${knownTags}
           @planu-filters-change=${this.#onFilters}
-        ></planu-event-filters>
-
-        <div class="view-row">
-        <wa-radio-group
-          class="views"
-          label=${msg("View")}
-          size="s"
-          orientation="horizontal"
-          .value=${this.view}
-          @change=${this.#onView}
         >
-          ${viewOptions().map(
-						(option) =>
-							html`<wa-radio appearance="button" value=${option.value}>
-                ${option.label}
-              </wa-radio>`,
-					)}
-        </wa-radio-group>
+          <div slot="list-options" class="list-options">
+            <wa-radio-group
+              class="views"
+              label=${msg("View")}
+              orientation="horizontal"
+              .value=${this.view}
+              @change=${this.#onView}
+            >
+              ${viewOptions().map(
+								(option) =>
+									html`<wa-radio appearance="button" value=${option.value}>
+                    ${option.label}
+                  </wa-radio>`,
+							)}
+            </wa-radio-group>
 
-        <wa-select
-          name="sort"
-          label=${msg("Sort by")}
-          style=${`--sort-chars: ${widestLabel(sorts)}`}
-          size="s"
-          .value=${serializeSortPreference(this.sort)}
-          @change=${this.#onSort}
-        >
-          ${sorts.map(
-						(option) =>
-							html`<wa-option value=${option.value}
-                >${option.label}</wa-option
-              >`,
-					)}
-        </wa-select>
+            <wa-select
+              name="sort"
+              label=${msg("Sort by")}
+              .value=${serializeSortPreference(this.sort)}
+              @change=${this.#onSort}
+            >
+              ${sorts.map(
+								(option) =>
+									html`<wa-option value=${option.value}
+                    >${option.label}</wa-option
+                  >`,
+							)}
+            </wa-select>
 
-        <!-- The agenda that gets exported is the one being viewed: the
-				     same events that already went through the filters, **before**
-				     grouping. If someone passes \`groups\` here instead of
-				     \`visible\`, the .ics ends up with a single group and
-				     nothing catches it: the unit tests use their own data and the
-				     e2e only checks that a filter reduces things down to one
-				     VEVENT. -->
-        <planu-calendar-export
-          mode="agenda"
-          appearance="outlined"
-          .events=${visible}
-        ></planu-calendar-export>
-        </div>
+            <!-- The agenda that gets exported is the one being viewed: the
+                 same events that already went through the filters, **before**
+                 grouping. If someone passes \`groups\` here instead of
+                 \`visible\`, the .ics ends up with a single group and
+                 nothing catches it: the unit tests use their own data and the
+                 e2e only checks that a filter reduces things down to one
+                 VEVENT. -->
+            <planu-calendar-export
+              mode="agenda"
+              appearance="outlined"
+              .events=${visible}
+            ></planu-calendar-export>
+          </div>
+        </planu-event-filters>
+
         <wa-button
           class="new"
           variant="brand"
@@ -514,7 +456,7 @@ export class PlanuEventsView extends LitElement {
 		// doesn't explain why it's empty.
 		//
 		// `new Date()` here and not inside the domain: the clock is an
-		// input, and this view is the boundary where it's read. `groupEvents`
+		// input, and this view is the boundary where it's read. `homeSections`
 		// and `buildAgenda` receive the instant, and that's how they can be
 		// tested without depending on when the tests happen to run.
 		//
@@ -531,7 +473,7 @@ export class PlanuEventsView extends LitElement {
 		// name, and `calendar-view` already obeys it: if the browser asks
 		// for German, the interface serves English, and without passing the
 		// locale, `Intl` would format the agenda's day headings in German
-		// inside an English screen. It also goes to `groupEvents` because
+		// inside an English screen. It also goes to `homeSections` because
 		// the same value governs the collation of alphabetical order, and
 		// having the two views sort differently would be the same kind of
 		// divergence this review came to close.
@@ -556,7 +498,7 @@ export class PlanuEventsView extends LitElement {
 		}
 
 		return html`<planu-event-groups
-      .groups=${groupEvents(visible, { now, sort: this.sort, locale })}
+      .sections=${homeSections(visible, { now, sort: this.sort, locale })}
       ?narrowed=${this.#narrowed}
     ></planu-event-groups>`;
 	}

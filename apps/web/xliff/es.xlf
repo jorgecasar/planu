@@ -1770,6 +1770,30 @@
   <source>The AI is not available right now.</source>
   <target>La IA no está disponible ahora.</target>
 </trans-unit>
+<trans-unit id="s68d91b45b084e707">
+  <source>Last day</source>
+  <target>Último día</target>
+</trans-unit>
+<trans-unit id="sa47331bc9a5b2287">
+  <source>1 day left</source>
+  <target>Queda 1 día</target>
+</trans-unit>
+<trans-unit id="s88c66c364a1588bd">
+  <source><x id="0" equiv-text="${days}"/> days left</source>
+  <target>Quedan <x id="0" equiv-text="${days}"/> días</target>
+</trans-unit>
+<trans-unit id="s3ba7764625b82c85">
+  <source>Next up</source>
+  <target>Lo próximo</target>
+</trans-unit>
+<trans-unit id="s834fb215f6b3658d">
+  <source>Ending soon</source>
+  <target>Se acaban pronto</target>
+</trans-unit>
+<trans-unit id="s476f671816f6096f">
+  <source>Not planned yet (<x id="0" equiv-text="${undated.length}"/>)</source>
+  <target>Sin planear (<x id="0" equiv-text="${undated.length}"/>)</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

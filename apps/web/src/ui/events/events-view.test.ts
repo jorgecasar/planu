@@ -6,7 +6,6 @@ import { sortOptions } from "../../domain/sort-events.js";
 import { initLocale } from "../../i18n/localization.js";
 import { expectSharedImage } from "../shared-image-inbox.js";
 import "./events-view.js";
-import { widestLabel } from "./events-view.js";
 
 // index.html puts the theme class on <html>; the test page has none.
 document.documentElement.classList.add("wa-theme-planu", "wa-light");
@@ -31,12 +30,12 @@ afterAll(() => {
 	vi.restoreAllMocks();
 });
 
-test("widestLabel cuenta los caracteres de la opción más larga", () => {
-	expect(widestLabel([{ label: "ab" }, { label: "abcd" }])).toBe(4);
-	expect(widestLabel([])).toBe(0);
-});
-
 test("el selector de orden no corta su propio valor", async () => {
+	// It lives in the «Filters» drawer (#777): measured with the drawer open.
+	const filters = el.shadowRoot?.querySelector("planu-event-filters");
+	filters?.shadowRoot?.querySelector<HTMLElement>(".filters-toggle")?.click();
+	const drawer = filters?.shadowRoot?.querySelector("wa-drawer");
+	await vi.waitFor(() => expect(drawer?.checkVisibility()).toBe(true));
 	const select = el.shadowRoot?.querySelector("wa-select") as HTMLElement & {
 		updateComplete: Promise<unknown>;
 	};
@@ -47,7 +46,25 @@ test("el selector de orden no corta su propio valor", async () => {
 	await vi.waitFor(() =>
 		expect(input.value).toBe("Fecha, lo más próximo primero"),
 	);
+	expect(input.clientWidth).toBeGreaterThan(0);
 	expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
+	(drawer as unknown as { open: boolean }).open = false;
+});
+
+test("vista, orden y exportar van en el cajón de «Filtros», no en la barra", () => {
+	const options = el.shadowRoot?.querySelector('[slot="list-options"]');
+	expect(options?.parentElement?.localName).toBe("planu-event-filters");
+	for (const control of [
+		"wa-radio-group.views",
+		"wa-select",
+		"planu-calendar-export",
+	]) {
+		expect(options?.querySelector(control), control).not.toBeNull();
+	}
+	const slot = el.shadowRoot
+		?.querySelector("planu-event-filters")
+		?.shadowRoot?.querySelector('wa-drawer slot[name="list-options"]');
+	expect(slot).not.toBeNull();
 });
 
 test("«Exportar el calendario» tiene borde, no parece deshabilitado", () => {
@@ -55,17 +72,24 @@ test("«Exportar el calendario» tiene borde, no parece deshabilitado", () => {
 	expect(exporter?.getAttribute("appearance")).toBe("outlined");
 });
 
-test("«Nuevo evento» is fixed to the bottom only inside the phone media query", () => {
+test("«Nuevo evento» va en la barra y nunca fijo encima de la lista", () => {
+	// Fixed to the bottom edge it covered the privacy banner's buttons (#777).
 	const button = el.shadowRoot?.querySelector("wa-button.new");
 	expect(button?.textContent?.trim()).toBe("Nuevo evento");
-	const media = [...(el.shadowRoot?.adoptedStyleSheets ?? [])]
-		.flatMap((sheet) => [...sheet.cssRules])
-		.filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule);
-	const phone = media.find((rule) => rule.conditionText.includes("40rem"));
-	const rule = [...(phone?.cssRules ?? [])].find(
-		(inner) => (inner as CSSStyleRule).selectorText === ".new",
-	) as CSSStyleRule | undefined;
-	expect(rule?.style.position).toBe("fixed");
+	expect(button?.parentElement?.classList.contains("toolbar")).toBe(true);
+	const rules = [...(el.shadowRoot?.adoptedStyleSheets ?? [])].flatMap(
+		(sheet) => [...sheet.cssRules],
+	);
+	const all = rules.flatMap((rule) =>
+		rule instanceof CSSMediaRule ? [...rule.cssRules] : [rule],
+	);
+	expect(
+		all.some(
+			(rule) =>
+				(rule as CSSStyleRule).selectorText?.includes(".new") &&
+				(rule as CSSStyleRule).style.position === "fixed",
+		),
+	).toBe(false);
 });
 
 // Chrome flags a field with no name or no autocomplete hint.

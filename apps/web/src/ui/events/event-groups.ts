@@ -5,16 +5,26 @@ import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { StoredEvent } from "../../domain/event.js";
-import {
-	type EventGroups,
-	shouldRevealPast,
-} from "../../domain/sort-events.js";
+import type { HomeSections } from "../../domain/home-sections.js";
+import { shouldRevealPast } from "../../domain/sort-events.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
-const EMPTY: EventGroups<StoredEvent> = { upcoming: [], undated: [], past: [] };
+const EMPTY: HomeSections<StoredEvent> = {
+	endingSoon: [],
+	upcoming: [],
+	undated: [],
+	past: [],
+};
+
+/** "Last day", "1 day left", "3 days left": `@lit/localize` has no plurals. */
+function daysLeftNote(days: number): string {
+	if (days === 0) return msg("Last day");
+	return days === 1 ? msg("1 day left") : msg(str`${days} days left`);
+}
 
 /**
- * Paints the listing's three groups.
+ * Paints the home screen's sections (#777): the next plan in full, then what
+ * is ending, what is coming and what has no day yet, in compact cards.
  *
  * Lives apart from `events-view` on purpose: that one consumes `Firestore`
  * and `User` through context, so it can't be mounted in a test without
@@ -39,6 +49,12 @@ export class PlanuEventGroups extends LitElement {
 			margin-block-start: var(--wa-space-l);
 		}
 
+		/* Several to a phone screen (#777): rows, not posters. */
+		.grid.compact {
+			gap: var(--wa-space-s);
+			margin-block-start: var(--wa-space-s);
+		}
+
 		.group-title {
 			margin-block: var(--wa-space-xl) 0;
 			font-size: var(--wa-font-size-l);
@@ -55,7 +71,7 @@ export class PlanuEventGroups extends LitElement {
 	`,
 	];
 
-	@property({ attribute: false }) groups: EventGroups<StoredEvent> = EMPTY;
+	@property({ attribute: false }) sections: HomeSections<StoredEvent> = EMPTY;
 
 	/**
 	 * Whether a search or date range is set. Whoever holds the filters
@@ -78,23 +94,43 @@ export class PlanuEventGroups extends LitElement {
 	}
 
 	override render() {
-		const { groups } = this;
+		const { next, endingSoon, upcoming, undated } = this.sections;
 
 		// Past events go last: the folded section is the last thing on the
 		// page, and the undated ones stay in the middle so it stays that way.
 		return html`
-			${this.#renderGroup(msg("Upcoming"), groups.upcoming)}
-			${this.#renderGroup(msg("Without a date"), groups.undated)}
+			${
+				next
+					? html`<h2 class="group-title">${msg("Next up")}</h2>
+						<div class="grid">
+							<planu-event-card .event=${next}></planu-event-card>
+						</div>`
+					: nothing
+			}
+			${this.#renderGroup(
+				msg("Ending soon"),
+				endingSoon.map((item) => item.event),
+				endingSoon.map((item) => daysLeftNote(item.daysLeft)),
+			)}
+			${this.#renderGroup(msg("Upcoming"), upcoming)}
+			${this.#renderGroup(
+				msg(str`Not planned yet (${undated.length})`),
+				undated,
+			)}
 			${this.#renderPast()}
 		`;
 	}
 
-	#renderGroup(title: string, events: readonly StoredEvent[]) {
+	#renderGroup(
+		title: string,
+		events: readonly StoredEvent[],
+		notes: readonly string[] = [],
+	) {
 		if (events.length === 0) return nothing;
 
 		return html`
 			<h2 class="group-title">${title}</h2>
-			${this.#renderGrid(events)}
+			${this.#renderGrid(events, notes)}
 		`;
 	}
 
@@ -110,12 +146,12 @@ export class PlanuEventGroups extends LitElement {
 	 * three groups have the same shape. Axe catches neither issue.
 	 */
 	#renderPast() {
-		const { past } = this.groups;
+		const { past, next, endingSoon, upcoming, undated } = this.sections;
 		if (past.length === 0) return nothing;
 
 		const open = shouldRevealPast({
-			upcoming: this.groups.upcoming.length,
-			undated: this.groups.undated.length,
+			upcoming: upcoming.length + endingSoon.length + (next ? 1 : 0),
+			undated: undated.length,
 			past: past.length,
 			narrowed: this.narrowed,
 		});
@@ -131,10 +167,14 @@ export class PlanuEventGroups extends LitElement {
 		`;
 	}
 
-	#renderGrid(events: readonly StoredEvent[]) {
-		return html`<div class="grid">
+	#renderGrid(events: readonly StoredEvent[], notes: readonly string[] = []) {
+		return html`<div class="grid compact">
 			${events.map(
-				(event) => html`<planu-event-card .event=${event}></planu-event-card>`,
+				(event, index) => html`<planu-event-card
+					compact
+					.event=${event}
+					.note=${notes[index] ?? ""}
+				></planu-event-card>`,
 			)}
 		</div>`;
 	}

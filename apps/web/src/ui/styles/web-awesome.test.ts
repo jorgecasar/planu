@@ -90,7 +90,7 @@ const HEADINGS: [string, object, string][] = [
 	["planu-profile-view", { user: USER }, DIALOG],
 	["planu-event-card", OWN, "h3"],
 	["planu-event-card", OWN, DIALOG],
-	["planu-event-groups", { groups: ONE }, "h2"],
+	["planu-event-groups", { sections: { ...ONE, endingSoon: [] } }, "h2"],
 	["planu-agenda-view", { agenda: ONE }, "h2"],
 	["planu-calendar-view", { headingLevel: 2 }, "h2"],
 	// The body only exists while the dialog is open (GH-206).

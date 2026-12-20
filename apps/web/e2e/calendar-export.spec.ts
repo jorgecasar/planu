@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
 import { openCardMenu } from "./tests/card-actions.js";
+import { openFilters } from "./tests/filters.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
@@ -60,6 +61,8 @@ async function exportar(
 		await openCardMenu(page);
 		await page.getByRole("menuitem", { name: trigger }).click();
 	} else {
+		// The listing's export lives in the «Filters» drawer since #777.
+		await openFilters(page);
 		await page.getByRole("button", { name: trigger }).first().click();
 	}
 	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
@@ -137,6 +140,7 @@ test("una agenda sin fechas avisa y no descarga nada", async ({ page }) => {
 		descargas += 1;
 	});
 
+	await openFilters(page);
 	await page.getByRole("button", { name: "Export calendar" }).click();
 	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 
@@ -150,6 +154,7 @@ test("el aviso de exportación no tiene violaciones de accesibilidad", async ({
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
+	await openFilters(page);
 	await page.getByRole("button", { name: "Export calendar" }).click();
 	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 	await expect(page.getByRole("alert")).toBeVisible();
