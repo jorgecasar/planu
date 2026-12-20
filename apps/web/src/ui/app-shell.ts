@@ -29,10 +29,10 @@ import { canonicalAppPath } from "./app-path.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
 	ADMIN_PATH,
+	EVENTS_PATH,
 	guardRedirect,
 	HOME_PATH,
 	LOGIN_PATH,
-	NEW_EVENT_PATH,
 	PROFILE_PATH,
 } from "./auth/guard.js";
 import { signOutToLanding } from "./auth/landing-path.js";
@@ -64,8 +64,9 @@ const ARROW_LEFT_PATH =
 	"M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z";
 
 /**
- * The listing's chunk, shared by its route and "New event": that page is
- * loaded through it (`loadNewEventPage`) so its dependency map lives there and
+ * The listing's chunk, shared by its route and the pages under
+ * `/app/events/` (new, edit, not found): those are
+ * loaded through it (`loadEventRoute`) so its dependency map lives there and
  * not in this always-loaded chunk.
  */
 const loadEventsView = () => import("./events/events-view.js");
@@ -225,12 +226,13 @@ export class PlanuApp extends LitElement {
 			render: () => html`<planu-events-view></planu-events-view>`,
 		},
 		{
-			path: NEW_EVENT_PATH,
+			// `new`, `:id`, `:id/edit`: told apart in that chunk, not here.
+			path: `${EVENTS_PATH}/*`,
 			enter: () =>
 				this.enterPrivate(() =>
-					loadEventsView().then((view) => view.loadNewEventPage()),
+					loadEventsView().then((view) => view.loadEventRoute()),
 				),
-			render: () => html`<planu-new-event-page></planu-new-event-page>`,
+			render: () => html`<planu-event-route></planu-event-route>`,
 		},
 		{
 			path: LOGIN_PATH,

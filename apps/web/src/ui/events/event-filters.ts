@@ -39,6 +39,24 @@ function readValue(event: globalThis.Event): string {
 }
 
 /** Text search, date range, and which inbox to show. */
+/**
+ * What the person typed, kept while the page lives: creating or editing an
+ * event is a page of its own (#761), so the listing is rebuilt on the way back
+ * and would lose its filters. Per person: another account starts clean.
+ */
+let remembered:
+	| {
+			ownerId: string;
+			searchTerm: string;
+			from: string;
+			fromTime: string;
+			to: string;
+			toTime: string;
+			ownership: OwnershipFilter;
+			tags: string[];
+	  }
+	| undefined;
+
 @customElement("planu-event-filters")
 export class PlanuEventFilters extends LitElement {
 	static override styles = [
@@ -102,6 +120,27 @@ export class PlanuEventFilters extends LitElement {
 	@state() private toTime = "";
 	@state() private ownership: OwnershipFilter = "all";
 	@state() private tags: string[] = [];
+
+	/** Whose filters these are, so they are kept for that person only. */
+	@property({ attribute: false }) ownerId: string | undefined;
+
+	#restored = false;
+
+	override willUpdate(): void {
+		if (this.#restored || !this.ownerId) return;
+		this.#restored = true;
+		const back = remembered?.ownerId === this.ownerId ? remembered : undefined;
+		if (!back) return;
+		this.searchTerm = back.searchTerm;
+		this.from = back.from;
+		this.fromTime = back.fromTime;
+		this.to = back.to;
+		this.toTime = back.toTime;
+		this.ownership = back.ownership;
+		this.tags = [...back.tags];
+		// The view hears the restored filters like any other change.
+		void this.updateComplete.then(() => this.#emit());
+	}
 
 	/** The tags the user already uses. Empty means no tag filter is offered. */
 	@property({ attribute: false }) availableTags: readonly string[] = [];
@@ -375,6 +414,18 @@ export class PlanuEventFilters extends LitElement {
 	}
 
 	#emit(): void {
+		if (this.ownerId) {
+			remembered = {
+				ownerId: this.ownerId,
+				searchTerm: this.searchTerm,
+				from: this.from,
+				fromTime: this.fromTime,
+				to: this.to,
+				toTime: this.toTime,
+				ownership: this.ownership,
+				tags: [...this.tags],
+			};
+		}
 		this.dispatchEvent(
 			new CustomEvent<FiltersChange>("planu-filters-change", {
 				detail: {

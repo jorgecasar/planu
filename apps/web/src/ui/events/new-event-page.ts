@@ -194,6 +194,17 @@ export class PlanuNewEventPage extends LitElement {
 			<h2>${msg("New event")}</h2>
 			${this.mode === undefined ? this.#renderOptions() : nothing}
 			${
+				this.mode === "image" || this.mode === "text"
+					? html`<wa-button
+							data-change-option
+							appearance="plain"
+							@click=${this.#changeOption}
+						>
+							${msg("Change option")}
+						</wa-button>`
+					: nothing
+			}
+			${
 				(this.mode === "image" || this.mode === "text") && !this.readingShare
 					? html`<planu-ai-event-generator
 							.mode=${this.mode}
@@ -219,26 +230,32 @@ export class PlanuNewEventPage extends LitElement {
 	}
 
 	#renderOptions() {
+		const offered = this.#aiOffered;
 		return html`<p>${msg("How do you want to create it?")}</p>
 			<div class="options">
+				<wa-button
+					data-mode="image"
+					variant="brand"
+					?disabled=${!offered}
+					@click=${() => this.#choose("image")}
+				>
+					${msg("From an image")}
+				</wa-button>
+				<wa-button
+					data-mode="text"
+					variant="brand"
+					appearance="outlined"
+					?disabled=${!offered}
+					@click=${() => this.#choose("text")}
+				>
+					${msg("From a text")}
+				</wa-button>
 				${
-					this.#aiOffered
-						? html`<wa-button
-									data-mode="image"
-									variant="brand"
-									@click=${() => this.#choose("image")}
-								>
-									${msg("From an image")}
-								</wa-button>
-								<wa-button
-									data-mode="text"
-									variant="brand"
-									appearance="outlined"
-									@click=${() => this.#choose("text")}
-								>
-									${msg("From a text")}
-								</wa-button>`
-						: nothing
+					offered
+						? nothing
+						: html`<p data-ai-unavailable>
+								${msg("The AI is not available right now.")}
+							</p>`
 				}
 				<wa-button
 					data-mode="manual"
@@ -248,6 +265,12 @@ export class PlanuNewEventPage extends LitElement {
 					${msg("Write it by hand")}
 				</wa-button>
 			</div>`;
+	}
+
+	/** Back to the three options, to pick another way (the browser's Back also does it). */
+	#changeOption(): void {
+		window.history.pushState(null, "", NEW_EVENT_PATH);
+		this.#readMode();
 	}
 
 	#onGenerated(domEvent: Event): void {

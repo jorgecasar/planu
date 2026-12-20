@@ -49,7 +49,9 @@ test("sin modo, ofrece tres opciones separadas: imagen, texto y a mano", async (
 	setAvailability("available");
 	const el = await mount();
 
-	await vi.waitFor(() => expect(option(el, "image")).not.toBeNull());
+	await vi.waitFor(() =>
+		expect(option(el, "image")?.hasAttribute("disabled")).toBe(false),
+	);
 	expect(option(el, "text")).not.toBeNull();
 	expect(option(el, "manual")).not.toBeNull();
 	expect(el.shadowRoot?.querySelector("planu-ai-event-generator")).toBeNull();
@@ -65,14 +67,37 @@ test("sin conexión y sin modelo local, sólo se ofrece escribirlo a mano", asyn
 	await el.updateComplete;
 
 	expect(option(el, "manual")).not.toBeNull();
-	expect(option(el, "image")).toBeNull();
+	expect(option(el, "image")?.hasAttribute("disabled")).toBe(true);
+	expect(option(el, "text")?.hasAttribute("disabled")).toBe(true);
+	expect(el.shadowRoot?.querySelector("[data-ai-unavailable]")).not.toBeNull();
+});
+
+test("elegida una opción de IA, se puede volver a las opciones y elegir otra", async () => {
+	setAvailability("available");
+	const el = await mount();
+	await vi.waitFor(() =>
+		expect(option(el, "image")?.hasAttribute("disabled")).toBe(false),
+	);
+	option(el, "image")?.click();
+	await el.updateComplete;
 	expect(option(el, "text")).toBeNull();
+
+	el.shadowRoot?.querySelector<HTMLElement>("[data-change-option]")?.click();
+	await el.updateComplete;
+
+	expect(window.location.search).toBe("");
+	expect(option(el, "text")).not.toBeNull();
+	option(el, "text")?.click();
+	await el.updateComplete;
+	expect(window.location.search).toBe("?mode=text");
 });
 
 test("elegir una opción pone el modo en la URL y lo muestra", async () => {
 	setAvailability("available");
 	const el = await mount();
-	await vi.waitFor(() => expect(option(el, "image")).not.toBeNull());
+	await vi.waitFor(() =>
+		expect(option(el, "image")?.hasAttribute("disabled")).toBe(false),
+	);
 
 	option(el, "image")?.click();
 	await el.updateComplete;
