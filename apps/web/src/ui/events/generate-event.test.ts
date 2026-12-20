@@ -388,6 +388,98 @@ test("con hora y sin hora de fin, el evento dura al menos una hora", () => {
 	expect(draft.allDay).toBe(false);
 });
 
+test("las reglas de fecha: un rango sin año que cruza fin de año termina el año siguiente", () => {
+	const rules = dateRules(new Date(2026, 10, 19), "Europe/Madrid");
+	expect(rules).toMatch(/end is earlier in the calendar than the start/i);
+	expect(rules).toContain("20 NOV");
+	expect(rules).toContain("06 ENE");
+});
+
+test("un fin anterior al inicio, sin año en el cartel, pasa al año siguiente", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Circo Price en Navidad",
+			description: "",
+			location: "",
+			startDate: "2026-11-20",
+			endDate: "2026-01-06",
+		}),
+	);
+
+	expect(draft.startDate).toEqual(new Date(2026, 10, 20));
+	expect(draft.endDate).toEqual(new Date(2027, 0, 6));
+});
+
+test("un fin del mismo día con hora anterior no cambia de año: solo cuenta el día", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Concierto",
+			description: "",
+			location: "",
+			startDate: "2026-11-20T21:00",
+			endDate: "2026-11-20T10:00",
+		}),
+	);
+
+	expect(draft.endDate).toEqual(new Date(2026, 10, 20, 10, 0));
+});
+
+test("un 29 de febrero que no existe el año siguiente no se desplaza a marzo", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Festival",
+			description: "",
+			location: "",
+			startDate: "2028-12-20",
+			endDate: "2028-02-29",
+		}),
+	);
+
+	expect(draft.endDate).toEqual(new Date(2028, 1, 29));
+});
+
+test("un fin del mismo día sin hora no cambia de año", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Concierto",
+			description: "",
+			location: "",
+			startDate: "2026-11-20T21:00",
+			endDate: "2026-11-20",
+		}),
+	);
+
+	expect(draft.endDate).toEqual(new Date(2026, 10, 20));
+});
+
+test("un fin de otro año anterior al inicio no se toca, aunque un año más lo arreglase", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Concierto",
+			description: "",
+			location: "",
+			startDate: "2026-11-20",
+			endDate: "2025-12-31",
+		}),
+	);
+
+	expect(draft.endDate).toEqual(new Date(2025, 11, 31));
+});
+
+test("un fin anterior al inicio que no se arregla con un año más se deja como está", () => {
+	const draft = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Concierto",
+			description: "",
+			location: "",
+			startDate: "2026-11-20",
+			endDate: "2024-01-06",
+		}),
+	);
+
+	expect(draft.endDate).toEqual(new Date(2024, 0, 6));
+});
+
 test("sin hora, el fin igual al inicio sigue siendo un evento de un día", () => {
 	const draft = parseGeneratedEvent(
 		JSON.stringify({
