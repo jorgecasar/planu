@@ -361,6 +361,13 @@ test("las reglas de fecha: con varias fechas el inicio es la primera y el fin la
 	expect(rules).toContain("12, 13 y 14");
 });
 
+test("las reglas de fecha: dos fechas juntas sin separador son inicio y fin del mismo periodo", () => {
+	const rules = dateRules(new Date(2026, 11, 20), "Europe/Madrid");
+	expect(rules).toMatch(/no dash/i);
+	expect(rules).toContain("20 NOV");
+	expect(rules).toMatch(/never keep only the first/i);
+});
+
 test("las reglas de fecha: el fin sólo se deja vacío si el texto lo deja abierto", () => {
 	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
 	expect(rules).toMatch(/Leave the end empty ONLY/);
