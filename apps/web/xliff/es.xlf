@@ -1730,6 +1730,10 @@
   <source>Close</source>
   <target>Cerrar</target>
 </trans-unit>
+<trans-unit id="sa2979402969b17ac">
+  <source>You are offline. Suggesting tags needs a connection unless the AI model is already on your device.</source>
+  <target>Sin conexión. Sugerir etiquetas necesita conexión, salvo que el modelo de IA ya esté en tu dispositivo.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

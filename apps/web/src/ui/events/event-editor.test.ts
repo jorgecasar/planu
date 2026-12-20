@@ -1609,3 +1609,41 @@ test("sin conexión, guardar un evento nuevo avisa y no llama al servidor", asyn
 	expect(create).not.toHaveBeenCalled();
 	el.remove();
 });
+
+const offlineConnectivity = {
+	online: () => false,
+	subscribe: () => () => {},
+};
+
+test("sin conexión y sin modelo en el dispositivo, sugerir etiquetas queda deshabilitado con su explicación", async () => {
+	const el = await mount((editor) => {
+		setState(editor, "aiAvailable", true);
+		setState(editor, "connectivity", offlineConnectivity);
+		editor.open = true;
+	});
+
+	const boton = [...(el.shadowRoot?.querySelectorAll("wa-button") ?? [])].find(
+		(b) => b.textContent?.includes("Suggest tags with AI"),
+	);
+	expect(boton?.hasAttribute("disabled")).toBe(true);
+	expect(el.shadowRoot?.querySelector("[data-offline]")).not.toBeNull();
+
+	el.remove();
+});
+
+test("sin conexión pero con el modelo en el dispositivo, sugerir etiquetas sigue disponible", async () => {
+	const el = await mount((editor) => {
+		setState(editor, "aiAvailable", true);
+		setState(editor, "localAvailability", "available");
+		setState(editor, "connectivity", offlineConnectivity);
+		editor.open = true;
+	});
+
+	const boton = [...(el.shadowRoot?.querySelectorAll("wa-button") ?? [])].find(
+		(b) => b.textContent?.includes("Suggest tags with AI"),
+	);
+	expect(boton?.hasAttribute("disabled")).toBe(false);
+	expect(el.shadowRoot?.querySelector("[data-offline]")).toBeNull();
+
+	el.remove();
+});

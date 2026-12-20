@@ -295,6 +295,7 @@ export const templates = {
 	sa0b2d137b94c1b43: `Solo tú, por ahora.`,
 	sa1d88eb9cfe08f33: `Generar eventos en la nube es una función premium. Puedes crear el evento a mano.`,
 	sa290250751a5ecb2: `Invitación enviada. Entrará cuando la acepte.`,
+	sa2979402969b17ac: `Sin conexión. Sugerir etiquetas necesita conexión, salvo que el modelo de IA ya esté en tu dispositivo.`,
 	sa2d9a2a247421c1b: `Guardar nombre`,
 	sa2fdd60a554f76e2: str`Uso de los últimos ${0} días (coste estimado)`,
 	sa4646d0dca5b3ef5: str`Borrando eventos: ${0} de ${1}…`,

@@ -260,3 +260,13 @@ test("lo propuesto va en su propia lista y aceptar avisa con la etiqueta", () =>
 	tags[1]?.dispatchEvent(new Event("click"));
 	expect(onAccept).toHaveBeenCalledWith("verano");
 });
+
+test("sin conexión y sin modelo local, el botón se deshabilita y se explica", () => {
+	const { controller } = setup();
+	const { root, button } = paint(controller, { offline: true });
+	expect(button()?.hasAttribute("disabled")).toBe(true);
+	expect(root.querySelector("[data-offline]")?.textContent).toContain(
+		"offline",
+	);
+	expect(paint(controller).root.querySelector("[data-offline]")).toBeNull();
+});
