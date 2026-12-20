@@ -246,26 +246,28 @@ test("tener una sola de las dos fechas ya es tener fecha", () => {
 	expect(groupOf(event({ endDate: day("2026-05-01") }), NOW)).toBe("past");
 });
 
-test("sin fin declarado, un evento que ya empezó sigue en curso", () => {
-	// A review found this by putting the three views side by side, and it was
-	// a product contradiction: the monthly grid paints these roadworks on
-	// today's cell —`eventSpan` considers them open-ended going forward—
-	// while here they fell into "past" the day after they started. The same
-	// event, ongoing on the calendar and archived on the agenda.
-	//
-	// The calendar rules; that's the semantics chosen in T20. And it's
-	// `allDay: false` on purpose: the editor doesn't offer "all-day with no
-	// end" — decision 4 of the hours spec —, so an open end can only be
-	// declared on a timed event.
-	const obras = event({
-		title: "Obras en la calle",
-		startDate: day("2026-06-10"),
+test("sin fin declarado, un evento con hora dura 2 horas", () => {
+	const cena = event({
+		title: "Cena",
+		startDate: new Date(2026, 5, 15, 21, 0),
 		allDay: false,
 	});
 
-	expect(groupOf(obras, NOW)).toBe("upcoming");
-	// And it's not that "everything that started" stays ongoing: with a
-	// declared end that's past, it's past.
+	expect(groupOf(cena, new Date(2026, 5, 15, 22, 59))).toBe("upcoming");
+	expect(groupOf(cena, new Date(2026, 5, 15, 23, 0))).toBe("upcoming");
+	expect(groupOf(cena, new Date(2026, 5, 15, 23, 1))).toBe("past");
+	// Days later it is past too, never "ongoing" forever.
+	expect(groupOf(cena, new Date(2026, 5, 20, 12, 0))).toBe("past");
+});
+
+test("sin fin declarado, un evento de todo el día pasa al acabar ese día", () => {
+	const dia = event({
+		startDate: new Date(2026, 5, 15, 0, 0),
+		allDay: true,
+	});
+	expect(groupOf(dia, new Date(2026, 5, 15, 23, 59))).toBe("upcoming");
+	expect(groupOf(dia, new Date(2026, 5, 16, 0, 1))).toBe("past");
+	// With a declared end that is past, it is past.
 	expect(
 		groupOf(
 			event({

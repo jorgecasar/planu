@@ -1,3 +1,4 @@
+import { effectiveEnd } from "./effective-end.js";
 import type { PlanuEvent } from "./event.js";
 
 export interface DateRange {
@@ -45,7 +46,7 @@ function matchesRange(event: PlanuEvent, range: DateRange): boolean {
 	if (!from && !to) return true;
 
 	const start = event.startDate ?? null;
-	const end = event.endDate ?? null;
+	const end = effectiveEnd(event);
 	if (!start && !end) return true;
 
 	const rangeStart = from ?? to;

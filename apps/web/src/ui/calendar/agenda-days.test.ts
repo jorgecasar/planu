@@ -135,20 +135,17 @@ test("pasado es haber terminado, no haber empezado", () => {
 	expect(titles(agenda.past.flatMap((day) => day.events))).toEqual(["Feria"]);
 });
 
-test("un evento sin fin sigue en curso, igual que en el calendario", () => {
-	// The contradiction the review found: the month grid paints this ongoing
-	// work in today's cell, and the agenda put it in the past fold. **Both
-	// views are checked at once**, which is the only thing that would catch
-	// them diverging again. And `allDay: false` on purpose: an open end can
-	// only be declared on a timed event (decision 4 of the hours spec).
+test("un evento sin fin pasado no se pinta hoy y está en pasados, igual que en el calendario", () => {
+	// Agenda and calendar are checked at once: both must agree that an event
+	// with no end stops at its effective end (start + 2 h when timed).
 	const obras = event("1", "Obras en la calle", "2026-06-10", null, false);
 	const agenda = buildAgenda([obras], { now: NOW, locale: "es" });
 	const grid = buildMonthGrid([obras], local("2026-06-01"), "es", NOW);
 	const hoy = grid.weeks.flat().find((cell) => cell.key === dayKey(NOW));
 
-	expect(countEvents(agenda.upcoming)).toBe(1);
-	expect(agenda.past).toHaveLength(0);
-	expect(titles(hoy?.events ?? [])).toEqual(["Obras en la calle"]);
+	expect(countEvents(agenda.upcoming)).toBe(0);
+	expect(agenda.past.length).toBeGreaterThan(0);
+	expect(titles(hoy?.events ?? [])).toEqual([]);
 });
 
 test("con el fin antes del inicio, agenda y calendario coinciden en el día", () => {

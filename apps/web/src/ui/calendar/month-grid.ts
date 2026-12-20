@@ -1,3 +1,4 @@
+import { effectiveEnd } from "../../domain/effective-end.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import { type SortPreference, sortEvents } from "../../domain/sort-events.js";
 
@@ -222,10 +223,8 @@ export function dayKey(date: Date): number {
  *   separately in `undated`, and the view offers them in a list alongside
  *   instead of just counting them: an event that exists but can't be reached
  *   is lost.
- * - **With no end, it lasts from its start onward.** It's not a point in
- *   time: it's something that started and hasn't finished. It's painted
- *   through the end of the visible grid, and painted again in the following
- *   months, because it's still ongoing.
+ * - **With no end, it lasts until `effectiveEnd`**: the end of its day
+ *   (all-day) or start + 2 h. It is never painted on later days.
  * - **With no start, it lasts from today until its end.** An end with no
  *   start is a deadline, and what's useful is seeing how much is left; if
  *   the end has already passed, only that day is painted so as not to fill
@@ -240,11 +239,7 @@ export function dayKey(date: Date): number {
  * and here "on which days is it ongoing?". The same answer doesn't serve
  * both questions.
  */
-function eventSpan(
-	event: PlanuEvent,
-	windowEnd: number,
-	today: number,
-): [number, number] | null {
+function eventSpan(event: PlanuEvent, today: number): [number, number] | null {
 	const start = event.startDate ?? null;
 	const end = event.endDate ?? null;
 
@@ -254,10 +249,11 @@ function eventSpan(
 		return to >= from ? [from, to] : [from, from];
 	}
 
-	// No end: open-ended forward, bounded by what's being painted.
+	// No end: the domain's effective end (its own day, or start + 2 h).
 	if (start) {
 		const from = dayKey(start);
-		return [from, Math.max(from, windowEnd)];
+		const last = effectiveEnd(event);
+		return [from, last ? Math.max(from, dayKey(last)) : from];
 	}
 
 	// No start: from today until the end. If the end has already passed, just
@@ -397,15 +393,8 @@ export function buildMonthGrid<T extends PlanuEvent>(
 
 	const todayKey = dayKey(today);
 
-	// The last day this grid ever paints, including the following month's
-	// filler. It's what bounds an event with no end date: it's still open,
-	// but here it can only be painted as far as there are cells.
-	const windowEndDate = new Date(year, monthIndex, 1);
-	windowEndDate.setDate(windowEndDate.getDate() - lead + weekCount * 7 - 1);
-	const windowEnd = dayKey(windowEndDate);
-
 	const spans = sorted.map(
-		(event) => [event, eventSpan(event, windowEnd, todayKey)] as const,
+		(event) => [event, eventSpan(event, todayKey)] as const,
 	);
 
 	// A single cursor that advances day by day through calendar fields.
@@ -448,12 +437,9 @@ export function buildMonthGrid<T extends PlanuEvent>(
 				label: labelFormat.format(date),
 				day: dayFormat.format(date),
 				events: active.map(([event]) => event),
-				// An event with no end is still open past the last painted day,
-				// even though its span stops there.
-				continuation: active.map(([event, span]) => ({
+				continuation: active.map(([, span]) => ({
 					fromBefore: key > (span?.[0] ?? key),
-					toAfter:
-						key < (span?.[1] ?? key) || (!!event.startDate && !event.endDate),
+					toAfter: key < (span?.[1] ?? key),
 				})),
 			});
 
