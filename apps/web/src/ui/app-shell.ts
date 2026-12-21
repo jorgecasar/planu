@@ -358,7 +358,11 @@ export class PlanuApp extends LitElement {
 			this.#seenUid = uid;
 			this.isAdmin = false;
 			void this.#loadAdminClaim(this.user ?? null);
-			if (this.user) void this.#resolveRoute(window.location.pathname);
+			if (this.user) {
+				void this.#resolveRoute(window.location.pathname);
+				// Install invitation (#781): lazy, and only with a session.
+				import("./install/install-toast.js").catch(() => {});
+			}
 		}
 	}
 
@@ -446,6 +450,7 @@ export class PlanuApp extends LitElement {
 				}
 			</main>
 			<planu-consent-banner></planu-consent-banner>
+			<planu-install-toast></planu-install-toast>
 		`;
 	}
 

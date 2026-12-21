@@ -1,5 +1,6 @@
 import { createContext } from "@lit/context";
 import type { StoredEvent } from "../domain/event.js";
+import type { InstallPort } from "../domain/install-state.js";
 import type { EventRepositoryPort } from "./ports/event-repository.js";
 import type { ImageStorePort } from "./ports/image-store.js";
 import type { SessionPort, SessionUser } from "./ports/session.js";
@@ -110,3 +111,11 @@ export const eventsInterestContext = createContext<
 export const userContext = createContext<SessionUser | null | undefined>(
 	Symbol("planu-user"),
 );
+
+/**
+ * Loads the install port on demand (#781): the composition root provides it,
+ * and its code stays out of the startup chunks until the toast asks for it.
+ */
+export const installContext = createContext<
+	(() => Promise<InstallPort>) | undefined
+>(Symbol("planu-install"));

@@ -9,6 +9,7 @@
 	"orientation": "any",
 	"theme_color": "#c8402b",
 	"background_color": "#fff9f2",
+	"planu_manifest_version": 1,
 	"icons": [
 		{
 			"src": "/icons/icon-192.png",

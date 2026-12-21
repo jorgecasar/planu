@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import { MANIFEST_VERSION } from "../src/domain/install-state.js";
 import {
 	SHARE_PATH,
 	SHARED_IMAGE_REDIRECT_PATH,
@@ -37,6 +38,7 @@ interface Manifest {
 	theme_color: string;
 	background_color: string;
 	icons: Icon[];
+	planu_manifest_version: number;
 	share_target?: {
 		action: string;
 		method: string;
@@ -98,6 +100,12 @@ describe("manifest.webmanifest", () => {
 			`${NEW_EVENT_PATH}?mode=text&${SHARED_PARAM}=1`,
 		);
 		expect(NEW_EVENT_PATH.startsWith(`${manifest.scope}/`)).toBe(true);
+	});
+
+	// #781: an installed app compares the version it first saw with this one
+	// (browsers ignore unknown members). Raise both when a change needs a reinstall.
+	test("carries planu's own version, the same the code serves", () => {
+		expect(manifest.planu_manifest_version).toBe(MANIFEST_VERSION);
 	});
 
 	test("has the brand colours of the theme", () => {
