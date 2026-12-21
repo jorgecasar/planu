@@ -7,6 +7,7 @@
  */
 
 import type { EventPart } from "../../application/ports/ai-model.js";
+import { completeEnd, defaultEnd } from "../../domain/event-period.js";
 import { toInputDate } from "../../domain/format-dates.js";
 import { isHttpUrl, MAX_URL_LENGTH } from "../../domain/linkify.js";
 import { normalizeTags } from "../../domain/tags.js";
@@ -176,9 +177,6 @@ const ISO_INSTANT =
  * with an explicit `00:00` time produce the same local instant, but mean
  * different things — all-day versus a midnight appointment.
  */
-/** One hour, the shortest an event with a start time lasts. */
-const HOUR_MS = 60 * 60 * 1000;
-
 function toDate(value: unknown): { date: Date; hasTime: boolean } | null {
 	if (typeof value !== "string") return null;
 	const text = value.trim();
@@ -256,10 +254,13 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 		start?.hasTime &&
 		parsedEnd?.hasTime &&
 		parsedEnd.date.getTime() === start.date.getTime()
-			? { ...parsedEnd, date: new Date(start.date.getTime() + HOUR_MS) }
+			? { ...parsedEnd, date: defaultEnd(start.date, false) }
 			: parsedEnd;
 
-	return {
+	// HU-786: an event never has only a start. The prompt still lets the model
+	// leave an open-ended end empty; the code completes it with the editor's
+	// own defaults, and the person adjusts it before saving.
+	return completeEnd({
 		title,
 		description: asText("description"),
 		location: asText("location"),
@@ -268,7 +269,7 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 		tags: parseTags(record["tags"]),
 		allDay: !(start?.hasTime || end?.hasTime),
 		...infoUrlOf(asText("infoUrl").trim()),
-	};
+	});
 }
 
 /** The link only when it is one the event may store. */

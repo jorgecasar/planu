@@ -100,6 +100,59 @@ test("una fecha con hora se respeta tal cual", () => {
 	expect(result.startDate?.getHours()).toBe(21);
 });
 
+// ── Only a start: completed in code (HU-786) ────────────────────────────────
+
+test("con solo una fecha de inicio, el fin es ese mismo día", () => {
+	const result = parseGeneratedEvent(
+		JSON.stringify({ title: "Feria", startDate: "2026-06-20" }),
+	);
+
+	expect(result.endDate).toEqual(new Date(2026, 5, 20));
+	expect(result.allDay).toBe(true);
+});
+
+test("con solo un inicio con hora, el fin es una hora después", () => {
+	const result = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Cena",
+			startDate: "2026-06-20T21:00",
+			endDate: "",
+		}),
+	);
+
+	expect(result.endDate).toEqual(new Date(2026, 5, 20, 22, 0));
+	expect(result.allDay).toBe(false);
+});
+
+test("un fin ilegible cuenta como ausente y también se completa", () => {
+	const result = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Cena",
+			startDate: "2026-06-20T23:30",
+			endDate: "el sábado",
+		}),
+	);
+
+	expect(result.endDate).toEqual(new Date(2026, 5, 21, 0, 30));
+});
+
+test("solo fin, o inicio y fin, llegan tal cual", () => {
+	const plazo = parseGeneratedEvent(
+		JSON.stringify({ title: "Plazo", endDate: "2026-06-30" }),
+	);
+	expect(plazo.startDate).toBeNull();
+	expect(plazo.endDate).toEqual(new Date(2026, 5, 30));
+
+	const feria = parseGeneratedEvent(
+		JSON.stringify({
+			title: "Feria",
+			startDate: "2026-06-20",
+			endDate: "2026-06-22",
+		}),
+	);
+	expect(feria.endDate).toEqual(new Date(2026, 5, 22));
+});
+
 // ── allDay: the hour the AI already extracted and the editor was losing ─────
 
 test("una fecha con hora pone allDay en false", () => {

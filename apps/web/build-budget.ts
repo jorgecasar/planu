@@ -25,7 +25,10 @@ const KiB = 1024;
  *                 each, to be merged into a single lazy module (#795);
  *   app           2.4 -> 2.45 on 2026-12-21 for the same reason (+3 B)
  *   es            12.95 (29.4)    -> 14.3
- *   event-editor  15.58 (48.1)    -> 17.2
+ *   event-editor  15.58 (48.1)    -> 17.2; raised to 17.6 on 2026-12-21: the
+ *                 infoUrl field (#785) and the start-needs-end rule (#786)
+ *                 each fit alone and together were +147 B over; the editor is
+ *                 split into lazy chunks in #798, which gives the cap back
  *   dropdown      16.40 (56.3)    -> 18.1
  *   schemas       23.89 (84.7)    -> 26.3
  *   events-view   28.10 (97.2)    -> 31.0
@@ -53,7 +56,7 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(11.9 * KiB),
 		es: Math.round(14.3 * KiB),
-		"event-editor": Math.round(17.2 * KiB),
+		"event-editor": Math.round(17.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),
 		schemas: Math.round(26.3 * KiB),
 		"events-view": Math.round(31.0 * KiB),

@@ -165,6 +165,7 @@ export const templates = {
 	s4d08216177182931: `Lector: puede ver el evento. Editor: también puede cambiar sus datos. Ninguno puede invitar, quitar personas ni borrar el evento.`,
 	s4dcb8051c569db12: `Cuentas premium`,
 	s4e2960ac7237c808: `Generado en tu dispositivo`,
+	s50677a6b5bad95ce: `Un evento con fecha de inicio necesita fecha de fin.`,
 	s51a431d68ff7c47b: `Continuar con Google`,
 	s51ac807224fd06e2: `Imágenes de portada de eventos`,
 	s5217d707a5e3ea01: `No se ha podido subir la imagen de portada. El evento está listo para revisar; puedes añadir una portada a mano.`,

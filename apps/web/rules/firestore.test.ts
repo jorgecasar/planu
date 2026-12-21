@@ -1222,13 +1222,19 @@ describe("allDay is typed but not required (T51/T52)", () => {
 // is exactly how the next field — an activity log, a pinned flag, the owner's
 // private notes — would arrive.
 describe("the set an editor may write is pinned", () => {
-	/** Content: an editor may rewrite each of these on their own. */
+	/**
+	 * Content: an editor may rewrite each of these on their own.
+	 *
+	 * `endDate` goes before `startDate`, and the order matters: the writes
+	 * accumulate on one dateless event, and a start written while there is
+	 * still no end would leave a start alone, which HU-786 denies.
+	 */
 	const CONTENT: [string, unknown][] = [
 		["title", "Retitulado por el editor"],
 		["description", "Otra descripción"],
 		["location", "Sevilla"],
-		["startDate", Timestamp.fromDate(new Date("2026-09-01"))],
 		["endDate", Timestamp.fromDate(new Date("2026-09-02"))],
+		["startDate", Timestamp.fromDate(new Date("2026-09-01"))],
 		[
 			"imageUrl",
 			"https://firebasestorage.googleapis.com/v0/b/planu-app/o/events%2Fy.png?alt=media&token=abc",
@@ -1370,6 +1376,120 @@ describe("tags cannot travel on a membership write", () => {
 			updateDoc(doc(asEditor(), "events/shared-event"), {
 				tags: ["colada"],
 			}),
+		);
+	});
+});
+
+// ─── An event never has only a start (HU-786) ───────────────────────────────
+//
+// No dates, only an end, or a start and an end. Legacy events saved with a
+// start alone stay readable, and writable by every path that leaves the
+// dates alone, until migration 0001 completes them.
+describe("an event never has only a start (HU-786)", () => {
+	const START = Timestamp.fromDate(new Date("2026-07-04T19:30:00"));
+	const END = Timestamp.fromDate(new Date("2026-07-04T20:30:00"));
+
+	beforeEach(async () => {
+		await env.withSecurityRulesDisabled(async (ctx) => {
+			await setDoc(
+				doc(ctx.firestore(), "events/legacy-start"),
+				sharedEvent({ startDate: START, allDay: false }),
+			);
+			await setDoc(
+				doc(ctx.firestore(), "events/full-period"),
+				sharedEvent({ startDate: START, endDate: END, allDay: false }),
+			);
+		});
+	});
+
+	test("creating with a start and no end is denied, null or missing", async () => {
+		await assertFails(
+			addDoc(
+				collection(asVictim(), "events"),
+				anEvent(VICTIM, { startDate: START }),
+			),
+		);
+		const { endDate: _endDate, ...withoutEnd } = anEvent(VICTIM, {
+			startDate: START,
+		});
+		await assertFails(addDoc(collection(asVictim(), "events"), withoutEnd));
+	});
+
+	test("creating with no dates, only an end, or both is accepted", async () => {
+		await assertSucceeds(
+			addDoc(collection(asVictim(), "events"), anEvent(VICTIM)),
+		);
+		await assertSucceeds(
+			addDoc(
+				collection(asVictim(), "events"),
+				anEvent(VICTIM, { endDate: END }),
+			),
+		);
+		await assertSucceeds(
+			addDoc(
+				collection(asVictim(), "events"),
+				anEvent(VICTIM, { startDate: START, endDate: END }),
+			),
+		);
+	});
+
+	test("a legacy event with only a start is still readable", async () => {
+		await assertSucceeds(getDoc(doc(asVictim(), "events/legacy-start")));
+		await assertSucceeds(getDoc(doc(asViewer(), "events/legacy-start")));
+	});
+
+	test("a write that leaves the dates alone is not blocked on a legacy event", async () => {
+		await assertSucceeds(
+			updateDoc(doc(asVictim(), "events/legacy-start"), {
+				title: "Retitulado",
+			}),
+		);
+		await assertSucceeds(
+			updateDoc(doc(asEditor(), "events/legacy-start"), {
+				location: "Sevilla",
+			}),
+		);
+		await assertSucceeds(
+			leave(
+				VIEWER,
+				{
+					memberIds: [VICTIM, EDITOR],
+					roles: { [EDITOR]: "editor" },
+				},
+				{ event: "legacy-start" },
+			),
+		);
+	});
+
+	test("completing a legacy event's end is accepted", async () => {
+		await assertSucceeds(
+			updateDoc(doc(asVictim(), "events/legacy-start"), { endDate: END }),
+		);
+	});
+
+	test("moving a legacy event's start without giving it an end is denied", async () => {
+		await assertFails(
+			updateDoc(doc(asVictim(), "events/legacy-start"), {
+				startDate: Timestamp.fromDate(new Date("2026-07-10T19:30:00")),
+			}),
+		);
+	});
+
+	test("removing the end of an event with a start is denied", async () => {
+		await assertFails(
+			updateDoc(doc(asVictim(), "events/full-period"), { endDate: null }),
+		);
+		await assertFails(
+			updateDoc(doc(asEditor(), "events/shared-event"), { startDate: START }),
+		);
+	});
+
+	test("removing both dates, or only the start, is accepted", async () => {
+		await assertSucceeds(
+			updateDoc(doc(asVictim(), "events/full-period"), { startDate: null }),
+		);
+		await assertSucceeds(
+			updateDoc(doc(asVictim(), "events/full-period"), { endDate: null }),
 		);
 	});
 });

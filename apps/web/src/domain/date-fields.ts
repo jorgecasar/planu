@@ -1,3 +1,4 @@
+import { defaultEnd } from "./event-period.js";
 import { toInputDate, toInputTime } from "./format-dates.js";
 
 /**
@@ -66,5 +67,40 @@ export function fromDateFields(fields: DateFields): EventPeriod {
 		startDate: date(fields.startDate, fields.startTime),
 		endDate: date(fields.endDate, fields.endTime),
 		allDay,
+	};
+}
+
+/**
+ * The end the four inputs show once the start changes (HU-786: an event
+ * never has only a start).
+ *
+ * - With `endIsAuto` — the end is empty or still the one this function put
+ *   there — it follows the start: the same day when all-day, one hour later
+ *   with a time (`defaultEnd`). Moving the start drags it along.
+ * - An end the person chose is theirs. Only one gap is filled: a start time
+ *   with an end on the same day and no end time, which would otherwise read
+ *   as midnight, before the start.
+ *
+ * Without a start date there is nothing to follow, and the same object comes
+ * back.
+ */
+export function followStart(
+	fields: DateFields,
+	endIsAuto: boolean,
+): DateFields {
+	const { startDate, startTime, endDate, endTime } = fields;
+	const missingTime =
+		startTime !== "" &&
+		endTime === "" &&
+		(endDate === "" || endDate === startDate);
+	if (startDate === "" || !(endIsAuto || missingTime)) return fields;
+	const allDay = startTime === "";
+	const start = new Date(`${startDate}T${allDay ? "00:00" : startTime}:00`);
+	const end = defaultEnd(start, allDay);
+	return {
+		startDate,
+		startTime,
+		endDate: toInputDate(end),
+		endTime: allDay ? "" : toInputTime(end),
 	};
 }
