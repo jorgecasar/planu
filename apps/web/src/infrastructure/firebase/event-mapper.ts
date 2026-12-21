@@ -24,6 +24,7 @@ export function toStoredEvent(
 		description: document["description"],
 		location: document["location"],
 		imageUrl: document["imageUrl"],
+		infoUrl: document["infoUrl"],
 		userId: document["userId"],
 		memberIds: document["memberIds"],
 		roles: document["roles"],

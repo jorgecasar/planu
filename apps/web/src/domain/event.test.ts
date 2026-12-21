@@ -102,3 +102,37 @@ test("allDay rechaza number", () => {
 	const result = parse({ allDay: 1 });
 	expect(result.success).toBe(false);
 });
+
+test("infoUrl es opcional", () => {
+	const result = parse();
+	expect(result.success).toBe(true);
+	expect(result.data?.infoUrl).toBeUndefined();
+});
+
+test("infoUrl acepta http y https, y quita los espacios", () => {
+	expect(parse({ infoUrl: "http://example.com" }).success).toBe(true);
+	const result = parse({ infoUrl: "  https://example.com/a?b=1  " });
+	expect(result.data?.infoUrl).toBe("https://example.com/a?b=1");
+});
+
+test("infoUrl vacío vale: es quitar el enlace", () => {
+	expect(parse({ infoUrl: "" }).success).toBe(true);
+	expect(parse({ infoUrl: "   " }).data?.infoUrl).toBe("");
+});
+
+test.each([
+	"javascript:alert(1)",
+	"data:text/html,<script>alert(1)</script>",
+	"ftp://example.com",
+	"example.com",
+	42,
+])("infoUrl rechaza %j", (infoUrl) => {
+	expect(parse({ infoUrl }).success).toBe(false);
+});
+
+test("infoUrl tiene tope de longitud, el mismo que las reglas", () => {
+	const at = `https://example.com/${"a".repeat(2048 - 20)}`;
+	expect(at).toHaveLength(2048);
+	expect(parse({ infoUrl: at }).success).toBe(true);
+	expect(parse({ infoUrl: `${at}a` }).success).toBe(false);
+});

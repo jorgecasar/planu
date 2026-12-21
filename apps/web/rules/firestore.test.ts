@@ -410,6 +410,68 @@ describe("gaps the audit pointed out", () => {
 		);
 	});
 
+	test("accepts an http(s) infoUrl, or none (GH-785)", async () => {
+		for (const infoUrl of [
+			"https://tickets.example/concierto?id=1",
+			"http://example.com",
+			"",
+		]) {
+			await assertSucceeds(
+				addDoc(
+					collection(asAttacker(), "events"),
+					anEvent(ATTACKER, { infoUrl }),
+				),
+			);
+		}
+		// Older events lack the field altogether.
+		await assertSucceeds(
+			addDoc(collection(asAttacker(), "events"), anEvent(ATTACKER)),
+		);
+	});
+
+	test("rejects an infoUrl with any other scheme", async () => {
+		for (const infoUrl of [
+			"javascript:alert(1)",
+			"data:text/html,<script>alert(1)</script>",
+			"ftp://example.com",
+			"example.com",
+			"https://",
+			" https://example.com",
+			42,
+		]) {
+			await assertFails(
+				addDoc(
+					collection(asAttacker(), "events"),
+					anEvent(ATTACKER, { infoUrl }),
+				),
+			);
+		}
+	});
+
+	test("caps infoUrl at 2048 characters", async () => {
+		const at = `https://example.com/${"a".repeat(2048 - 20)}`;
+		await assertSucceeds(
+			addDoc(
+				collection(asAttacker(), "events"),
+				anEvent(ATTACKER, { infoUrl: at }),
+			),
+		);
+		await assertFails(
+			addDoc(
+				collection(asAttacker(), "events"),
+				anEvent(ATTACKER, { infoUrl: `${at}a` }),
+			),
+		);
+	});
+
+	test("an editor cannot point infoUrl at a javascript: URL", async () => {
+		await assertFails(
+			updateDoc(doc(asEditor(), "events/shared-event"), {
+				infoUrl: "javascript:alert(document.cookie)",
+			}),
+		);
+	});
+
 	test("accepts the limits exactly, not just rejects above them", async () => {
 		// Turning a <= into a < would break no other test.
 		await assertSucceeds(
@@ -1171,6 +1233,7 @@ describe("the set an editor may write is pinned", () => {
 			"imageUrl",
 			"https://firebasestorage.googleapis.com/v0/b/planu-app/o/events%2Fy.png?alt=media&token=abc",
 		],
+		["infoUrl", "https://tickets.example/concierto"],
 		["tags", ["concierto"]],
 		["allDay", false],
 	];

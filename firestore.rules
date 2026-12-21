@@ -194,7 +194,7 @@ service cloud.firestore {
         let d = request.resource.data;
         return d.keys().hasOnly(
                  ['title', 'description', 'location', 'userId',
-                  'startDate', 'endDate', 'imageUrl', 'allDay',
+                  'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
                   'memberIds', 'roles', 'createdAt', 'tags'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
@@ -215,6 +215,15 @@ service cloud.firestore {
                 || (d.imageUrl is string
                     && d.imageUrl.size() <= 2048
                     && d.imageUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*')))
+            // «More information» link (GH-785): any http(s) page, since it is
+            // only followed on a click, never fetched on its own. Nothing
+            // else: a `javascript:` or `data:` URL would run in whoever opens
+            // it. Optional and not in hasAll, like tags: older events lack it.
+            && (!('infoUrl' in d)
+                || d.infoUrl == ''
+                || (d.infoUrl is string
+                    && d.infoUrl.size() <= 2048
+                    && d.infoUrl.matches('^[hH][tT][tT][pP][sS]?://[^\\s/?#]+[^\\s]*$')))
             && (!('startDate' in d)
                 || d.startDate == null || d.startDate is timestamp)
             && (!('endDate' in d)

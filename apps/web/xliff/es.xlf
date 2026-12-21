@@ -1826,6 +1826,22 @@
   <source>Install</source>
   <target>Instalar</target>
 </trans-unit>
+<trans-unit id="s426d5c326c57a0ce">
+  <source>The link is too long.</source>
+  <target>El enlace es demasiado largo.</target>
+</trans-unit>
+<trans-unit id="se9d89e96d21add03">
+  <source>The link must start with http:// or https://.</source>
+  <target>El enlace debe empezar por http:// o https://.</target>
+</trans-unit>
+<trans-unit id="s9eba0933010df96e">
+  <source>More information</source>
+  <target>Más información</target>
+</trans-unit>
+<trans-unit id="s256925cb44007cd5">
+  <source>More information (link)</source>
+  <target>Más información (enlace)</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

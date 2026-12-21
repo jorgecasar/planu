@@ -1711,3 +1711,58 @@ test("con el editor abierto la app no se actualiza sola, y al cerrarlo sí", asy
 	moved.remove();
 	hold.mockRestore();
 });
+
+// --- «More information» link (GH-785) ---------------------------------------
+
+test("el enlace de más información tiene su campo, prerrellenado del borrador", async () => {
+	const el = await mount((editor) => {
+		editor.draft = { title: "Feria", infoUrl: "https://feria.example" };
+		editor.open = true;
+	});
+
+	const input = field(el, "infoUrl");
+	expect(input.getAttribute("label")).toBe("More information (link)");
+	expect(input.getAttribute("type")).toBe("url");
+	expect(input.value).toBe("https://feria.example");
+
+	el.remove();
+});
+
+test("guardar lleva el enlace, sin espacios", async () => {
+	const repository = fakeRepository();
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+
+	await fillTitle(el, "Feria del libro");
+	await setField(el, "infoUrl", "  https://feria.example/info  ");
+	await submitAndWaitForClose(el);
+
+	const saved = repository.calls[0]?.values as { infoUrl: string };
+	expect(saved.infoUrl).toBe("https://feria.example/info");
+
+	el.remove();
+});
+
+test("un enlace javascript: no se guarda y se explica por qué", async () => {
+	const repository = fakeRepository();
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+
+	await fillTitle(el, "Feria del libro");
+	await setField(el, "infoUrl", "javascript:alert(1)");
+	submit(el);
+	await el.updateComplete;
+
+	await vi.waitFor(() =>
+		expect(errorText(el)).toBe("The link must start with http:// or https://."),
+	);
+	expect(repository.calls).toHaveLength(0);
+
+	el.remove();
+});
