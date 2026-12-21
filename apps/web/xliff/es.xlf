@@ -1794,6 +1794,38 @@
   <source>Not planned yet (<x id="0" equiv-text="${undated.length}"/>)</source>
   <target>Sin planear (<x id="0" equiv-text="${undated.length}"/>)</target>
 </trans-unit>
+<trans-unit id="s3d4c77c52efd9f76">
+  <source>On Android: hold the planu icon, remove it, then open planu in Chrome and install it again.</source>
+  <target>En Android: mantén pulsado el icono de planu, quítalo, abre planu en Chrome e instálala otra vez.</target>
+</trans-unit>
+<trans-unit id="s7892d46d82d7e0f5">
+  <source>On iPhone or iPad: remove planu from the Home Screen, open it in Safari and tap Share, then Add to Home Screen.</source>
+  <target>En iPhone o iPad: quita planu de la pantalla de inicio, ábrela en Safari y toca Compartir y luego Añadir a pantalla de inicio.</target>
+</trans-unit>
+<trans-unit id="s057ced49966d5921">
+  <source>Uninstall planu from the menu of its window, then open it in the browser and install it again.</source>
+  <target>Desinstala planu desde el menú de su ventana, ábrela en el navegador e instálala otra vez.</target>
+</trans-unit>
+<trans-unit id="s355face2241ed083">
+  <source>Reinstall planu to get the latest features.</source>
+  <target>Reinstala planu para tener las últimas novedades.</target>
+</trans-unit>
+<trans-unit id="s0379fc73608ab971">
+  <source>Done</source>
+  <target>Ya está</target>
+</trans-unit>
+<trans-unit id="sd4a07fc7c79c805a">
+  <source>Install planu on your iPhone or iPad: tap Share, then Add to Home Screen.</source>
+  <target>Instala planu en tu iPhone o iPad: toca Compartir y luego Añadir a pantalla de inicio.</target>
+</trans-unit>
+<trans-unit id="s091ff9583d789c74">
+  <source>Install planu to open it like any other app.</source>
+  <target>Instala planu para abrirla como cualquier otra app.</target>
+</trans-unit>
+<trans-unit id="s6196153c4b0c1ea0">
+  <source>Install</source>
+  <target>Instalar</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

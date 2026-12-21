@@ -18,6 +18,7 @@ import {
 	eventsContext,
 	eventsInterestContext,
 	imageStoreContext,
+	installContext,
 	sessionContext,
 	userContext,
 } from "../../application/context.js";
@@ -39,6 +40,10 @@ import {
 	firebaseConfig,
 	localBackends,
 } from "../config.js";
+import {
+	catchInstallPrompt,
+	loadInstallPort,
+} from "../install/install-loader.js";
 import { createSentryErrorReporter } from "../sentry/error-reporter.js";
 import { createAdminApiAdapter } from "./admin-api-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
@@ -304,6 +309,9 @@ export class PlanuFirebaseProvider extends LitElement {
 			createCloudAiAdapter(this.#core.app, undefined, errorReporter),
 		);
 		provide(this, adminApiContext, createAdminApiAdapter(this.#core.app));
+		// Install invitation (#781): the event is caught now, the code loads later.
+		catchInstallPrompt(window);
+		provide(this, installContext, loadInstallPort);
 		provide(
 			this,
 			sessionContext,
