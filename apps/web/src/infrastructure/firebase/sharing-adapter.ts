@@ -41,6 +41,7 @@ import {
 	offerExpiresAt,
 } from "../../domain/email-offer-expiry.js";
 import type { EventRole } from "../../domain/event.js";
+import type { InviteEventDetails } from "../../domain/invite-event-details.js";
 import {
 	INVITES_COLLECTION,
 	inviteId,
@@ -64,6 +65,88 @@ export type WriteRecorder = (
 function outcomeOf(error: unknown): "permission-denied" | "failure" {
 	const { code } = Object(error) as { code?: unknown };
 	return code === "permission-denied" ? "permission-denied" : "failure";
+}
+
+/** The copy of when and where (GH-791). */
+const DETAIL_KEYS = [
+	"eventStartDate",
+	"eventEndDate",
+	"eventAllDay",
+	"eventLocation",
+] as const;
+
+/**
+ * The copy of when and where as Firestore stores it. A field the caller did
+ * not send stays absent, and so does an empty place: the rules take them as
+ * optional, so an older caller's write is still valid.
+ */
+function eventDetailsFields(
+	details: InviteEventDetails,
+): Record<string, unknown> {
+	const fields: Record<string, unknown> = {};
+	const timestamp = (date: Date | null | undefined) =>
+		date ? Timestamp.fromDate(date) : null;
+	if (details.eventStartDate !== undefined) {
+		fields["eventStartDate"] = timestamp(details.eventStartDate);
+	}
+	if (details.eventEndDate !== undefined) {
+		fields["eventEndDate"] = timestamp(details.eventEndDate);
+	}
+	if (details.eventAllDay !== undefined) {
+		fields["eventAllDay"] = details.eventAllDay;
+	}
+	if (details.eventLocation) fields["eventLocation"] = details.eventLocation;
+	return fields;
+}
+
+/** Copies the stored fields untouched: the claim rule compares them one by one. */
+function copyEventDetails(
+	data: Record<string, unknown>,
+): Record<string, unknown> {
+	return Object.fromEntries(
+		DETAIL_KEYS.filter((key) => data[key] !== undefined).map((key) => [
+			key,
+			data[key],
+		]),
+	);
+}
+
+/** The copy as the inbox shows it: absent on older invitations. */
+function readEventDetails(data: Record<string, unknown>): InviteEventDetails {
+	const details: InviteEventDetails = {};
+	const date = (value: unknown) => {
+		const { toDate } = Object(value) as { toDate?: unknown };
+		return typeof toDate === "function" ? (toDate.call(value) as Date) : null;
+	};
+	if ("eventStartDate" in data) {
+		details.eventStartDate = date(data["eventStartDate"]);
+	}
+	if ("eventEndDate" in data) details.eventEndDate = date(data["eventEndDate"]);
+	if (typeof data["eventAllDay"] === "boolean") {
+		details.eventAllDay = data["eventAllDay"];
+	}
+	if (typeof data["eventLocation"] === "string" && data["eventLocation"]) {
+		details.eventLocation = data["eventLocation"];
+	}
+	return details;
+}
+
+/**
+ * The copy taken from the event document itself, for `restoreAccessOffer`:
+ * the stored values pass through as they are, timestamps included.
+ */
+function eventDetailsOf(
+	event: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+	if (!event) return {};
+	const location =
+		typeof event["location"] === "string" ? event["location"].trim() : "";
+	return {
+		eventStartDate: event["startDate"] ?? null,
+		eventEndDate: event["endDate"] ?? null,
+		eventAllDay: typeof event["allDay"] === "boolean" ? event["allDay"] : true,
+		...(location ? { eventLocation: location.slice(0, 200) } : {}),
+	};
 }
 
 export function createSharingAdapter(
@@ -198,6 +281,7 @@ export function createSharingAdapter(
 				status: "pending",
 				createdAt,
 				decidedAt: null,
+				...eventDetailsFields(invite),
 			});
 			await batch.commit();
 		},
@@ -242,6 +326,7 @@ export function createSharingAdapter(
 					createdAt: serverTimestamp(),
 					// The offer lapses (HU-434): the rules cap it, a TTL policy deletes it.
 					expiresAt: Timestamp.fromMillis(offerExpiresAt(Date.now())),
+					...eventDetailsFields(offer),
 				});
 
 			// The rules allow no update and hide a missing offer even from its
@@ -283,6 +368,7 @@ export function createSharingAdapter(
 								inviteeUid: String(data["inviteeUid"] ?? ""),
 								invitedByName: String(data["invitedByName"] ?? ""),
 								role: data["role"] === "editor" ? "editor" : "viewer",
+								...readEventDetails(data),
 							};
 						}),
 					);
@@ -363,6 +449,7 @@ export function createSharingAdapter(
 						status: "pending",
 						createdAt: serverTimestamp(),
 						decidedAt: null,
+						...copyEventDetails(data),
 					},
 				);
 				try {
@@ -468,6 +555,7 @@ export function createSharingAdapter(
 					status: "pending",
 					createdAt: serverTimestamp(),
 					decidedAt: null,
+					...eventDetailsOf(event.data()),
 				});
 			});
 		},

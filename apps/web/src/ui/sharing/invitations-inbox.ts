@@ -12,6 +12,7 @@ import {
 	type SharingPort,
 	sharingContext,
 } from "../../application/ports/sharing.js";
+import { formatEventDates } from "../../domain/format-dates.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
 /** Invitations waiting on this person, above their own events. */
@@ -31,6 +32,26 @@ export class PlanuInvitationsInbox extends LitElement {
 			margin: 0 0 var(--wa-space-l);
 			padding: 0;
 			list-style: none;
+		}
+
+		p {
+			margin: 0;
+		}
+
+		dl {
+			display: grid;
+			grid-template-columns: auto 1fr;
+			gap: var(--wa-space-3xs) var(--wa-space-s);
+			margin: var(--wa-space-xs) 0 0;
+		}
+
+		dt {
+			font-weight: var(--wa-font-weight-semibold);
+		}
+
+		dd {
+			margin: 0;
+			overflow-wrap: anywhere;
 		}
 
 		.actions {
@@ -86,6 +107,20 @@ export class PlanuInvitationsInbox extends LitElement {
 		});
 	}
 
+	override updated(changed: Map<string, unknown>): void {
+		// The listing hides its "no events yet" while an invitation waits
+		// (GH-791): an invitation right above "you have no events" reads as a
+		// contradiction.
+		if (!changed.has("invites")) return;
+		this.dispatchEvent(
+			new CustomEvent("planu-invites-change", {
+				detail: { count: this.invites.length },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
+
 	override render() {
 		const { invites } = this;
 		if (invites.length === 0) return nothing;
@@ -109,11 +144,23 @@ export class PlanuInvitationsInbox extends LitElement {
 		return html`
 			<li>
 				<wa-callout variant="brand">
-					${
-						invite.role === "editor"
-							? msg(str`${who} invited you to edit “${invite.eventTitle}”.`)
-							: msg(str`${who} invited you to see “${invite.eventTitle}”.`)
-					}
+					<p>
+						${
+							invite.role === "editor"
+								? msg(str`${who} invited you to edit “${invite.eventTitle}”.`)
+								: msg(str`${who} invited you to see “${invite.eventTitle}”.`)
+						}
+					</p>
+					<dl>
+						<dt>${msg("When")}</dt>
+						<dd>${this.#when(invite)}</dd>
+						${
+							invite.eventLocation
+								? html`<dt>${msg("Where")}</dt>
+										<dd>${invite.eventLocation}</dd>`
+								: nothing
+						}
+					</dl>
 					<div class="actions">
 						<wa-button
 							variant="brand"
@@ -133,6 +180,17 @@ export class PlanuInvitationsInbox extends LitElement {
 				</wa-callout>
 			</li>
 		`;
+	}
+
+	/**
+	 * From the copy on the invitation: the invitee cannot read the event yet.
+	 * An older invitation carries no copy and reads the same as an event with
+	 * no date, which is the honest answer for both.
+	 */
+	#when(invite: ReceivedInvite): string {
+		const { eventStartDate: start, eventEndDate: end } = invite;
+		if (!start && !end) return msg("No date yet");
+		return formatEventDates(start, end, invite.eventAllDay ?? true);
 	}
 
 	async #accept(invite: ReceivedInvite): Promise<void> {

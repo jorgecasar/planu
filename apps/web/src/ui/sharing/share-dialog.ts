@@ -31,6 +31,7 @@ import {
 } from "../../domain/connectivity.js";
 import type { EventRole, StoredEvent } from "../../domain/event.js";
 import { buildInvitationMessage } from "../../domain/invitation-message.js";
+import { inviteEventDetails } from "../../domain/invite-event-details.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { AccessList, type Person } from "./access-list.js";
@@ -519,6 +520,8 @@ export class PlanuShareDialog extends LitElement {
 				invitedBy: user.uid,
 				invitedByName: user.displayName ?? "",
 				role,
+				// The invitee cannot read the event before accepting (GH-791).
+				...inviteEventDetails(event),
 			};
 			if (invited) {
 				await sharing.inviteToEvent({ ...offer, inviteeUid: invited.uid });
@@ -711,6 +714,7 @@ export class PlanuShareDialog extends LitElement {
 				invitedByName: user.displayName ?? "",
 				role: undoCancel.role,
 				inviteeUid: undoCancel.uid,
+				...inviteEventDetails(event),
 			});
 			this.undoCancel = undefined;
 			this.announcement = msg("Invitation restored.");

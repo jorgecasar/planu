@@ -1842,6 +1842,22 @@
   <source>More information (link)</source>
   <target>Más información (enlace)</target>
 </trans-unit>
+<trans-unit id="s02c4d176c07599e3">
+  <source>Accept the invitation to see its event here.</source>
+  <target>Acepta la invitación para ver su evento aquí.</target>
+</trans-unit>
+<trans-unit id="sc683c10250a1b719">
+  <source>When</source>
+  <target>Cuándo</target>
+</trans-unit>
+<trans-unit id="sf3f752ef031b25d8">
+  <source>Where</source>
+  <target>Dónde</target>
+</trans-unit>
+<trans-unit id="sf8474517192865cc">
+  <source>No date yet</source>
+  <target>Sin fecha todavía</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

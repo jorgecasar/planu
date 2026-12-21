@@ -278,6 +278,31 @@ test("sin ningún evento se ofrece crear uno, y «probar un ejemplo» abre el ed
 	await dispose(view);
 });
 
+test("con invitaciones pendientes no dice «no tienes eventos» ni ofrece crear el primero (GH-791)", async () => {
+	const view = await mountView("ready");
+	const inbox = view.shadowRoot?.querySelector("planu-invitations-inbox");
+	const announce = (count: number) =>
+		inbox?.dispatchEvent(
+			new CustomEvent("planu-invites-change", {
+				detail: { count },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+
+	announce(1);
+	await view.updateComplete;
+	expect(view.shadowRoot?.querySelector("planu-empty-state")).toBeNull();
+	expect(emptyMessage(view)).toBe(
+		"Acepta la invitación para ver su evento aquí.",
+	);
+
+	announce(0);
+	await view.updateComplete;
+	expect(view.shadowRoot?.querySelector("planu-empty-state")).not.toBeNull();
+	view.remove();
+});
+
 /** Collects what the view asks the shell to navigate to. */
 function navigations(view: ViewProbe): unknown[] {
 	const seen: unknown[] = [];

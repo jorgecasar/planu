@@ -200,6 +200,61 @@ describe("creating an invitation", () => {
 	});
 });
 
+// GH-791: the invitee cannot read the event before accepting, so the owner
+// copies when and where it is onto the invitation. Optional, so invitations
+// made before this still validate.
+describe("the event's dates and place on an invitation", () => {
+	const DETAILS = {
+		eventStartDate: Timestamp.fromDate(new Date(2027, 0, 5, 18, 0)),
+		eventEndDate: Timestamp.fromDate(new Date(2027, 0, 5, 21, 0)),
+		eventAllDay: false,
+		eventLocation: "Plaza Mayor",
+	};
+
+	test("the owner may carry them, or null dates for an event with none", async () => {
+		await assertSucceeds(setDoc(doc(as(OWNER), INVITE), anInvite(DETAILS)));
+		await env.clearFirestore();
+		await env.withSecurityRulesDisabled(async (ctx) => {
+			await setDoc(doc(ctx.firestore(), EVENT), anEvent());
+		});
+		await assertSucceeds(
+			setDoc(
+				doc(as(OWNER), INVITE),
+				anInvite({ eventStartDate: null, eventEndDate: null }),
+			),
+		);
+	});
+
+	test.each([
+		["a date that is not a timestamp", { eventStartDate: "tomorrow" }],
+		["an end that is not a timestamp", { eventEndDate: 5 }],
+		["an all-day flag that is not a boolean", { eventAllDay: "yes" }],
+		["a place that is not text", { eventLocation: 7 }],
+		["an over-long place", { eventLocation: "x".repeat(201) }],
+	])("rejects %s", async (_name, extra) => {
+		await assertFails(setDoc(doc(as(OWNER), INVITE), anInvite(extra)));
+	});
+
+	test("the owner may refresh them while it is pending, the invitee never", async () => {
+		await seedInvite(DETAILS);
+		const stored = await currentInvite();
+		await assertSucceeds(
+			setDoc(doc(as(OWNER), INVITE), {
+				...stored,
+				eventLocation: "Puerta del Sol",
+			}),
+		);
+		await assertFails(
+			updateDoc(doc(as(GUEST), INVITE), { eventLocation: "Mi casa" }),
+		);
+	});
+
+	test("the invitee reads them on their own invitation", async () => {
+		await seedInvite(DETAILS);
+		await assertSucceeds(getDoc(doc(as(GUEST), INVITE)));
+	});
+});
+
 describe("seeing your invitations", () => {
 	test("the invitee lists their own", async () => {
 		await seedInvite();
