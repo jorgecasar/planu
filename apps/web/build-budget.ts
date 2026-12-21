@@ -18,7 +18,12 @@ const KiB = 1024;
  *                 it cannot be a lazy entry (that blows the `input` chunk);
  *                 raised to 11.8 on 2026-12-20: it sat at 0 B of margin and the
  *                 hashes in the chunk names alone move its gzip by +-2 B per
- *                 build, so any change flipped the check
+ *                 build, so any change flipped the check;
+ *                 raised to 11.9 on 2026-12-21: the install toast mount (#781)
+ *                 and the lazy Web Awesome Spanish terms (#789) each fit alone
+ *                 and together were +63 B over; both are one dynamic import
+ *                 each, to be merged into a single lazy module (#795);
+ *   app           2.4 -> 2.45 on 2026-12-21 for the same reason (+3 B)
  *   es            12.95 (29.4)    -> 14.3
  *   event-editor  15.58 (48.1)    -> 17.2
  *   dropdown      16.40 (56.3)    -> 18.1
@@ -41,12 +46,12 @@ const KiB = 1024;
 export const BUDGET: BudgetConfig = {
 	defaultBytes: 5 * KiB,
 	chunks: {
-		app: Math.round(2.4 * KiB),
+		app: Math.round(2.45 * KiB),
 		"profile-view": Math.round(5.8 * KiB),
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(11.8 * KiB),
+		"app-shell": Math.round(11.9 * KiB),
 		es: Math.round(14.3 * KiB),
 		"event-editor": Math.round(17.2 * KiB),
 		dropdown: Math.round(18.1 * KiB),

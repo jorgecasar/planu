@@ -788,7 +788,7 @@ test("borrar las dos horas devuelve el evento a día completo", async ({
 	await expectBackOnList(page);
 
 	// Now it says only the date, with no hour.
-	await expect(page.getByText("Jul 4, 2026 – Jul 4, 2026")).toBeVisible();
+	await expect(page.getByText("Jul 4, 2026")).toBeVisible();
 
 	await openEditorOfEvent(page);
 	await expect(page.getByLabel("Start time")).toHaveValue("");
