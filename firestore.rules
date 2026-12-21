@@ -819,6 +819,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Data migrations (ADR 0033): the ledger of applied migrations and the
+    // copy of every document a migration changed. Written only by the
+    // migration command with the admin SDK; clients have no access at all,
+    // and the backups hold other people's events.
+    match /_migrations/{migrationId} {
+      allow read, write: if false;
+    }
+
+    match /_migrationBackups/{document=**} {
+      allow read, write: if false;
+    }
+
     match /userDirectory/{emailHash} {
 
       // The document is tied to the token's email, and only if it is

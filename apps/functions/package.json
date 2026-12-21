@@ -12,7 +12,10 @@
 		"build": "tsc --project tsconfig.build.json",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
-		"test:emulators": "vitest run --config vitest.emulators.config.ts"
+		"test:emulators": "vitest run --config vitest.emulators.config.ts",
+		"migrate:dry": "npm run build && node lib/migrations/cli.js --dry-run",
+		"migrate:apply": "npm run build && node lib/migrations/cli.js --apply",
+		"migrate:rollback": "npm run build && node lib/migrations/cli.js --rollback"
 	},
 	"dependencies": {
 		"@google/genai": "^3.10.0",
