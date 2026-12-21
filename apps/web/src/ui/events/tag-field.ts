@@ -1,5 +1,4 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
-import "@awesome.me/webawesome/dist/components/icon/icon.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
 import "@awesome.me/webawesome/dist/components/tag/tag.js";
 import { msg, str } from "@lit/localize";
@@ -11,6 +10,7 @@ import {
 	type TemplateResult,
 } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
+import { neighbourIds } from "../../domain/neighbour-ids.js";
 import {
 	addTag,
 	MAX_TAG_LENGTH,
@@ -102,14 +102,23 @@ export class TagField {
 	}
 
 	remove(tag: string): void {
+		const { next, previous } = neighbourIds(this.tags, tag);
 		this.tags = removeTag(this.tags, tag);
 		this.status = msg(str`Tag ${tag} removed`);
 		this.#host.requestUpdate();
-		// The focused remove button is about to disappear: keep focus in the
-		// field, once it has repainted (it is disabled while the list is full).
+		// The focused remove button is about to disappear: focus goes to the
+		// remove button that took its place, else the one before, else the field
+		// (once repainted: it is disabled while the list is full).
 		void Promise.resolve(this.#host.updateComplete).then(() => {
 			const input = this.#input.value;
-			if (input?.isConnected) input.focus();
+			const buttons = [
+				...(input?.parentElement?.querySelectorAll<HTMLElement>(
+					".chosen wa-button",
+				) ?? []),
+			];
+			const by = (id?: string) => buttons.find((b) => b.dataset["tag"] === id);
+			const target = by(next) ?? by(previous) ?? input;
+			if (target?.isConnected) target.focus();
 		});
 	}
 
@@ -120,6 +129,9 @@ export class TagField {
 	 * its `input` inside the shadow DOM, so a `<datalist>` from outside
 	 * can't reach it. Buttons work with keyboard and screen reader without
 	 * having to build a combobox by hand.
+	 *
+	 * The remove «x» is an inline SVG, not `<wa-icon>`: that one fetches its
+	 * SVG from an origin the CSP blocks, so the button came out empty (#808).
 	 *
 	 * `ai` paints the AI part at the end, told whether the field is full.
 	 */
@@ -154,9 +166,13 @@ export class TagField {
 							type="button"
 							size="s"
 							appearance="plain"
+							data-tag=${tag}
 							@click=${() => this.remove(tag)}
 						>
-							<wa-icon name="xmark" label=${msg(str`Remove tag ${tag}`)}></wa-icon>
+							<svg width="1em" height="1em" viewBox="0 0 12 12" aria-hidden="true">
+								<path d="M2 2l8 8m0-8l-8 8" stroke="currentColor" stroke-width="2"></path>
+							</svg>
+							<span class="wa-visually-hidden">${msg(str`Remove tag ${tag}`)}</span>
 						</wa-button>
 					`,
 				)}
@@ -211,6 +227,12 @@ export const tagFieldStyles = css`
 		display: flex;
 		align-items: center;
 		gap: var(--wa-space-3xs);
+	}
+
+	/* A finger-sized target (WCAG 2.5.5). */
+	.tags .chosen wa-button::part(base) {
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
 	}
 `;
 

@@ -1,7 +1,7 @@
 import { html, render } from "lit";
 import { expect, test, vi } from "vitest";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../../domain/tags.js";
-import { TagField } from "./tag-field.js";
+import { TagField, tagFieldStyles } from "./tag-field.js";
 
 const LENGTH_ERROR = `A tag must be ${MAX_TAG_LENGTH} characters or fewer.`;
 
@@ -117,30 +117,79 @@ test("llena, deshabilita el campo, deja de sugerir y se lo dice a la IA", () => 
 	expect(texts("ul.chosen wa-tag")).toHaveLength(MAX_TAGS);
 });
 
-test("quitar una etiqueta devuelve el foco al campo y lo anuncia", async () => {
-	const { field } = setup();
-	field.reset(["teatro", "cine"]);
-	const { root, click } = paint(field);
-	document.body.append(root);
-	const input = root.querySelector<HTMLElement>("#tag");
-	if (!input) throw new Error("No tag input");
-	const focus = vi.fn();
-	input.focus = focus;
-	expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe("");
-	click("ul.chosen wa-button");
-	await Promise.resolve();
-	await Promise.resolve();
-	expect(focus).toHaveBeenCalledOnce();
-	root.remove();
-	const again = paint(field);
-	expect(again.texts("ul.chosen wa-tag")).toEqual(["cine"]);
-	expect(again.texts('[role="status"]')).toEqual(["Tag teatro removed"]);
+/**
+ * Paints the field in a shadow root with its real styles and repaints it on
+ * every `requestUpdate`, like the editor does, so focus and size are real.
+ */
+function mount(tags: readonly string[]) {
+	const element = document.createElement("div");
+	document.body.append(element);
+	const root = element.attachShadow({ mode: "open" });
+	root.adoptedStyleSheets = [tagFieldStyles.styleSheet as CSSStyleSheet];
+	const ai = () => html``;
+	let field: TagField;
+	const paintAll = () => render(html`${field.render([], ai)}`, root);
+	field = new TagField(
+		{ requestUpdate: paintAll, updateComplete: Promise.resolve(true) },
+		{ getError: () => "", setError: () => {} },
+	);
+	field.reset(tags);
+	const removers = () => [
+		...root.querySelectorAll<HTMLElement>("ul.chosen wa-button"),
+	];
+	const remover = (tag: string) =>
+		removers().find(
+			(button) => button.textContent?.trim() === `Remove tag ${tag}`,
+		);
+	const removeWith = async (tag: string) => {
+		await customElements.whenDefined("wa-button");
+		const button = remover(tag) as
+			| (HTMLElement & { updateComplete: Promise<unknown> })
+			| undefined;
+		await button?.updateComplete;
+		button?.focus();
+		button?.dispatchEvent(new Event("click"));
+		await new Promise((resolve) => setTimeout(resolve));
+	};
+	const status = () =>
+		root.querySelector('[role="status"]')?.textContent?.trim();
+	return { element, root, field, remover, removers, removeWith, status };
+}
+
+test("al quitar, el foco va a la x siguiente, si no a la anterior, y al final al campo", async () => {
+	const { element, root, remover, removeWith, status } = mount([
+		"teatro",
+		"cine",
+		"circo",
+	]);
+	expect(status()).toBe("");
+
+	await removeWith("cine");
+	expect(root.activeElement).toBe(remover("circo"));
+	expect(status()).toBe("Tag cine removed");
+
+	await removeWith("circo");
+	expect(root.activeElement).toBe(remover("teatro"));
+	expect(status()).toBe("Tag circo removed");
+
+	await removeWith("teatro");
+	expect(root.activeElement).toBe(root.querySelector("#tag"));
+	expect(status()).toBe("Tag teatro removed");
+	element.remove();
 });
 
-test("el botón de quitar tiene su nombre accesible en el icono", () => {
-	const { field } = setup();
-	field.reset(["teatro"]);
-	const { root } = paint(field);
-	const icon = root.querySelector("ul.chosen wa-button wa-icon");
-	expect(icon?.getAttribute("label")).toBe("Remove tag teatro");
+test("la x se dibuja en línea, sin wa-icon (la CSP bloquea sus SVG), y mide al menos 44 px", async () => {
+	const { element, remover, removers } = mount(["teatro"]);
+	await customElements.whenDefined("wa-button");
+	const button = remover("teatro");
+	if (!button) throw new Error("No remove button");
+	expect(button.querySelector("wa-icon")).toBeNull();
+	expect(button.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
+	await (button as HTMLElement & { updateComplete: Promise<unknown> })
+		.updateComplete;
+	const box = button.getBoundingClientRect();
+	expect(box.width).toBeGreaterThanOrEqual(44);
+	expect(box.height).toBeGreaterThanOrEqual(44);
+	expect(removers()).toHaveLength(1);
+	element.remove();
 });
