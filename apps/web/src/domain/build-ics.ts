@@ -27,7 +27,40 @@ export interface CalendarEvent {
 	 * the implicit migration that avoids re-exporting hundreds of events.
 	 */
 	allDay?: boolean | undefined;
+	/**
+	 * Where to read more about the event (GH-770). Optional and structural:
+	 * the field may not exist on the stored event yet, and when it does the
+	 * export carries it with no change here.
+	 */
+	infoUrl?: string | undefined;
 }
+
+/**
+ * Whether the event is a **plan**: a concrete day at a concrete time.
+ *
+ * Only plans are offered «Add to calendar» on their own (ADR 0032 §4): a
+ * day with no time, a period to go some day or an undated idea has no hour
+ * to write, and an all-day entry fills the whole day without getting anyone
+ * to go. The flag is what says the person chose an hour: `allDay: false`
+ * with a start is a plan even at 00:00 (a midnight party is a real plan).
+ * A document from before the `allDay` flag reads as all-day, so it is not
+ * a plan either.
+ */
+export function hasPlannedTime(event: CalendarEvent): boolean {
+	return Boolean(event.startDate) && event.allDay === false;
+}
+
+/**
+ * The description plus the info link, which is what the calendar shows:
+ * several clients ignore `URL`, so the link also goes in the text, where it
+ * is tappable.
+ */
+export function describeWithLink(event: CalendarEvent): string {
+	return [event.description, event.infoUrl].filter(Boolean).join("\n\n");
+}
+
+/** How long before a planned time the calendar reminds (GH-770). */
+const ALARM_TRIGGER = "-PT1H";
 
 export interface IcsOptions {
 	/**
@@ -259,10 +292,22 @@ function veventLines(
 	}
 
 	lines.push(`SUMMARY:${escapeText(event.title)}`);
-	if (event.description) {
-		lines.push(`DESCRIPTION:${escapeText(event.description)}`);
-	}
+	const description = describeWithLink(event);
+	if (description) lines.push(`DESCRIPTION:${escapeText(description)}`);
 	if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`);
+	// A URI, not TEXT: escaping its commas would change the address.
+	if (event.infoUrl) lines.push(`URL:${stripControls(event.infoUrl)}`);
+	// The reminder is what turns an entry into going: only with a start time,
+	// because an all-day item or an end-only one has no hour to count back from.
+	if (hasPlannedTime(event)) {
+		lines.push(
+			"BEGIN:VALARM",
+			"ACTION:DISPLAY",
+			`DESCRIPTION:${escapeText(event.title)}`,
+			`TRIGGER:${ALARM_TRIGGER}`,
+			"END:VALARM",
+		);
+	}
 	lines.push("END:VEVENT");
 
 	return lines;

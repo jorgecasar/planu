@@ -338,6 +338,7 @@ export const templates = {
 	saae1c70e168b45b4: `Administración`,
 	sab07cf2bfae8483f: `Política de privacidad`,
 	sab7b3b96820c2cfa: `Invita por correo como lector o editor, o descárgalo a tu calendario.`,
+	sacaee7ee223307f5: `Añadir al calendario (.ics)`,
 	saeb3dfef02963c8a: `Imagen quitada`,
 	saf1d26b5543b2fb2: `Eres responsable de la exactitud de lo que introduces y de mantener las credenciales de tu cuenta para ti. Compartir un evento le da a la persona invitada el rol que elegiste —lector o editor— y nada más; puedes cambiar o retirar ese acceso en cualquier momento desde el diálogo de compartir del evento.`,
 	saf7b6785c8312e71: `Borrando…`,

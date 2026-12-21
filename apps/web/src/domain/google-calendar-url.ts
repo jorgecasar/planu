@@ -1,6 +1,7 @@
 import {
 	type CalendarEvent,
 	calendarWindow,
+	describeWithLink,
 	toIcsDate,
 	toIcsDateTime,
 } from "./build-ics.js";
@@ -42,7 +43,8 @@ export function googleCalendarUrl(event: CalendarEvent): string | null {
 		text: event.title,
 		dates,
 	});
-	if (event.description) params.set("details", event.description);
+	const details = describeWithLink(event);
+	if (details) params.set("details", details);
 	if (event.location) params.set("location", event.location);
 
 	return `${TEMPLATE}?${params.toString()}`;

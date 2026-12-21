@@ -4,6 +4,7 @@ import {
 	type CalendarEvent,
 	escapeText,
 	foldLine,
+	hasPlannedTime,
 	icsFileName,
 	isExportable,
 	toIcsDateTime,
@@ -437,4 +438,65 @@ test("rachas larguísimas de signos se resuelven rápido y sin cambiar el result
 	expect(icsFileName(`a${" ".repeat(largo)}b`)).toBe("a-b.ics");
 	expect(icsFileName("-".repeat(largo))).toBe("event.ics");
 	expect(performance.now() - inicio).toBeLessThan(1000);
+});
+
+// ── A plan on the calendar (GH-770) ───────────────────────────────────────────
+
+test("sólo un evento con día y hora concretos es un plan para el calendario", () => {
+	expect(hasPlannedTime(event({ startDate: at(9), allDay: false }))).toBe(true);
+	// A day with no time, a period, an undated idea or an old document
+	// without the flag: there is no hour to write (ADR 0032).
+	expect(hasPlannedTime(event())).toBe(false);
+	expect(hasPlannedTime(event({ allDay: undefined }))).toBe(false);
+	expect(hasPlannedTime(event({ startDate: null, allDay: false }))).toBe(false);
+	expect(
+		hasPlannedTime(event({ startDate: null, endDate: at(9), allDay: false })),
+	).toBe(false);
+});
+
+test("un plan con hora avisa una hora antes", () => {
+	const salida = lines(ics([event({ startDate: at(9), allDay: false })]));
+
+	const begin = salida.indexOf("BEGIN:VALARM");
+	expect(begin).toBeGreaterThan(salida.indexOf("BEGIN:VEVENT"));
+	expect(salida.indexOf("END:VALARM")).toBeLessThan(
+		salida.indexOf("END:VEVENT"),
+	);
+	expect(salida).toContain("TRIGGER:-PT1H");
+	expect(salida).toContain("ACTION:DISPLAY");
+	// RFC 5545 §3.6.6: DISPLAY needs a DESCRIPTION of its own.
+	expect(salida.slice(begin)).toContain("DESCRIPTION:Feria del libro");
+});
+
+test("un día completo no lleva aviso: no hay hora de la que restar", () => {
+	expect(ics([event()])).not.toContain("VALARM");
+});
+
+test("un evento con hora sólo de fin no lleva aviso: no hay inicio del que restar", () => {
+	expect(
+		ics([event({ startDate: null, endDate: at(9), allDay: false })]),
+	).not.toContain("VALARM");
+});
+
+test("el enlace de más información viaja como URL y en la descripción", () => {
+	const salida = lines(
+		unfold(
+			ics([
+				event({
+					description: "Trae tu libro",
+					infoUrl: "https://example.com/feria?a=1,b=2",
+				}),
+			]),
+		),
+	);
+
+	expect(salida).toContain("URL:https://example.com/feria?a=1,b=2");
+	expect(salida).toContain(
+		"DESCRIPTION:Trae tu libro\\n\\nhttps://example.com/feria?a=1\\,b=2",
+	);
+});
+
+test("sin descripción, el enlace es la descripción", () => {
+	const salida = lines(ics([event({ infoUrl: "https://example.com" })]));
+	expect(salida).toContain("DESCRIPTION:https://example.com");
 });

@@ -83,3 +83,17 @@ test("un evento sin fechas no tiene enlace: se avisa en su lugar", () => {
 		null,
 	);
 });
+
+test("el enlace de más información va en los detalles (GH-770)", () => {
+	const withDescription =
+		googleCalendarUrl(
+			event({ description: "Trae tu libro", infoUrl: "https://example.com" }),
+		) ?? "";
+	expect(params(withDescription).get("details")).toBe(
+		"Trae tu libro\n\nhttps://example.com",
+	);
+
+	const alone =
+		googleCalendarUrl(event({ infoUrl: "https://example.com" })) ?? "";
+	expect(params(alone).get("details")).toBe("https://example.com");
+});

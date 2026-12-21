@@ -184,14 +184,37 @@ test("el menú «⋯» se llama como su evento", async () => {
 	el.remove();
 });
 
-test("sin fecha no se ofrece añadirlo al calendario", async () => {
+/** A plan: a concrete day at a concrete time (GH-770). */
+const planned = (overrides: Partial<StoredEvent> = {}) =>
+	event({
+		startDate: new Date(2026, 5, 12, 21, 30),
+		allDay: false,
+		...overrides,
+	});
+
+test("sólo un plan con día y hora ofrece añadirlo al calendario", async () => {
 	const undated = await mount(event());
 	expect(menuItems(undated)).toEqual(["share", "delete"]);
 	undated.remove();
 
-	const dated = await mount(event({ startDate: new Date(2026, 5, 12) }));
-	expect(menuItems(dated)).toEqual(["calendar", "share", "delete"]);
-	dated.remove();
+	// A day with no time has no hour to write (ADR 0032).
+	const allDay = await mount(event({ startDate: new Date(2026, 5, 12) }));
+	expect(menuItems(allDay)).toEqual(["share", "delete"]);
+	allDay.remove();
+
+	const plan = await mount(planned());
+	expect(menuItems(plan)).toEqual(["ics", "google", "share", "delete"]);
+	plan.remove();
+});
+
+test("añadir al calendario está a un toque, no en un submenú", async () => {
+	const el = await mount(planned());
+	const item = el.shadowRoot?.querySelector('wa-dropdown-item[value="ics"]');
+	expect(item?.parentElement?.tagName).toBe("WA-DROPDOWN");
+	expect(item?.hasAttribute("slot")).toBe(false);
+	expect(item?.textContent).toMatch(/Add to calendar/);
+	expect(el.shadowRoot?.querySelector('[slot="submenu"]')).toBeNull();
+	el.remove();
 });
 
 /** Picks a menu item the way `wa-dropdown` reports it. */
@@ -208,7 +231,7 @@ async function pick(el: PlanuEventCard, value: string): Promise<void> {
 }
 
 test("«Descargar .ics» baja el fichero de ese evento", async () => {
-	const el = await mount(event({ startDate: new Date(2026, 5, 12) }));
+	const el = await mount(planned());
 	const downloads: string[] = [];
 	const onClick = (e: Event) => {
 		const a = e.target as HTMLAnchorElement;
@@ -226,7 +249,7 @@ test("«Descargar .ics» baja el fichero de ese evento", async () => {
 });
 
 test("«Google Calendar» abre la plantilla en otra pestaña sin opener", async () => {
-	const el = await mount(event({ startDate: new Date(2026, 5, 12) }));
+	const el = await mount(planned());
 	const calls: unknown[][] = [];
 	const original = window.open;
 	window.open = ((...args: unknown[]) => {
@@ -544,7 +567,7 @@ test("la portada de la tarjeta es una miniatura recortada de caja fija", async (
 
 test("sin red, compartir, salir y borrar se desactivan y el menú lo explica", async () => {
 	const el = document.createElement("planu-event-card") as PlanuEventCard;
-	el.event = event({ startDate: new Date(2026, 5, 12) });
+	el.event = planned();
 	Object.assign(el, {
 		user: { uid: "u1" },
 		connectivity: { online: () => false, subscribe: () => () => {} },
