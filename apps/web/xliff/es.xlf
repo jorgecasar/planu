@@ -1862,6 +1862,10 @@
   <source>An event with a start date needs an end date.</source>
   <target>Un evento con fecha de inicio necesita fecha de fin.</target>
 </trans-unit>
+<trans-unit id="sacaee7ee223307f5">
+  <source>Add to calendar (.ics)</source>
+        <target>Añadir al calendario (.ics)</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

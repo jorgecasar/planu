@@ -53,19 +53,20 @@ async function createEvent(
 /** Pulsa una opción del menú de exportación y devuelve el fichero descargado. */
 async function exportar(
 	page: Page,
-	trigger: "Add to calendar" | "Export calendar",
+	trigger: "Add to calendar (.ics)" | "Export calendar",
 ): Promise<{ nombre: string; contenido: string }> {
 	const descarga = page.waitForEvent("download");
-	if (trigger === "Add to calendar") {
-		// Since GH-188 a card's export is a submenu of its «⋯» menu.
+	if (trigger === "Add to calendar (.ics)") {
+		// GH-770: a planned event's card offers the download straight from its
+		// «⋯» menu, with no submenu.
 		await openCardMenu(page);
 		await page.getByRole("menuitem", { name: trigger }).click();
 	} else {
 		// The listing's export lives in the «Filters» drawer since #777.
 		await openFilters(page);
 		await page.getByRole("button", { name: trigger }).first().click();
+		await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 	}
-	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 
 	const download = await descarga;
 	const ruta = await download.path();
@@ -79,18 +80,18 @@ test("un evento con fechas se descarga como .ics", async ({ page }) => {
 	await signUp(page);
 	await createEvent(page, "Concierto de verano", {
 		start: "2026-06-12",
-		end: "2026-06-14",
+		startTime: "21:00",
+		end: "2026-06-12",
+		endTime: "23:00",
 	});
 
-	const { nombre, contenido } = await exportar(page, "Add to calendar");
+	const { nombre, contenido } = await exportar(page, "Add to calendar (.ics)");
 
 	expect(nombre).toBe("concierto-de-verano.ics");
 	expect(contenido.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
 	expect(contenido).toContain("BEGIN:VEVENT");
 	expect(contenido).toContain("SUMMARY:Concierto de verano");
-	expect(contenido).toContain("DTSTART;VALUE=DATE:20260612");
-	// Fin exclusivo: el 15 y no el 14.
-	expect(contenido).toContain("DTEND;VALUE=DATE:20260615");
+	expect(contenido).toContain("BEGIN:VALARM");
 	expect(contenido).toContain("END:VCALENDAR");
 	// Ninguna línea pasa de 75 octetos, que es lo que hace válido el fichero.
 	for (const linea of contenido.split("\r\n")) {
@@ -198,7 +199,7 @@ test("un evento con hora exporta DTSTART con hora, no VALUE=DATE", async ({
 		endTime: "23:00",
 	});
 
-	const { contenido } = await exportar(page, "Add to calendar");
+	const { contenido } = await exportar(page, "Add to calendar (.ics)");
 
 	expect(contenido).toContain(
 		`DTSTART:${icsDateTime(new Date(2026, 5, 12, 19, 30))}`,
@@ -220,7 +221,9 @@ test("un evento de día completo sigue exportando VALUE=DATE", async ({
 		end: "2026-08-15",
 	});
 
-	const { contenido } = await exportar(page, "Add to calendar");
+	// An all-day period is not a plan (ADR 0032): the card does not offer it, the
+	// listing's export still carries it.
+	const { contenido } = await exportar(page, "Export calendar");
 
 	expect(contenido).toContain("DTSTART;VALUE=DATE:20260801");
 	expect(contenido).toContain("DTEND;VALUE=DATE:20260816");
@@ -241,7 +244,7 @@ test("un evento a las 00:00 con hora explícita exporta DTSTART con hora, no VAL
 		startTime: "00:00",
 	});
 
-	const { contenido } = await exportar(page, "Add to calendar");
+	const { contenido } = await exportar(page, "Add to calendar (.ics)");
 
 	expect(contenido).toContain(
 		`DTSTART:${icsDateTime(new Date(2026, 5, 20, 0, 0))}`,

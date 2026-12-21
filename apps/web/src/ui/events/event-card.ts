@@ -17,7 +17,7 @@ import {
 } from "../../application/context.js";
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import { isExportable } from "../../domain/build-ics.js";
+import { hasPlannedTime } from "../../domain/build-ics.js";
 import {
 	appConnectivity,
 	type Connectivity,
@@ -305,22 +305,18 @@ export class PlanuEventCard extends LitElement {
 		const uid = this.#uid;
 		const online = this.#network.online;
 		const items = [
-			// Only dated events can be exported, so only they offer it.
-			isExportable(event)
-				? html`<wa-dropdown-item value="calendar">
-						${msg("Add to calendar")}
-						<wa-dropdown-item slot="submenu" value="ics">
-							${msg("Download .ics file")}
-						</wa-dropdown-item>
-						<wa-dropdown-item
-							slot="submenu"
-							value="google"
-							?disabled=${!online}
-						>
+			// Only a plan —a day and a time— goes to the calendar (ADR 0032),
+			// and at the top of the menu, not in a submenu (GH-770).
+			...(hasPlannedTime(event)
+				? [
+						html`<wa-dropdown-item value="ics">
+							${msg("Add to calendar (.ics)")}
+						</wa-dropdown-item>`,
+						html`<wa-dropdown-item value="google" ?disabled=${!online}>
 							${msg("Add to Google Calendar")}
-						</wa-dropdown-item>
-					</wa-dropdown-item>`
-				: nothing,
+						</wa-dropdown-item>`,
+					]
+				: []),
 			canManageMembers(event, uid)
 				? html`<wa-dropdown-item value="share" ?disabled=${!online}>
 						${msg("Share")}
