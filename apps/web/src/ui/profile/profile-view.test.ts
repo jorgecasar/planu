@@ -872,3 +872,18 @@ test("sin red, «Delete account» se desactiva y lo explica", async () => {
 		/connection/i,
 	);
 });
+
+test("un email largo se parte en el móvil en vez de desbordar la tarjeta", async () => {
+	const el = await mount({
+		...UNVERIFIED,
+		email:
+			"una.direccion.muy.larga.sin.espacios.para.partir@subdominio.ejemplo.com",
+	});
+	el.style.inlineSize = "320px";
+	el.style.display = "block";
+	await el.updateComplete;
+
+	const dl = el.shadowRoot?.querySelector("dl");
+	if (!dl) throw new Error("No dl");
+	expect(dl.scrollWidth).toBeLessThanOrEqual(dl.clientWidth);
+});

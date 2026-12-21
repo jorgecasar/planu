@@ -99,6 +99,10 @@ export function formatEventDates(
 		new Intl.DateTimeFormat(locale, TIME_FORMAT).format(date);
 
 	if (start && end) {
+		// A one-day event is one date, not "Dec 27 – Dec 27".
+		if (allDay ? sameDay(start, end) : start.getTime() === end.getTime()) {
+			return formatFull(start);
+		}
 		if (!allDay && sameDay(start, end)) {
 			return `${formatFull(start)} – ${formatTime(end)}`;
 		}

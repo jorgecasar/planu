@@ -81,6 +81,8 @@ export class PlanuProfileView extends LitElement {
 
 		dd {
 			margin: 0;
+			min-inline-size: 0;
+			overflow-wrap: anywhere;
 		}
 
 		planu-change-email-form {

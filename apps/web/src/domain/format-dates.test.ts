@@ -25,6 +25,23 @@ test("día completo con inicio y fin muestra el periodo sin hora", () => {
 	).toBe("Jun 12, 2026 – Jun 14, 2026");
 });
 
+test("día completo que empieza y acaba el mismo día muestra una sola fecha", () => {
+	expect(
+		formatEventDates(day("2026-12-27"), day("2026-12-27"), true, "en-US"),
+	).toBe("Dec 27, 2026");
+});
+
+test("con hora, inicio y fin idénticos muestran una sola fecha y hora", () => {
+	expect(
+		formatEventDates(
+			at(2026, 7, 4, 19, 30),
+			at(2026, 7, 4, 19, 30),
+			false,
+			"en-US",
+		),
+	).toBe("Jul 4, 2026, 7:30 PM");
+});
+
 test("día completo con sólo inicio dice cuándo empieza, sin hora", () => {
 	expect(formatEventDates(day("2026-06-12"), null, true, "en-US")).toBe(
 		"Starts Jun 12, 2026",

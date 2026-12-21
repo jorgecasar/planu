@@ -25,6 +25,7 @@ import {
 import type { SessionPort, SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
 import { getLocale } from "../i18n/localization.js";
+import { loadWebAwesomeTranslation } from "../i18n/web-awesome-translation.js";
 import { canonicalAppPath } from "./app-path.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
@@ -319,6 +320,11 @@ export class PlanuApp extends LitElement {
 		this.#cancelSessionCheckTimeout?.();
 		this.#cancelSessionCheckTimeout = undefined;
 		this.sessionCheckTimedOut = false;
+	}
+
+	override firstUpdated(): void {
+		// After the first paint, in its own chunk: see the module.
+		void loadWebAwesomeTranslation(getLocale());
 	}
 
 	override disconnectedCallback(): void {
