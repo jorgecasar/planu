@@ -214,3 +214,90 @@ test("escucha sólo mientras está en la página y suelta cada escucha una únic
 	el.remove();
 	for (const stop of stops) expect(stop).toHaveBeenCalledOnce();
 });
+
+// ── GH-791: who, when and where, before accepting ───────────────────────────
+
+/** The text of the invitation whose headline mentions `title`, whitespace folded. */
+function itemText(el: PlanuInvitationsInbox, title: string): string {
+	const item = [...(el.shadowRoot?.querySelectorAll("li") ?? [])].find((li) =>
+		li.textContent?.includes(title),
+	);
+	return item?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+}
+
+test("muestra cuándo y dónde es el evento si la invitación lo trae", async () => {
+	fakes.invites = [
+		{
+			...invite("inv-1", "Cabalgata de Reyes", "editor"),
+			eventStartDate: new Date(2027, 0, 5, 18, 0),
+			eventEndDate: new Date(2027, 0, 5, 21, 0),
+			eventAllDay: false,
+			eventLocation: "Plaza Mayor",
+		},
+	];
+	const el = await mount();
+
+	const text = itemText(el, "Cabalgata de Reyes");
+	expect(text).toContain("Ana invited you to edit “Cabalgata de Reyes”.");
+	expect(text).toContain("When");
+	expect(text).toContain("Jan 5, 2027");
+	expect(text).toContain("6:00");
+	expect(text).toContain("Where");
+	expect(text).toContain("Plaza Mayor");
+});
+
+test("un evento de día entero muestra la fecha sin hora", async () => {
+	fakes.invites = [
+		{
+			...invite("inv-1", "Feria"),
+			eventStartDate: new Date(2027, 3, 10),
+			eventEndDate: new Date(2027, 3, 12),
+			eventAllDay: true,
+		},
+	];
+	const el = await mount();
+
+	const text = itemText(el, "Feria");
+	expect(text).toContain("Apr 10, 2027 – Apr 12, 2027");
+	expect(text).not.toContain("Where");
+});
+
+test("sin fecha lo dice con claridad; una invitación antigua, sin datos del evento, también", async () => {
+	fakes.invites = [
+		{ ...invite("inv-1", "Cena"), eventStartDate: null, eventEndDate: null },
+		invite("inv-2", "Viaje"),
+	];
+	const el = await mount();
+
+	for (const title of ["Cena", "Viaje"]) {
+		const text = itemText(el, title);
+		expect(text).toContain("No date yet");
+		expect(text).not.toContain("Where");
+	}
+});
+
+test("sin nombre del que invita dice «Someone», nunca un dato que el invitado no pueda leer", async () => {
+	fakes.invites = [{ ...invite("inv-1", "Cena"), invitedByName: "" }];
+	const el = await mount();
+
+	expect(itemText(el, "Cena")).toContain("Someone invited you to see “Cena”.");
+});
+
+test("avisa de cuántas invitaciones hay pendientes, para que la lista no diga «no tienes eventos» debajo", async () => {
+	const counts: number[] = [];
+	document.body.addEventListener("planu-invites-change", (e) =>
+		counts.push((e as CustomEvent<{ count: number }>).detail.count),
+	);
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		next(fakes.invites);
+		return () => {};
+	});
+	const el = await mount();
+	expect(counts.at(-1)).toBe(2);
+
+	push([]);
+	await el.updateComplete;
+	expect(counts.at(-1)).toBe(0);
+});

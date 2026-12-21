@@ -9,6 +9,20 @@ service cloud.firestore {
       return request.auth.token.email_verified == true;
     }
 
+    // GH-791: when and where the event is, copied onto an invitation or an
+    // offer by email, because the invitee cannot read the event until they
+    // accept (same reason `eventTitle` is copied). All optional: invitations
+    // made before this carry none and stay valid. Same caps as on the event.
+    function hasValidEventDetails(d) {
+      return (!('eventStartDate' in d)
+                || d.eventStartDate == null || d.eventStartDate is timestamp)
+          && (!('eventEndDate' in d)
+                || d.eventEndDate == null || d.eventEndDate is timestamp)
+          && (!('eventAllDay' in d) || d.eventAllDay is bool)
+          && (!('eventLocation' in d)
+                || (d.eventLocation is string && d.eventLocation.size() <= 200));
+    }
+
     // ADR 0020: the most events one account may hold at once. Provisional,
     // and the only place the number lives on the rules side (the client keeps
     // its own copy in infrastructure/firestore-schema/user-quota.ts).
@@ -368,7 +382,9 @@ service cloud.firestore {
       function isValidInvite(d) {
         return d.keys().hasOnly(['eventId', 'eventTitle', 'inviteeUid',
                                  'inviteeEmail', 'invitedBy', 'invitedByName',
-                                 'role', 'status', 'createdAt', 'decidedAt'])
+                                 'role', 'status', 'createdAt', 'decidedAt',
+                                 'eventStartDate', 'eventEndDate',
+                                 'eventAllDay', 'eventLocation'])
             && d.keys().hasAll(['eventId', 'eventTitle', 'inviteeUid',
                                 'invitedBy', 'role', 'status', 'createdAt',
                                 'decidedAt'])
@@ -384,6 +400,7 @@ service cloud.firestore {
             && d.invitedBy is string
             && (!('invitedByName' in d)
                 || (d.invitedByName is string && d.invitedByName.size() <= 200))
+            && hasValidEventDetails(d)
             && d.role in ['viewer', 'editor']
             && d.status in ['pending', 'accepted', 'declined']
             && d.createdAt is timestamp
@@ -493,7 +510,12 @@ service cloud.firestore {
             && eventOf(d).userId == offer.invitedBy
             && d.eventTitle == offer.eventTitle
             && d.get('inviteeEmail', '') == offer.inviteeEmail
-            && d.get('invitedByName', '') == offer.get('invitedByName', '');
+            && d.get('invitedByName', '') == offer.get('invitedByName', '')
+            // GH-791: the copy of when and where, field for field too.
+            && d.get('eventStartDate', null) == offer.get('eventStartDate', null)
+            && d.get('eventEndDate', null) == offer.get('eventEndDate', null)
+            && d.get('eventAllDay', null) == offer.get('eventAllDay', null)
+            && d.get('eventLocation', '') == offer.get('eventLocation', '');
       }
 
       // A tombstone (ADR 0015), written in the batch that takes the invitee
@@ -597,18 +619,22 @@ service cloud.firestore {
         return hashing.sha256(email.lower()).toHexString().lower();
       }
 
-      // No hasAll: every field but invitedByName is checked below or in
-      // `allow create`, and a missing one fails that check (emailHash
-      // included: `d.emailHash is string` is false when absent).
+      // No hasAll: every field but invitedByName and the optional GH-791 copy
+      // is checked below or in `allow create`, and a missing one fails that
+      // check (emailHash included: `d.emailHash is string` is false when
+      // absent).
       function isValidOffer(d) {
         return d.keys().hasOnly(['eventId', 'eventTitle', 'inviteeEmail',
                                  'invitedBy', 'invitedByName', 'role',
-                                 'createdAt', 'emailHash', 'expiresAt'])
+                                 'createdAt', 'emailHash', 'expiresAt',
+                                 'eventStartDate', 'eventEndDate',
+                                 'eventAllDay', 'eventLocation'])
             && d.eventId is string && d.eventId.size() <= 128
             && d.eventTitle is string && d.eventTitle.size() <= 200
             && d.inviteeEmail is string && d.inviteeEmail.size() <= 320
             && (!('invitedByName' in d)
                 || (d.invitedByName is string && d.invitedByName.size() <= 200))
+            && hasValidEventDetails(d)
             && d.role in ['viewer', 'editor']
             // The hash the invitee queries by (GH-280). Required, and it must
             // be the hash of the stored address, so an offer cannot be filed

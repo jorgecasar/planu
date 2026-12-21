@@ -391,3 +391,81 @@ describe("claiming an offer as an invitation", () => {
 		await assertFails(claim());
 	});
 });
+
+// GH-791: when and where, copied onto the offer because the invitee cannot
+// read the event before accepting. Optional, so older offers stay valid.
+describe("the event's dates and place on an offer", () => {
+	const START = Timestamp.fromDate(new Date(2027, 0, 5, 18, 0));
+	const END = Timestamp.fromDate(new Date(2027, 0, 5, 21, 0));
+	const DETAILS = {
+		eventStartDate: START,
+		eventEndDate: END,
+		eventAllDay: false,
+		eventLocation: "Plaza Mayor",
+	};
+
+	test("the owner may carry them, or null dates for an event with none", async () => {
+		await assertSucceeds(offer(as(OWNER), DETAILS));
+		await assertSucceeds(
+			offer(
+				as(OWNER),
+				{
+					inviteeEmail: "other@example.com",
+					eventStartDate: null,
+					eventEndDate: null,
+					eventAllDay: true,
+				},
+				pathOf("other@example.com"),
+			),
+		);
+	});
+
+	test.each([
+		["a date that is not a timestamp", { eventStartDate: "tomorrow" }],
+		["an end that is not a timestamp", { eventEndDate: 5 }],
+		["an all-day flag that is not a boolean", { eventAllDay: "yes" }],
+		["a place that is not text", { eventLocation: 7 }],
+		["an over-long place", { eventLocation: "x".repeat(201) }],
+	])("rejects %s", async (_name, extra) => {
+		await assertFails(offer(as(OWNER), extra));
+	});
+
+	test("a claim copies them exactly, and cannot drop or change them", async () => {
+		await env.withSecurityRulesDisabled((ctx) =>
+			setDoc(
+				doc(ctx.firestore(), SEEDED),
+				anOffer({
+					inviteeEmail: SEEDED_EMAIL,
+					emailHash: hash(SEEDED_EMAIL),
+					...DETAILS,
+				}),
+			),
+		);
+		const INVITE = `eventInvites/an-event_${INVITEE}`;
+		const claim = (extra: Record<string, unknown>) => {
+			const db = holder();
+			const batch = writeBatch(db);
+			batch.delete(doc(db, SEEDED));
+			batch.set(doc(db, INVITE), {
+				eventId: "an-event",
+				eventTitle: "Concert",
+				inviteeUid: INVITEE,
+				inviteeEmail: SEEDED_EMAIL,
+				invitedBy: OWNER,
+				invitedByName: "Ana",
+				role: "viewer",
+				status: "pending",
+				createdAt: serverTimestamp(),
+				decidedAt: null,
+				...extra,
+			});
+			return batch.commit();
+		};
+
+		await assertFails(claim({}));
+		await assertFails(claim({ ...DETAILS, eventLocation: "Elsewhere" }));
+		await assertFails(claim({ ...DETAILS, eventStartDate: END }));
+		await assertFails(claim({ ...DETAILS, eventAllDay: true }));
+		await assertSucceeds(claim(DETAILS));
+	});
+});

@@ -486,6 +486,10 @@ test("«Undo» recreates the invitation with the same role and invitee (GH-321)"
 		invitedByName: "Ana",
 		role: "editor",
 		inviteeUid: "bea-uid",
+		eventStartDate: null,
+		eventEndDate: null,
+		eventAllDay: true,
+		eventLocation: "",
 	});
 	await vi.waitFor(() =>
 		expect(
@@ -570,8 +574,36 @@ test("an address with no account is offered by email, with the same notice", asy
 		invitedBy: OWNER.uid,
 		invitedByName: "Ana",
 		role: "viewer",
+		eventStartDate: null,
+		eventEndDate: null,
+		eventAllDay: true,
+		eventLocation: "",
 	});
 	expect(sharing.inviteToEvent).not.toHaveBeenCalled();
+});
+
+test("the invitation carries when and where the event is, which the invitee cannot read yet (GH-791)", async () => {
+	const bea = { uid: "bea-uid", displayName: "", photoURL: "" };
+	const sharing = fakeSharing(async () => bea);
+	const start = new Date(2027, 0, 5, 18, 0);
+	const end = new Date(2027, 0, 5, 21, 0);
+	const dated = {
+		...EVENT,
+		startDate: start,
+		endDate: end,
+		allDay: false,
+		location: "Plaza Mayor",
+	} as StoredEvent;
+
+	expect(await invite(sharing, "bea@example.com", dated)).toBe(SENT);
+	expect(sharing.inviteToEvent).toHaveBeenCalledWith(
+		expect.objectContaining({
+			eventStartDate: start,
+			eventEndDate: end,
+			eventAllDay: false,
+			eventLocation: "Plaza Mayor",
+		}),
+	);
 });
 
 test("the owner's own address is refused", async () => {

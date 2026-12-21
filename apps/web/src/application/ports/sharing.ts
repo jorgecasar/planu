@@ -1,5 +1,6 @@
 import { createContext } from "@lit/context";
 import type { EventRole } from "../../domain/event.js";
+import type { InviteEventDetails } from "../../domain/invite-event-details.js";
 import type { SessionUser } from "./session.js";
 
 /**
@@ -46,8 +47,12 @@ export interface EmailOfferSummary {
 	role: EventRole;
 }
 
-/** A pending invitation addressed to the current user — what the inbox shows. */
-export interface ReceivedInvite {
+/**
+ * A pending invitation addressed to the current user — what the inbox shows.
+ * When and where come from the copy on the invitation (GH-791), absent on
+ * older ones.
+ */
+export interface ReceivedInvite extends InviteEventDetails {
 	id: string;
 	eventId: string;
 	/** Carried on the invitation because the invitee cannot read the event yet. */
@@ -57,8 +62,12 @@ export interface ReceivedInvite {
 	role: EventRole;
 }
 
-/** What it takes to offer an event, to a uid or to an email with no account. */
-export interface InviteOffer {
+/**
+ * What it takes to offer an event, to a uid or to an email with no account.
+ * When and where are copied from the event (GH-791): the invitee cannot read
+ * it before accepting.
+ */
+export interface InviteOffer extends InviteEventDetails {
 	eventId: string;
 	eventTitle: string;
 	/**

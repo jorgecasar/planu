@@ -39,7 +39,10 @@ vi.mock("firebase/firestore", () => ({
 	updateDoc: updateDocMock,
 	onSnapshot: onSnapshotMock,
 	serverTimestamp: () => "SERVER_TIME",
-	Timestamp: { fromMillis: (millis: number) => ({ millis }) },
+	Timestamp: {
+		fromMillis: (millis: number) => ({ millis }),
+		fromDate: (date: Date) => ({ date }),
+	},
 	arrayUnion: (value: string) => ({ arrayUnion: value }),
 	writeBatch: () => ({
 		update: batchUpdateMock,
@@ -504,6 +507,138 @@ describe("updateEventMembership()", () => {
 	});
 });
 
+describe("when and where, copied onto the offer (GH-791)", () => {
+	const adapter = createSharingAdapter(FAKE_FIRESTORE);
+	const START = new Date(2027, 0, 5, 18, 0);
+	const END = new Date(2027, 0, 5, 21, 0);
+	const DETAILS = {
+		eventStartDate: START,
+		eventEndDate: END,
+		eventAllDay: false,
+		eventLocation: "Plaza Mayor",
+	};
+	const STORED = {
+		eventStartDate: { date: START },
+		eventEndDate: { date: END },
+		eventAllDay: false,
+		eventLocation: "Plaza Mayor",
+	};
+	const BASE = {
+		eventId: "e1",
+		eventTitle: "Cabalgata",
+		inviteeEmail: "guest@example.com",
+		invitedBy: "owner-uid",
+		invitedByName: "Ana",
+		role: "viewer" as const,
+	};
+
+	beforeEach(() => {
+		getDocMock.mockReset().mockResolvedValue({ exists: () => false });
+		getDocsMock.mockReset().mockResolvedValue({ docs: [] });
+		batchSetMock.mockReset();
+		setDocMock.mockReset().mockResolvedValue(undefined);
+		commitMock.mockReset().mockResolvedValue(undefined);
+	});
+
+	test("an invitation by uid carries the event's dates and place", async () => {
+		await adapter.inviteToEvent({ ...BASE, ...DETAILS, inviteeUid: "guest" });
+
+		expect(batchSetMock.mock.calls[0]?.[1]).toMatchObject(STORED);
+	});
+
+	test("an offer by email carries them too, so the claim can copy them", async () => {
+		await adapter.offerInviteByEmail({ ...BASE, ...DETAILS });
+
+		expect(setDocMock.mock.calls[0]?.[1]).toMatchObject(STORED);
+	});
+
+	test("an event with no date stores null dates; no place, no place field", async () => {
+		await adapter.inviteToEvent({
+			...BASE,
+			inviteeUid: "guest",
+			eventStartDate: null,
+			eventEndDate: null,
+			eventAllDay: true,
+			eventLocation: "",
+		});
+
+		const written = batchSetMock.mock.calls[0]?.[1];
+		expect(written).toMatchObject({
+			eventStartDate: null,
+			eventEndDate: null,
+			eventAllDay: true,
+		});
+		expect(written).not.toHaveProperty("eventLocation");
+	});
+
+	test("without details, as older callers send, writes none of the fields", async () => {
+		await adapter.inviteToEvent({ ...BASE, inviteeUid: "guest" });
+
+		const written = batchSetMock.mock.calls[0]?.[1];
+		for (const key of Object.keys(STORED)) {
+			expect(written).not.toHaveProperty(key);
+		}
+	});
+
+	test("the invitee's listener reads them back as dates", () => {
+		onSnapshotMock.mockReset().mockReturnValue(() => {});
+		const onChange = vi.fn();
+		adapter.watchReceivedInvites("guest", onChange);
+		const onNext = onSnapshotMock.mock.calls[0]?.[1] as (s: unknown) => void;
+		const ts = (date: Date) => ({ toDate: () => date });
+
+		onNext({
+			docs: [
+				{
+					id: "e1_guest",
+					data: () => ({
+						...BASE,
+						eventStartDate: ts(START),
+						eventEndDate: ts(END),
+						eventAllDay: false,
+						eventLocation: "Plaza Mayor",
+					}),
+				},
+				{ id: "e2_guest", data: () => ({ eventStartDate: null }) },
+			],
+		});
+
+		const [withDetails, without] = onChange.mock.calls[0]?.[0] ?? [];
+		expect(withDetails).toMatchObject(DETAILS);
+		expect(without.eventStartDate).toBeNull();
+		expect(without).not.toHaveProperty("eventLocation");
+	});
+
+	test("restoring access copies them from the event it reads", async () => {
+		const startTs = { seconds: 1 };
+		txGetMock.mockReset().mockImplementation(async (ref: { path: string }) => ({
+			data: () =>
+				ref.path.startsWith("events/")
+					? {
+							userId: "owner-uid",
+							title: "Cabalgata",
+							startDate: startTs,
+							endDate: null,
+							allDay: true,
+							location: "Plaza Mayor",
+						}
+					: { status: "removed" },
+		}));
+		txSetMock.mockReset();
+
+		await adapter.restoreAccessOffer("e1", "guest", "viewer", {
+			invitedByName: "Ana",
+		});
+
+		expect(txSetMock.mock.calls[0]?.[1]).toMatchObject({
+			eventStartDate: startTs,
+			eventEndDate: null,
+			eventAllDay: true,
+			eventLocation: "Plaza Mayor",
+		});
+	});
+});
+
 describe("restoreAccessOffer()", () => {
 	const adapter = createSharingAdapter(FAKE_FIRESTORE);
 	const DETAILS = { invitedByName: "Ana", inviteeEmail: "guest@example.com" };
@@ -546,6 +681,10 @@ describe("restoreAccessOffer()", () => {
 				status: "pending",
 				createdAt: "SERVER_TIME",
 				decidedAt: null,
+				// An event with no dates, as read (GH-791).
+				eventStartDate: null,
+				eventEndDate: null,
+				eventAllDay: true,
 			},
 		);
 		// An offer, never a membership and never an offer by email.
@@ -741,6 +880,34 @@ describe("claimPendingOffers()", () => {
 			2,
 			{ path: "eventInvites/e2_ana-uid" },
 			expect.objectContaining({ eventId: "e2" }),
+		);
+	});
+
+	test("copies the offer's dates and place field for field, as the rule demands (GH-791)", async () => {
+		const start = { seconds: 1 };
+		getDocsMock.mockResolvedValue({
+			docs: [
+				offerRow("e1", {
+					eventStartDate: start,
+					eventEndDate: null,
+					eventAllDay: false,
+					eventLocation: "Plaza Mayor",
+				}),
+				offerRow("e2"),
+			],
+		});
+
+		await adapter.claimPendingOffers(USER);
+
+		expect(batchSetMock.mock.calls[0]?.[1]).toMatchObject({
+			eventStartDate: start,
+			eventEndDate: null,
+			eventAllDay: false,
+			eventLocation: "Plaza Mayor",
+		});
+		// An older offer without them: none invented.
+		expect(batchSetMock.mock.calls[1]?.[1]).not.toHaveProperty(
+			"eventStartDate",
 		);
 	});
 

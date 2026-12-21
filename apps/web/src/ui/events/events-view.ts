@@ -186,6 +186,8 @@ export class PlanuEventsView extends LitElement {
 	/** An image shared to the app, for the editor opened because of it. */
 	@state() private sharedImage: File | undefined;
 	@state() private aiAvailable = false;
+	/** Invitations waiting above the list, as the inbox reports (GH-791). */
+	@state() private pendingInvites = 0;
 
 	/**
 	 * The chosen order, recovered from the previous session. It's read at
@@ -319,7 +321,11 @@ export class PlanuEventsView extends LitElement {
 		const sorts = sortOptions();
 
 		return html`
-      <planu-invitations-inbox></planu-invitations-inbox>
+      <planu-invitations-inbox
+        @planu-invites-change=${(e: CustomEvent<{ count: number }>) => {
+					this.pendingInvites = e.detail.count;
+				}}
+      ></planu-invitations-inbox>
 
       <div class="toolbar">
         <planu-event-filters
@@ -540,7 +546,9 @@ export class PlanuEventsView extends LitElement {
       ${
 				state !== "no-events"
 					? html`<p>${this.#emptyFilteredMessage(state)}</p>`
-					: html`<planu-empty-state
+					: this.pendingInvites > 0
+						? html`<p>${msg("Accept the invitation to see its event here.")}</p>`
+						: html`<planu-empty-state
             ?aiAvailable=${this.aiAvailable}
             @planu-create-event=${() => this.#navigateTo(`${NEW_EVENT_PATH}?mode=manual`)}
             @planu-open-generator=${this.#onNew}
