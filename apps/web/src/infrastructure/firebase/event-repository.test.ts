@@ -98,6 +98,16 @@ describe("toContent", () => {
 		expect(content.description).toBe("");
 		expect(content.location).toBe("");
 		expect(content.imageUrl).toBe("");
+		expect(content.infoUrl).toBe("");
+	});
+
+	test("guarda el enlace de más información", () => {
+		const content = toContent({
+			...BASE_VALUES,
+			infoUrl: "https://example.com/info",
+		});
+
+		expect(content.infoUrl).toBe("https://example.com/info");
 	});
 
 	test("sin fechas, startDate y endDate se guardan como null", () => {

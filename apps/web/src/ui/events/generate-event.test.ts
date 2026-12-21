@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
 import {
 	dateRules,
+	extractionPrompt,
 	fileToBase64,
 	type GenerateContent,
 	GenerationError,
 	generateEventFromImage,
+	INFO_URL_RULE,
 	parseGeneratedEvent,
 	RESPONSE_JSON_SCHEMA,
 } from "./generate-event.js";
@@ -270,6 +272,7 @@ test("el esquema para la IA del navegador exige los campos con contenido", () =>
 		"startDate",
 		"endDate",
 		"tags",
+		"infoUrl",
 	]);
 });
 
@@ -514,4 +517,33 @@ test("un fin con hora distinta del inicio se respeta tal cual", () => {
 	);
 
 	expect(draft.endDate).toEqual(new Date(2027, 11, 17, 23, 30));
+});
+
+test("el enlace del cartel llega como infoUrl (GH-785)", () => {
+	const result = parseGeneratedEvent(
+		JSON.stringify({ title: "Feria", infoUrl: " https://feria.example/info " }),
+	);
+
+	expect(result.infoUrl).toBe("https://feria.example/info");
+});
+
+test("sin enlace, o con uno que no es http(s), no hay infoUrl", () => {
+	for (const infoUrl of [
+		undefined,
+		"",
+		"javascript:alert(1)",
+		"feria.example",
+		7,
+	]) {
+		const result = parseGeneratedEvent(
+			JSON.stringify({ title: "Feria", infoUrl }),
+		);
+		expect(result).not.toHaveProperty("infoUrl");
+	}
+});
+
+test("el esquema y el prompt piden el enlace sólo si la fuente lo trae", () => {
+	expect(RESPONSE_JSON_SCHEMA.properties).toHaveProperty("infoUrl");
+	expect(INFO_URL_RULE).toMatch(/never invent/i);
+	expect(extractionPrompt(new Date(2026, 0, 1))).toContain(INFO_URL_RULE);
 });

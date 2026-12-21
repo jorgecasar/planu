@@ -24,6 +24,7 @@ import {
 } from "../../domain/connectivity.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
+import { linkify } from "../../domain/linkify.js";
 import { tagHue } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
 import { ConnectivityController } from "../connectivity-controller.js";
@@ -190,6 +191,12 @@ export class PlanuEventCard extends LitElement {
 			-webkit-line-clamp: 2;
 			overflow: hidden;
 			line-height: var(--wa-line-height-normal);
+		}
+
+		/* Above the title's stretched layer, like the footer, so it opens. */
+		.description a {
+			position: relative;
+			z-index: 1;
 		}
 
 		/* Not a definition list: it's two lines of metadata. A <dl> with
@@ -421,6 +428,21 @@ export class PlanuEventCard extends LitElement {
 						</wa-button>`
 					: nothing
 			}
+			${
+				// A compact row keeps to one line: the link waits in the editor.
+				event.infoUrl && !compact
+					? html`<wa-button
+							data-info-url
+							appearance="plain"
+							href=${event.infoUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							${msg("More information")}
+							<span class="wa-visually-hidden">${event.title}</span>
+						</wa-button>`
+					: nothing
+			}
 			${this.#renderActions()}
 		</div>`;
 		return html`
@@ -456,7 +478,13 @@ export class PlanuEventCard extends LitElement {
 						? nothing
 						: html`${
 								event.description
-									? html`<p class="description">${event.description}</p>`
+									? html`<p class="description">${linkify(
+											event.description,
+										).map(({ text, href }) =>
+											href
+												? html`<a href=${href} target="_blank" rel="noopener noreferrer">${text}</a>`
+												: text,
+										)}</p>`
 									: nothing
 							}
 							${this.#renderTags()} ${actions}`

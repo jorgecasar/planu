@@ -614,3 +614,57 @@ test("la nota de la tarjeta se lee junto a sus fechas", async () => {
 	);
 	card.remove();
 });
+
+test("la tarjeta compacta no ofrece «Más información»: la fila sigue en una línea", async () => {
+	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.compact = true;
+	const compact = await mount(
+		event({ infoUrl: "https://feria.example/info" }),
+		"u1",
+		el,
+	);
+	expect(compact.shadowRoot?.querySelector("[data-info-url]")).toBeNull();
+	compact.remove();
+});
+
+// ── «More information» and links in the description (GH-785) ────────────────
+
+test("con enlace de más información, la tarjeta lo ofrece en otra pestaña", async () => {
+	const el = await mount(event({ infoUrl: "https://feria.example/info" }));
+
+	const link = el.shadowRoot?.querySelector<HTMLElement>("[data-info-url]");
+	expect(link?.getAttribute("href")).toBe("https://feria.example/info");
+	expect(link?.getAttribute("target")).toBe("_blank");
+	expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+	expect(link?.textContent).toContain("More information");
+	el.remove();
+});
+
+test("sin enlace de más información no hay botón", async () => {
+	const el = await mount(event());
+	expect(el.shadowRoot?.querySelector("[data-info-url]")).toBeNull();
+	el.remove();
+});
+
+test("las URL de la descripción son enlaces; el resto, texto", async () => {
+	const el = await mount(
+		event({
+			description:
+				"Entradas en https://tickets.example/a. <b>No</b> javascript:alert(1)",
+		}),
+	);
+
+	const description = el.shadowRoot?.querySelector(".description");
+	const links = [...(description?.querySelectorAll("a") ?? [])];
+	expect(links.map((a) => a.getAttribute("href"))).toEqual([
+		"https://tickets.example/a",
+	]);
+	expect(links[0]?.getAttribute("target")).toBe("_blank");
+	expect(links[0]?.getAttribute("rel")).toBe("noopener noreferrer");
+	// The markup stays text: nothing in the description is parsed as HTML.
+	expect(description?.querySelector("b")).toBeNull();
+	expect(description?.textContent).toBe(
+		"Entradas en https://tickets.example/a. <b>No</b> javascript:alert(1)",
+	);
+	el.remove();
+});

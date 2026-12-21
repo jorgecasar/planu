@@ -43,6 +43,7 @@ export function toContent(values: PlanuEvent) {
 		description: values.description ?? "",
 		location: values.location ?? "",
 		imageUrl: values.imageUrl ?? "",
+		infoUrl: values.infoUrl ?? "",
 		startDate: values.startDate ? Timestamp.fromDate(values.startDate) : null,
 		endDate: values.endDate ? Timestamp.fromDate(values.endDate) : null,
 		allDay: values.allDay,

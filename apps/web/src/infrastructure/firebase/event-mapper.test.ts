@@ -40,6 +40,15 @@ const BASE_DOCUMENT = {
 };
 
 describe("toStoredEvent", () => {
+	test("lee el enlace de más información", () => {
+		const event = toStoredEvent({
+			...BASE_DOCUMENT,
+			infoUrl: "https://example.com/info",
+		});
+
+		expect(event?.infoUrl).toBe("https://example.com/info");
+	});
+
 	test("traduce un documento válido, con su id", () => {
 		const event = toStoredEvent(BASE_DOCUMENT);
 

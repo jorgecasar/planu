@@ -8,6 +8,7 @@
 
 import type { EventPart } from "../../application/ports/ai-model.js";
 import { toInputDate } from "../../domain/format-dates.js";
+import { isHttpUrl, MAX_URL_LENGTH } from "../../domain/linkify.js";
 import { normalizeTags } from "../../domain/tags.js";
 import { shrinkImage } from "./shrink-image.js";
 
@@ -29,6 +30,11 @@ export interface GeneratedEvent {
 	 * `draft.allDay` always arrived `undefined` — all-day by default.
 	 */
 	allDay: boolean;
+	/**
+	 * The «More information» link the source carries (GH-785). Absent, not
+	 * empty, when there is none or it is not http(s).
+	 */
+	infoUrl?: string;
 }
 
 /**
@@ -83,6 +89,9 @@ export function userTimeZone(): string {
 /** The rule that makes tags part of the same answer, not a second request. */
 export const TAG_RULE = `- Add "tags": up to ${MAX_GENERATED_TAGS} short lowercase tags for the event, in the same language as the text. An empty list when nothing fits.`;
 
+/** The link is copied from the source, never made up (GH-785). */
+export const INFO_URL_RULE = `- Add "infoUrl" only when the source shows an explicit link starting with http:// or https://: copy it exactly. Otherwise leave it empty. Never invent, guess or complete a URL.`;
+
 /** Reused almost verbatim from the prototype's Genkit flow. */
 export function extractionPrompt(today: Date): string {
 	return `You are an expert event planner. Extract event details from the provided image.
@@ -94,6 +103,7 @@ Identify the event's title, a detailed description, its location, and start/end 
 - If a specific time is not mentioned, you can leave it out.
 - Be creative but accurate. The goal is to create a complete and helpful event entry.
 ${TAG_RULE}
+${INFO_URL_RULE}
 ${dateRules(today)}`;
 }
 
@@ -112,6 +122,7 @@ export const RESPONSE_JSON_SCHEMA = {
 		startDate: { type: "string" },
 		endDate: { type: "string" },
 		tags: { type: "array", items: { type: "string" } },
+		infoUrl: { type: "string" },
 	},
 	required: ["title", "description", "location"],
 } as const;
@@ -256,7 +267,13 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 		endDate: afterStart(start?.date ?? null, end?.date ?? null),
 		tags: parseTags(record["tags"]),
 		allDay: !(start?.hasTime || end?.hasTime),
+		...infoUrlOf(asText("infoUrl").trim()),
 	};
+}
+
+/** The link only when it is one the event may store. */
+function infoUrlOf(url: string): { infoUrl?: string } {
+	return url.length <= MAX_URL_LENGTH && isHttpUrl(url) ? { infoUrl: url } : {};
 }
 
 /** The calendar day alone: a same-day end with an earlier time is not before. */

@@ -422,6 +422,15 @@ export class PlanuEventEditor extends LitElement {
 						.value=${initial.location ?? ""}
 					></wa-input>
 
+					<wa-input
+						type="url"
+						name="infoUrl"
+						label=${msg("More information (link)")}
+						placeholder="https://"
+						enterkeyhint="next"
+						.value=${initial.infoUrl ?? ""}
+					></wa-input>
+
 					${this.tagField.render(this.knownTags, (full) =>
 						this.tagSuggestions.render({
 							available: this.aiAvailable,
@@ -598,6 +607,7 @@ export class PlanuEventEditor extends LitElement {
 			endDate,
 			allDay,
 			imageUrl: this.coverField.imageUrl,
+			infoUrl: text("infoUrl"),
 			userId: user.uid,
 			tags: this.tagField.tags,
 		});

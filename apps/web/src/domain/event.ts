@@ -1,5 +1,6 @@
 import { msg } from "@lit/localize";
 import { z } from "zod";
+import { isHttpUrl, MAX_URL_LENGTH } from "../domain/linkify.js";
 import { normalizeTags } from "../domain/tags.js";
 
 /**
@@ -23,6 +24,19 @@ export const eventSchema = () =>
 				.url({ message: msg("Must be a valid URL.") })
 				.optional()
 				.or(z.literal("")),
+			/**
+			 * «More information» link (GH-785). Every member opens it, so only
+			 * http(s): a `javascript:` or `data:` URL here would run in whoever
+			 * clicks. Empty means no link. The rules apply the same check.
+			 */
+			infoUrl: z
+				.string()
+				.trim()
+				.max(MAX_URL_LENGTH, { message: msg("The link is too long.") })
+				.refine((url) => url === "" || isHttpUrl(url), {
+					message: msg("The link must start with http:// or https://."),
+				})
+				.optional(),
 			userId: z.string().optional(),
 			/**
 			 * Who can see the event, its owner included. This is what the

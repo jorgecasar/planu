@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { GenerateContent } from "./generate-event.js";
-import { dateRules, GenerationError } from "./generate-event.js";
+import { dateRules, GenerationError, INFO_URL_RULE } from "./generate-event.js";
 import {
 	generateEventFromText,
 	MAX_TEXT_LENGTH,
@@ -248,4 +248,30 @@ test("el prompt permite copiar el inicio en el fin y no lo trata como inventar",
 
 test("hay un ejemplo de fecha única con hora sin fin explícito", () => {
 	expect(textExtractionPrompt(HOY)).toContain("a las 21:00 en casa de Marta");
+});
+
+test("un enlace que está en el texto llega como infoUrl (GH-785)", async () => {
+	const result = await generateEventFromText(
+		answering(
+			JSON.stringify({ title: "Feria", infoUrl: "https://feria.example/x" }),
+		),
+		"Feria del libro, info en https://feria.example/x",
+	);
+
+	expect(result.infoUrl).toBe("https://feria.example/x");
+});
+
+test("un enlace que el texto no trae se descarta: la IA no inventa URLs", async () => {
+	const result = await generateEventFromText(
+		answering(
+			JSON.stringify({ title: "Feria", infoUrl: "https://inventado.example" }),
+		),
+		"Feria del libro el sábado",
+	);
+
+	expect(result).not.toHaveProperty("infoUrl");
+});
+
+test("el prompt de texto pide el enlace sólo si viene en el texto", () => {
+	expect(textExtractionPrompt(HOY)).toContain(INFO_URL_RULE);
 });
