@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
 	type DateFields,
+	followStart,
 	fromDateFields,
 	toDateFields,
 } from "./date-fields.js";
@@ -122,4 +123,119 @@ test("ida y vuelta conserva un periodo con hora", () => {
 		allDay: false,
 	};
 	expect(fromDateFields(toDateFields(period))).toEqual(period);
+});
+
+// ── followStart (HU-786) ─────────────────────────────────────────────────────
+
+test("poner la fecha de inicio con el fin vacío pone el fin ese mismo día", () => {
+	expect(followStart({ ...empty, startDate: "2026-07-04" }, true)).toEqual({
+		...empty,
+		startDate: "2026-07-04",
+		endDate: "2026-07-04",
+	});
+});
+
+test("poner la hora de inicio pone la de fin una hora después", () => {
+	expect(
+		followStart(
+			{
+				startDate: "2026-07-04",
+				startTime: "19:30",
+				endDate: "2026-07-04",
+				endTime: "",
+			},
+			true,
+		),
+	).toEqual({
+		startDate: "2026-07-04",
+		startTime: "19:30",
+		endDate: "2026-07-04",
+		endTime: "20:30",
+	});
+});
+
+test("a las 23:30 el fin automático pasa al día siguiente", () => {
+	expect(
+		followStart(
+			{ ...empty, startDate: "2026-12-31", startTime: "23:30" },
+			true,
+		),
+	).toEqual({
+		startDate: "2026-12-31",
+		startTime: "23:30",
+		endDate: "2027-01-01",
+		endTime: "00:30",
+	});
+});
+
+test("mover el inicio arrastra un fin que sigue siendo el automático", () => {
+	expect(
+		followStart(
+			{
+				startDate: "2026-07-10",
+				startTime: "21:00",
+				endDate: "2026-07-04",
+				endTime: "20:30",
+			},
+			true,
+		),
+	).toEqual({
+		startDate: "2026-07-10",
+		startTime: "21:00",
+		endDate: "2026-07-10",
+		endTime: "22:00",
+	});
+});
+
+test("quitar la hora de inicio con el fin automático lo vuelve de día completo", () => {
+	expect(
+		followStart(
+			{
+				startDate: "2026-07-04",
+				startTime: "",
+				endDate: "2026-07-04",
+				endTime: "20:30",
+			},
+			true,
+		),
+	).toEqual({ ...empty, startDate: "2026-07-04", endDate: "2026-07-04" });
+});
+
+test("un fin que la persona eligió no se toca", () => {
+	const fields: DateFields = {
+		startDate: "2026-07-04",
+		startTime: "",
+		endDate: "2026-07-15",
+		endTime: "",
+	};
+	expect(followStart(fields, false)).toBe(fields);
+});
+
+test("con un fin elegido el mismo día y sin hora, poner hora de inicio pone la de fin", () => {
+	// Otherwise the end would read as midnight, before the start.
+	expect(
+		followStart(
+			{
+				startDate: "2026-07-04",
+				startTime: "19:30",
+				endDate: "2026-07-04",
+				endTime: "",
+			},
+			false,
+		),
+	).toEqual({
+		startDate: "2026-07-04",
+		startTime: "19:30",
+		endDate: "2026-07-04",
+		endTime: "20:30",
+	});
+});
+
+test("sin fecha de inicio no hay nada que seguir", () => {
+	const fields: DateFields = {
+		...empty,
+		startTime: "19:30",
+		endDate: "2026-07-04",
+	};
+	expect(followStart(fields, true)).toBe(fields);
 });

@@ -514,8 +514,9 @@ test("escribir una hora de inicio guarda el evento con allDay: false", async () 
 	});
 
 	await fillTitle(el, "Cena de prueba");
-	await setField(el, "startDate", "2026-07-04");
-	await setField(el, "startTime", "19:30");
+	// As the picker does it, so the end follows (HU-786).
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "startTime", "19:30");
 	await submitAndWaitForClose(el);
 
 	expect(repository.calls).toHaveLength(1);
@@ -568,11 +569,10 @@ test("una hora sin ninguna fecha no declara el evento con hora", async () => {
 	el.remove();
 });
 
-test("reabrir con una sola hora guardada la muestra sólo en su campo", async () => {
-	// The two existing reopen tests only cover "both times set" and "both
-	// times absent." A timed event legitimately has just one endpoint —
-	// zero duration or an open end, decision 4 — and its round-trip render
-	// wasn't checked.
+test("un evento heredado con solo inicio se abre con el fin completado", async () => {
+	// HU-786: an event never has only a start. One saved before the rule
+	// opens with the default end already in its fields — an hour after a
+	// timed start — so saving it completes the document.
 	const el = await mount((editor) => {
 		editor.event = {
 			id: "1",
@@ -588,7 +588,8 @@ test("reabrir con una sola hora guardada la muestra sólo en su campo", async ()
 	});
 
 	expect(field(el, "startTime").value).toBe("09:00");
-	expect(field(el, "endTime").value).toBe("");
+	expect(field(el, "endDate").value).toBe("2026-07-04");
+	expect(field(el, "endTime").value).toBe("10:00");
 
 	el.remove();
 });
@@ -692,7 +693,9 @@ test("día completo con día de origen justo cuando la medianoche local no exist
 		editor.open = true;
 	});
 
+	// The legacy event opens with its end completed (HU-786): both times go.
 	await setField(el, "startTime", "");
+	await setField(el, "endTime", "");
 	await submitAndWaitForClose(el);
 
 	expect(repository.calls).toHaveLength(1);
@@ -762,12 +765,11 @@ test("de día completo, las fechas se guardan al comienzo del día local", async
 	el.remove();
 });
 
-test("una hora de fin sin su propia fecha no inventa una: sigue sin fin declarado", async () => {
+test("una hora de fin sin su propia fecha no inventa una, y solo inicio no se guarda", async () => {
 	// The date rules over the time, not the other way around: writing only
 	// the end time without also setting its date doesn't drag in the start
-	// date or any other. It's what `build-ics.test.ts` already tests for "a
-	// timed event with no end doesn't emit DTEND" — here it's checked that
-	// the editor doesn't flip that around.
+	// date or any other. What remains is a start alone, which HU-786 forbids:
+	// the save is refused with a message instead of storing it.
 	const repository = fakeRepository();
 	const el = await mount((editor) => {
 		setState(editor, "eventRepository", repository);
@@ -779,11 +781,11 @@ test("una hora de fin sin su propia fecha no inventa una: sigue sin fin declarad
 	await setField(el, "startDate", "2026-07-04");
 	await setField(el, "startTime", "09:00");
 	await setField(el, "endTime", "17:00");
-	await submitAndWaitForClose(el);
+	submit(el);
+	await el.updateComplete;
 
-	expect(repository.calls).toHaveLength(1);
-	const saved = repository.calls[0]?.values as { endDate: Date | null };
-	expect(saved.endDate).toBeNull();
+	expect(repository.calls).toHaveLength(0);
+	expect(errorText(el)).toBe("An event with a start date needs an end date.");
 
 	el.remove();
 });
@@ -1600,6 +1602,135 @@ test("igualar las fechas con una hora de fin anterior arrastra la hora de fin", 
 
 	await typeField(el, "endDate", "2026-07-04");
 	expect(field(el, "endTime").value).toBe("19:30");
+
+	el.remove();
+});
+
+// --- An event never has only a start (HU-786) -------------------------------
+
+test("poner la fecha de inicio pone la de fin ese mismo día", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	expect(field(el, "endDate").value).toBe("2026-07-04");
+	expect(field(el, "endTime").value).toBe("");
+
+	el.remove();
+});
+
+test("poner la hora de inicio pone la de fin una hora después", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "startTime", "19:30");
+	expect(field(el, "endDate").value).toBe("2026-07-04");
+	expect(field(el, "endTime").value).toBe("20:30");
+
+	el.remove();
+});
+
+test("mover el inicio arrastra el fin automático, conservando la duración", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "startTime", "19:30");
+	await typeField(el, "startDate", "2026-07-10");
+	expect(field(el, "endDate").value).toBe("2026-07-10");
+	expect(field(el, "endTime").value).toBe("20:30");
+
+	await typeField(el, "startTime", "23:30");
+	expect(field(el, "endDate").value).toBe("2026-07-11");
+	expect(field(el, "endTime").value).toBe("00:30");
+
+	el.remove();
+});
+
+test("un fin que la persona cambió no se pisa al mover el inicio", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "endDate", "2026-07-15");
+	await typeField(el, "startDate", "2026-07-06");
+	expect(field(el, "endDate").value).toBe("2026-07-15");
+
+	el.remove();
+});
+
+test("un evento con fin guardado no lo cambia al mover el inicio", async () => {
+	const el = await mount((editor) => {
+		editor.event = {
+			id: "1",
+			title: "Viaje",
+			startDate: new Date(2026, 6, 4),
+			endDate: new Date(2026, 6, 15),
+			allDay: true,
+			memberIds: ["abc"],
+			roles: {},
+			tags: [],
+		};
+		editor.open = true;
+	});
+
+	await typeField(el, "startDate", "2026-07-06");
+	expect(field(el, "endDate").value).toBe("2026-07-15");
+
+	el.remove();
+});
+
+test("vaciar el fin y guardar con inicio avisa y no guarda", async () => {
+	const repository = fakeRepository();
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+
+	await fillTitle(el, "Cena");
+	await typeField(el, "startDate", "2026-07-04");
+	await typeField(el, "endDate", "");
+	submit(el);
+	await el.updateComplete;
+
+	expect(repository.calls).toHaveLength(0);
+	expect(errorText(el)).toBe("An event with a start date needs an end date.");
+
+	el.remove();
+});
+
+test("un evento heredado con solo inicio se guarda con el fin completado", async () => {
+	const repository = fakeRepository();
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.event = {
+			id: "1",
+			title: "Feria",
+			startDate: new Date(2026, 6, 4),
+			endDate: null,
+			allDay: true,
+			memberIds: ["abc"],
+			roles: {},
+			tags: [],
+		};
+		editor.open = true;
+	});
+
+	await submitAndWaitForClose(el);
+
+	expect(repository.calls).toHaveLength(1);
+	expect(repository.calls[0]?.values).toMatchObject({
+		startDate: new Date(2026, 6, 4),
+		endDate: new Date(2026, 6, 4),
+		allDay: true,
+	});
 
 	el.remove();
 });

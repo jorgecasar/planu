@@ -695,6 +695,22 @@ test("crear un evento sin hora no muestra ninguna al reabrirlo", async ({
 	await expect(page.getByLabel("End time")).toHaveValue("");
 });
 
+test("poner inicio rellena el fin: el mismo día y, con hora, una hora después (HU-786)", async ({
+	page,
+}) => {
+	await signUp(page);
+	await openEditor(page);
+	await page.getByLabel("Title").fill("Cena con hora");
+	await page.getByLabel("Start date").fill("2026-07-04");
+	await expect(page.getByLabel("End date")).toHaveValue("2026-07-04");
+	await page.getByLabel("Start time").fill("19:30");
+	await expect(page.getByLabel("End time")).toHaveValue("20:30");
+	await page.getByRole("button", { name: "Save event" }).click();
+	await expectBackOnList(page);
+
+	await expect(page.getByText("Jul 4, 2026, 7:30 PM – 8:30 PM")).toBeVisible();
+});
+
 const FIRESTORE_EMULATOR =
 	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents";
 

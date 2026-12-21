@@ -1858,6 +1858,10 @@
   <source>No date yet</source>
   <target>Sin fecha todavía</target>
 </trans-unit>
+<trans-unit id="s50677a6b5bad95ce">
+  <source>An event with a start date needs an end date.</source>
+  <target>Un evento con fecha de inicio necesita fecha de fin.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

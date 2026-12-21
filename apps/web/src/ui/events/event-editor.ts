@@ -52,14 +52,12 @@ import {
 } from "../../domain/connectivity.js";
 import {
 	type DateFields,
+	followStart,
 	fromDateFields,
 	toDateFields,
 } from "../../domain/date-fields.js";
-import {
-	eventSchema,
-	type PlanuEvent,
-	type StoredEvent,
-} from "../../domain/event.js";
+import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import { writableEventSchema } from "../../domain/event-period.js";
 import { getLocale } from "../../i18n/localization.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
@@ -172,6 +170,13 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	@state() private typedDates: Partial<DateFields> = {};
 
+	/**
+	 * Whether the end is empty or still the default `followStart` put there
+	 * (HU-786), so it keeps following the start. An end the person writes,
+	 * or one the event or the draft already brought, is theirs.
+	 */
+	#endIsAuto = true;
+
 	@state() private saving = false;
 
 	/** Injected so tests can use their own; the app-wide one by default. */
@@ -252,6 +257,10 @@ export class PlanuEventEditor extends LitElement {
 		// dates, not from what was typed into the previous one.
 		if (changed.has("open") || changed.has("event") || changed.has("draft")) {
 			this.typedDates = {};
+			// An end time only exists with an end date (it is read from it), so
+			// "no end date" is the same test the inputs use later: `!endDate &&
+			// !endTime`.
+			this.#endIsAuto = !{ ...this.event, ...this.draft }.endDate;
 		}
 		// On opening, the form starts from what's being edited or from what
 		// the AI proposed. Without this the dialog would keep the previous
@@ -379,7 +388,7 @@ export class PlanuEventEditor extends LitElement {
 	 * event's values.
 	 */
 	#renderForm(initial: Partial<PlanuEvent>) {
-		const dates = toDateFields(initial);
+		const dates = this.#shownDates();
 		const live = { ...dates, ...this.typedDates };
 		// Same day: the end can't come before the start. Only when both
 		// times exist, otherwise the event is all-day and times don't apply.
@@ -479,9 +488,21 @@ export class PlanuEventEditor extends LitElement {
 	}
 
 	/**
+	 * The dates the form opens with. An event with only a start — saved
+	 * before HU-786 — opens with its default end, so saving completes it.
+	 */
+	#shownDates(): DateFields {
+		const initial = { ...this.event, ...this.draft };
+		return followStart(toDateFields(initial), !initial.endDate);
+	}
+
+	/**
 	 * Tracks the date/time fields so the pickers can block impossible
 	 * ranges. The picker already greys out dates past the other end, but a
 	 * typed value can still land outside: it is pulled back to the limit.
+	 *
+	 * Changing the start fills or drags an automatic end (`followStart`);
+	 * writing the end makes it the person's, unless they empty it.
 	 */
 	#onDateChange(domEvent: Event): void {
 		const host = domEvent.target as HTMLElement & {
@@ -490,13 +511,14 @@ export class PlanuEventEditor extends LitElement {
 		};
 		const name = host.name as keyof DateFields | undefined;
 		if (!name || !(name in this.#dateFieldNames)) return;
-		const shown = { ...toDateFields({ ...this.event, ...this.draft }) };
-		const now: DateFields = { ...shown, ...this.typedDates };
+		const now: DateFields = { ...this.#shownDates(), ...this.typedDates };
+		const auto = this.#endIsAuto;
 		let value = host.value ?? "";
 		if (value) {
 			if (name === "endDate" && now.startDate && value < now.startDate)
 				value = now.startDate;
-			if (name === "startDate" && now.endDate && value > now.endDate)
+			// An automatic end moves with the start instead of holding it back.
+			if (name === "startDate" && !auto && now.endDate && value > now.endDate)
 				value = now.endDate;
 			if (
 				name === "endTime" &&
@@ -508,7 +530,9 @@ export class PlanuEventEditor extends LitElement {
 				value = now.startTime;
 		}
 		if (host.value !== value) host.value = value;
-		const next: DateFields = { ...now, [name]: value };
+		let next: DateFields = { ...now, [name]: value };
+		if (name.startsWith("start")) next = followStart(next, auto);
+		else this.#endIsAuto = !next.endDate && !next.endTime;
 		// Moving the start, or making both dates the same day, can leave an
 		// end time that is now earlier than the start: pull it up too.
 		if (
@@ -520,16 +544,14 @@ export class PlanuEventEditor extends LitElement {
 			next.endTime < next.startTime
 		) {
 			next.endTime = next.startTime;
-			const endTime = this.renderRoot.querySelector<
-				HTMLElement & { value?: string }
-			>('[name="endTime"]');
-			if (endTime) endTime.value = next.endTime;
 		}
-		this.typedDates = {
-			...this.typedDates,
-			[name]: value,
-			endTime: next.endTime,
-		};
+		for (const key of ["endDate", "endTime"] as const) {
+			const input = this.renderRoot.querySelector<
+				HTMLElement & { value?: string }
+			>(`[name="${key}"]`);
+			if (input && input.value !== next[key]) input.value = next[key];
+		}
+		this.typedDates = next;
 	}
 
 	readonly #dateFieldNames = {
@@ -599,7 +621,7 @@ export class PlanuEventEditor extends LitElement {
 			endTime: text("endTime"),
 		});
 
-		const parsed = eventSchema().safeParse({
+		const parsed = writableEventSchema().safeParse({
 			title: text("title"),
 			description: text("description"),
 			location: text("location"),

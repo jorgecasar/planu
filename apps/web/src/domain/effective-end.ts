@@ -26,9 +26,16 @@ function endOfDay(date: Date): Date {
  *   always has.
  * - **Only a start, all-day**: it closes at the end of that day.
  * - **Only a start, with a time**: it lasts two hours
- *   (`DEFAULT_DURATION_MS`). No data is migrated: the rule is applied on
- *   read, so the stored event stays exactly as the user saved it.
+ *   (`DEFAULT_DURATION_MS`). The rule is applied on read, so the stored
+ *   event stays exactly as the user saved it.
  * - **Only an end**: a deadline; it closes there.
+ *
+ * Since HU-786 a new event always carries an end (`event-period.ts`): the
+ * editor, the AI and the Firestore rules no longer let a start travel alone.
+ * The two "only a start" branches are the safety net for legacy documents
+ * until migration 0001 completes them — with the editor's defaults, the same
+ * day or one hour, not these two hours — or until someone opens and saves
+ * them.
  */
 export function effectiveEnd(
 	event: Pick<PlanuEvent, "startDate" | "endDate" | "allDay">,

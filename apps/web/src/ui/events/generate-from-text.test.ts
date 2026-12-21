@@ -134,7 +134,9 @@ test("un evento de un día llega con inicio y fin", async () => {
 	expect(result.endDate?.getDate()).toBe(20);
 });
 
-test("algo que empieza y no dice cuándo acaba llega sin fin", async () => {
+test("algo que empieza y no dice cuándo acaba llega con fin ese mismo día", async () => {
+	// HU-786: an event never has only a start. The model may still leave the
+	// end empty; the code completes it, and the person adjusts it.
 	const result = await generateEventFromText(
 		answering(
 			JSON.stringify({ title: "Curso", startDate: "2026-09-01", endDate: "" }),
@@ -143,7 +145,8 @@ test("algo que empieza y no dice cuándo acaba llega sin fin", async () => {
 	);
 
 	expect(result.startDate?.getMonth()).toBe(8);
-	expect(result.endDate).toBeNull();
+	expect(result.endDate).toEqual(result.startDate);
+	expect(result.allDay).toBe(true);
 });
 
 test("un plazo llega como fin, sin inicio inventado", async () => {
