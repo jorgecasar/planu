@@ -12,6 +12,7 @@ import { toInputDate } from "../../domain/format-dates.js";
 import { isHttpUrl, MAX_URL_LENGTH } from "../../domain/linkify.js";
 import { normalizeTags } from "../../domain/tags.js";
 import { shrinkImage } from "./shrink-image.js";
+import { stripCodeFence } from "./strip-code-fence.js";
 
 /** At most this many tags come back with the event, so it stays one request. */
 export const MAX_GENERATED_TAGS = 3;
@@ -127,23 +128,6 @@ export const RESPONSE_JSON_SCHEMA = {
 	},
 	required: ["title", "description", "location"],
 } as const;
-
-/**
- * Strips the code fence many models wrap the JSON in. It happens even when
- * structured output is requested, especially in smaller models.
- *
- * Exported because `suggest-tags.ts` needs it too: the same model, the same
- * tic. Duplicating it would be exactly the drift a T23 review asked to
- * avoid.
- */
-export function stripCodeFence(text: string): string {
-	const trimmed = text.trim();
-	if (!trimmed.startsWith("```")) return trimmed;
-	return trimmed
-		.replace(/^```(?:json)?\s*/i, "")
-		.replace(/```$/, "")
-		.trim();
-}
 
 /** Encodes the file as base64 without dumping it whole onto the call stack. */
 export async function fileToBase64(file: File): Promise<string> {
