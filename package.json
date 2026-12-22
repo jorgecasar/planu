@@ -43,5 +43,13 @@
 		"firebase-admin": "^14.6.0",
 		"firebase-tools": "^15.40.0",
 		"typescript": "^5.9.3"
+	},
+	"overrides": {
+		"@lit-labs/ssr": {
+			"parse5": "^8.1.1"
+		},
+		"@parse5/tools": {
+			"parse5": "^8.1.1"
+		}
 	}
 }
