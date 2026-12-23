@@ -799,6 +799,41 @@ service cloud.firestore {
       allow delete: if isSelf() && resource.data.events == 0;
     }
 
+    // HU-824: what a user wants to be notified about. Theirs alone.
+    match /notificationSettings/{settingsUid} {
+
+      function isSelf() {
+        return request.auth != null && request.auth.uid == settingsUid;
+      }
+
+      // Minutes of notice: 1h, 3h, 1d, 2d, 3d, 1w.
+      function isLeadTime(minutes) {
+        return minutes is int
+            && minutes in [60, 180, 1440, 2880, 4320, 10080];
+      }
+
+      function hasValidSettings() {
+        let d = request.resource.data;
+        let fields = ['invitations', 'expiring', 'starting', 'expiringLeadMin',
+                      'startingLeadMin', 'consentVersion', 'updatedAt'];
+        return d.keys().hasOnly(fields)
+            && d.keys().hasAll(fields)
+            && d.invitations is bool
+            && d.expiring is bool
+            && d.starting is bool
+            && isLeadTime(d.expiringLeadMin)
+            && isLeadTime(d.startingLeadMin)
+            && d.consentVersion is int
+            && d.updatedAt == request.time;
+      }
+
+      allow get: if isSelf() && isVerified();
+      allow list: if false;
+      allow create, update: if isSelf() && isVerified() && hasValidSettings();
+      // Open to unverified accounts: erasing your own preferences is always safe.
+      allow delete: if isSelf();
+    }
+
     // ADR 0021: one document per cloud AI generation, tokens only. Written by
     // the `generateWithCloudAi` function with the admin SDK, which bypasses
     // these rules; clients have no access at all. The sweep anonymises them
