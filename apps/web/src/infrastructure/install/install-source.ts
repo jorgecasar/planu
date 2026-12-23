@@ -13,6 +13,7 @@ import {
 	serializeInstallMemory,
 	trackManifest,
 } from "../../domain/install-state.js";
+import { isStandalone } from "./standalone.js";
 
 /** Chromium's event: not in the DOM typings. Single-use. */
 export interface BeforeInstallPromptEvent extends Event {
@@ -92,9 +93,7 @@ export function createInstallSource(
 
 	const state = () =>
 		installState({
-			standalone:
-				win.matchMedia("(display-mode: standalone)").matches ||
-				win.navigator.standalone === true,
+			standalone: isStandalone(win),
 			ios: platform === "ios",
 			promptReady: deferred !== undefined,
 		});

@@ -19,6 +19,7 @@ import {
 	eventsInterestContext,
 	imageStoreContext,
 	installContext,
+	notificationPermissionContext,
 	sessionContext,
 	userContext,
 } from "../../application/context.js";
@@ -312,6 +313,11 @@ export class PlanuFirebaseProvider extends LitElement {
 		// Install invitation (#781): the event is caught now, the code loads later.
 		catchInstallPrompt(window);
 		provide(this, installContext, loadInstallPort);
+		provide(this, notificationPermissionContext, () =>
+			import("../notifications/browser-permission.js").then((module) =>
+				module.createBrowserPermission(window),
+			),
+		);
 		provide(
 			this,
 			sessionContext,

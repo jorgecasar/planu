@@ -3,6 +3,7 @@ import type { StoredEvent } from "../domain/event.js";
 import type { InstallPort } from "../domain/install-state.js";
 import type { EventRepositoryPort } from "./ports/event-repository.js";
 import type { ImageStorePort } from "./ports/image-store.js";
+import type { NotificationPermissionPort } from "./ports/notification-permission.js";
 import type { SessionPort, SessionUser } from "./ports/session.js";
 
 // What the UI consumes and the composition root
@@ -119,3 +120,8 @@ export const userContext = createContext<SessionUser | null | undefined>(
 export const installContext = createContext<
 	(() => Promise<InstallPort>) | undefined
 >(Symbol("planu-install"));
+
+/** Loads the notification permission port on demand, like `installContext`. */
+export const notificationPermissionContext = createContext<
+	(() => Promise<NotificationPermissionPort>) | undefined
+>(Symbol("planu-notification-permission"));
