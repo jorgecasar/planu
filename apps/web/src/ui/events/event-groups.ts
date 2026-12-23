@@ -5,7 +5,10 @@ import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { StoredEvent } from "../../domain/event.js";
-import type { HomeSections } from "../../domain/home-sections.js";
+import {
+	ENDING_SOON_DAYS,
+	type HomeSections,
+} from "../../domain/home-sections.js";
 import { shouldRevealPast } from "../../domain/sort-events.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
@@ -65,6 +68,16 @@ export class PlanuEventGroups extends LitElement {
 			margin-block-start: var(--wa-space-l);
 		}
 
+		/* One line on a phone (#801): the title keeps the whole text. */
+		.group-help {
+			margin: var(--wa-space-2xs) 0 0;
+			color: var(--wa-color-text-quiet);
+			font-size: var(--wa-font-size-s);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
 		wa-details {
 			margin-block-start: var(--wa-space-m);
 		}
@@ -101,35 +114,62 @@ export class PlanuEventGroups extends LitElement {
 		return html`
 			${
 				next
-					? html`<h2 class="group-title">${msg("Next up")}</h2>
+					? html`${this.#renderHeading(
+							"next",
+							msg("Next up"),
+							msg("The soonest plan from today on."),
+						)}
 						<div class="grid">
 							<planu-event-card .event=${next}></planu-event-card>
 						</div>`
 					: nothing
 			}
 			${this.#renderGroup(
+				"ending",
 				msg("Ending soon"),
+				msg(str`Multi-day plans that end within ${ENDING_SOON_DAYS} days.`),
 				endingSoon.map((item) => item.event),
 				endingSoon.map((item) => daysLeftNote(item.daysLeft)),
 			)}
-			${this.#renderGroup(msg("Upcoming"), upcoming)}
 			${this.#renderGroup(
+				"upcoming",
+				msg("Upcoming"),
+				msg("Everything else that is coming or under way."),
+				upcoming,
+			)}
+			${this.#renderGroup(
+				"undated",
 				msg(str`Not planned yet (${undated.length})`),
+				msg("Plans that have no date yet."),
 				undated,
 			)}
 			${this.#renderPast()}
 		`;
 	}
 
+	/**
+	 * A group's heading and the line saying what goes in it (#801): visible,
+	 * so it needs neither hover nor an icon to tap, and tied to the heading by
+	 * `aria-describedby` so a screen reader hears it with the heading.
+	 */
+	#renderHeading(id: string, title: string, help: string) {
+		return html`<h2 class="group-title" aria-describedby="${id}-help">
+				${title}
+			</h2>
+			<p class="group-help" id="${id}-help" title=${help}>${help}</p>`;
+	}
+
 	#renderGroup(
+		id: string,
 		title: string,
+		help: string,
 		events: readonly StoredEvent[],
 		notes: readonly string[] = [],
 	) {
 		if (events.length === 0) return nothing;
 
 		return html`
-			<h2 class="group-title">${title}</h2>
+			${this.#renderHeading(id, title, help)}
 			${this.#renderGrid(events, notes)}
 		`;
 	}
@@ -157,7 +197,11 @@ export class PlanuEventGroups extends LitElement {
 		});
 
 		return html`
-			<h2 class="group-title">${msg("Past")}</h2>
+			${this.#renderHeading(
+				"past",
+				msg("Past"),
+				msg("Plans whose date has already gone by."),
+			)}
 			<wa-details
 				summary=${this.#pastSummary(past.length)}
 				.open=${open}

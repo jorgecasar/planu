@@ -273,3 +273,50 @@ test("el rótulo del pliegue tiene singular de verdad", async () => {
 	).toBe("Show 2 past events");
 	dos.remove();
 });
+
+test("cada grupo explica qué contiene con una línea visible ligada por aria-describedby", async () => {
+	// #801: no icon and no hover; the heading carries its explanation.
+	const el = await mount((groupsEl) => {
+		groupsEl.sections = groups({
+			next: event("Concierto"),
+			endingSoon: [{ event: event("Expo"), daysLeft: 3 }],
+			upcoming: [event("Futuro")],
+			undated: [event("Ramen")],
+			past: [event("Pasado")],
+		});
+	});
+
+	const root = el.shadowRoot as ShadowRoot;
+	const helps = [...root.querySelectorAll("h2")].map((heading) => {
+		const id = heading.getAttribute("aria-describedby") ?? "";
+		const help = root.getElementById(id);
+		expect(help, heading.textContent ?? "").not.toBeNull();
+		expect((help as HTMLElement).checkVisibility()).toBe(true);
+		expect(help?.closest("wa-details")).toBeNull();
+		// The ellipsis may cut it on a phone: the full text stays reachable.
+		expect(help?.getAttribute("title")).toBe(help?.textContent?.trim());
+		return help?.textContent?.trim();
+	});
+
+	expect(helps).toEqual([
+		"The soonest plan from today on.",
+		"Multi-day plans that end within 10 days.",
+		"Everything else that is coming or under way.",
+		"Plans that have no date yet.",
+		"Plans whose date has already gone by.",
+	]);
+	el.remove();
+});
+
+test("la línea de ayuda ocupa una sola línea con elipsis", async () => {
+	const el = await mount((groupsEl) => {
+		groupsEl.sections = groups({ upcoming: [event("Futuro")] });
+	});
+
+	const help = el.shadowRoot?.querySelector(".group-help") as HTMLElement;
+	const style = getComputedStyle(help);
+	expect(style.whiteSpace).toBe("nowrap");
+	expect(style.overflow).toBe("hidden");
+	expect(style.textOverflow).toBe("ellipsis");
+	el.remove();
+});
