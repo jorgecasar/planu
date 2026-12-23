@@ -27,6 +27,10 @@ const KiB = 1024;
  *                 (#798) made rolldown split `input` and the analytics port
  *                 into chunks of their own, and their import lines are +21 B
  *                 over; no code moved into app-shell;
+ *                 lowered to 11.9 on 2026-12-23 (#795): the toast mount, the
+ *                 Spanish terms and the admin claim check ride in one lazy
+ *                 chunk (`shell-deferred`), loaded after the first paint;
+ *                 measured 12110 B
  *   app           2.4 -> 2.45 on 2026-12-21 for the same reason (+3 B)
  *   es            12.95 (29.4)    -> 14.3; raised to 14.6 on 2026-12-21: the
  *                 Spanish catalog grows with every new UI string and the
@@ -67,7 +71,7 @@ export const BUDGET: BudgetConfig = {
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(12.0 * KiB),
+		"app-shell": Math.round(11.9 * KiB),
 		es: Math.round(14.6 * KiB),
 		"event-editor": Math.round(8.4 * KiB),
 		"ai-event-generator": Math.round(8.0 * KiB),

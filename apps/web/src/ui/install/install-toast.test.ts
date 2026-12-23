@@ -118,6 +118,29 @@ test("sin sesión no invita; al entrar, sí", async () => {
 	expect(text(el)).toMatch(/install/i);
 });
 
+test("sin sesión no pide el puerto; al entrar, sí", async () => {
+	// app-shell defines the toast before there is a session (#795): the port
+	// (its own lazy chunk) must still wait for one.
+	const port = fakePort("invite");
+	const loader = vi.fn(async () => port);
+	const host = document.createElement("div");
+	const provider = new ContextProvider(host, {
+		context: userContext,
+		initialValue: null,
+	});
+	new ContextProvider(host, { context: installContext, initialValue: loader });
+	document.body.append(host);
+	hosts.push(host);
+	const el = document.createElement("planu-install-toast");
+	host.append(el);
+	await el.updateComplete;
+	expect(loader).not.toHaveBeenCalled();
+
+	provider.setValue(user);
+	await vi.waitFor(() => expect(text(el)).toMatch(/install/i));
+	expect(loader).toHaveBeenCalledTimes(1);
+});
+
 test("el botón lanza el diálogo del navegador y cierra el toast", async () => {
 	const port = fakePort("invite");
 	const { el } = await mount(port);

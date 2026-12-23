@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
 import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
+import { registerTranslation } from "@awesome.me/webawesome/dist/utilities/localize.js";
 import { afterEach, expect, test } from "vitest";
 import { translation } from "./web-awesome-es.js";
 import { loadWebAwesomeTranslation } from "./web-awesome-translation.js";
@@ -32,7 +33,7 @@ test("en español, el «Close» de un diálogo y el contador del textarea se tra
 	const dialog = await mount("<wa-dialog label='x'></wa-dialog>");
 	const textarea = await mount("<wa-textarea with-count></wa-textarea>");
 
-	await loadWebAwesomeTranslation("es");
+	await loadWebAwesomeTranslation("es", registerTranslation);
 	await dialog.updateComplete;
 	await textarea.updateComplete;
 
@@ -47,7 +48,7 @@ test("en español, un término que no copiamos sigue en inglés, nunca vacío", 
 		"<wa-input type='password' password-toggle></wa-input>",
 	);
 
-	await loadWebAwesomeTranslation("es");
+	await loadWebAwesomeTranslation("es", registerTranslation);
 	await input.updateComplete;
 
 	const toggle = input.shadowRoot?.querySelector(
@@ -62,7 +63,7 @@ test("en inglés no se descarga nada y los textos siguen en inglés", async () =
 	document.documentElement.lang = "en";
 	const dialog = await mount("<wa-dialog label='x'></wa-dialog>");
 
-	await loadWebAwesomeTranslation("en");
+	await loadWebAwesomeTranslation("en", registerTranslation);
 
 	expect(closeLabel(dialog)).toBe("Close");
 });

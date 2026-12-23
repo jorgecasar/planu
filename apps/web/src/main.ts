@@ -58,9 +58,7 @@ new ContextRoot().attach(document.body);
 // (and deleted from the cache) whether or not anyone signs in.
 if (consumeSharedParam(location, history)) {
 	expectSharedImage(
-		import("./infrastructure/shared-image.js").then(({ takeShared }) =>
-			takeShared(),
-		),
+		import("./infrastructure/shared-image.js").then((m) => m.takeShared()),
 	);
 }
 
@@ -72,18 +70,19 @@ try {
 
 	// With the application already up: observability must not compete for the
 	// first paint. Inside, it also waits for the browser to be idle.
-	const { startObservability } = await import(
-		"./infrastructure/firebase/observability.js"
-	);
-	startObservability(initializeFirebase().app);
+	// The lazy imports here call through the module, without destructuring it:
+	// Vite wraps a destructured `await import()` in code of its own, and this
+	// entry chunk is the first one everyone downloads (#795).
+	(
+		await import("./infrastructure/firebase/observability.js")
+	).startObservability(initializeFirebase().app);
 
 	// The service worker (ADR 0030) is for the deployed app only: in dev it
 	// would cache files the dev server changes all the time.
 	if (import.meta.env.PROD) {
-		const { startServiceWorker } = await import(
-			"./infrastructure/service-worker/start.js"
-		);
-		void startServiceWorker({
+		void (
+			await import("./infrastructure/service-worker/start.js")
+		).startServiceWorker({
 			container: navigator.serviceWorker,
 			host: document.body,
 			loadNotice: async () => document.createElement("planu-update-notice"),
