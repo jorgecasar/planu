@@ -65,7 +65,6 @@ import type { GeneratedDraft } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
-import { tagChipStyles } from "./tag-styles.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
 
 /**
@@ -86,7 +85,6 @@ const loadAiGenerator = loadDialog(
 export class PlanuEventEditor extends LitElement {
 	static override styles = [
 		webAwesomeStyles,
-		tagChipStyles,
 		tagFieldStyles,
 		coverFieldStyles,
 		css`

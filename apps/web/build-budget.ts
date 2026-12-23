@@ -42,7 +42,9 @@ const KiB = 1024;
  *                 split into lazy chunks in #798, which gives the cap back;
  *                 lowered to 8.4 on 2026-12-21 (#798): the AI generator and
  *                 the extraction it runs load with `import()` when the editor
- *                 opens for a new event; measured 8.14 (+3 %)
+ *                 opens for a new event; measured 8.14 (+3 %);
+ *                 raised to 14.6 for wa-tag-input (#817), always on the form:
+ *                 measured 14.16 (+3 %)
  *   ai-event-generator  7.74 (#798, its own lazy chunk now)  -> 8.0 (+3 %)
  *   input         5.43 (#798: wa-input's internals, split out of
  *                 web-awesome when the generator became a lazy entry) -> 5.6
@@ -73,7 +75,7 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(11.9 * KiB),
 		es: Math.round(14.6 * KiB),
-		"event-editor": Math.round(8.4 * KiB),
+		"event-editor": Math.round(14.6 * KiB),
 		"ai-event-generator": Math.round(8.0 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),

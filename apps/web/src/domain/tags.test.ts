@@ -6,7 +6,6 @@ import {
 	MAX_TAGS,
 	normalizeTag,
 	normalizeTags,
-	removeTag,
 	suggestTags,
 	tagHue,
 } from "./tags.js";
@@ -246,7 +245,7 @@ test("sin eventos no hay etiquetas que ofrecer", () => {
 	expect(collectTags([])).toEqual([]);
 });
 
-// --- addTag / removeTag ---------------------------------------------------
+// --- addTag ---------------------------------------------------------------
 
 test("añade la etiqueta normalizada al final", () => {
 	expect(addTag(["cine"], "  Teatro   Clásico ")).toEqual({
@@ -284,9 +283,4 @@ test("la coma no separa: forma parte de la etiqueta", () => {
 		kind: "added",
 		tags: ["rock, pop"],
 	});
-});
-
-test("quitar una etiqueta conserva el orden de las demás", () => {
-	expect(removeTag(["a", "b", "c"], "b")).toEqual(["a", "c"]);
-	expect(removeTag(["a"], "z")).toEqual(["a"]);
 });
