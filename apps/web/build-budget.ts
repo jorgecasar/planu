@@ -28,7 +28,10 @@ const KiB = 1024;
  *                 into chunks of their own, and their import lines are +21 B
  *                 over; no code moved into app-shell;
  *   app           2.4 -> 2.45 on 2026-12-21 for the same reason (+3 B)
- *   es            12.95 (29.4)    -> 14.3
+ *   es            12.95 (29.4)    -> 14.3; raised to 14.6 on 2026-12-21: the
+ *                 Spanish catalog grows with every new UI string and the
+ *                 group help lines (#801) put it +102 B over; it is the
+ *                 lazy locale, never loaded for English
  *   event-editor  15.58 (48.1)    -> 17.2; raised to 17.6 on 2026-12-21: the
  *                 infoUrl field (#785) and the start-needs-end rule (#786)
  *                 each fit alone and together were +147 B over; the editor is
@@ -65,7 +68,7 @@ export const BUDGET: BudgetConfig = {
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.0 * KiB),
-		es: Math.round(14.3 * KiB),
+		es: Math.round(14.6 * KiB),
 		"event-editor": Math.round(8.4 * KiB),
 		"ai-event-generator": Math.round(8.0 * KiB),
 		input: Math.round(5.6 * KiB),

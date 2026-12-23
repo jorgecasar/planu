@@ -1866,6 +1866,26 @@
   <source>Add to calendar (.ics)</source>
         <target>Añadir al calendario (.ics)</target>
 </trans-unit>
+<trans-unit id="sb8d560a14042e94c">
+  <source>The soonest plan from today on.</source>
+        <target>El plan más cercano a partir de hoy.</target>
+</trans-unit>
+<trans-unit id="s43be8d3bb44effa3">
+  <source>Multi-day plans that end within <x id="0" equiv-text="${ENDING_SOON_DAYS}"/> days.</source>
+        <target>Duran varios días y terminan en <x id="0" equiv-text="${ENDING_SOON_DAYS}"/> días o menos.</target>
+</trans-unit>
+<trans-unit id="s768114fd77e69d5b">
+  <source>Everything else that is coming or under way.</source>
+        <target>El resto de lo que viene o está en curso.</target>
+</trans-unit>
+<trans-unit id="s008b9f50e4983291">
+  <source>Plans that have no date yet.</source>
+        <target>Planes que aún no tienen fecha.</target>
+</trans-unit>
+<trans-unit id="s5835346539beba45">
+  <source>Plans whose date has already gone by.</source>
+        <target>Planes cuya fecha ya ha pasado.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
