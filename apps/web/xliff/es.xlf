@@ -258,17 +258,9 @@
   <source>Loading</source>
         <target>Cargando</target>
 </trans-unit>
-<trans-unit id="s707e0d1d235eb9f2">
-  <source>Event image</source>
-        <target>Imagen del evento</target>
-</trans-unit>
 <trans-unit id="s6abb04e95b59ed89">
   <source>Saving the image…</source>
         <target>Guardando la imagen…</target>
-</trans-unit>
-<trans-unit id="s8ac3d8b6d9eec835">
-  <source>The image could not be read as an event. Try a clearer photo.</source>
-        <target>No se pudo interpretar la imagen como un evento. Prueba con una foto más nítida.</target>
 </trans-unit>
 <trans-unit id="se659b3e2fd393cb3">
   <source>Event generation is unavailable right now. You can still create the event by hand.</source>
@@ -614,22 +606,6 @@
   <source>View</source>
         <target>Vista</target>
 </trans-unit>
-<trans-unit id="s9465c45b1029715f">
-  <source>Upload a poster or flyer, or paste the text of an invitation, and the details will be filled in for you. You can review everything before saving.</source>
-        <target>Sube un cartel o un folleto, o pega el texto de una invitación, y rellenaremos los datos por ti. Podrás revisarlo todo antes de guardar.</target>
-</trans-unit>
-<trans-unit id="s722bf6e76015fe57">
-  <source>Or paste the text of the event</source>
-        <target>O pega el texto del evento</target>
-</trans-unit>
-<trans-unit id="sca4fc0f449ba7789">
-  <source>An email, a message or an announcement. Nothing is saved until you review it.</source>
-        <target>Un correo, un mensaje o un anuncio. No se guarda nada hasta que lo revises.</target>
-</trans-unit>
-<trans-unit id="s452841348c6529c5">
-  <source>Generate from text</source>
-        <target>Generar desde el texto</target>
-</trans-unit>
 <trans-unit id="s904eb581ea5ae530">
   <source>No event could be found in that text. Add the date and the place, or create the event by hand.</source>
         <target>No hemos encontrado ningún evento en ese texto. Añade la fecha y el lugar, o crea el evento a mano.</target>
@@ -717,10 +693,6 @@
 <trans-unit id="s7d7bb27ef81957df">
   <source>At home</source>
         <target>En casa</target>
-</trans-unit>
-<trans-unit id="sfa2b9d5a72c481dd">
-  <source>Add it by hand, or let AI fill in the details from a photo of a poster or some pasted text.</source>
-        <target>Añádelo a mano, o deja que la IA rellene los detalles a partir de la foto de un cartel o de un texto pegado.</target>
 </trans-unit>
 <trans-unit id="s42e8b326fcbd98d0">
   <source>Add the details yourself to get started.</source>
@@ -1686,10 +1658,6 @@
   <source>Later</source>
   <target>Más tarde</target>
 </trans-unit>
-<trans-unit id="sdd7d45490e13a93f">
-  <source>You are offline. The AI needs a connection to download its model or to run in the cloud. You can write the event by hand.</source>
-  <target>Estás sin conexión. La IA necesita conexión para descargar su modelo o funcionar en la nube. Puedes escribir el evento a mano.</target>
-</trans-unit>
 <trans-unit id="s3ebfdaa73afa8f87">
   <source>Add to Google Calendar (needs a connection)</source>
   <target>Añadir a Google Calendar (necesita conexión)</target>
@@ -1738,17 +1706,9 @@
   <source>Analyze</source>
   <target>Analizar</target>
 </trans-unit>
-<trans-unit id="s3fe77eb8fb30bc7c">
-  <source>Change image</source>
-  <target>Cambiar imagen</target>
-</trans-unit>
 <trans-unit id="sdec2ce217a49ab34">
   <source>How do you want to create it?</source>
   <target>¿Cómo quieres crearlo?</target>
-</trans-unit>
-<trans-unit id="sfee84793e01f0af1">
-  <source>From an image</source>
-  <target>Desde una imagen</target>
 </trans-unit>
 <trans-unit id="sf686d1a2556422bd">
   <source>From a text</source>
@@ -1885,6 +1845,42 @@
 <trans-unit id="s5835346539beba45">
   <source>Plans whose date has already gone by.</source>
         <target>Planes cuya fecha ya ha pasado.</target>
+</trans-unit>
+<trans-unit id="seb8879407a2a230e">
+  <source>From a poster or flyer</source>
+  <target>Desde un cartel o folleto</target>
+</trans-unit>
+<trans-unit id="sa8726119537215c5">
+  <source>Choose a poster or flyer, or paste a text, and the details will be filled in for you.</source>
+  <target>Elige un cartel o folleto, o pega un texto, y rellenaremos los datos por ti.</target>
+</trans-unit>
+<trans-unit id="s1909a55e0d794133">
+  <source>Nothing is saved until you review it.</source>
+  <target>No se guarda nada hasta que lo revises.</target>
+</trans-unit>
+<trans-unit id="s15167f4cdc22bdd6">
+  <source>You are offline. The AI needs a connection to download its model or to run in the cloud. You can still create the event by hand.</source>
+  <target>Estás sin conexión. La IA necesita conexión para descargar su modelo o funcionar en la nube. Puedes crear el evento a mano.</target>
+</trans-unit>
+<trans-unit id="sf3c9b70b9b78d04a">
+  <source>Choose a photo or screenshot of the poster or flyer</source>
+  <target>Elige una foto o captura del cartel o folleto</target>
+</trans-unit>
+<trans-unit id="s693e0054c5d643b3">
+  <source>Choose another</source>
+  <target>Elegir otra</target>
+</trans-unit>
+<trans-unit id="s87c82b56d56ff286">
+  <source>Paste the text of an invitation, email, message or announcement</source>
+  <target>Pega el texto de una invitación, un correo, un mensaje o un anuncio</target>
+</trans-unit>
+<trans-unit id="sc2b8869c3494e16b">
+  <source>No event could be found in that photo. Try a sharper one, or create the event by hand.</source>
+  <target>No hemos encontrado ningún evento en esa foto. Prueba con una más nítida o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s20ebe3a795b004d5">
+  <source>Write it by hand, or let the AI fill it in from a poster, a flyer or a text.</source>
+  <target>Escríbelo a mano o deja que la IA lo rellene a partir de un cartel, un folleto o un texto.</target>
 </trans-unit>
 </body>
 </file>

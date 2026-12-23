@@ -68,7 +68,7 @@ export class PlanuEmptyState extends LitElement {
 				${
 					this.aiAvailable
 						? msg(
-								"Add it by hand, or let AI fill in the details from a photo of a poster or some pasted text.",
+								"Write it by hand, or let the AI fill it in from a poster, a flyer or a text.",
 							)
 						: msg("Add the details yourself to get started.")
 				}

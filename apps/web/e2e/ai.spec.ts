@@ -39,7 +39,7 @@ test("con IA disponible, «New event» ofrece imagen, texto y a mano en su pági
 	// Tres opciones separadas, ninguna a ciegas dentro de un menú.
 	await expect(page.getByRole("menuitem")).toHaveCount(0);
 	await expect(
-		page.getByRole("button", { name: "From an image" }),
+		page.getByRole("button", { name: "From a poster or flyer" }),
 	).toBeVisible();
 	await expect(page.getByRole("button", { name: "From a text" })).toBeVisible();
 	await expect(
@@ -51,7 +51,9 @@ test("con IA disponible, «New event» ofrece imagen, texto y a mano en su pági
 	await chooseNewEventMode(page, "Write it by hand");
 	await expect(page).toHaveURL(/\/app\/events\/new\?mode=manual$/);
 	await expect(page.getByLabel("Title")).toBeVisible();
-	await expect(page.getByLabel("Event image")).toBeHidden();
+	await expect(
+		page.getByLabel("Choose a photo or screenshot of the poster or flyer"),
+	).toBeHidden();
 });
 
 test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", async ({
@@ -69,9 +71,11 @@ test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", 
 	await expect(page).toHaveURL(/\/app\/events\/new\?mode=text$/);
 
 	// Cada vía es una opción propia: en la del texto no hay selector de imagen.
-	await expect(page.getByLabel("Event image")).toBeHidden();
+	await expect(
+		page.getByLabel("Choose a photo or screenshot of the poster or flyer"),
+	).toBeHidden();
 
-	const generar = page.getByRole("button", { name: "Generate from text" });
+	const generar = page.getByRole("button", { name: "Analyze" });
 	// Sin texto no hay nada que generar: el botón lo dice en vez de fallar luego.
 	await expect(generar).toBeDisabled();
 
@@ -86,7 +90,9 @@ test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", 
 	// Medido contra Gemini Nano, éste es además el texto que hace que el modelo
 	// lance un error en vez de contestar.
 	await page
-		.getByLabel("Or paste the text of the event")
+		.getByLabel(
+			"Paste the text of an invitation, email, message or announcement",
+		)
 		.fill("Recuerda comprar leche y pilas.");
 	await expect(generar).toBeEnabled();
 	await generar.click();
@@ -123,7 +129,9 @@ test("pasarse del tope se explica, en vez de recortar el pegado en silencio", as
 	await openNewEventPage(page);
 	await chooseNewEventMode(page, "From a text");
 
-	const campo = page.getByLabel("Or paste the text of the event");
+	const campo = page.getByLabel(
+		"Paste the text of an invitation, email, message or announcement",
+	);
 	await campo.fill("a".repeat(2500));
 
 	// Nada se ha perdido por el camino…
@@ -131,9 +139,7 @@ test("pasarse del tope se explica, en vez de recortar el pegado en silencio", as
 	await expect(page.getByText("2500 / 2000")).toBeVisible();
 	// …y se dice qué hacer, con el botón cerrado hasta entonces.
 	await expect(page.getByText("That text is too long")).toBeVisible();
-	await expect(
-		page.getByRole("button", { name: "Generate from text" }),
-	).toBeDisabled();
+	await expect(page.getByRole("button", { name: "Analyze" })).toBeDisabled();
 });
 
 test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
@@ -154,18 +160,20 @@ test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From an image");
+	await chooseNewEventMode(page, "From a poster or flyer");
 
 	// Y se avisa de la descarga antes de empezar, no después.
 	await expect(
 		page.getByText("your browser downloads the AI model"),
 	).toBeVisible();
 
-	await page.getByLabel("Event image").setInputFiles({
-		name: "cartel.png",
-		mimeType: "image/png",
-		buffer: PIXEL,
-	});
+	await page
+		.getByLabel("Choose a photo or screenshot of the poster or flyer")
+		.setInputFiles({
+			name: "cartel.png",
+			mimeType: "image/png",
+			buffer: PIXEL,
+		});
 	// La imagen se confirma antes de analizarla: elegirla no gasta nada.
 	await page.getByRole("button", { name: "Analyze" }).click();
 
@@ -219,13 +227,15 @@ test("una imagen con hora llega al editor con la hora puesta", async ({
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From an image");
+	await chooseNewEventMode(page, "From a poster or flyer");
 
-	await page.getByLabel("Event image").setInputFiles({
-		name: "cartel.png",
-		mimeType: "image/png",
-		buffer: PIXEL,
-	});
+	await page
+		.getByLabel("Choose a photo or screenshot of the poster or flyer")
+		.setInputFiles({
+			name: "cartel.png",
+			mimeType: "image/png",
+			buffer: PIXEL,
+		});
 	await page.getByRole("button", { name: "Analyze" }).click();
 
 	await expect(page.getByLabel("Title")).toHaveValue("Cena de fin de curso");
@@ -247,13 +257,15 @@ test("una imagen sin hora deja los campos de hora vacíos, no en 00:00", async (
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From an image");
+	await chooseNewEventMode(page, "From a poster or flyer");
 
-	await page.getByLabel("Event image").setInputFiles({
-		name: "cartel.png",
-		mimeType: "image/png",
-		buffer: PIXEL,
-	});
+	await page
+		.getByLabel("Choose a photo or screenshot of the poster or flyer")
+		.setInputFiles({
+			name: "cartel.png",
+			mimeType: "image/png",
+			buffer: PIXEL,
+		});
 	await page.getByRole("button", { name: "Analyze" }).click();
 
 	await expect(page.getByLabel("Title")).toHaveValue("Feria del libro");
@@ -279,7 +291,7 @@ test("la página «New event» con las tres opciones no tiene violaciones de acc
 	await signUp(page);
 	await openNewEventPage(page);
 	await expect(
-		page.getByRole("button", { name: "From an image" }),
+		page.getByRole("button", { name: "From a poster or flyer" }),
 	).toBeVisible();
 
 	const resultados = await axeBuilder(page)
@@ -301,8 +313,14 @@ test("el bloque de IA de la página, con imagen y con texto, no tiene violacione
 	await signUp(page);
 	await openNewEventPage(page);
 	for (const [option, field] of [
-		["From an image", "Event image"],
-		["From a text", "Or paste the text of the event"],
+		[
+			"From a poster or flyer",
+			"Choose a photo or screenshot of the poster or flyer",
+		],
+		[
+			"From a text",
+			"Paste the text of an invitation, email, message or announcement",
+		],
 	] as const) {
 		await chooseNewEventMode(page, option);
 		await expect(page.getByLabel(field)).toBeVisible();
@@ -315,7 +333,7 @@ test("el bloque de IA de la página, con imagen y con texto, no tiene violacione
 		// Back returns to the three options (the mode lives in the address).
 		await page.goBack();
 		await expect(
-			page.getByRole("button", { name: "From an image" }),
+			page.getByRole("button", { name: "From a poster or flyer" }),
 		).toBeVisible();
 	}
 });

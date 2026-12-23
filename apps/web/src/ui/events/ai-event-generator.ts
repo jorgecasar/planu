@@ -84,11 +84,25 @@ function addUsage(
 }
 
 /**
- * Which inputs the generator offers. `both` is the block embedded in the
- * editor; `image` and `text` are the separate options of the "New event"
- * page (#761), where a picture is only previewed until the person confirms.
+ * The AI options of the "New event" page (#761), one input each; a picture
+ * is only previewed until the person confirms. A future "from a link" mode
+ * goes here, with its title in `modeTitle` and its input in `render`.
  */
-export type GeneratorMode = "both" | "image" | "text";
+export const AI_MODES = ["image", "text"] as const;
+export type AiMode = (typeof AI_MODES)[number];
+
+/** Which inputs the generator offers: one AI mode, or `both`, the block embedded in the editor. */
+export type GeneratorMode = "both" | AiMode;
+
+/**
+ * The name of each way to create an event with AI: the option on the "New
+ * event" page and the legend once chosen, so both always say the same.
+ */
+export function modeTitle(mode: GeneratorMode): string {
+	if (mode === "image") return msg("From a poster or flyer");
+	if (mode === "text") return msg("From a text");
+	return msg("Fill in with AI");
+}
 
 /** What the generator hands off to the editor. */
 export interface GeneratedDraft {
@@ -287,17 +301,23 @@ export class PlanuAiEventGenerator extends LitElement {
 		const noNetwork = aiNeedsNetwork(this.#network.online, this.availability);
 		return html`
 			<fieldset>
-				<legend>${msg("Fill in with AI")}</legend>
+				<legend>${modeTitle(this.mode)}</legend>
 				<p>
-					${msg(
-						"Upload a poster or flyer, or paste the text of an invitation, and the details will be filled in for you. You can review everything before saving.",
-					)}
+					${
+						// Each mode speaks only of its own input; the embedded block offers both.
+						this.mode === "both"
+							? msg(
+									"Choose a poster or flyer, or paste a text, and the details will be filled in for you.",
+								)
+							: nothing
+					}
+					${msg("Nothing is saved until you review it.")}
 				</p>
 
 				${
 					noNetwork
 						? html`<wa-callout variant="neutral" data-offline>
-								${msg("You are offline. The AI needs a connection to download its model or to run in the cloud. You can write the event by hand.")}
+								${msg("You are offline. The AI needs a connection to download its model or to run in the cloud. You can still create the event by hand.")}
 							</wa-callout>`
 						: nothing
 				}
@@ -340,7 +360,7 @@ export class PlanuAiEventGenerator extends LitElement {
 	#renderImage(noNetwork: boolean) {
 		const pending = this.pendingImage !== undefined;
 		return html`<div class="drop">
-					<label for="ai-image">${msg("Event image")}</label>
+					<label for="ai-image">${msg("Choose a photo or screenshot of the poster or flyer")}</label>
 					${this.preview ? html`<img src=${this.preview} alt=${msg("Cover image preview")} />` : nothing}
 					<input
 						id="ai-image"
@@ -367,7 +387,7 @@ export class PlanuAiEventGenerator extends LitElement {
 										?disabled=${this.busy}
 										@click=${this.#onChangeImage}
 									>
-										${msg("Change image")}
+										${msg("Choose another")}
 									</wa-button>
 								</div>`
 							: nothing
@@ -383,15 +403,13 @@ export class PlanuAiEventGenerator extends LitElement {
 					     prevent. Whoever pastes too much sees it written out and
 					     decides what to remove. -->
 					<wa-textarea
-						label=${msg("Or paste the text of the event")}
+						label=${msg("Paste the text of an invitation, email, message or announcement")}
 						hint=${
 							this.#tooLong
 								? msg(
 										"That text is too long. Leave just the part that describes the event.",
 									)
-								: msg(
-										"An email, a message or an announcement. Nothing is saved until you review it.",
-									)
+								: ""
 						}
 						rows="4"
 						.withCount=${true}
@@ -413,7 +431,7 @@ export class PlanuAiEventGenerator extends LitElement {
 						?disabled=${this.busy || noNetwork || this.text.trim() === "" || this.#tooLong}
 						@click=${this.#onGenerateText}
 					>
-						${msg("Generate from text")}
+						${msg("Analyze")}
 					</wa-button>
 				</div>`;
 	}
@@ -519,7 +537,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			// The poster the event was extracted from is its natural cover.
 			cover: file,
 			unreadable: msg(
-				"The image could not be read as an event. Try a clearer photo.",
+				"No event could be found in that photo. Try a sharper one, or create the event by hand.",
 			),
 		});
 	}

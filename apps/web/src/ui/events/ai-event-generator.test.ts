@@ -308,7 +308,7 @@ test("generar desde texto emite el borrador sin subir portada", async () => {
 			(domEvent) => resolve((domEvent as CustomEvent<GeneratedDraft>).detail),
 			{ once: true },
 		);
-		findButton(el, "Generate from text").click();
+		findButton(el, "Analyze").click();
 	});
 
 	expect(detail.event.title).toBe("Test Event");
@@ -335,15 +335,13 @@ test('"Write it by hand" emite planu-generator-dismiss sin detalle', async () =>
 	el.remove();
 });
 
-test('"Generate from text" y "Write it by hand" llevan type="button"', async () => {
+test('"Analyze" y "Write it by hand" llevan type="button"', async () => {
 	// Both live inside event-editor.ts's own <form>: without an explicit
 	// type="button", clicking either would submit the still near-empty
 	// event form instead of doing what it's meant to do.
 	const { el } = await mountGenerator();
 
-	expect(findButton(el, "Generate from text").getAttribute("type")).toBe(
-		"button",
-	);
+	expect(findButton(el, "Analyze").getAttribute("type")).toBe("button");
 	expect(findButton(el, "Write it by hand").getAttribute("type")).toBe(
 		"button",
 	);
@@ -411,7 +409,7 @@ test("sin puerto de IA no prepara ni genera nada", async () => {
 
 	setState(el, "text", "Cena de equipo el viernes");
 	await el.updateComplete;
-	findButton(el, "Generate from text").click();
+	findButton(el, "Analyze").click();
 	await new Promise((resolve) => setTimeout(resolve, 20));
 
 	// Without the guard it would try and fail, showing an error.
@@ -475,9 +473,7 @@ async function mountOffline(
 test("sin red y con el modelo por descargar, desactiva generar y lo explica", async () => {
 	const el = await mountOffline("downloadable");
 
-	expect(findButton(el, "Generate from text").hasAttribute("disabled")).toBe(
-		true,
-	);
+	expect(findButton(el, "Analyze").hasAttribute("disabled")).toBe(true);
 	expect(el.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
 		/connection/i,
 	);
@@ -487,9 +483,7 @@ test("sin red y con el modelo por descargar, desactiva generar y lo explica", as
 test("sin red pero con el modelo ya en el dispositivo, sigue disponible", async () => {
 	const el = await mountOffline("available");
 
-	expect(findButton(el, "Generate from text").hasAttribute("disabled")).toBe(
-		false,
-	);
+	expect(findButton(el, "Analyze").hasAttribute("disabled")).toBe(false);
 	expect(el.shadowRoot?.querySelector("[data-offline]")).toBeNull();
 	el.remove();
 });
@@ -620,7 +614,7 @@ test("en modo imagen, elegir una foto sólo la previsualiza: no se analiza hasta
 	expect(el.shadowRoot?.querySelector(".drop img")).not.toBeNull();
 	expect(generateContent).not.toHaveBeenCalled();
 	expect(drafts).toHaveLength(0);
-	findButton(el, "Change image");
+	findButton(el, "Choose another");
 
 	findButton(el, "Analyze").click();
 	await vi.waitFor(() => expect(drafts).toHaveLength(1));
@@ -628,15 +622,65 @@ test("en modo imagen, elegir una foto sólo la previsualiza: no se analiza hasta
 	el.remove();
 });
 
-test("en modo imagen, Change image abre de nuevo el selector de archivo", async () => {
+test("en modo imagen, Choose another abre de nuevo el selector de archivo", async () => {
 	const { el } = await mountInMode("image");
 	selectFile(el, new File(["test"], "cover.png", { type: "image/png" }));
 	await el.updateComplete;
 
 	const input = el.shadowRoot?.querySelector<HTMLInputElement>("#ai-image");
 	const click = vi.spyOn(input as HTMLInputElement, "click");
-	findButton(el, "Change image").click();
+	findButton(el, "Choose another").click();
 	expect(click).toHaveBeenCalledOnce();
+	el.remove();
+});
+
+/** What a mode says, legend to buttons, as one string. */
+function copyOf(el: PlanuAiEventGenerator): string {
+	const fieldset = el.shadowRoot?.querySelector("fieldset");
+	const labels = [...(fieldset?.querySelectorAll("[label]") ?? [])].map(
+		(field) => field.getAttribute("label"),
+	);
+	return `${fieldset?.textContent ?? ""} ${labels.join(" ")}`.replace(
+		/\s+/g,
+		" ",
+	);
+}
+
+test("en modo imagen sólo se habla del cartel o folleto, con su propia leyenda", async () => {
+	const { el } = await mountInMode("image");
+	const copy = copyOf(el);
+
+	expect(el.shadowRoot?.querySelector("legend")?.textContent?.trim()).toBe(
+		"From a poster or flyer",
+	);
+	expect(
+		el.shadowRoot?.querySelector('label[for="ai-image"]')?.textContent?.trim(),
+	).toBe("Choose a photo or screenshot of the poster or flyer");
+	expect(copy).toContain("Nothing is saved until you review it.");
+	expect(copy).not.toMatch(/Fill in with AI|text|paste/i);
+
+	selectFile(el, new File(["test"], "cover.png", { type: "image/png" }));
+	await el.updateComplete;
+	findButton(el, "Analyze");
+	findButton(el, "Choose another");
+	el.remove();
+});
+
+test("en modo texto sólo se habla del texto, y el botón es el mismo «Analyze»", async () => {
+	const { el } = await mountInMode("text");
+	const copy = copyOf(el);
+
+	expect(el.shadowRoot?.querySelector("legend")?.textContent?.trim()).toBe(
+		"From a text",
+	);
+	expect(
+		el.shadowRoot?.querySelector("wa-textarea")?.getAttribute("label"),
+	).toBe("Paste the text of an invitation, email, message or announcement");
+	expect(copy).toContain("Nothing is saved until you review it.");
+	expect(copy).not.toMatch(
+		/Fill in with AI|poster|flyer|image|photo|Generate/i,
+	);
+	findButton(el, "Analyze");
 	el.remove();
 });
 
@@ -695,7 +739,7 @@ test("un texto compartido rellena el área de texto y NO se analiza solo", async
 	expect(generateContent).not.toHaveBeenCalled();
 	expect(drafts).toHaveLength(0);
 
-	findButton(el, "Generate from text").click();
+	findButton(el, "Analyze").click();
 	await vi.waitFor(() => expect(drafts).toHaveLength(1));
 	el.remove();
 });
