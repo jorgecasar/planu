@@ -21,7 +21,8 @@
  */
 
 import { normalizeTag } from "../../domain/tags.js";
-import { type GenerateContent, stripCodeFence } from "./generate-event.js";
+import type { GenerateContent } from "./generate-event.js";
+import { stripCodeFence } from "./strip-code-fence.js";
 
 /** At most three, so as not to turn saving into a whole new form. */
 export const MAX_SUGGESTIONS = 3;

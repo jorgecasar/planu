@@ -23,12 +23,22 @@ const KiB = 1024;
  *                 and the lazy Web Awesome Spanish terms (#789) each fit alone
  *                 and together were +63 B over; both are one dynamic import
  *                 each, to be merged into a single lazy module (#795);
+ *                 raised to 12.0 on 2026-12-21: deferring the AI generator
+ *                 (#798) made rolldown split `input` and the analytics port
+ *                 into chunks of their own, and their import lines are +21 B
+ *                 over; no code moved into app-shell;
  *   app           2.4 -> 2.45 on 2026-12-21 for the same reason (+3 B)
  *   es            12.95 (29.4)    -> 14.3
  *   event-editor  15.58 (48.1)    -> 17.2; raised to 17.6 on 2026-12-21: the
  *                 infoUrl field (#785) and the start-needs-end rule (#786)
  *                 each fit alone and together were +147 B over; the editor is
- *                 split into lazy chunks in #798, which gives the cap back
+ *                 split into lazy chunks in #798, which gives the cap back;
+ *                 lowered to 8.4 on 2026-12-21 (#798): the AI generator and
+ *                 the extraction it runs load with `import()` when the editor
+ *                 opens for a new event; measured 8.14 (+3 %)
+ *   ai-event-generator  7.74 (#798, its own lazy chunk now)  -> 8.0 (+3 %)
+ *   input         5.43 (#798: wa-input's internals, split out of
+ *                 web-awesome when the generator became a lazy entry) -> 5.6
  *   dropdown      16.40 (56.3)    -> 18.1
  *   schemas       23.89 (84.7)    -> 26.3
  *   events-view   28.10 (97.2)    -> 31.0
@@ -54,9 +64,11 @@ export const BUDGET: BudgetConfig = {
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(11.9 * KiB),
+		"app-shell": Math.round(12.0 * KiB),
 		es: Math.round(14.3 * KiB),
-		"event-editor": Math.round(17.6 * KiB),
+		"event-editor": Math.round(8.4 * KiB),
+		"ai-event-generator": Math.round(8.0 * KiB),
+		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),
 		schemas: Math.round(26.3 * KiB),
 		"events-view": Math.round(31.0 * KiB),

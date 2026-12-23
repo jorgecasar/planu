@@ -4,7 +4,6 @@ import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome/dist/components/divider/divider.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
 import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
-import "./ai-event-generator.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
@@ -60,6 +59,7 @@ import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import { writableEventSchema } from "../../domain/event-period.js";
 import { getLocale } from "../../i18n/localization.js";
 import { ConnectivityController } from "../connectivity-controller.js";
+import { loadDialog } from "../load-dialog.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
@@ -67,6 +67,20 @@ import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { tagChipStyles } from "./tag-styles.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
+
+/**
+ * The embedded AI block and its generation machinery (#798). It only shows
+ * when creating with AI available, so it is not in the editor's chunk: it
+ * starts loading as the form opens for a new event, alongside the
+ * availability check, and stays hidden until its element is defined. A
+ * failed load (offline before the service worker cached it, a stale deploy)
+ * just leaves the block out: no reload, it would drop what was typed; the
+ * next open tries again.
+ */
+const loadAiGenerator = loadDialog(
+	() => import("./ai-event-generator.js"),
+	() => {},
+);
 
 @customElement("planu-event-editor")
 export class PlanuEventEditor extends LitElement {
@@ -90,6 +104,12 @@ export class PlanuEventEditor extends LitElement {
 
 		.dates > * {
 			flex: 1 1 10rem;
+		}
+
+		/* Still loading (see loadAiGenerator): no empty block, no lone divider. */
+		planu-ai-event-generator:not(:defined),
+		planu-ai-event-generator:not(:defined) + wa-divider {
+			display: none;
 		}
 		`,
 	];
@@ -282,6 +302,9 @@ export class PlanuEventEditor extends LitElement {
 			// Counts as a close: a suggestion requested before reopening —for
 			// the same event or for another— must not apply when it resolves.
 			this.tagSuggestions.reset();
+			if (!this.withoutAi && this.event === undefined && !this.draft) {
+				void loadAiGenerator();
+			}
 			void this.#refreshAiAvailability();
 		}
 	}
