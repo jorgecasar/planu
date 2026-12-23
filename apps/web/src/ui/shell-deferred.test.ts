@@ -1,7 +1,8 @@
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
 import { registerTranslation } from "@awesome.me/webawesome/dist/utilities/localize.js";
 import { afterEach, expect, test, vi } from "vitest";
-import afterFirstPaint, { hasAdminClaim } from "./shell-deferred.js";
+import type { SessionUser } from "../application/ports/session.js";
+import afterFirstPaint, { onSession } from "./shell-deferred.js";
 
 const locale = vi.hoisted(() => ({ current: "es" }));
 vi.mock("../i18n/localization.js", () => ({ getLocale: () => locale.current }));
@@ -46,5 +47,14 @@ test("define el aviso de instalación, que pide el puerto solo con sesión", () 
 });
 
 test("trae la comprobación del claim admin", async () => {
-	expect(await hasAdminClaim(null)).toBe(false);
+	expect(await onSession(null)).toBe(false);
+});
+
+test("la bandeja se carga solo cuando hay sesión", async () => {
+	await onSession(null);
+	expect(customElements.get("planu-inbox-link")).toBeUndefined();
+
+	await onSession({ uid: "u1" } as SessionUser);
+	await customElements.whenDefined("planu-inbox-link");
+	expect(customElements.get("planu-inbox-page")).toBeDefined();
 });

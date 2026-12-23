@@ -13,9 +13,14 @@ import {
 	sharingContext,
 } from "../../application/ports/sharing.js";
 import { formatEventDates } from "../../domain/format-dates.js";
+import { neighbourIds } from "../../domain/neighbour-ids.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import { ReceivedInvitesController } from "./received-invites-controller.js";
 
-/** Invitations waiting on this person, above their own events. */
+/**
+ * Invitations waiting on this person: above their own events, and as the list
+ * of the inbox page (GH-804).
+ */
 @customElement("planu-invitations-inbox")
 export class PlanuInvitationsInbox extends LitElement {
 	static override styles = [
@@ -72,46 +77,28 @@ export class PlanuInvitationsInbox extends LitElement {
 	@state() private error = "";
 	@state() private invites: ReceivedInvite[] = [];
 
-	/** Resubscribing on every update would loop. */
-	#queryKey: string | undefined;
-	#unsubscribe: (() => void) | undefined;
+	/** The watch has answered for this session: an empty list is then a fact. */
+	#answered = false;
 
-	override connectedCallback(): void {
-		super.connectedCallback();
-		// After a reconnect, `willUpdate` has to listen again.
-		this.#queryKey = undefined;
-		this.requestUpdate();
-	}
-
-	override disconnectedCallback(): void {
-		super.disconnectedCallback();
-		this.#unsubscribe?.();
-		this.#unsubscribe = undefined;
-		this.invites = [];
-	}
-
-	override willUpdate(): void {
-		const { sharing, user } = this;
-		const key = sharing && user ? user.uid : "";
-		if (key === this.#queryKey) return;
-		this.#queryKey = key;
-
-		this.#unsubscribe?.();
-		this.#unsubscribe = undefined;
-		if (!sharing || !user) {
-			this.invites = [];
-			return;
-		}
-		this.#unsubscribe = sharing.watchReceivedInvites(user.uid, (invites) => {
-			this.invites = invites;
-		});
+	constructor() {
+		super();
+		new ReceivedInvitesController(
+			this,
+			() => [this.sharing, this.user],
+			(invites) => {
+				this.#answered = invites !== undefined;
+				this.invites = invites ?? [];
+			},
+		);
 	}
 
 	override updated(changed: Map<string, unknown>): void {
 		// The listing hides its "no events yet" while an invitation waits
 		// (GH-791): an invitation right above "you have no events" reads as a
 		// contradiction.
-		if (!changed.has("invites")) return;
+		// Only once the watch has answered: a page that says "nothing waiting"
+		// before then would be guessing (GH-804).
+		if (!changed.has("invites") || !this.#answered) return;
 		this.dispatchEvent(
 			new CustomEvent("planu-invites-change", {
 				detail: { count: this.invites.length },
@@ -142,7 +129,7 @@ export class PlanuInvitationsInbox extends LitElement {
 		const busy = this.busyWith === invite.id;
 
 		return html`
-			<li>
+			<li data-invite=${invite.id}>
 				<wa-callout variant="brand">
 					<p>
 						${
@@ -210,14 +197,68 @@ export class PlanuInvitationsInbox extends LitElement {
 		if (!sharing || this.busyWith) return;
 
 		this.error = "";
+		// Disabling the buttons while it runs drops the focus from the one
+		// pressed: on failure it goes back there, to try again.
+		const pressed = this.shadowRoot?.activeElement as HTMLElement | null;
 		this.busyWith = invite.id;
+		const neighbours = neighbourIds(
+			this.invites.map((i) => i.id),
+			invite.id,
+		);
 		try {
 			await action(sharing);
 		} catch {
 			this.error = msg("That did not work. Please try again.");
+			this.busyWith = "";
+			await this.updateComplete;
+			pressed?.focus();
+			return;
+		}
+		// Decided: the buttons stay locked until the watch drops the invitation
+		// (or the wait runs out), so a slow watch cannot take a second click.
+		try {
+			await this.#focusAfterDecision(invite.id, [
+				neighbours.next,
+				neighbours.previous,
+			]);
 		} finally {
 			this.busyWith = "";
 		}
+	}
+
+	/**
+	 * A decided invitation leaves the list, and the button that held the focus
+	 * with it. The focus goes to the invitation that took its place, else the
+	 * one before; with none left, `planu-invites-focus-out` lets the page put it
+	 * somewhere that still exists (GH-804). The list repaints when the watch
+	 * reports the write, usually at once; if it has not after `frames`
+	 * repaints, the focus is left alone rather than moved from under the person.
+	 */
+	async #focusAfterDecision(
+		id: string,
+		candidates: (string | undefined)[],
+		frames = 600,
+	): Promise<void> {
+		for (let i = 0; this.invites.some((x) => x.id === id); i++) {
+			if (i >= frames) return;
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+		}
+		await this.updateComplete;
+		const target = candidates.find(
+			(c) => c !== undefined && this.invites.some((x) => x.id === c),
+		);
+		const button = target
+			? this.renderRoot.querySelector<HTMLElement>(
+					`li[data-invite="${CSS.escape(target)}"] wa-button`,
+				)
+			: null;
+		if (button) {
+			button.focus();
+			return;
+		}
+		this.dispatchEvent(
+			new Event("planu-invites-focus-out", { bubbles: true, composed: true }),
+		);
 	}
 }
 

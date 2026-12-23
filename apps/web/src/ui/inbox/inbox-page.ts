@@ -1,0 +1,104 @@
+import { msg } from "@lit/localize";
+import { html, LitElement, nothing } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+/**
+ * The inbox (GH-804): the invitations waiting on this person, each answered
+ * from here with the same list, and the same accept and decline, as above the
+ * events (`<planu-invitations-inbox>`).
+ *
+ * Pending only, with no read or unread state: an invitation has no field to
+ * hold one, and `firestore.rules` lets the invitee write nothing to it but the
+ * decision. A decided invitation already leaves the list, so everything here
+ * is, in effect, unread. Recent notices other than invitations do not exist
+ * yet either.
+ *
+ * Its route loads the listing's chunk (see `inbox.ts`), which defines the
+ * list. Importing the list here instead, or `webAwesomeStyles` or a Web
+ * Awesome component, made Rollup split it and the shared Web Awesome code
+ * into new chunks, over budget. So the list is created by hand, not by tag in
+ * the template (`lint:lit` asks for an import of every tag a template names),
+ * nothing spins while it loads (`aria-busy` says so instead, and the answer
+ * usually comes from the local cache at once), and the page renders in light
+ * DOM, into the shell's shadow root that already carries the shared sheets,
+ * with its few rules in the template, scoped by its tag (as
+ * `install-toast.ts`).
+ */
+@customElement("planu-inbox-page")
+export class PlanuInboxPage extends LitElement {
+	protected override createRenderRoot(): HTMLElement {
+		return this;
+	}
+
+	/** How many wait, as the list reports; `undefined` until it has an answer. */
+	@state() private count: number | undefined;
+
+	/** The same list as above the events, created by hand: see above. */
+	readonly #list = document.createElement("planu-invitations-inbox");
+
+	constructor() {
+		super();
+		this.#list.addEventListener("planu-invites-change", (event) => {
+			this.count = (event as CustomEvent<{ count: number }>).detail.count;
+		});
+		this.#list.addEventListener("planu-invites-focus-out", () =>
+			this.#heading()?.focus(),
+		);
+	}
+
+	#heading(): HTMLElement | null {
+		return this.querySelector("h2");
+	}
+
+	override firstUpdated(): void {
+		// A new page: the focus starts at its title, not left on the link.
+		this.#heading()?.focus();
+	}
+
+	override render() {
+		return html`<style>
+				planu-inbox-page {
+					display: block;
+					padding: var(--wa-space-l);
+				}
+				planu-inbox-page > section {
+					inline-size: min(48rem, 100%);
+					margin-inline: auto;
+				}
+				planu-inbox-page h2 {
+					margin-block-end: var(--wa-space-m);
+				}
+				planu-inbox-page h2:focus {
+					outline: none;
+				}
+				planu-inbox-page .empty {
+					text-align: center;
+				}
+				planu-inbox-page .empty p {
+					margin-block: var(--wa-space-s);
+				}
+			</style>
+			<section
+				aria-labelledby="inbox-title"
+				aria-busy=${this.count === undefined ? "true" : "false"}
+			>
+				<h2 id="inbox-title" tabindex="-1">${msg("Inbox")}</h2>
+				${this.#list}
+				${
+					this.count === 0
+						? html`<div class="empty">
+								<p><strong>${msg("No pending invitations")}</strong></p>
+								<p>${msg("When someone invites you to a plan, you can accept or decline it here.")}</p>
+							</div>`
+						: nothing
+				}
+			</section>
+		`;
+	}
+}
+
+declare global {
+	interface HTMLElementTagNameMap {
+		"planu-inbox-page": PlanuInboxPage;
+	}
+}

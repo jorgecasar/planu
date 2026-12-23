@@ -1882,6 +1882,22 @@
   <source>Write it by hand, or let the AI fill it in from a poster, a flyer or a text.</source>
   <target>Escríbelo a mano o deja que la IA lo rellene a partir de un cartel, un folleto o un texto.</target>
 </trans-unit>
+<trans-unit id="s55ddc7f60d3c09bb">
+  <source>Inbox</source>
+        <target>Bandeja de entrada</target>
+</trans-unit>
+<trans-unit id="s9807c441ff657f74">
+  <source>Pending invitations: <x id="0" equiv-text="${count}"/></source>
+        <target>Invitaciones pendientes: <x id="0" equiv-text="${count}"/></target>
+</trans-unit>
+<trans-unit id="sd28ed44c963fe6a5">
+  <source>No pending invitations</source>
+        <target>No hay invitaciones pendientes</target>
+</trans-unit>
+<trans-unit id="s9ffef690d0290202">
+  <source>When someone invites you to a plan, you can accept or decline it here.</source>
+        <target>Cuando alguien te invite a un plan, podrás aceptarlo o rechazarlo aquí.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

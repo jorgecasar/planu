@@ -146,11 +146,36 @@ test("mientras se decide, los botones de esa invitación se desactivan y mientra
 
 	button(el, "Viaje", "Decline").click();
 	finish();
-	await vi.waitFor(() =>
-		expect(button(el, "Cena", "Accept").hasAttribute("disabled")).toBe(false),
-	);
+	// Let the answer settle first: `updateComplete` alone can be the render
+	// from before it, and this would check nothing.
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	await el.updateComplete;
+	// Decided but not yet removed by the watch: still locked, no second submit.
+	expect(button(el, "Cena", "Accept").hasAttribute("disabled")).toBe(true);
+	button(el, "Cena", "Accept").click();
 	expect(fakes.acceptInvite).toHaveBeenCalledTimes(1);
 	expect(fakes.declineInvite).not.toHaveBeenCalled();
+});
+
+test("tras decidir, los botones siguen bloqueados hasta que la lista deja de mostrar esa invitación", async () => {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		next(fakes.invites);
+		return () => {};
+	});
+	const el = await mount();
+
+	button(el, "Cena", "Accept").click();
+	await vi.waitFor(() => expect(fakes.acceptInvite).toHaveBeenCalledTimes(1));
+	await el.updateComplete;
+	expect(button(el, "Cena", "Accept").hasAttribute("disabled")).toBe(true);
+
+	push([invite("inv-2", "Viaje", "editor")]);
+	await vi.waitFor(() =>
+		expect(button(el, "Viaje", "Accept").hasAttribute("disabled")).toBe(false),
+	);
+	expect(el.shadowRoot?.textContent).not.toContain("Cena");
 });
 
 for (const [label, fake] of [
@@ -300,4 +325,94 @@ test("avisa de cuántas invitaciones hay pendientes, para que la lista no diga �
 	push([]);
 	await el.updateComplete;
 	expect(counts.at(-1)).toBe(0);
+});
+
+// ── GH-804: the inbox page builds on this list ──────────────────────────────
+
+test("no informa de ninguna cuenta hasta que la escucha responde: «no hay nada» sería adivinar", async () => {
+	const counts: number[] = [];
+	document.body.addEventListener("planu-invites-change", (e) =>
+		counts.push((e as CustomEvent<{ count: number }>).detail.count),
+	);
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		return () => {};
+	});
+	const el = await mount();
+	expect(counts).toEqual([]);
+
+	push([]);
+	await el.updateComplete;
+	expect(counts).toEqual([0]);
+});
+
+/** The element focused inside `el`'s shadow root, if any. */
+function focusedText(el: PlanuInvitationsInbox): string {
+	const active = el.shadowRoot?.activeElement;
+	const item = active?.closest("li");
+	return `${item?.dataset["invite"] ?? ""}:${active?.textContent?.trim() ?? ""}`;
+}
+
+test("al decidir una invitación, el foco pasa a la que ocupa su sitio, o a la anterior", async () => {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	fakes.invites = [
+		invite("inv-1", "Cena"),
+		invite("inv-2", "Viaje"),
+		invite("inv-3", "Feria"),
+	];
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		next(fakes.invites);
+		return () => {};
+	});
+	const el = await mount();
+
+	fakes.acceptInvite.mockImplementationOnce(async () => {
+		push([invite("inv-1", "Cena"), invite("inv-3", "Feria")]);
+	});
+	button(el, "Viaje", "Accept").click();
+	await vi.waitFor(() => expect(focusedText(el)).toBe("inv-3:Accept"));
+
+	fakes.declineInvite.mockImplementationOnce(async () => {
+		push([invite("inv-1", "Cena")]);
+	});
+	button(el, "Feria", "Decline").click();
+	await vi.waitFor(() => expect(focusedText(el)).toBe("inv-1:Accept"));
+});
+
+test("al decidir la última, avisa de que el foco no tiene dónde quedarse para que la página lo recoja", async () => {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	fakes.invites = [invite("inv-1", "Cena")];
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		next(fakes.invites);
+		return () => {};
+	});
+	const focusOut = vi.fn();
+	document.body.addEventListener("planu-invites-focus-out", focusOut);
+	const el = await mount();
+
+	fakes.declineInvite.mockImplementationOnce(async () => push([]));
+	button(el, "Cena", "Decline").click();
+
+	await vi.waitFor(() => expect(focusOut).toHaveBeenCalledOnce());
+	document.body.removeEventListener("planu-invites-focus-out", focusOut);
+});
+
+test("si decidir falla, el foco vuelve al botón pulsado y nadie recibe el aviso", async () => {
+	fakes.acceptInvite.mockRejectedValueOnce(new Error("permission-denied"));
+	const focusOut = vi.fn();
+	document.body.addEventListener("planu-invites-focus-out", focusOut);
+	const el = await mount();
+
+	button(el, "Cena", "Accept").focus();
+	button(el, "Cena", "Accept").click();
+	await vi.waitFor(() =>
+		expect(alertText(el)).toBe("That did not work. Please try again."),
+	);
+
+	await vi.waitFor(() => expect(focusedText(el)).toBe("inv-1:Accept"));
+	expect(focusOut).not.toHaveBeenCalled();
+	document.body.removeEventListener("planu-invites-focus-out", focusOut);
 });

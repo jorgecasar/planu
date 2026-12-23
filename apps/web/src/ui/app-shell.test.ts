@@ -659,3 +659,26 @@ test("una página que pide planu-navigate con replace vuelve a la lista sin apil
 	expect(window.history.length).toBe(length);
 	el.remove();
 });
+
+// ── GH-804: the inbox ───────────────────────────────────────────────────────
+
+test("con sesión, la cabecera lleva el enlace a la bandeja, y su módulo se carga aparte", async () => {
+	const el = await mountSignedIn("/app/profile", someone);
+
+	await vi.waitFor(() => {
+		const link = el.shadowRoot?.querySelector("header planu-inbox-link");
+		expect(link).not.toBeNull();
+		expect(customElements.get("planu-inbox-link")).toBeDefined();
+	});
+	el.remove();
+});
+
+test("/app/inbox es una página privada: la bandeja", async () => {
+	const el = await mountSignedIn("/app/inbox", someone);
+
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe("/app/inbox");
+		expect(el.shadowRoot?.querySelector("planu-inbox-page")).not.toBeNull();
+	});
+	el.remove();
+});

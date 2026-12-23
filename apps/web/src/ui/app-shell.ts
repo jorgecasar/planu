@@ -32,6 +32,7 @@ import {
 	EVENTS_PATH,
 	guardRedirect,
 	HOME_PATH,
+	INBOX_PATH,
 	LOGIN_PATH,
 	PROFILE_PATH,
 } from "./auth/guard.js";
@@ -248,6 +249,12 @@ export class PlanuApp extends LitElement {
 			render: () => html`<planu-profile-view></planu-profile-view>`,
 		},
 		{
+			// The listing's chunk imports the inbox's (`inbox/inbox.ts`).
+			path: INBOX_PATH,
+			enter: () => this.enterPrivate(loadEventsView),
+			render: () => html`<planu-inbox-page></planu-inbox-page>`,
+		},
+		{
 			path: ADMIN_PATH,
 			enter: () => this.enterAdmin(),
 			render: () => html`<planu-admin-view></planu-admin-view>`,
@@ -295,10 +302,10 @@ export class PlanuApp extends LitElement {
 		return this.enterPrivate(() => import("./admin/admin-view.js"));
 	}
 
-	/** `hasAdminClaim`, from the deferred chunk; losing it counts as "no". */
+	/** `onSession`, from the deferred chunk; losing it counts as "no". */
 	#hasAdminClaim(user: SessionUser | null | undefined): Promise<boolean> {
 		return loadDeferred().then(
-			(m) => m.hasAdminClaim(user),
+			(m) => m.onSession(user),
 			() => false,
 		);
 	}
@@ -516,6 +523,7 @@ export class PlanuApp extends LitElement {
 				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
 					<img src="/logo.svg" alt="planu" width="40" height="40" loading="eager" />
 				</a></h1>
+				<planu-inbox-link></planu-inbox-link>
 				<wa-dropdown @wa-select=${this.#onMenuSelect}>
 					<wa-button slot="trigger" appearance="plain" aria-label=${label}>
 						<wa-avatar
