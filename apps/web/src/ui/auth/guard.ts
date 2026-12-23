@@ -13,6 +13,8 @@ export const LOGIN_PATH = `${APP_BASE}/login`;
 export const HOME_PATH = APP_BASE;
 export const PROFILE_PATH = `${APP_BASE}/profile`;
 export const ADMIN_PATH = `${APP_BASE}/admin`;
+/** Pending invitations, answered from their own page (GH-804). */
+export const INBOX_PATH = `${APP_BASE}/inbox`;
 /** Not a page of its own: the events are listed at `HOME_PATH`. */
 export const EVENTS_PATH = `${APP_BASE}/events`;
 /** Creating an event; `?mode=image|text|manual` picks the way. */

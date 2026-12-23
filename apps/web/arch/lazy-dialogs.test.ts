@@ -132,3 +132,35 @@ describe("the event editor loads the AI generator lazily", () => {
 		).toEqual([]);
 	});
 });
+
+/**
+ * The inbox (GH-804) stays out of the always-loaded shell: `app-shell.ts`
+ * reaches `inbox/inbox.ts` only with `import()`, and the page and the link
+ * with it. A static import folds them, and the sharing code they bring, into
+ * the shell, which sits at its gzip cap.
+ */
+describe("the shell loads the inbox lazily", () => {
+	const graph = staticGraph(resolve(UI, "app-shell.ts"));
+	const INBOX = [
+		"inbox/inbox.ts",
+		"inbox/inbox-link.ts",
+		"inbox/inbox-page.ts",
+		"sharing/invitations-inbox.ts",
+		"sharing/received-invites-controller.ts",
+	].map((f) => resolve(UI, f));
+
+	test("the walk reaches the shell's own imports, or it proves nothing", () => {
+		expect(graph.has(resolve(UI, "auth/guard.ts"))).toBe(true);
+	});
+
+	test("no static import reaches the inbox's modules", () => {
+		const offenders = INBOX.filter((f) => graph.has(f)).map((f) =>
+			(graph.get(f) as string[]).map((p) => relative(UI, p)).join(" → "),
+		);
+		expect(offenders, "load the inbox with `import()`").toEqual([]);
+	});
+
+	test("the listing's chunk brings the inbox, which its route relies on", () => {
+		expect(staticGraph(ENTRY).has(resolve(UI, "inbox/inbox.ts"))).toBe(true);
+	});
+});

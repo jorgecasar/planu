@@ -1,7 +1,7 @@
 import "./install/install-toast.js";
 
-export { hasAdminClaim } from "../application/is-admin.js";
-
+import { hasAdminClaim } from "../application/is-admin.js";
+import type { SessionUser } from "../application/ports/session.js";
 import { getLocale } from "../i18n/localization.js";
 import {
 	loadWebAwesomeTranslation,
@@ -15,8 +15,9 @@ import {
  *
  * - The install invitation (#781): this only defines `<planu-install-toast>`,
  *   which asks for the install port only once there is a session.
- * - Whether the session is an admin's: the header menu and the admin route
- *   both wait on a token read anyway.
+ * - What a session needs (`onSession`): whether it is an admin's, as the
+ *   header menu and the admin route both wait on a token read anyway, and the
+ *   inbox (#804), which someone signed out never downloads.
  * - The Web Awesome terms in the page's language: the Spanish ones stay a
  *   chunk of their own, so an English reader downloads nothing more.
  *
@@ -30,4 +31,16 @@ export default function afterFirstPaint(
 	register: RegisterTranslation,
 ): Promise<void> {
 	return loadWebAwesomeTranslation(getLocale(), register);
+}
+
+/**
+ * Brings the inbox's link and page, once there is a session, and tells whether
+ * it is an admin's. Without the inbox's chunk (offline, no kept copy) the
+ * header just has no link: the listing shows the invitations too.
+ */
+export function onSession(
+	user: SessionUser | null | undefined,
+): Promise<boolean> {
+	if (user) import("./inbox/inbox.js").catch(() => {});
+	return hasAdminClaim(user);
 }

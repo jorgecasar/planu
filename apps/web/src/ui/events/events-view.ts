@@ -59,6 +59,7 @@ import "./empty-state.js";
 import "./event-card.js";
 import "./event-filters.js";
 import "./event-groups.js";
+import "../inbox/inbox.js";
 import "../sharing/invitations-inbox.js";
 
 import {
