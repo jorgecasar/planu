@@ -11,6 +11,8 @@ import { describe, expect, test } from "vitest";
  * `event-card.ts` load them with `import()` on first use; a *static* import
  * of either anywhere in the listing's graph folds them back into the chunk
  * every signed-in visit downloads. Type-only imports are erased and fine.
+ * The event's own page (#805) is a route of its own, loaded the same way by
+ * `event-route.ts`, so it is held to the same rule.
  * Runs in Node: it only reads files.
  */
 
@@ -20,6 +22,7 @@ const LAZY = [
 	"events/event-editor.ts",
 	"events/ai-event-generator.ts",
 	"sharing/share-dialog.ts",
+	"events/event-page.ts",
 ].map((f) => resolve(UI, f));
 
 const stripComments = (source: string) =>
@@ -81,7 +84,7 @@ describe("the events listing loads its heavy dialogs lazily", () => {
 		expect(graph.has(resolve(UI, "events/event-card.ts"))).toBe(true);
 	});
 
-	test("no static import reaches the editor, the AI generator or the share dialog", () => {
+	test("no static import reaches the editor, the AI generator, the share dialog or the event page", () => {
 		const offenders = LAZY.filter((f) => graph.has(f)).map((f) =>
 			(graph.get(f) as string[]).map((p) => relative(UI, p)).join(" → "),
 		);

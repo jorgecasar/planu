@@ -27,6 +27,7 @@ import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
 import { linkify } from "../../domain/linkify.js";
 import { tagHue } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
+import { eventPath } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
 import {
@@ -44,6 +45,9 @@ import { tagChipStyles } from "./tag-styles.js";
  * `landing.ts` gives: `<wa-icon>` fetches from an origin the CSP blocks. */
 const ELLIPSIS_PATH =
 	"M8 256a56 56 0 1 1 112 0A56 56 0 1 1 8 256zm160 0a56 56 0 1 1 112 0 56 56 0 1 1 -112 0zm216-56a56 56 0 1 1 0 112 56 56 0 1 1 0-112z";
+
+/** The card whose page was opened last, to take the focus back to it. */
+let returnFocusTo: string | undefined;
 
 /** The share dialog's chunk loads when someone first opens it. */
 const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
@@ -131,16 +135,20 @@ export class PlanuEventCard extends LitElement {
 			font-size: var(--wa-font-size-xs);
 		}
 
-		/* The whole card opens the editor without nesting controls: the title
-		   is the one button, and its ::after stretches over the card. The
+		/* The whole card opens the event's page without nesting controls: the
+		   title is the one link, and its ::after stretches over the card. The
 		   footer's own controls sit above that layer and keep their clicks. */
 		wa-card {
 			position: relative;
 		}
 
 		.open {
-			all: unset;
-			cursor: pointer;
+			color: inherit;
+			text-decoration: none;
+		}
+
+		.open:focus-visible {
+			outline: none;
 		}
 
 		.open::after {
@@ -148,6 +156,11 @@ export class PlanuEventCard extends LitElement {
 			position: absolute;
 			inset: 0;
 			border-radius: var(--wa-panel-border-radius);
+		}
+
+		.open:focus-visible::after {
+			outline: var(--wa-focus-ring);
+			outline-offset: var(--wa-focus-ring-offset);
 		}
 
 		/* One wrapper lifts all footer controls above the title's layer. */
@@ -448,18 +461,7 @@ export class PlanuEventCard extends LitElement {
 				<div slot="header" class="heading">
 					${this.#renderDateBlock()}
 					<div class="title-block">
-						<h3>${
-							canEdit(event, this.#uid)
-								? html`<button
-										type="button"
-										class="open"
-										tabindex="-1"
-										@click=${this.#onEdit}
-									>
-										${event.title}
-									</button>`
-								: event.title
-						}</h3>
+						<h3><a class="open" href=${eventPath(event.id)} @click=${this.#onOpen}>${event.title}</a></h3>
 						<div class="meta">
 							<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
 							${event.location ? html`<span>${event.location}</span>` : nothing}
@@ -562,6 +564,33 @@ export class PlanuEventCard extends LitElement {
 		this.dispatchEvent(
 			new CustomEvent("planu-event-removing", {
 				detail: { id: this.event.id },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
+
+	/**
+	 * Back from the page it opened, the keyboard returns to this card's link.
+	 * After a frame: the shell moves the focus to `main` as it lands.
+	 */
+	protected override firstUpdated(): void {
+		if (returnFocusTo !== this.event.id) return;
+		returnFocusTo = undefined;
+		requestAnimationFrame(() =>
+			this.renderRoot.querySelector<HTMLElement>(".open")?.focus(),
+		);
+	}
+
+	/** The event's own page (#805), in the app unless a new tab is asked for. */
+	#onOpen(event: MouseEvent): void {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+			return;
+		event.preventDefault();
+		returnFocusTo = this.event.id;
+		this.dispatchEvent(
+			new CustomEvent("planu-navigate", {
+				detail: { path: eventPath(this.event.id) },
 				bubbles: true,
 				composed: true,
 			}),

@@ -17,9 +17,11 @@ export const ADMIN_PATH = `${APP_BASE}/admin`;
 export const EVENTS_PATH = `${APP_BASE}/events`;
 /** Creating an event; `?mode=image|text|manual` picks the way. */
 export const NEW_EVENT_PATH = `${EVENTS_PATH}/new`;
+/** An event's own page (`/app/events/:id`), with all its actions (#805). */
+export const eventPath = (id: string): string =>
+	`${EVENTS_PATH}/${encodeURIComponent(id)}`;
 /** An event's own edit page (`/app/events/:id/edit`). */
-export const editEventPath = (id: string): string =>
-	`${EVENTS_PATH}/${encodeURIComponent(id)}/edit`;
+export const editEventPath = (id: string): string => `${eventPath(id)}/edit`;
 
 /**
  * Decides where to redirect to based on the session and the current route.
