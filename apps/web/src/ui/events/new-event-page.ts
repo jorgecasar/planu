@@ -36,15 +36,26 @@ import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { claimShared } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import type { GeneratedDraft } from "./ai-event-generator.js";
+import {
+	AI_MODES,
+	type AiMode,
+	type GeneratedDraft,
+	modeTitle,
+} from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
 
-/** The ways to create an event, as the `mode` query parameter spells them. */
-export type NewEventMode = "image" | "text" | "manual";
+/**
+ * The ways to create an event, as the `mode` query parameter spells them:
+ * the AI ones (`AI_MODES`, in the order they are offered), then by hand.
+ */
+export type NewEventMode = AiMode | "manual";
 
-const MODES: readonly NewEventMode[] = ["image", "text", "manual"];
+const MODES: readonly NewEventMode[] = [...AI_MODES, "manual"];
 
-/** The mode the address asks for; `undefined` (the three options) otherwise. */
+const isAiMode = (mode: NewEventMode | undefined): mode is AiMode =>
+	AI_MODES.some((known) => known === mode);
+
+/** The mode the address asks for; `undefined` (the options) otherwise. */
 export function parseNewEventMode(search: string): NewEventMode | undefined {
 	const mode = new URLSearchParams(search).get("mode");
 	return MODES.find((known) => known === mode);
@@ -194,7 +205,7 @@ export class PlanuNewEventPage extends LitElement {
 			<h2>${msg("New event")}</h2>
 			${this.mode === undefined ? this.#renderOptions() : nothing}
 			${
-				this.mode === "image" || this.mode === "text"
+				isAiMode(this.mode)
 					? html`<wa-button
 							data-change-option
 							appearance="plain"
@@ -205,7 +216,7 @@ export class PlanuNewEventPage extends LitElement {
 					: nothing
 			}
 			${
-				(this.mode === "image" || this.mode === "text") && !this.readingShare
+				isAiMode(this.mode) && !this.readingShare
 					? html`<planu-ai-event-generator
 							.mode=${this.mode}
 							.initialImage=${this.sharedImage}
@@ -233,23 +244,17 @@ export class PlanuNewEventPage extends LitElement {
 		const offered = this.#aiOffered;
 		return html`<p>${msg("How do you want to create it?")}</p>
 			<div class="options">
-				<wa-button
-					data-mode="image"
-					variant="brand"
-					?disabled=${!offered}
-					@click=${() => this.#choose("image")}
-				>
-					${msg("From an image")}
-				</wa-button>
-				<wa-button
-					data-mode="text"
-					variant="brand"
-					appearance="outlined"
-					?disabled=${!offered}
-					@click=${() => this.#choose("text")}
-				>
-					${msg("From a text")}
-				</wa-button>
+				${AI_MODES.map(
+					(mode, index) => html`<wa-button
+						data-mode=${mode}
+						variant="brand"
+						appearance=${index === 0 ? "accent" : "outlined"}
+						?disabled=${!offered}
+						@click=${() => this.#choose(mode)}
+					>
+						${modeTitle(mode)}
+					</wa-button>`,
+				)}
 				${
 					offered
 						? nothing
@@ -267,7 +272,7 @@ export class PlanuNewEventPage extends LitElement {
 			</div>`;
 	}
 
-	/** Back to the three options, to pick another way (the browser's Back also does it). */
+	/** Back to the options, to pick another way (the browser's Back also does it). */
 	#changeOption(): void {
 		window.history.pushState(null, "", NEW_EVENT_PATH);
 		this.#readMode();

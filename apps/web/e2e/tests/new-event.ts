@@ -19,7 +19,7 @@ export async function openNewEventPage(page: Page): Promise<void> {
 /** Picks one of the page's options; the AI ones only exist when the AI does. */
 export async function chooseNewEventMode(
 	page: Page,
-	option: "From an image" | "From a text" | "Write it by hand",
+	option: "From a poster or flyer" | "From a text" | "Write it by hand",
 ): Promise<void> {
 	await page.getByRole("button", { name: option }).click();
 }

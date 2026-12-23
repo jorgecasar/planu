@@ -1398,7 +1398,7 @@ test("con el bloque de IA visible y un título válido, pulsar sus botones no gu
 	const form = el.shadowRoot?.querySelector("form") as HTMLFormElement;
 	let submits = 0;
 	form.addEventListener("submit", () => submits++);
-	// Some text so "Generate from text" is enabled: a disabled `wa-button`
+	// Some text so "Analyze" is enabled: a disabled `wa-button`
 	// swallows the click before it could ever reach a form. The block loads
 	// on its own (#798): wait for it before reaching into its shadow root.
 	await customElements.whenDefined("planu-ai-event-generator");
@@ -1409,7 +1409,7 @@ test("con el bloque de IA visible y un título válido, pulsar sus botones no gu
 	generator.text = "Cena el viernes";
 	await generator.updateComplete;
 
-	aiButton(el, "Generate from text").click();
+	aiButton(el, "Analyze").click();
 	aiButton(el, "Write it by hand").click();
 	await el.updateComplete;
 

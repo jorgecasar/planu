@@ -57,6 +57,20 @@ test("sin modo, ofrece tres opciones separadas: imagen, texto y a mano", async (
 	expect(el.shadowRoot?.querySelector("planu-ai-event-generator")).toBeNull();
 });
 
+test("cada opción se nombra por lo que la persona aporta: cartel o folleto, texto, a mano", async () => {
+	setAvailability("available");
+	const el = await mount();
+
+	expect(el.shadowRoot?.querySelector("p")?.textContent?.trim()).toBe(
+		"How do you want to create it?",
+	);
+	expect(option(el, "image")?.textContent?.trim()).toBe(
+		"From a poster or flyer",
+	);
+	expect(option(el, "text")?.textContent?.trim()).toBe("From a text");
+	expect(option(el, "manual")?.textContent?.trim()).toBe("Write it by hand");
+});
+
 test("sin conexión y sin modelo local, sólo se ofrece escribirlo a mano", async () => {
 	setAvailability("downloadable");
 	const el = await mount("", {
