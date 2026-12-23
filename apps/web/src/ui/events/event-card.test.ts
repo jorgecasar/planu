@@ -97,21 +97,49 @@ function hitAt(el: PlanuEventCard, target: Element | null | undefined) {
 	);
 }
 
-test("pulsar en cualquier parte de la tarjeta abre el editor", async () => {
+test("pulsar en cualquier parte de la tarjeta abre la página del evento", async () => {
 	const el = await mount(event({ description: "Al aire libre." }));
-	const opened: unknown[] = [];
-	el.addEventListener("planu-edit-event", (e) =>
-		opened.push((e as CustomEvent).detail),
+	const navigations: unknown[] = [];
+	el.addEventListener("planu-navigate", (e) =>
+		navigations.push((e as CustomEvent).detail),
 	);
 
 	// The description is not a control: what lies under it is the title's
-	// stretched layer, so the click lands on the one button.
+	// stretched layer, so the click lands on the one link.
 	const hit = hitAt(el, el.shadowRoot?.querySelector(".description"));
-	expect(hit?.matches("button.open")).toBe(true);
+	expect(hit?.matches("a.open")).toBe(true);
 	(hit as HTMLElement).click();
 
-	expect(opened).toHaveLength(1);
+	expect(navigations).toEqual([{ path: "/app/events/e1" }]);
 	el.remove();
+});
+
+test("el título es un enlace a la página: con Ctrl se abre en otra pestaña", async () => {
+	const el = await mount(event());
+	const link = el.shadowRoot?.querySelector<HTMLAnchorElement>("a.open");
+	expect(link?.getAttribute("href")).toBe("/app/events/e1");
+	const navigations: unknown[] = [];
+	el.addEventListener("planu-navigate", (e) => navigations.push(e));
+	const click = new MouseEvent("click", {
+		ctrlKey: true,
+		bubbles: true,
+		cancelable: true,
+	});
+	link?.addEventListener("click", (e) => e.preventDefault(), { once: true });
+	link?.dispatchEvent(click);
+	expect(navigations).toEqual([]);
+	el.remove();
+});
+
+test("al volver de su página, el foco vuelve al enlace de esa tarjeta", async () => {
+	const first = await mount(event());
+	first.shadowRoot?.querySelector<HTMLElement>("a.open")?.click();
+	first.remove();
+
+	const back = await mount(event());
+	await new Promise((resolve) => requestAnimationFrame(resolve));
+	expect(back.shadowRoot?.activeElement?.matches("a.open")).toBe(true);
+	back.remove();
 });
 
 test("los controles del pie siguen recibiendo su clic", async () => {
@@ -136,25 +164,12 @@ test("«Editar» dice qué evento edita", async () => {
 	el.remove();
 });
 
-test("la tarjeta no añade una parada de tabulador a «Editar»", async () => {
-	// Title and «Edit» do the same thing: both in the tab order made seven
-	// cards cost 21 stops instead of 14. The title stays a pointer target.
-	const el = await mount(event());
-	expect(
-		el.shadowRoot?.querySelector<HTMLElement>("button.open")?.tabIndex,
-	).toBe(-1);
-	el.remove();
-});
-
-test("quien sólo puede leer no tiene tarjeta que pulsar", async () => {
-	// The editor has no read-only mode: opening it for a viewer would offer
-	// a save the rules then reject.
+test("quien sólo puede leer también abre la página del evento", async () => {
 	const el = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
 		"u2",
 	);
-	expect(el.shadowRoot?.querySelector("button.open")).toBeNull();
-	expect(el.shadowRoot?.querySelector("h3")?.textContent?.trim()).toBe(
+	expect(el.shadowRoot?.querySelector("a.open")?.textContent?.trim()).toBe(
 		"Concierto de verano",
 	);
 	el.remove();

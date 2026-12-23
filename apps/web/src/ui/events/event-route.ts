@@ -15,7 +15,22 @@ import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { collectTags } from "../../domain/tags.js";
 import type { NavigateRequest } from "../app-shell.js";
-import { EVENTS_PATH, editEventPath, HOME_PATH } from "../auth/guard.js";
+import { EVENTS_PATH, HOME_PATH } from "../auth/guard.js";
+import { reloadOnceOnStaleChunk } from "../reload-on-stale-chunk.js";
+
+/**
+ * The event's own page is a chunk of its own (#805), loaded the first time
+ * one is shown: neither the listing nor the editor carry it. A missing chunk
+ * (a tab left open across a deploy) reloads once, as the shell's routes do.
+ */
+const loadEventPage = (): Promise<boolean> =>
+	import("./event-page.js").then(
+		() => true,
+		() => {
+			reloadOnceOnStaleChunk();
+			return false;
+		},
+	);
 
 /** What the address under `/app/events/` asks for. */
 export type EventRoute =
@@ -52,8 +67,8 @@ function mayEdit(event: StoredEvent, uid: string | undefined): boolean {
 }
 
 /**
- * Every page under `/app/events/` (#761): "New event", editing one, and the
- * redirects and "not found" around them. The shell has a single wildcard
+ * Every page under `/app/events/` (#761): "New event", an event's own page
+ * (#805), editing one, and the redirects and "not found" around them. The shell has a single wildcard
  * route for all of them, so their logic loads with this chunk and not with
  * the always-loaded shell. Rendered in the light DOM, so the page it shows is
  * still a plain child of the shell's outlet.
@@ -66,6 +81,19 @@ export class PlanuEventRoute extends LitElement {
 	 * Forward between two of these pages keep this element, so it listens.
 	 */
 	@state() private rest = "";
+
+	/** The event page's chunk is in. */
+	@state() private pageReady = false;
+
+	/**
+	 * The event the page is deleting or leaving: when it drops out of the
+	 * list, the page has nothing left to show and the list comes back.
+	 */
+	#removing = "";
+
+	readonly #onRemoving = (event: Event): void => {
+		this.#removing = (event as CustomEvent<{ id: string }>).detail.id;
+	};
 
 	readonly #onPopState = (): void => {
 		this.rest = window.location.pathname.slice(EVENTS_PATH.length + 1);
@@ -89,12 +117,14 @@ export class PlanuEventRoute extends LitElement {
 		super.connectedCallback();
 		this.#onPopState();
 		window.addEventListener("popstate", this.#onPopState);
+		this.addEventListener("planu-event-removing", this.#onRemoving);
 		this.setEventsInterest?.(true);
 	}
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
 		window.removeEventListener("popstate", this.#onPopState);
+		this.removeEventListener("planu-event-removing", this.#onRemoving);
 		this.setEventsInterest?.(false);
 	}
 
@@ -116,10 +146,16 @@ export class PlanuEventRoute extends LitElement {
 	protected override updated(_changed: PropertyValues): void {
 		const route = this.#route;
 		const event = this.#found;
-		if (!event) return;
-		const mine = mayEdit(event, this.user?.uid);
-		if (!mine) this.#go(HOME_PATH);
-		else if (route.kind === "show") this.#go(editEventPath(event.id));
+		if (route.kind === "show") {
+			if (event === null && this.#removing === route.id) this.#go(HOME_PATH);
+			else if (event && !this.pageReady) {
+				void loadEventPage().then((ready) => {
+					this.pageReady = ready;
+				});
+			}
+			return;
+		}
+		if (event && !mayEdit(event, this.user?.uid)) this.#go(HOME_PATH);
 	}
 
 	#go(path: string): void {
@@ -142,6 +178,14 @@ export class PlanuEventRoute extends LitElement {
 			return html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`;
 		}
 		if (event === null) return this.#renderNotFound();
+		if (route.kind === "show") {
+			return this.pageReady
+				? html`<planu-event-page
+						.event=${event}
+						.knownTags=${collectTags(this.eventsSnapshot?.events ?? [])}
+					></planu-event-page>`
+				: html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`;
+		}
 		if (route.kind !== "edit" || !mayEdit(event, this.user?.uid)) {
 			return nothing;
 		}

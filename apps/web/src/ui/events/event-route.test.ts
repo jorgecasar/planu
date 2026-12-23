@@ -89,15 +89,6 @@ test("quien tiene rol de editor también llega a editar el evento", async () => 
 		memberIds: ["u1", "u2"],
 		roles: { u1: "editor" },
 	});
-	const { el, navigations } = await mount("shared", {
-		status: "ready",
-		events: [shared],
-	});
-	expect(navigations).toEqual([
-		{ path: "/app/events/shared/edit", replace: true },
-	]);
-	el.remove();
-
 	const edit = await mount("shared/edit", {
 		status: "ready",
 		events: [shared],
@@ -114,7 +105,18 @@ test("guardar o cancelar la edición vuelve a la lista sin apilar historial", as
 	expect(navigations).toEqual([{ path: "/app", replace: true }]);
 });
 
-test(":id sin acción lleva a editar si es suyo y a la lista si no", async () => {
+/** The page arrives in its own chunk: wait for it to be on screen. */
+const pageOf = async (el: RouteProbe) => {
+	await vi.waitFor(
+		() => expect(el.querySelector("planu-event-page")).not.toBeNull(),
+		{ timeout: 5000 },
+	);
+	return el.querySelector("planu-event-page") as HTMLElement & {
+		event: { id: string };
+	};
+};
+
+test(":id enseña la página del evento, suyo o compartido, sin redirigir", async () => {
 	const theirs = stored("theirs", {
 		userId: "u2",
 		memberIds: ["u1", "u2"],
@@ -122,18 +124,51 @@ test(":id sin acción lleva a editar si es suyo y a la lista si no", async () =>
 	});
 	const snapshot = { status: "ready", events: [stored("mine"), theirs] };
 
-	const own = await mount("mine", snapshot);
-	expect(own.navigations).toEqual([
-		{ path: "/app/events/mine/edit", replace: true },
-	]);
-	own.el.remove();
+	for (const id of ["mine", "theirs"]) {
+		const { el, navigations } = await mount(id, snapshot);
+		expect((await pageOf(el)).event.id).toBe(id);
+		expect(navigations).toEqual([]);
+		el.remove();
+	}
+});
 
-	const other = await mount("theirs", snapshot);
-	expect(other.navigations).toEqual([{ path: "/app", replace: true }]);
-	other.el.remove();
-
-	const editOther = await mount("theirs/edit", snapshot);
+test("editar el evento de otro sin permiso lleva a la lista", async () => {
+	const theirs = stored("theirs", {
+		userId: "u2",
+		memberIds: ["u1", "u2"],
+		roles: { u1: "viewer" },
+	});
+	const editOther = await mount("theirs/edit", {
+		status: "ready",
+		events: [theirs],
+	});
 	expect(editOther.navigations).toEqual([{ path: "/app", replace: true }]);
+});
+
+test("al borrar o salir desde la página, cuando el evento desaparece vuelve a la lista", async () => {
+	const { el, navigations } = await mount("mine");
+	const page = await pageOf(el);
+	page.dispatchEvent(
+		new CustomEvent("planu-event-removing", {
+			detail: { id: "mine" },
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	el.eventsSnapshot = { status: "ready", events: [] };
+	el.requestUpdate();
+	await el.updateComplete;
+	expect(navigations).toEqual([{ path: "/app", replace: true }]);
+});
+
+test("si el evento desaparece sin que lo borre esta página, lo dice", async () => {
+	const { el, navigations } = await mount("mine");
+	await pageOf(el);
+	el.eventsSnapshot = { status: "ready", events: [] };
+	el.requestUpdate();
+	await el.updateComplete;
+	expect(el.querySelector("h2")?.textContent).toMatch(/Event not found/);
+	expect(navigations).toEqual([]);
 });
 
 test("un id que no existe enseña «Evento no encontrado» con un enlace a la lista", async () => {
