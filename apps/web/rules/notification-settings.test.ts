@@ -129,6 +129,7 @@ describe("notificationSettings: shape", () => {
 		["expiringLeadMin as a float", { expiringLeadMin: 60.5 }],
 		["startingLeadMin as a string", { startingLeadMin: "60" }],
 		["consentVersion not an int", { consentVersion: "1" }],
+		["a negative consentVersion", { consentVersion: -1 }],
 		["a client clock", { updatedAt: Timestamp.fromMillis(0) }],
 	];
 

@@ -824,6 +824,7 @@ service cloud.firestore {
             && isLeadTime(d.expiringLeadMin)
             && isLeadTime(d.startingLeadMin)
             && d.consentVersion is int
+            && d.consentVersion >= 0
             && d.updatedAt == request.time;
       }
 

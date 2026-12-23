@@ -233,7 +233,7 @@
         "starting": { "type": "boolean" },
         "expiringLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
         "startingLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
-        "consentVersion": { "type": "integer" },
+        "consentVersion": { "type": "integer", "minimum": 0 },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server time." }
       },
       "additionalProperties": false,
