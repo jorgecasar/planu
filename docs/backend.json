@@ -221,6 +221,24 @@
       },
       "required": ["events", "lastEventId"],
       "$comment": "Document id is the user's own uid. Source: apps/web/src/infrastructure/firestore-schema/user-quota.ts."
+    },
+    "NotificationSettings": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "NotificationSettings",
+      "description": "What a user wants to be notified about, and how long in advance.",
+      "type": "object",
+      "properties": {
+        "invitations": { "type": "boolean" },
+        "expiring": { "type": "boolean" },
+        "starting": { "type": "boolean" },
+        "expiringLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
+        "startingLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
+        "consentVersion": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server time." }
+      },
+      "additionalProperties": false,
+      "required": ["invitations", "expiring", "starting", "expiringLeadMin", "startingLeadMin", "consentVersion", "updatedAt"],
+      "$comment": "Document id is the user's own uid. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
     }
   },
   "auth": {
@@ -276,6 +294,14 @@
           "description": "How many events an account holds, capped at 500 (MAX_EVENTS_PER_USER). Rules cannot count a collection, so the count only moves together with an event: up by one when the event named in lastEventId is created in the same batch, down by one when it is deleted in the same batch. Read only by its own uid, never listable, written only by its own verified uid, and deletable only at zero (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
           "entityName": "UserQuota",
           "schema": { "$ref": "#/entities/UserQuota" }
+        }
+      },
+      {
+        "path": "/notificationSettings/{uid}",
+        "definition": {
+          "description": "Notification preferences. Read, created and updated only by its own verified uid, deletable by its own uid, never listable.",
+          "entityName": "NotificationSettings",
+          "schema": { "$ref": "#/entities/NotificationSettings" }
         }
       }
     ],
