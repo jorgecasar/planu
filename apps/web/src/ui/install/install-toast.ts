@@ -11,8 +11,9 @@ import type { InstallPort } from "../../domain/install-state.js";
  * manifest changed (issue #781). Closable, and closing is remembered (the
  * rules live in `domain/install-state.ts` and run in the port, which also
  * holds it back while an editor or an analysis is busy); only with a session.
- * `app-shell` loads it once there is a session; the port comes, also lazily,
- * from the composition root (`installContext`).
+ * `app-shell` loads it after its first paint (`shell-deferred.ts`); the port
+ * comes, also lazily and only once there is a session, from the composition
+ * root (`installContext`).
  */
 @customElement("planu-install-toast")
 export class PlanuInstallToast extends LitElement {
@@ -39,12 +40,22 @@ export class PlanuInstallToast extends LitElement {
 
 	#unsubscribe: (() => void) | undefined;
 
+	/** The port was asked for (or handed in): it is asked for once. */
+	#requested = false;
+
 	override connectedCallback(): void {
 		super.connectedCallback();
 		if (this.install) {
+			this.#requested = true;
 			this.#attach(this.install);
-			return;
 		}
+	}
+
+	/** The port, its own lazy chunk, only with a session: `app-shell` defines
+	 * this element before there is one (#795). */
+	override willUpdate(): void {
+		if (this.#requested || !this.user) return;
+		this.#requested = true;
 		this.loadInstall?.().then(
 			(install) => {
 				this.install = install;

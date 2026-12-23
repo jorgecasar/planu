@@ -10,13 +10,13 @@ import "./connectivity-toast.js";
 import "./offline-notice.js";
 import "./update-notice.js";
 
+import { registerTranslation } from "@awesome.me/webawesome/dist/utilities/localize.js";
 import { consume, provide } from "@lit/context";
 import { msg } from "@lit/localize";
 import { Router } from "@lit-labs/router";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { sessionContext, userContext } from "../application/context.js";
-import { hasAdminClaim } from "../application/is-admin.js";
 import {
 	type ErrorReporterPort,
 	errorReporterContext,
@@ -25,7 +25,6 @@ import {
 import type { SessionPort, SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
 import { getLocale } from "../i18n/localization.js";
-import { loadWebAwesomeTranslation } from "../i18n/web-awesome-translation.js";
 import { canonicalAppPath } from "./app-path.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
@@ -71,6 +70,9 @@ const ARROW_LEFT_PATH =
  * not in this always-loaded chunk.
  */
 const loadEventsView = () => import("./events/events-view.js");
+
+/** What the shell needs once it is up, in one lazy chunk (#795): see it. */
+const loadDeferred = () => import("./shell-deferred.js");
 
 /** What a page asks for with `planu-navigate`: it knows no router. */
 export interface NavigateRequest {
@@ -286,16 +288,24 @@ export class PlanuApp extends LitElement {
 	 */
 	private async enterAdmin(): Promise<boolean> {
 		if (!this.user || this.deletion.running) return false;
-		if (!(await hasAdminClaim(this.user))) {
+		if (!(await this.#hasAdminClaim(this.user))) {
 			void this.#navigate(HOME_PATH);
 			return false;
 		}
 		return this.enterPrivate(() => import("./admin/admin-view.js"));
 	}
 
+	/** `hasAdminClaim`, from the deferred chunk; losing it counts as "no". */
+	#hasAdminClaim(user: SessionUser | null | undefined): Promise<boolean> {
+		return loadDeferred().then(
+			(m) => m.hasAdminClaim(user),
+			() => false,
+		);
+	}
+
 	/** Reads the claim for the header menu, ignoring answers for a past session. */
 	async #loadAdminClaim(user: SessionUser | null): Promise<void> {
-		const admin = await hasAdminClaim(user);
+		const admin = await this.#hasAdminClaim(user);
 		if ((this.user?.uid ?? null) === (user?.uid ?? null)) this.isAdmin = admin;
 	}
 
@@ -323,8 +333,12 @@ export class PlanuApp extends LitElement {
 	}
 
 	override firstUpdated(): void {
-		// After the first paint, in its own chunk: see the module.
-		void loadWebAwesomeTranslation(getLocale());
+		// After the first paint, everything in one lazy chunk (#795): see the
+		// module. A chunk lost to a deploy only costs what it holds.
+		void loadDeferred().then(
+			(m) => m.default(registerTranslation),
+			() => {},
+		);
 	}
 
 	override disconnectedCallback(): void {
@@ -366,8 +380,6 @@ export class PlanuApp extends LitElement {
 			void this.#loadAdminClaim(this.user ?? null);
 			if (this.user) {
 				void this.#resolveRoute(window.location.pathname);
-				// Install invitation (#781): lazy, and only with a session.
-				import("./install/install-toast.js").catch(() => {});
 			}
 		}
 	}

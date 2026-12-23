@@ -1,7 +1,10 @@
-import {
-	registerTranslation,
-	type Translation,
-} from "@awesome.me/webawesome/dist/utilities/localize.js";
+import type { Translation } from "@awesome.me/webawesome/dist/utilities/localize.js";
+
+/** Web Awesome's `registerTranslation`. Handed in, not imported: this module
+ * rides in `app-shell`'s lazy chunk (#795), and importing Web Awesome's
+ * localize module from there made Rollup split it out of the shared Web
+ * Awesome code into a chunk of its own, which every view then imports. */
+export type RegisterTranslation = (translation: Translation) => void;
 
 /**
  * Web Awesome ships its own strings («Close», «0 characters»...), looked up
@@ -17,7 +20,10 @@ const translations: Record<
 	es: () => import("./web-awesome-es.js"),
 };
 
-export async function loadWebAwesomeTranslation(locale: string): Promise<void> {
+export async function loadWebAwesomeTranslation(
+	locale: string,
+	registerTranslation: RegisterTranslation,
+): Promise<void> {
 	try {
 		const loaded = await translations[locale]?.();
 		// Partial on purpose. `registerTranslation` from @shoelace-style/localize
