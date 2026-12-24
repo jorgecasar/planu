@@ -58,9 +58,18 @@ let activeCapture:
 	| ((error: Error, hint: { tags: Record<string, string> }) => unknown)
 	| undefined;
 
-/** The live `captureException`, or `undefined` when tracking is off. */
-export function getActiveCapture(): typeof activeCapture {
-	return activeCapture;
+/**
+ * Sends a failure the app handled itself: a sanitized error and one tag. A
+ * no-op when tracking is off.
+ */
+export function reportHandledFailure(error: unknown, context: string): void {
+	const capture = activeCapture;
+	if (!capture) return;
+	try {
+		capture(toReportableError(error, context), { tags: { context } });
+	} catch {
+		// Reporting must never break the flow it observes.
+	}
 }
 
 export async function startErrorTracking(): Promise<void> {
