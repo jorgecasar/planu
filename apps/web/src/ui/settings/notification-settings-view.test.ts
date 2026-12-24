@@ -79,8 +79,54 @@ test("changing a switch or a lead time saves everything and confirms it", async 
 		...defaultNotificationSettings(),
 		expiring: true,
 		startingLeadMin: 60,
+		consentVersion: 1,
 	});
 	await vi.waitFor(() => expect(status(el)).toBe("Saved."));
+});
+
+test.each(["invitations", "expiring", "starting"] as const)(
+	"turning %s on records consent version 1 in the same save",
+	async (name) => {
+		const given = port();
+		const el = await mount(given);
+		await loaded(el);
+
+		toggle(el, name);
+
+		expect(given.save).toHaveBeenCalledOnce();
+		expect(given.save).toHaveBeenCalledWith(
+			"ana",
+			expect.objectContaining({ [name]: true, consentVersion: 1 }),
+		);
+	},
+);
+
+test("granting the device permission saves consent version 1", async () => {
+	const given = port();
+	const permission = {
+		state: vi.fn(() => "default" as const),
+		request: vi.fn(async () => "granted" as const),
+	};
+	const el = document.createElement(
+		"planu-notification-settings-view",
+	) as PlanuNotificationSettingsView;
+	Object.assign(el, {
+		user: USER,
+		port: given,
+		loadPermission: async () => permission,
+	});
+	document.body.append(el);
+	await loaded(el);
+	await vi.waitFor(() => expect(one(el, "#allow")).not.toBeNull());
+
+	one(el, "#allow").click();
+
+	await vi.waitFor(() =>
+		expect(given.save).toHaveBeenCalledWith(
+			"ana",
+			expect.objectContaining({ consentVersion: 1 }),
+		),
+	);
 });
 
 test("a failed save shows an alert and puts the stored value back", async () => {
