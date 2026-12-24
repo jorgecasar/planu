@@ -34,6 +34,7 @@ import {
 	HOME_PATH,
 	INBOX_PATH,
 	LOGIN_PATH,
+	NOTIFICATIONS_PATH,
 	PROFILE_PATH,
 } from "./auth/guard.js";
 import { signOutToLanding } from "./auth/landing-path.js";
@@ -255,6 +256,15 @@ export class PlanuApp extends LitElement {
 			render: () => html`<planu-inbox-page></planu-inbox-page>`,
 		},
 		{
+			path: NOTIFICATIONS_PATH,
+			enter: () =>
+				this.enterPrivate(() =>
+					loadDeferred().then((m) => m.loadNotificationSettings()),
+				),
+			render: () =>
+				html`<planu-notification-settings-view></planu-notification-settings-view>`,
+		},
+		{
 			path: ADMIN_PATH,
 			enter: () => this.enterAdmin(),
 			render: () => html`<planu-admin-view></planu-admin-view>`,
@@ -299,7 +309,7 @@ export class PlanuApp extends LitElement {
 			void this.#navigate(HOME_PATH);
 			return false;
 		}
-		return this.enterPrivate(() => import("./admin/admin-view.js"));
+		return this.enterPrivate(() => loadDeferred().then((m) => m.loadAdmin()));
 	}
 
 	/** `onSession`, from the deferred chunk; losing it counts as "no". */

@@ -68,17 +68,25 @@ const KiB = 1024;
  *   the lazy `local-cache` chunk; what stays is the sign-out hook, the guard
  *   that reloads the page when Firestore was closed, and the owner check.
  *
+ * Raised on 2026-12-24 (#827, notification settings page, lazy):
+ *   app        2.47 -> 2.5   (preload map entries for the two new chunks)
+ *   app-shell  11.92 -> 12.0 (one more route; the admin import already moved
+ *                             to `shell-deferred` to make room)
+ *   select     8.85 -> 9.8   (now shared by two lazy pages, so it is its own
+ *                             chunk instead of part of `events-view`)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
 	defaultBytes: 5 * KiB,
 	chunks: {
-		app: Math.round(2.45 * KiB),
+		app: Math.round(2.5 * KiB),
+		select: Math.round(9.8 * KiB),
 		"profile-view": Math.round(5.8 * KiB),
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(11.9 * KiB),
+		"app-shell": Math.round(12.0 * KiB),
 		es: Math.round(14.6 * KiB),
 		"event-route": Math.round(16.8 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),

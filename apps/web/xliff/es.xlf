@@ -1886,6 +1886,46 @@
   <source>When someone invites you to a plan, you can accept or decline it here.</source>
         <target>Cuando alguien te invite a un plan, podrás aceptarlo o rechazarlo aquí.</target>
 </trans-unit>
+<trans-unit id="s5be3c6d61cd9182f">
+  <source>Notifications</source>
+  <target>Notificaciones</target>
+</trans-unit>
+<trans-unit id="s1c7d83e8dc6b85de">
+  <source>Saved.</source>
+  <target>Guardado.</target>
+</trans-unit>
+<trans-unit id="s42cbead900e54575">
+  <source>Your settings could not be loaded.</source>
+  <target>No se pudieron cargar tus ajustes.</target>
+</trans-unit>
+<trans-unit id="s8226f48cb1a80997">
+  <source>Invitations</source>
+  <target>Invitaciones</target>
+</trans-unit>
+<trans-unit id="sb1540752c2eecd9a">
+  <source>When someone invites you.</source>
+  <target>Cuando alguien te invite.</target>
+</trans-unit>
+<trans-unit id="s87c78b5d63d131f0">
+  <source>Before a plan ends.</source>
+  <target>Antes de que termine un plan.</target>
+</trans-unit>
+<trans-unit id="s080844ef51c13f60">
+  <source>Starting soon</source>
+  <target>Empiezan pronto</target>
+</trans-unit>
+<trans-unit id="sc6dbf293ac8a863d">
+  <source>Before a plan starts.</source>
+  <target>Antes de que empiece un plan.</target>
+</trans-unit>
+<trans-unit id="sb10f8762b4e7987a">
+  <source>Notify me</source>
+  <target>Avisarme</target>
+</trans-unit>
+<trans-unit id="s8f08fb68c500627c">
+  <source>How long before</source>
+  <target>Con cuánta antelación</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
