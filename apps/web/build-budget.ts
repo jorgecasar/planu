@@ -82,6 +82,11 @@ const KiB = 1024;
  * Raised on 2026-12-24 (#847, the user menu):
  *   app-shell  12.11 -> 12.2 (who is signed in and the privacy link)
  *
+ * Raised on 2026-12-24 (#828, permission button and privacy text):
+ *   es         14.8 -> 15.6  (eleven new strings, two of them paragraphs of the
+ *                             privacy page, which shares the catalog; measured
+ *                             15.17, +2.8 %)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -94,7 +99,7 @@ export const BUDGET: BudgetConfig = {
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.2 * KiB),
-		es: Math.round(14.8 * KiB),
+		es: Math.round(15.6 * KiB),
 		"event-route": Math.round(18.0 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),

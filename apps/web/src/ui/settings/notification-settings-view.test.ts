@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import type { NotificationPermissionState } from "../../application/ports/notification-permission.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { defaultNotificationSettings } from "../../domain/notification-settings.js";
@@ -114,4 +115,58 @@ test("a failed load shows an alert and no controls, and can be retried", async (
 
 	await loaded(el);
 	expect(one(el, "[role=alert]")).toBeNull();
+});
+
+async function mountDevice(initial: NotificationPermissionState) {
+	const permission = {
+		state: vi.fn(() => initial),
+		request: vi.fn(async () => "granted" as const),
+	};
+	const el = document.createElement(
+		"planu-notification-settings-view",
+	) as PlanuNotificationSettingsView;
+	Object.assign(el, {
+		user: USER,
+		port: port(),
+		loadPermission: async () => permission,
+	});
+	document.body.append(el);
+	await loaded(el);
+	await vi.waitFor(() => expect(device(el)).not.toBe(""));
+	return { el, permission };
+}
+
+const device = (el: PlanuNotificationSettingsView) =>
+	one(el, "#device-state")?.textContent?.trim() ?? "";
+
+test("the permission is only asked for by its button, never by loading or a switch", async () => {
+	const { el, permission } = await mountDevice("default");
+	toggle(el, "invitations");
+	await el.updateComplete;
+	expect(permission.request).not.toHaveBeenCalled();
+
+	one(el, "#allow").click();
+	// Synchronous: Safari drops the user gesture after an `await`.
+	expect(permission.request).toHaveBeenCalledOnce();
+	await vi.waitFor(() => expect(one(el, "#allow")).toBeNull());
+	expect(device(el)).toContain("allows notifications");
+	expect(el.shadowRoot?.activeElement?.id).toBe("device-title");
+});
+
+test.each([
+	["granted", "allows notifications"],
+	["denied", "are blocked"],
+	["unsupported", "cannot show notifications"],
+	["needs-install", "Home Screen"],
+] as const)("%s is explained and offers no button", async (state, text) => {
+	const { el } = await mountDevice(state);
+	expect(device(el)).toContain(text);
+	expect(one(el, "#allow")).toBeNull();
+});
+
+test("the device section says that nothing is sent yet", async () => {
+	const { el } = await mountDevice("default");
+	expect(el.shadowRoot?.textContent).toContain(
+		"does not send any notifications yet",
+	);
 });

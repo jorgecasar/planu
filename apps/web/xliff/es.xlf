@@ -1198,10 +1198,6 @@
   <source>© <x id="0" equiv-text="${COPYRIGHT_YEAR}"/> planu. Built with Lit, Web Awesome and Firebase.</source>
         <target>© <x id="0" equiv-text="${COPYRIGHT_YEAR}"/> planu. Construido con Lit, Web Awesome y Firebase.</target>
 </trans-unit>
-<trans-unit id="sc7a3a96571e4bde3">
-  <source>Last updated: 23 November 2026</source>
-  <target>Última actualización: 23 de noviembre de 2026</target>
-</trans-unit>
 <trans-unit id="s2c9d624cba660184">
   <source>Only if you accept, the app uses Firebase Analytics (Google Analytics) to count five things: that you visited, that you signed up, that you created your first event, that you shared an event, and that you used AI to create one. It also uses Firebase Performance to measure how fast pages load. If you refuse, or have not chosen, none of this is sent. We never send what you typed — no titles, no descriptions, no locations, no dates, no names. See the cookie notice below for what this means for your browser.</source>
   <target>Solo si aceptas, la aplicación usa Firebase Analytics (Google Analytics) para contar cinco cosas: que nos visitaste, que creaste tu cuenta, que creaste tu primer evento, que compartiste un evento y que usaste la IA para crear uno. También usa Firebase Performance para medir lo rápido que cargan las páginas. Si rechazas, o aún no has elegido, no se envía nada de esto. Nunca enviamos lo que escribiste — ni títulos, ni descripciones, ni ubicaciones, ni fechas, ni nombres. Mira el aviso de cookies más abajo para saber qué significa esto para tu navegador.</target>
@@ -1945,6 +1941,50 @@
 <trans-unit id="s175dc50b258db73c">
   <source>New plan</source>
   <target>Nuevo plan</target>
+</trans-unit>
+<trans-unit id="sb1dd7c347704de3d">
+  <source>Last updated: 24 December 2026</source>
+  <target>Última actualización: 24 de diciembre de 2026</target>
+</trans-unit>
+<trans-unit id="sc8ed14dc729b5eab">
+  <source>You can choose which notifications you would like (invitations, plans about to end and plans about to start) and how long before. These preferences are saved with your account, all turned off until you turn them on; they are part of the data you can download and they are removed when you delete your account. planu does not send any notifications yet.</source>
+  <target>Puedes elegir qué notificaciones quieres (invitaciones, planes a punto de terminar y planes a punto de empezar) y con cuánta antelación. Estas preferencias se guardan con tu cuenta, todas desactivadas hasta que las actives; forman parte de los datos que puedes descargar y se eliminan cuando borras tu cuenta. planu todavía no envía ninguna notificación.</target>
+</trans-unit>
+<trans-unit id="s38985c83e335ebd5">
+  <source>Permission to show notifications belongs to each device, not to your account. planu only asks your browser for it when you press the button for that. Your browser keeps the answer and planu does not store it; you can withdraw it at any time in your browser or system settings.</source>
+  <target>El permiso para mostrar notificaciones es de cada dispositivo, no de tu cuenta. planu solo se lo pide a tu navegador cuando pulsas el botón para ello. Tu navegador guarda la respuesta y planu no la almacena; puedes retirar el permiso en cualquier momento en los ajustes del navegador o del sistema.</target>
+</trans-unit>
+<trans-unit id="s0026d747dfdeab16">
+  <source>This device has not been asked yet.</source>
+  <target>Todavía no se ha pedido permiso en este dispositivo.</target>
+</trans-unit>
+<trans-unit id="s2c8097597fca38ec">
+  <source>This device allows notifications. To withdraw that, change the notification setting for this site in your browser or system settings.</source>
+  <target>Este dispositivo permite las notificaciones. Para retirar el permiso, cambia las notificaciones de este sitio en los ajustes del navegador o del sistema.</target>
+</trans-unit>
+<trans-unit id="sa621cc63bc1f0abd">
+  <source>Notifications are blocked on this device. To enable them, allow notifications for this site in your browser or system settings, then reload this page.</source>
+  <target>Las notificaciones están bloqueadas en este dispositivo. Para activarlas, permite las notificaciones de este sitio en los ajustes del navegador o del sistema y recarga esta página.</target>
+</trans-unit>
+<trans-unit id="sae2a7cff0c2af231">
+  <source>This browser cannot show notifications.</source>
+  <target>Este navegador no puede mostrar notificaciones.</target>
+</trans-unit>
+<trans-unit id="sc6484050a20822a6">
+  <source>On iPhone and iPad, first add planu to your Home Screen (Share, then Add to Home Screen) and open it from there.</source>
+  <target>En iPhone y iPad, añade primero planu a la pantalla de inicio (Compartir y luego Añadir a pantalla de inicio) y ábrela desde ahí.</target>
+</trans-unit>
+<trans-unit id="s3bfa63c1b2dfd186">
+  <source>On this device</source>
+  <target>En este dispositivo</target>
+</trans-unit>
+<trans-unit id="s0c75744e48d00b1d">
+  <source>With your permission, this device could show the notifications you turn on above: invitations, and plans about to end or start. planu does not send any notifications yet.</source>
+  <target>Con tu permiso, este dispositivo podría mostrar las notificaciones que actives arriba: invitaciones y planes a punto de terminar o de empezar. planu todavía no envía ninguna notificación.</target>
+</trans-unit>
+<trans-unit id="sa3830f66eea347c9">
+  <source>Allow notifications on this device</source>
+  <target>Permitir notificaciones en este dispositivo</target>
 </trans-unit>
 </body>
 </file>
