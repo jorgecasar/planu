@@ -1076,68 +1076,13 @@ test("reabrir el editor olvida una sugerencia en vuelo, no sólo una ya mostrada
 	el.remove();
 });
 
-// --- AI fill-in block (embedded) ---------------------------------------------
-//
-// `event-editor.ts` mounts `<planu-ai-event-generator>` as the first child of
-// its own `<form>` when `#showAiBlock` says it's worth offering. These tests
-// only exercise that wiring — visibility, the two events the block can emit,
-// and that neither its buttons nor its events save the event —; the block's
-// own generation machinery (image path, text path, cancellation) is already
-// covered end to end in `ai-event-generator.test.ts`.
+// --- The form as a page (GH-836) --------------------------------------------
 
-function aiBlock(el: PlanuEventEditor): Element | null {
-	return el.shadowRoot?.querySelector("planu-ai-event-generator") ?? null;
-}
+const focusedName = (el: PlanuEventEditor) =>
+	el.shadowRoot?.activeElement?.getAttribute("name");
 
-function aiButton(el: PlanuEventEditor, text: string): HTMLElement {
-	const boton = [
-		...(aiBlock(el)?.shadowRoot?.querySelectorAll("wa-button") ?? []),
-	].find((b) => b.textContent?.includes(text));
-	if (!boton) {
-		throw new Error(`No se encontró el botón "${text}" en el bloque de IA`);
-	}
-	return boton as HTMLElement;
-}
-
-test("con IA disponible y sin evento ni borrador, aparecen a la vez el bloque de IA y el título", async () => {
+test("el formulario es una seccion con su titulo, Cancelar y Guardar, sin dialogo", async () => {
 	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-
-	expect(aiBlock(el)).not.toBeNull();
-	expect(field(el, "title")).not.toBeNull();
-
-	el.remove();
-});
-
-test("sin IA disponible, el bloque no aparece y el formulario vacío sigue igual que hoy", async () => {
-	const el = await mount((editor) => {
-		editor.open = true;
-	});
-
-	expect(aiBlock(el)).toBeNull();
-	expect(field(el, "title").value).toBe("");
-
-	el.remove();
-});
-
-test("con withoutAi (la página de evento nuevo, modo a mano), el bloque no aparece aunque haya IA", async () => {
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.withoutAi = true;
-		editor.open = true;
-	});
-
-	expect(aiBlock(el)).toBeNull();
-	expect(field(el, "title")).not.toBeNull();
-
-	el.remove();
-});
-
-test("editando un evento existente, el bloque no aparece aunque haya IA disponible", async () => {
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
 		editor.event = {
 			id: "1",
 			title: "Cena",
@@ -1149,59 +1094,38 @@ test("editando un evento existente, el bloque no aparece aunque haya IA disponib
 		editor.open = true;
 	});
 
-	expect(aiBlock(el)).toBeNull();
-
-	el.remove();
-});
-
-test("con un borrador ya puesto antes de abrir, el bloque no aparece", async () => {
-	// Da igual si el borrador viene de una generación real o del evento de
-	// muestra de T33: `#showAiBlock` sólo mira que ya haya uno puesto.
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.draft = { title: "Feria del libro" };
-		editor.open = true;
-	});
-
-	expect(aiBlock(el)).toBeNull();
-
-	el.remove();
-});
-
-test("descartar el bloque de IA lo quita sin cerrar el editor ni vaciar el título", async () => {
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-	await fillTitle(el, "Cena de equipo");
-
-	aiBlock(el)?.dispatchEvent(new CustomEvent("planu-generator-dismiss"));
-	await el.updateComplete;
-
-	expect(aiBlock(el)).toBeNull();
-	expect(el.open).toBe(true);
-	expect(field(el, "title").value).toBe("Cena de equipo");
-
-	el.remove();
-});
-
-test("un evento generado por la IA quita el bloque, rellena el formulario y avisa de su origen", async () => {
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-
-	aiBlock(el)?.dispatchEvent(
-		new CustomEvent("planu-event-generated", {
-			detail: {
-				event: { title: "Feria del libro", location: "Retiro" },
-				source: "on_device",
-			},
-		}),
+	const section = el.shadowRoot?.querySelector("section");
+	expect(el.shadowRoot?.querySelector("wa-dialog")).toBeNull();
+	expect(section?.querySelector("h2")?.textContent).toContain("Edit event");
+	const buttons = [...(section?.querySelectorAll("wa-button") ?? [])].map((b) =>
+		b.textContent?.trim(),
 	);
-	await el.updateComplete;
+	expect(buttons).toEqual(expect.arrayContaining(["Cancel", "Save event"]));
 
-	expect(aiBlock(el)).toBeNull();
+	el.remove();
+});
+
+test("al abrir, el foco cae en el titulo", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await vi.waitFor(() => expect(focusedName(el)).toBe("title"));
+
+	el.remove();
+});
+
+test("cuando llega un borrador de la IA, se rellena y el foco vuelve al titulo", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+	await vi.waitFor(() => expect(focusedName(el)).toBe("title"));
+	field(el, "location").focus();
+
+	el.draft = { title: "Feria del libro" };
+	el.draftSource = "on_device";
+
+	await vi.waitFor(() => expect(focusedName(el)).toBe("title"));
 	expect(field(el, "title").value).toBe("Feria del libro");
 	expect(el.shadowRoot?.querySelector("wa-callout")?.textContent).toContain(
 		"Generated on your device",
@@ -1210,242 +1134,57 @@ test("un evento generado por la IA quita el bloque, rellena el formulario y avis
 	el.remove();
 });
 
-test("si la portada de la IA no se pudo subir, el editor lo avisa de forma accesible y el evento sigue usable", async () => {
+test("Cancelar cierra, avisa y no deja nada pintado", async () => {
 	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
 		editor.open = true;
 	});
+	const closed = vi.fn();
+	el.addEventListener("planu-editor-close", closed);
 
-	aiBlock(el)?.dispatchEvent(
-		new CustomEvent("planu-event-generated", {
-			detail: {
-				event: { title: "Feria del libro" },
-				source: "on_device",
-				coverUploadFailed: true,
-			},
-		}),
-	);
+	el.shadowRoot?.querySelector<HTMLElement>("wa-button[data-cancel]")?.click();
 	await el.updateComplete;
+
+	expect(closed).toHaveBeenCalledOnce();
+	expect(el.shadowRoot?.querySelector("section")).toBeNull();
+
+	el.remove();
+});
+
+test("si la portada de la IA no se pudo subir, el editor lo avisa de forma accesible", async () => {
+	const el = await mount((editor) => {
+		editor.draft = { title: "Feria del libro" };
+		editor.coverUploadFailed = true;
+		editor.open = true;
+	});
 
 	const notice = el.shadowRoot?.querySelector("[data-cover-upload-failed]");
 	expect(notice?.textContent).toContain("cover image couldn't be uploaded");
 	expect(notice?.getAttribute("role")).toBe("status");
-	expect(field(el, "title").value).toBe("Feria del libro");
-
-	el.open = false;
-	await el.updateComplete;
-	el.open = true;
-	await el.updateComplete;
-	expect(el.shadowRoot?.querySelector("[data-cover-upload-failed]")).toBeNull();
 
 	el.remove();
 });
 
 test("una generación en la nube muestra tokens y coste estimado; en el dispositivo no", async () => {
 	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
+		editor.draft = { title: "Feria del libro" };
+		editor.draftSource = "in_cloud";
+		editor.draftUsage = {
+			model: "gemini-2.5-flash-lite",
+			promptTokenCount: 1000,
+			candidatesTokenCount: 234,
+			totalTokenCount: 1234,
+		};
 		editor.open = true;
 	});
-
-	aiBlock(el)?.dispatchEvent(
-		new CustomEvent("planu-event-generated", {
-			detail: {
-				event: { title: "Feria del libro" },
-				source: "in_cloud",
-				usage: {
-					model: "gemini-2.5-flash-lite",
-					promptTokenCount: 1000,
-					candidatesTokenCount: 234,
-					totalTokenCount: 1234,
-				},
-			},
-		}),
-	);
-	await el.updateComplete;
 
 	const line = el.shadowRoot?.querySelector("[data-ai-usage]");
 	expect(line?.textContent).toContain("1,234 tokens");
 	expect(line?.textContent).toContain("(estimate)");
 	expect(line?.getAttribute("role")).toBe("status");
 
-	el.open = false;
-	await el.updateComplete;
-	el.open = true;
+	el.draftSource = "on_device";
 	await el.updateComplete;
 	expect(el.shadowRoot?.querySelector("[data-ai-usage]")).toBeNull();
-
-	setState(el, "aiBlockDismissed", false);
-	await el.updateComplete;
-	aiBlock(el)?.dispatchEvent(
-		new CustomEvent("planu-event-generated", {
-			detail: { event: { title: "Otra" }, source: "on_device" },
-		}),
-	);
-	await el.updateComplete;
-	expect(el.shadowRoot?.querySelector("[data-ai-usage]")).toBeNull();
-
-	el.remove();
-});
-
-test("reabrir el editor para un evento nuevo tras un descarte vuelve a mostrar el bloque", async () => {
-	// `aiBlockDismissed` se resetea en el mismo bloque de `willUpdate()` que
-	// ya resetea `tagDraft`, `error`, etc. al abrir.
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-
-	aiBlock(el)?.dispatchEvent(new CustomEvent("planu-generator-dismiss"));
-	await el.updateComplete;
-	expect(aiBlock(el)).toBeNull();
-
-	el.open = false;
-	await el.updateComplete;
-	el.open = true;
-	await el.updateComplete;
-
-	expect(aiBlock(el)).not.toBeNull();
-
-	el.remove();
-});
-
-test("tras guardar un evento generado por la IA, reabrir para uno nuevo vuelve a mostrar el bloque con el formulario en blanco", async () => {
-	// Regresión: `draft`/`draftSource` son `@property` que el padre liga
-	// (`.draft=${this.draft}`) pero que el propio editor también automuta en
-	// `#onAiGenerated`. Como esta instancia nunca se desmonta y el `draft`
-	// del padre nunca cambió de verdad (sigue en `undefined` antes y después
-	// del ciclo), el binding de lit-html nunca vuelve a invocar el setter
-	// para "restaurar" ese `undefined` — así que sin un reseteo propio en
-	// `#close()`, el borrador generado sobrevivía para siempre a la próxima
-	// apertura de "Nuevo evento".
-	const repository = fakeRepository();
-	const el = await mount((editor) => {
-		setState(editor, "eventRepository", repository);
-		setState(editor, "user", { uid: "abc" });
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-
-	aiBlock(el)?.dispatchEvent(
-		new CustomEvent("planu-event-generated", {
-			detail: {
-				event: { title: "Feria del libro", location: "Retiro" },
-				source: "on_device",
-			},
-		}),
-	);
-	await el.updateComplete;
-	expect(field(el, "title").value).toBe("Feria del libro");
-
-	await submitAndWaitForClose(el);
-	expect(repository.calls).toHaveLength(1);
-	expect(el.open).toBe(false);
-
-	el.open = true;
-	await el.updateComplete;
-
-	expect(aiBlock(el)).not.toBeNull();
-	expect(field(el, "title").value).toBe("");
-
-	el.remove();
-});
-
-test("con el bloque de IA visible y un título válido, pulsar sus botones no guarda el evento", async () => {
-	// What this guards is behaviour, not the buttons' `type`: neither click
-	// may save the event. A `type="submit"` there is harmless today and this
-	// test can't catch it (#126): `wa-button` submits through
-	// `ElementInternals.form`, and form ownership doesn't cross shadow roots,
-	// so a button inside the generator's shadow root has no form owner even
-	// though the generator sits inside <form id="event-form">. What it guards
-	// is the editor's handlers for the block (dismiss here, generated in the
-	// next test): neither may submit or save.
-	const repository = fakeRepository();
-	const el = await mount((editor) => {
-		setState(editor, "eventRepository", repository);
-		setState(editor, "user", { uid: "abc" });
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-	// A valid title, so a stray submit would get past the schema and reach
-	// the repository instead of being rejected for an empty form.
-	await setField(el, "title", "Cena de equipo");
-	const form = el.shadowRoot?.querySelector("form") as HTMLFormElement;
-	let submits = 0;
-	form.addEventListener("submit", () => submits++);
-	// Some text so "Analyze" is enabled: a disabled `wa-button`
-	// swallows the click before it could ever reach a form. The block loads
-	// on its own (#798): wait for it before reaching into its shadow root.
-	await customElements.whenDefined("planu-ai-event-generator");
-	const generator = aiBlock(el) as unknown as {
-		text: string;
-		updateComplete: Promise<boolean>;
-	};
-	generator.text = "Cena el viernes";
-	await generator.updateComplete;
-
-	aiButton(el, "Analyze").click();
-	aiButton(el, "Write it by hand").click();
-	await el.updateComplete;
-
-	expect(submits).toBe(0);
-	expect(repository.calls).toHaveLength(0);
-
-	// Control: the same form, submitted for real, does save; the zeros above
-	// are not because nothing could have been saved.
-	await submitAndWaitForClose(el);
-	expect(submits).toBe(1);
-	expect(repository.calls).toHaveLength(1);
-
-	el.remove();
-});
-
-test("un evento generado por la IA rellena el formulario sin guardarlo, aunque el título ya sea válido", async () => {
-	// The draft is for the user to review ("Nothing is saved until you review
-	// it"): handling `planu-event-generated` must not submit or save.
-	const repository = fakeRepository();
-	const el = await mount((editor) => {
-		setState(editor, "eventRepository", repository);
-		setState(editor, "user", { uid: "abc" });
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-	await setField(el, "title", "Cena de equipo");
-	const form = el.shadowRoot?.querySelector("form") as HTMLFormElement;
-	let submits = 0;
-	form.addEventListener("submit", () => submits++);
-
-	// Dispatched as the generator's `#emit()` does.
-	aiBlock(el)?.dispatchEvent(
-		new CustomEvent("planu-event-generated", {
-			detail: {
-				event: { title: "Feria del libro", location: "Retiro" },
-				source: "on_device",
-			},
-			bubbles: true,
-			composed: true,
-		}),
-	);
-	await el.updateComplete;
-
-	expect(submits).toBe(0);
-	expect(repository.calls).toHaveLength(0);
-	expect(el.open).toBe(true);
-	expect(field(el, "title").value).toBe("Feria del libro");
-	expect(field(el, "location").value).toBe("Retiro");
-
-	el.remove();
-});
-
-test("tras descartar el bloque de IA, el foco recae en el título", async () => {
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.open = true;
-	});
-
-	aiBlock(el)?.dispatchEvent(new CustomEvent("planu-generator-dismiss"));
-	await el.updateComplete;
-
-	expect(el.shadowRoot?.activeElement).toBe(field(el, "title"));
 
 	el.remove();
 });
@@ -1765,20 +1504,6 @@ test("sin conexión pero con el modelo en el dispositivo, sugerir etiquetas sigu
 	);
 	expect(boton?.hasAttribute("disabled")).toBe(false);
 	expect(el.shadowRoot?.querySelector("[data-offline]")).toBeNull();
-
-	el.remove();
-});
-
-test("una imagen compartida se entrega al bloque de IA para que rellene el evento", async () => {
-	const file = new File(["x"], "shared-image.png", { type: "image/png" });
-	const el = await mount((editor) => {
-		setState(editor, "aiAvailable", true);
-		editor.sharedImage = file;
-		editor.open = true;
-	});
-
-	const block = aiBlock(el) as unknown as { initialImage?: File } | null;
-	expect(block?.initialImage).toBe(file);
 
 	el.remove();
 });

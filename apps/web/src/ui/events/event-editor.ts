@@ -59,27 +59,11 @@ import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import { writableEventSchema } from "../../domain/event-period.js";
 import { getLocale } from "../../i18n/localization.js";
 import { ConnectivityController } from "../connectivity-controller.js";
-import { loadDialog } from "../load-dialog.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import type { GeneratedDraft } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
-
-/**
- * The embedded AI block and its generation machinery (#798). It only shows
- * when creating with AI available, so it is not in the editor's chunk: it
- * starts loading as the form opens for a new event, alongside the
- * availability check, and stays hidden until its element is defined. A
- * failed load (offline before the service worker cached it, a stale deploy)
- * just leaves the block out: no reload, it would drop what was typed; the
- * next open tries again.
- */
-const loadAiGenerator = loadDialog(
-	() => import("./ai-event-generator.js"),
-	() => {},
-);
 
 @customElement("planu-event-editor")
 export class PlanuEventEditor extends LitElement {
@@ -88,6 +72,21 @@ export class PlanuEventEditor extends LitElement {
 		tagFieldStyles,
 		coverFieldStyles,
 		css`
+		:host {
+			display: block;
+			max-inline-size: 40rem;
+			margin-inline: auto;
+		}
+
+		/* The "New event" page already pads and titles its own. */
+		section.editing {
+			padding: var(--wa-space-l);
+		}
+
+		h2 {
+			margin-block: 0 var(--wa-space-m);
+		}
+
 		form {
 			display: flex;
 			flex-direction: column;
@@ -103,12 +102,6 @@ export class PlanuEventEditor extends LitElement {
 		.dates > * {
 			flex: 1 1 10rem;
 		}
-
-		/* Still loading (see loadAiGenerator): no empty block, no lone divider. */
-		planu-ai-event-generator:not(:defined),
-		planu-ai-event-generator:not(:defined) + wa-divider {
-			display: none;
-		}
 		`,
 	];
 
@@ -120,28 +113,16 @@ export class PlanuEventEditor extends LitElement {
 	/** Values proposed by the AI to prefill a new event. */
 	@property({ attribute: false }) draft: Partial<PlanuEvent> | undefined;
 
-	/**
-	 * A picture shared to the app, to be read by the embedded AI block as if it
-	 * had been picked there. Set by the view for the one open that received it.
-	 */
-	@property({ attribute: false }) sharedImage: File | undefined;
-
 	/** Where the generation resolved, to tell the user about it. */
 	@property({ attribute: false }) draftSource: InferenceSourceName | undefined;
 
 	/**
 	 * Tokens the server counted for a cloud generation; never set on device.
-	 * Set here by the embedded AI block, or by the "New event" page that ran
-	 * the generator itself, as `coverUploadFailed` is.
+	 * Set by the "New event" page, which ran the generator, as
+	 * `coverUploadFailed` is.
 	 */
 	@property({ attribute: false }) draftUsage: CloudAiUsage | undefined;
 	@property({ type: Boolean }) coverUploadFailed = false;
-
-	/**
-	 * Never offer the embedded AI block: the "New event" page already asked
-	 * how to create it, and "by hand" was the answer.
-	 */
-	@property({ type: Boolean }) withoutAi = false;
 
 	/**
 	 * Whether `draft` is T33's sample event and not something the AI
@@ -240,14 +221,6 @@ export class PlanuEventEditor extends LitElement {
 
 	#network = new ConnectivityController(this, () => this.connectivity);
 
-	/**
-	 * Whether "Write it by hand" was clicked on the embedded AI block for the
-	 * event currently being created. Reset on every open (see
-	 * `willUpdate()`): the point is to let this one attempt drop back to the
-	 * empty form, not to remember the choice across a whole session.
-	 */
-	@state() private aiBlockDismissed = false;
-
 	#releaseBusy: (() => void) | undefined;
 
 	override connectedCallback(): void {
@@ -281,10 +254,10 @@ export class PlanuEventEditor extends LitElement {
 			this.#endIsAuto = !{ ...this.event, ...this.draft }.endDate;
 		}
 		// On opening, the form starts from what's being edited or from what
-		// the AI proposed. Without this the dialog would keep the previous
+		// the AI proposed. Without this the form would keep the previous
 		// values.
 		//
-		// Also when the event or the draft changes with the dialog already
+		// Also when the event or the draft changes with the form already
 		// open. Today there's no path that triggers this —`editing` and
 		// `draft` are only touched on open and on close— so it doesn't fix
 		// any live bug; it closes off the trap where whichever appears first
@@ -296,32 +269,22 @@ export class PlanuEventEditor extends LitElement {
 			this.coverField.reset(this.draft?.imageUrl ?? this.event?.imageUrl ?? "");
 			this.tagField.reset(this.draft?.tags ?? this.event?.tags ?? []);
 			this.error = "";
-			this.aiBlockDismissed = false;
 			// Counts as a close: a suggestion requested before reopening —for
 			// the same event or for another— must not apply when it resolves.
 			this.tagSuggestions.reset();
-			if (!this.withoutAi && this.event === undefined && !this.draft) {
-				void loadAiGenerator();
-			}
 			void this.#refreshAiAvailability();
 		}
 	}
 
 	/**
-	 * Whether to offer the embedded "fill in with AI" block: only when
-	 * creating (never editing), only before anything's been generated or
-	 * written by hand —a `draft` already means there's something to review,
-	 * whether it came from a real generation or from T33's sample event—,
-	 * only with AI available, and not after an explicit "Write it by hand".
+	 * The title takes the focus on open and when an AI draft arrives: the
+	 * control that had it is gone or behind. Not on a new `event` alone, which
+	 * a sync from another device also sends while the person is typing.
 	 */
-	get #showAiBlock(): boolean {
-		return (
-			!this.withoutAi &&
-			this.event === undefined &&
-			this.draft === undefined &&
-			this.aiAvailable &&
-			!this.aiBlockDismissed
-		);
+	override updated(changed: Map<string, unknown>): void {
+		if (this.open && (changed.has("open") || changed.has("draft"))) {
+			void this.#focusTitle();
+		}
 	}
 
 	/**
@@ -337,23 +300,18 @@ export class PlanuEventEditor extends LitElement {
 	}
 
 	override render() {
+		if (!this.open) return nothing;
 		const initial = { ...this.event, ...this.draft };
 		const editing = this.event !== undefined;
 
 		return html`
-			<wa-dialog
-				label=${editing ? msg("Edit event") : msg("New event")}
-				.open=${this.open}
-				@wa-hide=${this.#close}
+			<section
+				class=${editing ? "editing" : ""}
+				aria-label=${editing ? msg("Edit event") : msg("New event")}
 			>
+				${editing ? html`<h2>${msg("Edit event")}</h2>` : nothing}
 				${
-					this.error
-						? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
-						: nothing
-				}
-
-				${
-					this.draft && this.open
+					this.draft
 						? html`<wa-callout variant="neutral">
 								${
 									this.isSample
@@ -375,28 +333,15 @@ export class PlanuEventEditor extends LitElement {
 				}
 
 				${
-					this.coverUploadFailed && this.draft && this.open
+					this.coverUploadFailed && this.draft
 						? html`<wa-callout variant="warning" data-cover-upload-failed role="status">
 								${msg("The cover image couldn't be uploaded. The event is ready to review; you can add a cover by hand.")}
 							</wa-callout>`
 						: nothing
 				}
 
-				${this.open ? this.#renderForm(initial) : nothing}
-
-				<wa-button slot="footer" appearance="outlined" @click=${this.#close}>
-					${msg("Cancel")}
-				</wa-button>
-				<wa-button
-					slot="footer"
-					variant="brand"
-					type="submit"
-					form="event-form"
-					?disabled=${this.saving || this.coverField.uploading}
-				>
-					${this.saving ? msg("Saving…") : msg("Save event")}
-				</wa-button>
-			</wa-dialog>
+				${this.#renderForm(initial)}
+			</section>
 		`;
 	}
 
@@ -416,18 +361,6 @@ export class PlanuEventEditor extends LitElement {
 		const sameDay = live.startDate !== "" && live.startDate === live.endDate;
 		return html`
 			<form id="event-form" @submit=${this.#onSubmit}>
-					${
-						this.#showAiBlock
-							? html`
-									<planu-ai-event-generator
-										.initialImage=${this.sharedImage}
-										@planu-event-generated=${this.#onAiGenerated}
-										@planu-generator-dismiss=${this.#onAiDismiss}
-									></planu-ai-event-generator>
-									<wa-divider></wa-divider>
-								`
-							: nothing
-					}
 					${this.coverField.render()}
 
 					<wa-input
@@ -503,6 +436,25 @@ export class PlanuEventEditor extends LitElement {
 							enterkeyhint="done"
 							.value=${dates.endTime}
 						></wa-input>
+					</div>
+
+					<!-- By the buttons, where the person is when saving fails. -->
+					${
+						this.error
+							? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
+							: nothing
+					}
+					<div class="wa-cluster wa-justify-content-end">
+						<wa-button appearance="outlined" data-cancel @click=${this.#close}>
+							${msg("Cancel")}
+						</wa-button>
+						<wa-button
+							variant="brand"
+							type="submit"
+							?disabled=${this.saving || this.coverField.uploading}
+						>
+							${this.saving ? msg("Saving…") : msg("Save event")}
+						</wa-button>
 					</div>
 				</form>
 		`;
@@ -582,41 +534,13 @@ export class PlanuEventEditor extends LitElement {
 		endTime: true,
 	};
 
-	/**
-	 * The AI block generated something: it's handed off exactly like a
-	 * `draft` set from outside always was —`#showAiBlock` hides the block on
-	 * its own once `draft` stops being `undefined`, no separate signal to
-	 * close it is needed.
-	 */
-	async #onAiGenerated(domEvent: Event): Promise<void> {
-		const { event, source, usage, coverUploadFailed } = (
-			domEvent as CustomEvent<GeneratedDraft>
-		).detail;
-		this.draft = event;
-		this.draftSource = source;
-		this.draftUsage = usage;
-		this.coverUploadFailed = coverUploadFailed === true;
-		await this.#focusTitle();
-	}
-
-	/** "Write it by hand": the block goes away without anything generated. */
-	async #onAiDismiss(): Promise<void> {
-		this.aiBlockDismissed = true;
-		await this.#focusTitle();
-	}
-
-	/**
-	 * Moves focus to the title field. Called after the AI block disappears
-	 * —generated or dismissed—, because the control that had focus just left
-	 * the DOM with it: without this, focus falls back to `<body>`, a real
-	 * keyboard-navigation regression that static axe analysis alone doesn't
-	 * catch.
-	 */
+	/** A `wa-input` can only take the focus once it has rendered its own input. */
 	async #focusTitle(): Promise<void> {
-		await this.updateComplete;
-		this.shadowRoot
-			?.querySelector<HTMLElement & { focus: () => void }>('[name="title"]')
-			?.focus();
+		const title = this.renderRoot.querySelector<
+			HTMLElement & { updateComplete?: Promise<unknown> }
+		>('[name="title"]');
+		await title?.updateComplete;
+		title?.focus();
 	}
 
 	#addAiSuggestedTag(tag: string): void {
@@ -721,22 +645,6 @@ export class PlanuEventEditor extends LitElement {
 		// Closing invalidates any suggestion that was still thinking.
 		this.tagSuggestions.invalidate();
 		this.open = false;
-		// This instance is never unmounted, and the parent's own binding on
-		// `.draft`/`.draftSource` only ever changes when it goes from one
-		// concrete value to another — going from `undefined` to `undefined`
-		// (the common case: the parent's state was never set in the first
-		// place) never re-invokes the property setter, because lit-html's
-		// dirty-check compares against the *expression's* last committed
-		// value, not against this element's actual current property. Since
-		// `#onAiGenerated` writes `this.draft` directly (bypassing that
-		// binding), a generated draft would otherwise survive forever across
-		// "New event" openings once written — clearing it here, on our own
-		// close, is what guarantees a blank form next time regardless of what
-		// the parent's binding does.
-		this.draft = undefined;
-		this.draftSource = undefined;
-		this.draftUsage = undefined;
-		this.coverUploadFailed = false;
 		this.dispatchEvent(new CustomEvent("planu-editor-close"));
 	}
 }

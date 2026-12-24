@@ -351,12 +351,6 @@ test("el editor de la página «New event» no tiene violaciones de accesibilida
 	await openNewEventPage(page);
 	await chooseNewEventMode(page, "Write it by hand");
 	await expect(page.getByLabel("Title")).toBeVisible();
-	// Visible is not settled: axe measures contrast against the dialog while it
-	// is still fading in and reads a different ratio on every run.
-	await expect(page.locator("wa-dialog[open] .dialog")).toHaveCSS(
-		"opacity",
-		"1",
-	);
 
 	const resultados = await axeBuilder(page)
 		.include([["planu-app", "planu-new-event-page", "planu-event-editor"]])

@@ -58,6 +58,7 @@ import {
 	type AiModelSession,
 	createPortModelSession,
 } from "./ai-model-session.js";
+import { type GeneratorMode, modeTitle } from "./ai-modes.js";
 import {
 	type GenerateContent,
 	type GeneratedEvent,
@@ -81,27 +82,6 @@ function addUsage(
 			total.candidatesTokenCount + next.candidatesTokenCount,
 		totalTokenCount: total.totalTokenCount + next.totalTokenCount,
 	};
-}
-
-/**
- * The AI options of the "New event" page (#761), one input each; a picture
- * is only previewed until the person confirms. A future "from a link" mode
- * goes here, with its title in `modeTitle` and its input in `render`.
- */
-export const AI_MODES = ["image", "text"] as const;
-export type AiMode = (typeof AI_MODES)[number];
-
-/** Which inputs the generator offers: one AI mode, or `both`, the block embedded in the editor. */
-export type GeneratorMode = "both" | AiMode;
-
-/**
- * The name of each way to create an event with AI: the option on the "New
- * event" page and the legend once chosen, so both always say the same.
- */
-export function modeTitle(mode: GeneratorMode): string {
-	if (mode === "image") return msg("From a poster or flyer");
-	if (mode === "text") return msg("From a text");
-	return msg("Fill in with AI");
 }
 
 /** What the generator hands off to the editor. */
@@ -130,12 +110,9 @@ export interface GeneratedDraft {
  * `#generate()` and each input only contributes how to extract and what to
  * say if the model can't make sense of anything.
  *
- * Embedded, not its own dialog: `event-editor.ts` mounts this as the first
- * child of its own form when it's worth offering, and unmounts it the same
- * way — the same pattern T33's sample event and any other conditional
- * section of that form already use, documented on `#renderForm` there. A
- * fresh instance is created every time it's shown, so nothing here needs to
- * reset itself on reopening.
+ * Embedded, not its own dialog: `new-event-page.ts` mounts it above the
+ * editor. A fresh instance is created every time it's shown, so nothing here
+ * needs to reset itself on reopening.
  */
 @customElement("planu-ai-event-generator")
 export class PlanuAiEventGenerator extends LitElement {

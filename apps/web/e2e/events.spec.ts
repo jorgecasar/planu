@@ -310,12 +310,6 @@ test("el campo de etiquetas del editor no tiene violaciones de accesibilidad", a
 	// Este test encontró una violación de verdad: las etiquetas del editor se
 	// pintaban con el neutro por defecto de Web Awesome —4,42:1, por debajo de
 	// AA—. `tag-field.ts` les pone el color de texto normal.
-	//
-	// Se abre el editor **una sola vez** y se escanea sin guardar. Reabrirlo
-	// destapa un defecto distinto que ya existe en `main`: en la segunda
-	// apertura el diálogo se queda translúcido y axe mide contrastes de entre
-	// 1,3:1 y 4,4:1 sobre su propio título y sobre la etiqueta de la portada.
-	// Reproducido en `main` sin una línea de T18, y anotado como T43.
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Concierto de verano");
 	const campo = page.getByRole("textbox", { name: "Tags" });
@@ -324,17 +318,8 @@ test("el campo de etiquetas del editor no tiene violaciones de accesibilidad", a
 	await expect(
 		page.getByRole("listitem").filter({ hasText: "música" }),
 	).toBeVisible();
-	// Settled, not just visible: the scan must not land while the dialog fades in.
-	await expect(page.locator("wa-dialog[open] .dialog")).toHaveCSS(
-		"opacity",
-		"1",
-	);
 
-	// Acotado al campo de etiquetas, atravesando el shadow DOM. Escanear el
-	// diálogo entero mide además su cromo —título y etiqueta de la portada—,
-	// que arrastra un defecto de opacidad ya presente en `main` (ver T43) y
-	// convertiría este test en un detector de aquél en vez de una prueba de
-	// las etiquetas.
+	// Acotado al campo de etiquetas, atravesando el shadow DOM.
 	//
 	// Dos cosas que hay que acertar a la vez, y fallar cualquiera de ellas deja
 	// un test verde que no mira nada:

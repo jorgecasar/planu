@@ -104,19 +104,19 @@ describe("the events listing loads its heavy dialogs lazily", () => {
 });
 
 /**
- * The editor's own first paint (#798): the AI block only shows when creating
- * with AI available, so the generator and its generation machinery load with
- * `import()` when the editor opens for a new event, not in the editor's chunk.
+ * The editor's first paint (#798): the generator and its generation machinery
+ * only show in the "New event" AI modes, so the route that holds the editor
+ * and that page loads them with `import()`.
  */
-describe("the event editor loads the AI generator lazily", () => {
-	const graph = staticGraph(resolve(UI, "events/event-editor.ts"));
+describe("the event pages load the AI generator lazily", () => {
+	const graph = staticGraph(resolve(UI, "events/event-route.ts"));
 	// The generator and the extraction it runs; the tag suggestions only
 	// share `strip-code-fence.ts` with the latter.
 	const lazy = ["events/ai-event-generator.ts", "events/generate-event.ts"].map(
 		(f) => resolve(UI, f),
 	);
 
-	test("the walk reaches the editor's own imports, or it proves nothing", () => {
+	test("the walk reaches the route's imports, or it proves nothing", () => {
 		expect(graph.has(resolve(UI, "events/cover-field.ts"))).toBe(true);
 	});
 
@@ -126,10 +126,7 @@ describe("the event editor loads the AI generator lazily", () => {
 			.map((f) =>
 				(graph.get(f) as string[]).map((p) => relative(UI, p)).join(" → "),
 			);
-		expect(
-			offenders,
-			"load it with `import()` when the block may show",
-		).toEqual([]);
+		expect(offenders, "load it with `import()` in an AI mode").toEqual([]);
 	});
 });
 
