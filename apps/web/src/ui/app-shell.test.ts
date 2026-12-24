@@ -1,8 +1,14 @@
 import { expect, test, vi } from "vitest";
 import "./app-shell.js";
-import { ContextEvent } from "@lit/context";
+import { ContextEvent, ContextProvider } from "@lit/context";
 import axe from "axe-core";
+import { userContext } from "../application/context.js";
 import type { SessionUser } from "../application/ports/session.js";
+import {
+	type ReceivedInvite,
+	type SharingPort,
+	sharingContext,
+} from "../application/ports/sharing.js";
 import type { PlanuApp } from "./app-shell.js";
 import {
 	type DeletionGuard,
@@ -409,7 +415,7 @@ test("the open menu passes axe: its button has a name and the avatar inside is h
 	el.remove();
 });
 
-test("menu order: identity, My account, Admin, separator, Sign out, Privacy", async () => {
+test("menu order: identity, Inbox, My account, Admin, separator, Sign out, Privacy", async () => {
 	const el = await mountSignedIn("/app/profile", adminUser);
 	const menu = await menuOf(el);
 	await vi.waitFor(() =>
@@ -421,12 +427,14 @@ test("menu order: identity, My account, Admin, separator, Sign out, Privacy", as
 		.map((child) => child.getAttribute("value") ?? child.localName);
 	expect(entries).toEqual([
 		"div",
+		"inbox",
 		"profile",
 		"admin",
 		"hr",
 		"signout",
 		"privacy",
 	]);
+	expect(menu.querySelector('[value="inbox"]')?.textContent).toContain("Inbox");
 	expect(menu.querySelector('[value="profile"]')?.textContent).toBe(
 		"My account",
 	);
@@ -782,17 +790,26 @@ test("una página que pide planu-navigate con replace vuelve a la lista sin apil
 	el.remove();
 });
 
-// ── GH-804: the inbox ───────────────────────────────────────────────────────
+// ── GH-804 / HU-864: the inbox inside the header menu ──────────────────────
 
-test("con sesión, la cabecera lleva el enlace a la bandeja, y su módulo se carga aparte", async () => {
+test("con sesión, la bandeja se reutiliza dentro del menú y su módulo se carga aparte", async () => {
 	const el = await mountSignedIn("/app/profile", someone);
 
 	await vi.waitFor(() => {
-		const link = el.shadowRoot?.querySelector("header planu-inbox-link");
+		// HU-864: no standalone inbox icon in the header; reused inside the menu.
+		expect(
+			el.shadowRoot?.querySelector("header > planu-inbox-link"),
+		).toBeNull();
+		const link = el.shadowRoot?.querySelector(
+			"header wa-dropdown planu-inbox-link",
+		);
 		expect(link).not.toBeNull();
 		expect(customElements.get("planu-inbox-link")).toBeDefined();
-		// GH-848: «New plan» sits right before the inbox.
-		expect(link?.previousElementSibling?.localName).toBe("planu-new-plan-link");
+		// GH-848 / HU-864: «New plan» sits right before the menu.
+		const dropdown = el.shadowRoot?.querySelector("header > wa-dropdown");
+		expect(dropdown?.previousElementSibling?.localName).toBe(
+			"planu-new-plan-link",
+		);
 		expect(customElements.get("planu-new-plan-link")).toBeDefined();
 	});
 	el.remove();
@@ -806,4 +823,291 @@ test("/app/inbox es una página privada: la bandeja", async () => {
 		expect(el.shadowRoot?.querySelector("planu-inbox-page")).not.toBeNull();
 	});
 	el.remove();
+});
+
+const receivedInvite = (id: string) =>
+	({
+		id,
+		eventId: `event-${id}`,
+		eventTitle: id,
+		inviteeUid: "u1",
+		invitedByName: "Bea",
+		role: "viewer",
+	}) as ReceivedInvite;
+
+function fakeSharing() {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	const watchReceivedInvites = vi.fn(
+		(_uid: string, next: (invites: ReceivedInvite[]) => void) => {
+			push = next;
+			return () => {};
+		},
+	);
+	return {
+		port: { watchReceivedInvites } as unknown as SharingPort,
+		watchReceivedInvites,
+		push: (invites: ReceivedInvite[]) => push(invites),
+	};
+}
+
+async function mountWithSharing(
+	path: string,
+	user: SessionUser,
+	sharing: SharingPort,
+) {
+	window.history.pushState({}, "", path);
+	const host = document.createElement("div");
+	const users = new ContextProvider(host, {
+		context: userContext,
+		initialValue: user,
+	});
+	new ContextProvider(host, { context: sharingContext, initialValue: sharing });
+	document.body.append(host);
+	const el = document.createElement("planu-app") as PlanuApp;
+	host.append(el);
+	await el.updateComplete;
+	return { host, el, users };
+}
+
+/** Text a screen reader reads inside `root`, skipping `<style>` and `aria-hidden="true"`. */
+function accessibleText(root: Node): string {
+	const parts: string[] = [];
+	const walk = (node: Node): void => {
+		if (node.nodeType === Node.TEXT_NODE) {
+			const text = node.textContent?.trim();
+			if (text) parts.push(text);
+			return;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) return;
+		const el = node as Element;
+		if (el.tagName === "STYLE" || el.getAttribute("aria-hidden") === "true") {
+			return;
+		}
+		for (const child of el.childNodes) walk(child);
+	};
+	walk(root);
+	return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+/** Visible text inside `root`, skipping `<style>`, `aria-hidden="true"` and `.wa-visually-hidden`. */
+function visibleText(root: Node): string {
+	const parts: string[] = [];
+	const walk = (node: Node): void => {
+		if (node.nodeType === Node.TEXT_NODE) {
+			const text = node.textContent?.trim();
+			if (text) parts.push(text);
+			return;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) return;
+		const el = node as Element;
+		if (
+			el.tagName === "STYLE" ||
+			el.getAttribute("aria-hidden") === "true" ||
+			el.classList.contains("wa-visually-hidden")
+		) {
+			return;
+		}
+		for (const child of el.childNodes) walk(child);
+	};
+	walk(root);
+	return parts.join(" ").trim();
+}
+
+/** Visible indicator elements inside the trigger button (excluding SVG icon, style and sr-only text). */
+function triggerMarks(trigger: Element): Element[] {
+	return [...trigger.querySelectorAll("*")].filter((child) => {
+		if (
+			child.tagName === "STYLE" ||
+			child.closest("svg") ||
+			child.classList.contains("wa-visually-hidden")
+		) {
+			return false;
+		}
+		const box = child.getBoundingClientRect();
+		return box.width > 0 && box.height > 0;
+	});
+}
+
+function menuTrigger(el: PlanuApp): HTMLElement | null {
+	return (
+		el.shadowRoot?.querySelector<HTMLElement>(
+			'header wa-dropdown [slot="trigger"]',
+		) ?? null
+	);
+}
+
+function headerStatus(el: PlanuApp): string {
+	return (
+		el.shadowRoot?.querySelector("[role='status']")?.textContent?.trim() ?? ""
+	);
+}
+
+test("el botón del menú muestra el icono de tres rayas en lugar del avatar y mide al menos 44px", async () => {
+	const el = await mountSignedIn("/app/profile", {
+		...plainUser,
+		displayName: "Ana",
+	});
+	const trigger = await vi.waitFor(() => {
+		const found = menuTrigger(el);
+		if (!found) throw new Error("no menu trigger yet");
+		return found;
+	});
+	await (trigger as HTMLElement & { updateComplete?: Promise<unknown> })
+		.updateComplete;
+
+	expect(trigger.querySelector("wa-avatar")).toBeNull();
+	const icon = trigger.querySelector("svg");
+	expect(icon).not.toBeNull();
+	expect(icon?.getAttribute("aria-hidden")).toBe("true");
+	expect(visibleText(trigger)).toBe("");
+	expect(accessibleText(trigger)).toBe("Menu");
+	expect(triggerMarks(trigger)).toHaveLength(0);
+	expect(
+		el.shadowRoot?.querySelector('header a[href="/app/inbox"]'),
+	).toBeNull();
+
+	const target = trigger.shadowRoot?.querySelector("button") ?? trigger;
+	const box = target.getBoundingClientRect();
+	expect(box.width).toBeGreaterThanOrEqual(44);
+	expect(box.height).toBeGreaterThanOrEqual(44);
+	el.remove();
+});
+
+test("elegir Bandeja de entrada en el menú navega a /app/inbox", async () => {
+	const el = await mountSignedIn("/app/profile", plainUser);
+	const menu = await menuOf(el);
+	const item = menu.querySelector('wa-dropdown-item[value="inbox"]');
+	expect(item).not.toBeNull();
+
+	menu.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
+
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe("/app/inbox");
+		expect(el.shadowRoot?.querySelector("planu-inbox-page")).not.toBeNull();
+	});
+	el.remove();
+});
+
+test("con invitaciones pendientes el botón lleva marca y su nombre accesible lo dice; sin pendientes desaparecen", async () => {
+	const sharing = fakeSharing();
+	const { host, el } = await mountWithSharing(
+		"/app/profile",
+		{ ...plainUser, displayName: "Ana" },
+		sharing.port,
+	);
+	try {
+		const menu = await menuOf(el);
+		const trigger = menuTrigger(el) as HTMLElement;
+		const inboxItem = menu.querySelector(
+			'wa-dropdown-item[value="inbox"]',
+		) as HTMLElement;
+
+		await vi.waitFor(() =>
+			expect(sharing.watchReceivedInvites).toHaveBeenCalledWith(
+				"u1",
+				expect.any(Function),
+			),
+		);
+
+		sharing.push([]);
+		await el.updateComplete;
+		expect(triggerMarks(trigger)).toHaveLength(0);
+		expect(accessibleText(trigger)).toBe("Menu");
+		expect(inboxItem.querySelector(".count")).toBeNull();
+		expect(headerStatus(el)).toBe("");
+
+		sharing.push([receivedInvite("a"), receivedInvite("b")]);
+		await vi.waitFor(() => {
+			expect(triggerMarks(trigger)).toHaveLength(1);
+		});
+		expect(triggerMarks(trigger)[0]?.getAttribute("aria-hidden")).toBe("true");
+		expect(accessibleText(trigger)).toContain("Menu");
+		expect(accessibleText(trigger)).toContain("Pending invitations: 2");
+		expect(inboxItem.querySelector(".count")?.textContent?.trim()).toBe("2");
+		expect(inboxItem.querySelector(".count")?.getAttribute("aria-hidden")).toBe(
+			"true",
+		);
+		expect(accessibleText(inboxItem)).toContain("Inbox");
+		expect(accessibleText(inboxItem)).toContain("Pending invitations: 2");
+		expect(
+			el.shadowRoot?.querySelector("wa-dropdown [role='status']"),
+		).toBeNull();
+		expect(headerStatus(el)).toBe("Pending invitations: 2");
+
+		const shown = new Promise((resolve) =>
+			menu.addEventListener("wa-after-show", resolve, { once: true }),
+		);
+		menu.open = true;
+		await shown;
+		const header = el.shadowRoot?.querySelector("header") as HTMLElement;
+		const { violations } = await axe.run(header, {
+			runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+		});
+		expect(violations.map(({ id }) => id)).toEqual([]);
+
+		sharing.push([]);
+		await vi.waitFor(() => {
+			expect(triggerMarks(trigger)).toHaveLength(0);
+		});
+		expect(accessibleText(trigger)).toBe("Menu");
+		expect(inboxItem.querySelector(".count")).toBeNull();
+		expect(headerStatus(el)).toBe("No pending invitations");
+	} finally {
+		host.remove();
+	}
+});
+
+test("una cuenta sin verificar sigue viendo avatar, nombre y correo en el menú, pero no la bandeja", async () => {
+	const sharing = fakeSharing();
+	const { host, el } = await mountWithSharing(
+		"/app/profile",
+		{ ...plainUser, displayName: "Ana", emailVerified: false },
+		sharing.port,
+	);
+	try {
+		const menu = await menuOf(el);
+		const trigger = menuTrigger(el) as HTMLElement;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		await el.updateComplete;
+
+		expect(identityLines(menu)).toEqual(["Ana", "a@example.com"]);
+		expect(menu.querySelector(".identity wa-avatar")).not.toBeNull();
+		expect(menu.querySelector('wa-dropdown-item[value="inbox"]')).toBeNull();
+		expect(sharing.watchReceivedInvites).not.toHaveBeenCalled();
+		expect(triggerMarks(trigger)).toHaveLength(0);
+		expect(accessibleText(trigger)).toBe("Menu");
+	} finally {
+		host.remove();
+	}
+});
+
+test("al cambiar de cuenta no queda rastro de las invitaciones de la anterior", async () => {
+	const sharing = fakeSharing();
+	const { host, el, users } = await mountWithSharing(
+		"/app/profile",
+		plainUser,
+		sharing.port,
+	);
+	try {
+		await menuOf(el);
+		await vi.waitFor(() =>
+			expect(sharing.watchReceivedInvites).toHaveBeenCalled(),
+		);
+		sharing.push([receivedInvite("a")]);
+		await vi.waitFor(() =>
+			expect(headerStatus(el)).toBe("Pending invitations: 1"),
+		);
+
+		// Muted: the link clears itself too, the shell must not depend on that.
+		const link = el.shadowRoot?.querySelector("planu-inbox-link") as Element;
+		link.dispatchEvent = () => true;
+		users.setValue({ ...plainUser, uid: "u2", emailVerified: false });
+
+		await vi.waitFor(() => expect(headerStatus(el)).toBe(""));
+		const trigger = menuTrigger(el) as HTMLElement;
+		expect(accessibleText(trigger)).toBe("Menu");
+		expect(triggerMarks(trigger)).toHaveLength(0);
+	} finally {
+		host.remove();
+	}
 });

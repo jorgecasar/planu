@@ -8,7 +8,7 @@ import {
 	sharingContext,
 } from "../../application/ports/sharing.js";
 import "./inbox-link.js";
-import type { PlanuInboxLink } from "./inbox-link.js";
+import type { InboxChange } from "./inbox-link.js";
 
 const USER = {
 	uid: "u2",
@@ -61,47 +61,44 @@ async function mount(sharing: SharingPort, user: SessionUser | null = USER) {
 	return el;
 }
 
-const link = (el: PlanuInboxLink) => el.querySelector("a");
-const status = (el: PlanuInboxLink) =>
-	el.querySelector("[role='status']")?.textContent?.trim() ?? "";
-const name = (el: PlanuInboxLink) =>
-	link(el)?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+/** Text a screen reader reads inside `root`, skipping `<style>` and `aria-hidden="true"`. */
+function accessibleText(root: Node): string {
+	const parts: string[] = [];
+	const walk = (node: Node): void => {
+		if (node.nodeType === Node.TEXT_NODE) {
+			const text = node.textContent?.trim();
+			if (text) parts.push(text);
+			return;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) return;
+		const el = node as Element;
+		if (el.tagName === "STYLE" || el.getAttribute("aria-hidden") === "true") {
+			return;
+		}
+		for (const child of el.childNodes) walk(child);
+	};
+	walk(root);
+	return parts.join(" ").replace(/\s+/g, " ").trim();
+}
 
-test("lleva a la bandeja, sin número mientras no hay nada pendiente", async () => {
+test("sin invitaciones pendientes no pinta enlace, icono ni contador (vive dentro del menú)", async () => {
 	const sharing = fakeSharing();
 	const el = await mount(sharing.port);
 	sharing.push([]);
 	await el.updateComplete;
 
-	expect(link(el)?.getAttribute("href")).toBe("/app/inbox");
-	expect(name(el)).toBe("Inbox");
+	// Reused inside a <wa-dropdown-item>: an <a> inside a menuitem would be a
+	// nested interactive control, and the header icon is gone (HU-864).
+	expect(el.querySelector("a")).toBeNull();
+	expect(el.querySelector("svg")).toBeNull();
 	expect(el.querySelector(".count")).toBeNull();
-	// An empty inbox is not news on every page load.
-	expect(status(el)).toBe("");
+	expect(accessibleText(el)).not.toContain("Pending invitations");
+	// Live-region announcements live outside the closed dropdown popup so screen
+	// readers hear them and axe passes inside role="menu".
+	expect(el.querySelector("[role='status']")).toBeNull();
 });
 
-test("is an icon with no visible text and a target of at least 44px", async () => {
-	const sharing = fakeSharing();
-	const el = await mount(sharing.port);
-	sharing.push([invite("a")]);
-	await el.updateComplete;
-
-	const icon = link(el)?.querySelector("svg");
-	expect(icon?.getAttribute("aria-hidden")).toBe("true");
-	const visible = [...(link(el)?.childNodes ?? [])].filter(
-		(node) =>
-			// Lit's comment markers carry text too.
-			node.nodeType !== Node.COMMENT_NODE &&
-			node.textContent?.trim() &&
-			!(node as Element).matches?.(".wa-visually-hidden, [aria-hidden]"),
-	);
-	expect(visible).toEqual([]);
-	const box = link(el)?.getBoundingClientRect();
-	expect(box?.width).toBeGreaterThanOrEqual(44);
-	expect(box?.height).toBeGreaterThanOrEqual(44);
-});
-
-test("muestra cuántas invitaciones esperan, y el lector de pantalla lo oye", async () => {
+test("muestra cuántas invitaciones esperan y lo expone para lectores de pantalla", async () => {
 	const sharing = fakeSharing();
 	const el = await mount(sharing.port);
 	expect(sharing.watchReceivedInvites).toHaveBeenCalledWith(
@@ -114,12 +111,11 @@ test("muestra cuántas invitaciones esperan, y el lector de pantalla lo oye", as
 
 	expect(el.querySelector(".count")?.textContent?.trim()).toBe("2");
 	expect(el.querySelector(".count")?.getAttribute("aria-hidden")).toBe("true");
-	expect(name(el)).toContain("Inbox");
-	expect(name(el)).toContain("Pending invitations: 2");
-	expect(status(el)).toBe("Pending invitations: 2");
+	expect(accessibleText(el)).toContain("Pending invitations: 2");
+	expect(el.querySelector("[role='status']")).toBeNull();
 });
 
-test("cuando se decide la última, lo anuncia y el número desaparece", async () => {
+test("cuando se decide la última, el contador desaparece", async () => {
 	const sharing = fakeSharing();
 	const el = await mount(sharing.port);
 	sharing.push([invite("a")]);
@@ -129,14 +125,57 @@ test("cuando se decide la última, lo anuncia y el número desaparece", async ()
 	await el.updateComplete;
 
 	expect(el.querySelector(".count")).toBeNull();
-	expect(status(el)).toBe("No pending invitations");
+	expect(accessibleText(el)).not.toContain("Pending invitations");
 });
 
-test("una cuenta sin verificar no ve el enlace ni escucha: las reglas no le dejarían leer", async () => {
+/** What the header hears from the link, in order. */
+function heard(el: HTMLElement): InboxChange[] {
+	const changes: InboxChange[] = [];
+	el.addEventListener("planu-inbox-change", (event) => {
+		changes.push((event as CustomEvent<InboxChange>).detail);
+	});
+	return changes;
+}
+
+test("avisa a la cabecera de cada cambio, y quedarse a cero sólo es noticia si antes había alguna", async () => {
+	const sharing = fakeSharing();
+	const el = await mount(sharing.port);
+	const changes = heard(el);
+
+	for (const invites of [[], [invite("a"), invite("b")], []]) {
+		sharing.push(invites);
+		await el.updateComplete;
+	}
+
+	const two = "Pending invitations: 2";
+	expect(changes).toEqual([
+		{ pending: "", status: "" },
+		{ pending: two, status: two },
+		{ pending: "", status: "No pending invitations" },
+	]);
+});
+
+test("al cerrarse la sesión retira el aviso: la siguiente cuenta no hereda la marca", async () => {
+	const sharing = fakeSharing();
+	const el = await mount(sharing.port);
+	const changes = heard(el);
+	sharing.push([invite("a")]);
+	await el.updateComplete;
+
+	// The shell drops its header, and this with it, when the session ends.
+	el.remove();
+	await el.updateComplete;
+
+	expect(changes.at(-1)).toEqual({ pending: "", status: "" });
+});
+
+test("una cuenta sin verificar no pinta nada ni escucha: las reglas no le dejarían leer", async () => {
 	const sharing = fakeSharing();
 	const el = await mount(sharing.port, { ...USER, emailVerified: false });
 
-	expect(link(el)).toBeNull();
+	expect(accessibleText(el)).toBe("");
+	expect(el.querySelector(".count")).toBeNull();
+	expect(el.querySelector("a")).toBeNull();
 	expect(sharing.watchReceivedInvites).not.toHaveBeenCalled();
 });
 
@@ -144,6 +183,8 @@ test("sin sesión no pinta nada", async () => {
 	const sharing = fakeSharing();
 	const el = await mount(sharing.port, null);
 
-	expect(link(el)).toBeNull();
+	expect(accessibleText(el)).toBe("");
+	expect(el.querySelector(".count")).toBeNull();
+	expect(el.querySelector("a")).toBeNull();
 	expect(sharing.watchReceivedInvites).not.toHaveBeenCalled();
 });

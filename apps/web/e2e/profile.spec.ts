@@ -38,10 +38,7 @@ test("el menú de la cabecera lleva de verdad a /app/profile", async ({
 	await signUp(page);
 	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
-	// El botón de la cabecera es el único dentro de `banner`: `label` es el
-	// email generado al azar en `signUp`, así que se localiza por posición,
-	// no por texto impredecible.
-	await page.getByRole("banner").getByRole("button").click();
+	await page.getByRole("banner").getByRole("button", { name: "Menu" }).click();
 	await page.getByRole("menuitem", { name: "My account" }).click();
 
 	await expect(page).toHaveURL(/\/app\/profile$/);
@@ -60,7 +57,7 @@ test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
 	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
 	// El logo de la cabecera también lleva a la lista.
-	await page.getByRole("banner").getByRole("button").click();
+	await page.getByRole("banner").getByRole("button", { name: "Menu" }).click();
 	await page.getByRole("menuitem", { name: "My account" }).click();
 	await expect(page).toHaveURL(/\/app\/profile$/);
 	await page.getByRole("banner").getByRole("link", { name: "planu" }).click();

@@ -185,7 +185,7 @@ test("without the Navigation API, Back is undone, and leaving goes back again", 
 	expect(back).toHaveBeenCalledOnce();
 });
 
-test("the user menu asks too, and leaving selects again", async () => {
+test.each(["inbox", "signout"])("the %s menu item asks too", async (value) => {
 	const el = await mount();
 	await type(el);
 	const header = document.createElement("header");
@@ -195,7 +195,7 @@ test("the user menu asks too, and leaving selects again", async () => {
 	const chosen = vi.fn();
 	menu.addEventListener("wa-select", chosen);
 	const select = new CustomEvent("wa-select", {
-		detail: { item: { value: "signout" } },
+		detail: { item: { value } },
 		bubbles: true,
 		cancelable: true,
 		composed: true,

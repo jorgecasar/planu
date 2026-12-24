@@ -8,25 +8,36 @@ import {
 	type SharingPort,
 	sharingContext,
 } from "../../application/ports/sharing.js";
-import { INBOX_PATH, isVerified } from "../auth/guard.js";
+import { isVerified } from "../auth/guard.js";
 import { ReceivedInvitesController } from "../sharing/received-invites-controller.js";
 
 /**
- * The way to the inbox from the header, with how many invitations wait there
- * (GH-804).
+ * What `planu-inbox-change` tells the shell, in words: the invitations that
+ * wait, empty without any, and what to announce, empty while there is no news.
+ */
+export type InboxChange = { pending: string; status: string };
+
+const pendingText = (count: number): string =>
+	msg(str`Pending invitations: ${count}`);
+
+/**
+ * How many invitations wait, inside the inbox's entry in the header menu
+ * (GH-804, HU-864). The entry navigates: a link here would nest two controls.
  *
- * Lazy, with the page, in the chunk of `inbox.ts`. A plain link: the router
- * already turns a same-origin click into a client-side navigation.
+ * That menu is closed most of the time, so each change also goes to the shell
+ * (`planu-inbox-change`), which marks the menu button and announces it.
  *
- * An unverified account is sent to its profile and cannot read invitations
- * (`isVerified()` in `firestore.rules`), so it gets no link and no listen.
+ * Lazy, with the page, in the chunk of `inbox.ts`.
+ *
+ * An unverified account cannot read invitations (`isVerified()` in
+ * `firestore.rules`), so this neither listens nor shows anything for it.
  */
 @customElement("planu-inbox-link")
 export class PlanuInboxLink extends LitElement {
 	/** Light DOM, like `install-toast.ts`: `app-shell`'s shadow root already
 	 * carries the shared Web Awesome sheets, and importing `webAwesomeStyles`
-	 * here made Rollup regroup the shared code. Its few rules ride in the
-	 * template, scoped by its tag. */
+	 * here made Rollup regroup the shared code; so did `wa-badge`. Its few rules
+	 * ride in the template. */
 	protected override createRenderRoot(): HTMLElement {
 		return this;
 	}
@@ -37,49 +48,42 @@ export class PlanuInboxLink extends LitElement {
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
-	/** `undefined` until the watch answers. */
+	/** `undefined` until the watch answers, and without a verified session. */
 	@state() private count: number | undefined;
-
-	/** Some invitation was pending since the page loaded: going to none is news. */
-	#hadSome = false;
 
 	constructor() {
 		super();
 		new ReceivedInvitesController(
 			this,
-			() => [this.sharing, this.#verified() ? this.user : null],
+			() => [
+				this.sharing,
+				this.user && isVerified(this.user) ? this.user : null,
+			],
 			(invites) => {
 				this.count = invites?.length;
 			},
 		);
 	}
 
-	#verified(): boolean {
-		return !!this.user && isVerified(this.user);
+	override updated(changed: Map<string, unknown>): void {
+		if (!changed.has("count")) return;
+		const pending = this.count ? pendingText(this.count) : "";
+		// Going from some to none is news; an inbox already empty on load is not.
+		const emptied = this.count === 0 && changed.get("count");
+		const status = emptied ? msg("No pending invitations") : pending;
+		this.dispatchEvent(
+			new CustomEvent<InboxChange>("planu-inbox-change", {
+				detail: { pending, status },
+			}),
+		);
 	}
 
 	override render() {
-		if (!this.#verified()) return nothing;
-		const count = this.count ?? 0;
-		if (count > 0) this.#hadSome = true;
+		if (!this.count) return nothing;
 
 		return html`<style>
-				planu-inbox-link {
-					margin-inline-start: auto;
-				}
-				planu-inbox-link a {
-					position: relative;
-					display: inline-flex;
-					align-items: center;
-					justify-content: center;
-					min-inline-size: 44px;
-					min-block-size: 44px;
-					font-size: var(--wa-font-size-xl);
-				}
 				planu-inbox-link .count {
-					position: absolute;
-					inset-block-start: 0;
-					inset-inline-end: 0;
+					display: inline-block;
 					min-inline-size: 1.5em;
 					padding-inline: var(--wa-space-2xs);
 					border-radius: var(--wa-border-radius-pill);
@@ -89,29 +93,24 @@ export class PlanuInboxLink extends LitElement {
 					font-weight: var(--wa-font-weight-semibold);
 					text-align: center;
 				}
-			</style>
-			<a href=${INBOX_PATH}>
-				<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"></path></svg>
-				<span class="wa-visually-hidden">${msg("Inbox")}</span>
-				${
-					count > 0
-						? html`<span class="count" aria-hidden="true">${count}</span>
-								<span class="wa-visually-hidden">${msg(str`Pending invitations: ${count}`)}</span>`
-						: nothing
+				/* The shell's mark, on the corner of the menu icon. The border keeps
+				   it visible in forced colours, which drop the background. */
+				[slot="trigger"] {
+					position: relative;
 				}
-			</a>
-			<span class="wa-visually-hidden" role="status">${this.#announcement(count)}</span>
-		`;
-	}
-
-	/**
-	 * What the live region says. Nothing while no invitation has ever waited,
-	 * so an empty inbox is not announced on every page load.
-	 */
-	#announcement(count: number): string {
-		if (this.count === undefined) return "";
-		if (count > 0) return msg(str`Pending invitations: ${count}`);
-		return this.#hadSome ? msg("No pending invitations") : "";
+				.mark {
+					position: absolute;
+					inset-block-start: calc(50% - 1.1em);
+					inset-inline-end: calc(50% - 1.1em);
+					inline-size: 0.8em;
+					block-size: 0.8em;
+					border: solid 2px var(--wa-color-surface-default);
+					border-radius: 50%;
+					background: var(--wa-color-brand-fill-loud);
+				}
+			</style>
+			<span class="count" aria-hidden="true">${this.count}</span>
+			<span class="wa-visually-hidden">${pendingText(this.count)}</span>`;
 	}
 }
 

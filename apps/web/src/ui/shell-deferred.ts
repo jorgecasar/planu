@@ -35,9 +35,9 @@ export default function afterFirstPaint(
 }
 
 /**
- * Brings the inbox's link and page, once there is a session, and tells whether
- * it is an admin's. Without the inbox's chunk (offline, no kept copy) the
- * header just has no link: the listing shows the invitations too.
+ * Brings the inbox's count and page, once there is a session, and tells whether
+ * it is an admin's. Without the inbox's chunk (offline, no kept copy) the menu
+ * entry just has no count: the listing shows the invitations too.
  */
 export function onSession(
 	user: SessionUser | null | undefined,
