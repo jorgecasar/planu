@@ -91,7 +91,7 @@ function queryWhenGroups(el: PlanuEventEditor) {
 		.getByRole("group", { name: "Empieza (opcional)", exact: true })
 		.query();
 	const endGroup = whenLocator
-		.getByRole("group", { name: "Termina", exact: true })
+		.getByRole("group", { name: "Termina (opcional)", exact: true })
 		.query();
 	return { topFieldsets, whenGroup, startGroup, endGroup };
 }
@@ -165,7 +165,7 @@ async function tabOrderAcrossWhen(el: PlanuEventEditor): Promise<string[]> {
 	return visited;
 }
 
-test("un único bloque «Cuándo» (fieldset con legend) agrupa «Empieza (opcional)» y «Termina» en español", async () => {
+test("un único bloque «Cuándo» (fieldset con legend) agrupa «Empieza (opcional)» y «Termina (opcional)» en español", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
@@ -180,9 +180,15 @@ test("un único bloque «Cuándo» (fieldset con legend) agrupa «Empieza (opcio
 
 	expect(startGroup).not.toBeNull();
 	expect(endGroup).not.toBeNull();
+	expect(
+		startGroup?.querySelector(":scope > legend")?.textContent?.trim(),
+	).toBe("Empieza (opcional)");
+	expect(endGroup?.querySelector(":scope > legend")?.textContent?.trim()).toBe(
+		"Termina (opcional)",
+	);
 	const whenText = whenFieldset?.textContent?.replace(/\s+/g, " ") ?? "";
 	expect(whenText).toContain("Empieza (opcional)");
-	expect(whenText).toContain("Termina");
+	expect(whenText).toContain("Termina (opcional)");
 
 	const startNames = [...(startGroup?.querySelectorAll("[name]") ?? [])].map(
 		(node) => node.getAttribute("name"),

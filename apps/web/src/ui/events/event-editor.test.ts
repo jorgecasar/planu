@@ -1770,9 +1770,17 @@ test("en inglés el bloque «Cuándo» usa leyendas y etiquetas en inglés, no c
 	const startGroup = whenLocator
 		.getByRole("group", { name: /starts?.*optional/i })
 		.query();
-	const endGroup = whenLocator.getByRole("group", { name: /^Ends?$/i }).query();
+	const endGroup = whenLocator
+		.getByRole("group", { name: /ends?.*optional/i })
+		.query();
 	expect(startGroup).not.toBeNull();
 	expect(endGroup).not.toBeNull();
+	expect(
+		startGroup?.querySelector(":scope > legend")?.textContent?.trim(),
+	).toBe("Starts (optional)");
+	expect(endGroup?.querySelector(":scope > legend")?.textContent?.trim()).toBe(
+		"Ends (optional)",
+	);
 
 	const labelOf = (container: Element | null, name: string) => {
 		const input = container?.querySelector(`[name="${name}"]`);
@@ -1788,4 +1796,304 @@ test("en inglés el bloque «Cuándo» usa leyendas y etiquetas en inglés, no c
 	expect(labelOf(endGroup, "endTime")).toMatch(/time/i);
 
 	el.remove();
+});
+
+// --- Clear event dates (HU-884) ---------------------------------------------
+
+test("en móvil se pueden vaciar inicio y fin ya introducidos (incluida la hora) con un control visible y accesible", async () => {
+	const { innerWidth, innerHeight } = window;
+	await page.viewport(320, 640);
+	const el = await mount((editor) => {
+		editor.event = {
+			id: "1",
+			title: "Cena",
+			startDate: new Date(2026, 6, 4, 19, 30),
+			endDate: new Date(2026, 6, 4, 23, 0),
+			allDay: false,
+			isPublic: false,
+			memberIds: ["abc"],
+			roles: {},
+			tags: [],
+		};
+		editor.open = true;
+	});
+
+	try {
+		await Promise.all(
+			[
+				...(el.shadowRoot?.querySelectorAll<InputHost>(
+					"fieldset wa-input, fieldset wa-button",
+				) ?? []),
+			].map((node) => node.updateComplete),
+		);
+
+		const viewportWidth = document.documentElement.clientWidth;
+		const when = page.getByRole("group", { name: "When", exact: true });
+		for (const [groupPattern, dateName, timeName] of [
+			[/starts?/i, "startDate", "startTime"],
+			[/ends?/i, "endDate", "endTime"],
+		] as const) {
+			const group = when.getByRole("group", { name: groupPattern });
+			const buttons = group.getByRole("button", { name: /\S+/ });
+			const visible = buttons.elements();
+			expect(visible.length).toBeGreaterThan(0);
+			for (const button of visible) {
+				const rect = button.getBoundingClientRect();
+				expect(rect.width).toBeGreaterThan(0);
+				expect(rect.height).toBeGreaterThan(0);
+				expect(rect.left).toBeGreaterThanOrEqual(0);
+				expect(rect.right).toBeLessThanOrEqual(viewportWidth + 0.5);
+			}
+
+			await buttons.first().click();
+			await (field(el, dateName) as InputHost).updateComplete;
+			await el.updateComplete;
+			await Promise.all([
+				(field(el, dateName) as InputHost).updateComplete,
+				(field(el, timeName) as InputHost).updateComplete,
+			]);
+			if (field(el, timeName).value !== "" && buttons.elements().length > 0) {
+				await buttons.last().click();
+				await (field(el, timeName) as InputHost).updateComplete;
+				await el.updateComplete;
+				await (field(el, timeName) as InputHost).updateComplete;
+			}
+		}
+
+		expect(field(el, "startDate").value).toBe("");
+		expect(field(el, "startTime").value).toBe("");
+		expect(field(el, "endDate").value).toBe("");
+		expect(field(el, "endTime").value).toBe("");
+	} finally {
+		el.remove();
+		await page.viewport(innerWidth, innerHeight);
+	}
+});
+
+test("al guardar, la fecha vaciada desaparece en un evento ya existente y no vuelve al reabrirlo", async () => {
+	const repository = fakeRepository();
+	const existing = {
+		id: "1",
+		title: "Cena",
+		startDate: new Date(2026, 6, 4, 19, 30),
+		endDate: new Date(2026, 6, 4, 23, 0),
+		allDay: false,
+		isPublic: false,
+		memberIds: ["abc"],
+		roles: {},
+		tags: [],
+	};
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.event = existing;
+		editor.open = true;
+	});
+
+	try {
+		await Promise.all(
+			[
+				...(el.shadowRoot?.querySelectorAll<InputHost>(
+					"fieldset wa-input, fieldset wa-button",
+				) ?? []),
+			].map((node) => node.updateComplete),
+		);
+
+		const when = page.getByRole("group", { name: "When", exact: true });
+		const startButtons = when
+			.getByRole("group", { name: /starts?/i })
+			.getByRole("button", { name: /\S+/ });
+		expect(startButtons.elements().length).toBeGreaterThan(0);
+		await startButtons.first().click();
+		await (field(el, "startDate") as InputHost).updateComplete;
+		await el.updateComplete;
+		await Promise.all([
+			(field(el, "startDate") as InputHost).updateComplete,
+			(field(el, "startTime") as InputHost).updateComplete,
+		]);
+		if (
+			field(el, "startTime").value !== "" &&
+			startButtons.elements().length > 0
+		) {
+			await startButtons.last().click();
+			await (field(el, "startTime") as InputHost).updateComplete;
+			await el.updateComplete;
+			await (field(el, "startTime") as InputHost).updateComplete;
+		}
+		await submitAndWaitForClose(el);
+
+		expect(repository.calls).toHaveLength(1);
+		expect(repository.calls[0]?.id).toBe("1");
+		expect(repository.calls[0]?.values).toMatchObject({
+			startDate: null,
+			endDate: new Date(2026, 6, 4, 23, 0),
+			allDay: false,
+		});
+
+		const withoutStart = {
+			...existing,
+			...(repository.calls[0]?.values as Partial<typeof existing>),
+		};
+		el.event = withoutStart;
+		el.open = true;
+		await el.updateComplete;
+		await Promise.all(
+			[
+				...(el.shadowRoot?.querySelectorAll<InputHost>(
+					"fieldset wa-input, fieldset wa-button",
+				) ?? []),
+			].map((node) => node.updateComplete),
+		);
+		expect(field(el, "startDate").value).toBe("");
+		expect(field(el, "startTime").value).toBe("");
+		expect(field(el, "endDate").value).toBe("2026-07-04");
+		expect(field(el, "endTime").value).toBe("23:00");
+
+		const endButtons = when
+			.getByRole("group", { name: /ends?/i })
+			.getByRole("button", { name: /\S+/ });
+		expect(endButtons.elements().length).toBeGreaterThan(0);
+		await endButtons.first().click();
+		await (field(el, "endDate") as InputHost).updateComplete;
+		await el.updateComplete;
+		await Promise.all([
+			(field(el, "endDate") as InputHost).updateComplete,
+			(field(el, "endTime") as InputHost).updateComplete,
+		]);
+		if (field(el, "endTime").value !== "" && endButtons.elements().length > 0) {
+			await endButtons.last().click();
+			await (field(el, "endTime") as InputHost).updateComplete;
+			await el.updateComplete;
+			await (field(el, "endTime") as InputHost).updateComplete;
+		}
+		await submitAndWaitForClose(el);
+
+		expect(repository.calls).toHaveLength(2);
+		expect(repository.calls[1]?.id).toBe("1");
+		expect(repository.calls[1]?.values).toMatchObject({
+			startDate: null,
+			endDate: null,
+			allDay: true,
+		});
+
+		el.event = {
+			...withoutStart,
+			...(repository.calls[1]?.values as Partial<typeof existing>),
+		};
+		el.open = true;
+		await el.updateComplete;
+		expect(field(el, "startDate").value).toBe("");
+		expect(field(el, "startTime").value).toBe("");
+		expect(field(el, "endDate").value).toBe("");
+		expect(field(el, "endTime").value).toBe("");
+	} finally {
+		el.remove();
+	}
+});
+
+test("con inicio puesto no se ofrece vaciar el fin; vaciar el inicio conserva el fin y entonces permite vaciarlo", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	try {
+		await typeField(el, "startDate", "2026-07-04");
+		await typeField(el, "startTime", "19:30");
+		await Promise.all(
+			[
+				...(el.shadowRoot?.querySelectorAll<InputHost>(
+					"fieldset wa-input, fieldset wa-button",
+				) ?? []),
+			].map((node) => node.updateComplete),
+		);
+
+		const when = page.getByRole("group", { name: "When", exact: true });
+		const startButtons = when
+			.getByRole("group", { name: /starts?/i })
+			.getByRole("button", { name: /\S+/ });
+		const endButtons = when
+			.getByRole("group", { name: /ends?/i })
+			.getByRole("button", { name: /\S+/ });
+
+		// With a start set, "Clear end" is not offered.
+		expect(endButtons.elements()).toHaveLength(0);
+		expect(startButtons.elements().length).toBeGreaterThan(0);
+
+		el.open = false;
+		await el.updateComplete;
+		el.event = {
+			id: "1",
+			title: "Cena",
+			startDate: new Date(2026, 6, 4, 19, 30),
+			endDate: new Date(2026, 6, 4, 23, 0),
+			allDay: false,
+			isPublic: false,
+			memberIds: ["abc"],
+			roles: {},
+			tags: [],
+		};
+		el.open = true;
+		await el.updateComplete;
+		await Promise.all(
+			[
+				...(el.shadowRoot?.querySelectorAll<InputHost>(
+					"fieldset wa-input, fieldset wa-button",
+				) ?? []),
+			].map((node) => node.updateComplete),
+		);
+
+		expect(endButtons.elements()).toHaveLength(0);
+		expect(startButtons.elements().length).toBeGreaterThan(0);
+
+		// Clearing the start keeps the end intact.
+		await startButtons.first().click();
+		await (field(el, "startDate") as InputHost).updateComplete;
+		await el.updateComplete;
+		await Promise.all([
+			(field(el, "startDate") as InputHost).updateComplete,
+			(field(el, "startTime") as InputHost).updateComplete,
+		]);
+		if (
+			field(el, "startTime").value !== "" &&
+			startButtons.elements().length > 0
+		) {
+			await startButtons.last().click();
+			await (field(el, "startTime") as InputHost).updateComplete;
+			await el.updateComplete;
+			await (field(el, "startTime") as InputHost).updateComplete;
+		}
+
+		expect(field(el, "startDate").value).toBe("");
+		expect(field(el, "startTime").value).toBe("");
+		expect(field(el, "endDate").value).toBe("2026-07-04");
+		expect(field(el, "endTime").value).toBe("23:00");
+
+		// Without a start, "Clear end" is offered and clears the end.
+		await Promise.all(
+			[
+				...(el.shadowRoot?.querySelectorAll<InputHost>("fieldset wa-button") ??
+					[]),
+			].map((node) => node.updateComplete),
+		);
+		expect(endButtons.elements().length).toBeGreaterThan(0);
+		await endButtons.first().click();
+		await (field(el, "endDate") as InputHost).updateComplete;
+		await el.updateComplete;
+		await Promise.all([
+			(field(el, "endDate") as InputHost).updateComplete,
+			(field(el, "endTime") as InputHost).updateComplete,
+		]);
+		if (field(el, "endTime").value !== "" && endButtons.elements().length > 0) {
+			await endButtons.last().click();
+			await (field(el, "endTime") as InputHost).updateComplete;
+			await el.updateComplete;
+			await (field(el, "endTime") as InputHost).updateComplete;
+		}
+
+		expect(field(el, "endDate").value).toBe("");
+		expect(field(el, "endTime").value).toBe("");
+		expect(endButtons.elements()).toHaveLength(0);
+	} finally {
+		el.remove();
+	}
 });
