@@ -45,13 +45,13 @@ jobs:
           node-version: 24
           cache: npm
 
-      # Los emuladores de Firestore y Storage corren sobre la JVM. 21 como
-      # mínimo: firebase-tools 15 rechaza cualquier versión anterior y aborta
-      # con «no longer supports Java version before 21».
+      # Los emuladores de Firestore y Storage corren sobre la JVM. 25 como
+      # mínimo: firebase-tools 16 rechaza cualquier versión anterior y aborta
+      # con «no longer supports Java version before 25».
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       # `npm ci` y no `npm run setup`: las skills del agente no hacen falta aquí
       # y traerlas metería red y tiempo sin aportar nada a la verificación.
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - run: npm ci
       - run: npx playwright install --with-deps chromium
 

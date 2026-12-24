@@ -1,6 +1,6 @@
 {
-  "kj_version": "5.59.0",
-  "generated_at": "2026-12-23T22:46:59.568Z",
+  "kj_version": "5.60.0",
+  "generated_at": "2026-12-24T23:25:08.518Z",
   "generation": {
     "profile": "standard",
     "cmds": {
@@ -10,14 +10,11 @@
     "baseBranch": "main",
     "commitConvention": "project",
     "bodySha256": {
-      "pre-commit": "91da39cc6d1759c0ae672c05fc654cb274605e7741f1dfbae2f497c2fc19dbda",
+      "pre-commit": "fe6f5a4f48d8f7adc64ae3bd0ada9a6c81e9a694bd6d4a9391c536b2820bbd7d",
       "prepare-commit-msg": "512e318ea978f08b0affcc141a852f995aadc86403983fc18e7cb82cabd8201b",
       "commit-msg": "f31a1cbe7bf9ab1d25a192638f6989405aec391af7bb9775c271136172bda655",
       "pre-push": "e00817240d78e9d98f2077ccbd6456f54e85179d65c53779c762246efece374a",
       "post-merge": "505929256173f50ec6c73c32a95ddb29afb936889978b859371f4cc6de013f4d"
-    },
-    "previousTemplate": {
-      "pre-commit": "5.59.0"
     }
   },
   "who": {
@@ -31,12 +28,12 @@
     },
     {
       "file": ".claude/settings.local.json",
-      "sha256": "6d0dcfe9045aaaaf9b48e1856529e993f626d4f9fa7334ecdd898065db59fe89",
+      "sha256": "f945637d6ae95c7a0fdc6aa8ea0effee0676062f170f7b7f2abce7f8b8cb2541",
       "local": true
     },
     {
       "file": ".github/workflows/ci.yml",
-      "sha256": "fce7bbff308e09388d2ebbd5b95e7cf2cfb50261fe1f5b96da5d91d1da35d822"
+      "sha256": "8120e3eab6537cdf66bbe74e81f4be4e9ecf582cff75cb256f7206e9642e8d55"
     },
     {
       "file": ".github/workflows/kj-no-ai-attribution.yml",
@@ -48,11 +45,11 @@
     },
     {
       "file": ".github/workflows/kj-secrets.yml",
-      "sha256": "62069430ea43a8f86e6d043f9998f8988e1834420f5db1df1c4836b353a5b2b2"
+      "sha256": "398ff3ff0fe1dfe223f087f9aaa6163e16bfa611da33c8c29971992d42f8af06"
     },
     {
       "file": ".github/workflows/kj-verdicts.yml",
-      "sha256": "4a89d544c735d6a91677e44990b1002e2e17caaee1b96dd7638b22f0b417b485"
+      "sha256": "bf5c13ff90bbf683cfeae6fca16bf7f9a48ff48dff6d6088e9f174f8efd000b8"
     },
     {
       "file": ".karajan/hooks/commit-msg",
@@ -64,7 +61,7 @@
     },
     {
       "file": ".karajan/hooks/pre-commit",
-      "sha256": "cdc00cf4d2648b223fe2058fe83490329168d2288542c0063eb3327b4e5a4411"
+      "sha256": "4b6d2a8d1a956630488777140836ddde6dfa5e7e6faa79169f5a46037145e192"
     },
     {
       "file": ".karajan/hooks/pre-push",
@@ -76,18 +73,18 @@
     }
   ],
   "signature": {
-    "cid": "a1be0c33b07468bc0f567067293e5979",
-    "nonce": "67d9875ef8851de3ff62878616dbf4aa",
+    "cid": "75f72311c2f0588cba6328a7e9809131",
+    "nonce": "bf0fb063a9434ec456d543b91857da67",
     "project": "jorgecasar/planu",
-    "filesHash": "639aff6c5da4642b9d1181c97f66037987d3216366a3a664ea83d066b5c4f8ad",
+    "filesHash": "66f494cf26d015283a08515e6e50fc539f0b3e7a8a9a7272cb9ac15b3c03d89b",
     "v": 2,
-    "kjVersion": "5.59.0",
-    "issuedMs": 1798066004910,
-    "expiresMs": 1798066154910,
+    "kjVersion": "5.60.0",
+    "issuedMs": 1798154695402,
+    "expiresMs": 1798154845402,
     "type": "webauthn",
     "credentialId": "7DAqkaLoc1yKn4yjU7vD7w",
     "authenticatorData": "rXNnteqvZsxVFoAzmjFmd-OrJ0TSokRWHcqrVw7x-rQdAAAAAA",
-    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiOVBDZW9tY2lMcjMycWFQZnFhRUdqU09nY1c2SWUxY0NqenJuNm5xTXBzUSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
-    "signature": "MEUCIQDsEi7tv7BjMeDDLdhRADE5-iWdhjHZzlCgxXiLWAeNlwIgVEsGsMaSLk9ijJ_b1E_XWlXgC71U-fwqkf4y3XZ9dzE"
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoicTZ5UlpaT291aEhsWGlXeDJIVklTYVdCaFVnUE1uOVlod1ZEOERRSzBpNCIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlLCJvdGhlcl9rZXlzX2Nhbl9iZV9hZGRlZF9oZXJlIjoiZG8gbm90IGNvbXBhcmUgY2xpZW50RGF0YUpTT04gYWdhaW5zdCBhIHRlbXBsYXRlLiBTZWUgaHR0cHM6Ly9nb28uZ2wveWFiUGV4In0",
+    "signature": "MEUCIG56oX5Q9Cc71aOsVwXa-7FUvSMMAGe7PekSmnwcA54VAiEA2AjjZdADztIT2FQnk0kDFRzQaBwFZpvPgpaO0CaIwoU"
   }
 }
