@@ -380,6 +380,113 @@ describe("FirebaseEventRepository", () => {
 			logged.mockRestore();
 		});
 
+		test("limpia invitaciones y ofertas en paralelo usando Promise.allSettled", async () => {
+			let releaseInvites: (value: ReturnType<typeof rows>) => void = () => {};
+			const pendingInvites = new Promise<ReturnType<typeof rows>>((resolve) => {
+				releaseInvites = resolve;
+			});
+			getDocsMock
+				.mockReturnValueOnce(pendingInvites)
+				.mockResolvedValueOnce(rows(1, "eventInvitesByEmail"));
+			const allSettled = vi.spyOn(Promise, "allSettled");
+
+			try {
+				const deletion = repository.delete("event-1", "owner-1");
+				await new Promise((resolve) => setTimeout(resolve, 0));
+
+				// Both queries start concurrently and the second collection finishes
+				// deleting before the first query settles.
+				expect(allSettled).toHaveBeenCalled();
+				expect(getDocsMock).toHaveBeenCalledTimes(2);
+				expect(batch.delete).toHaveBeenCalledWith({
+					path: "eventInvitesByEmail/0",
+				});
+				expect(batch.commit).toHaveBeenCalledTimes(1);
+
+				releaseInvites(rows(1, "eventInvites"));
+				await expect(deletion).resolves.toBeUndefined();
+
+				expect(batch.delete).toHaveBeenCalledWith({ path: "eventInvites/0" });
+				expect(batch.commit).toHaveBeenCalledTimes(2);
+			} finally {
+				releaseInvites(rows(0, "eventInvites"));
+				allSettled.mockRestore();
+			}
+		});
+
+		test("si fallan ambas colecciones, registra cada fallo y nunca rechaza", async () => {
+			const invitesFailure = new Error("MARKER_INVITES_FAIL_HU869");
+			const offersFailure = new Error("MARKER_OFFERS_FAIL_HU869");
+			getDocsMock
+				.mockRejectedValueOnce(invitesFailure)
+				.mockRejectedValueOnce(offersFailure);
+			const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+			const allSettled = vi.spyOn(Promise, "allSettled");
+
+			try {
+				await expect(
+					repository.delete("event-1", "owner-1"),
+				).resolves.toBeUndefined();
+
+				expect(allSettled).toHaveBeenCalled();
+				expect(logged).toHaveBeenCalledTimes(2);
+				expect(logged).toHaveBeenCalledWith(expect.any(String), invitesFailure);
+				expect(logged).toHaveBeenCalledWith(expect.any(String), offersFailure);
+			} finally {
+				logged.mockRestore();
+				allSettled.mockRestore();
+			}
+		});
+
+		test("si falla una colección, limpia la otra, registra el fallo y nunca rechaza", async () => {
+			const invitesFailure = new Error("MARKER_PARTIAL_FAIL_HU869");
+			getDocsMock
+				.mockRejectedValueOnce(invitesFailure)
+				.mockResolvedValueOnce(rows(1, "eventInvitesByEmail"));
+			const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+			const allSettled = vi.spyOn(Promise, "allSettled");
+
+			try {
+				await expect(
+					repository.delete("event-1", "owner-1"),
+				).resolves.toBeUndefined();
+
+				expect(allSettled).toHaveBeenCalled();
+				expect(batch.delete).toHaveBeenCalledWith({
+					path: "eventInvitesByEmail/0",
+				});
+				expect(batch.commit).toHaveBeenCalledTimes(1);
+				expect(logged).toHaveBeenCalledTimes(1);
+				expect(logged).toHaveBeenCalledWith(expect.any(String), invitesFailure);
+			} finally {
+				logged.mockRestore();
+				allSettled.mockRestore();
+			}
+		});
+
+		test("si falla el commit de un lote de limpieza, registra el fallo y nunca rechaza", async () => {
+			const commitFailure = new Error("MARKER_COMMIT_FAIL_HU869");
+			getDocsMock
+				.mockResolvedValueOnce(rows(1, "eventInvites"))
+				.mockResolvedValueOnce(rows(0, "eventInvitesByEmail"));
+			batch.commit.mockRejectedValueOnce(commitFailure);
+			const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+			const allSettled = vi.spyOn(Promise, "allSettled");
+
+			try {
+				await expect(
+					repository.delete("event-1", "owner-1"),
+				).resolves.toBeUndefined();
+
+				expect(allSettled).toHaveBeenCalled();
+				expect(logged).toHaveBeenCalledTimes(1);
+				expect(logged).toHaveBeenCalledWith(expect.any(String), commitFailure);
+			} finally {
+				logged.mockRestore();
+				allSettled.mockRestore();
+			}
+		});
+
 		test("si falla el borrado del evento, se propaga y no se limpia nada", async () => {
 			runTransactionMock.mockRejectedValueOnce(new Error("denied"));
 
