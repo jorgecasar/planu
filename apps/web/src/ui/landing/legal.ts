@@ -42,7 +42,7 @@ function legalHeader(title: string): TemplateResult {
 			<a class="legal-back" href="${backHref}">${msg("← Back to planu")}</a>
 			<h1 class="wa-heading-3xl">${title}</h1>
 			<p class="wa-color-text-quiet wa-font-size-s">
-				${msg("Last updated: 23 November 2026")}
+				${msg("Last updated: 24 December 2026")}
 			</p>
 		</header>
 	`;
@@ -154,6 +154,18 @@ export function privacyPage(): TemplateResult {
 			<p>
 				${msg(
 					"Creating an event from a photo or pasted text uses AI on your own device by default (Chrome's built-in model), and then the photo or text never leaves it. Cloud AI is only used when your device cannot do it, and only for accounts that have cloud access enabled. In that case, and only then, the photo or text is sent to Google Vertex AI, in Google's European Union multi-region, to generate the event; planu does not store it. For each cloud generation planu keeps a usage record tied to your account — the model, the token counts, the duration and the date — and never the photo or the text. When you delete your account, these records are anonymised, as explained below.",
+				)}
+			</p>
+
+			<h2>${msg("Notifications")}</h2>
+			<p>
+				${msg(
+					"You can choose which notifications you would like (invitations, plans about to end and plans about to start) and how long before. These preferences are saved with your account, all turned off until you turn them on; they are part of the data you can download and they are removed when you delete your account. planu does not send any notifications yet.",
+				)}
+			</p>
+			<p>
+				${msg(
+					"Permission to show notifications belongs to each device, not to your account. planu only asks your browser for it when you press the button for that. Your browser keeps the answer and planu does not store it; you can withdraw it at any time in your browser or system settings.",
 				)}
 			</p>
 

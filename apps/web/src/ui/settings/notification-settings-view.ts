@@ -12,7 +12,14 @@ import { localized, msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { userContext } from "../../application/context.js";
+import {
+	notificationPermissionContext,
+	userContext,
+} from "../../application/context.js";
+import type {
+	NotificationPermissionPort,
+	NotificationPermissionState,
+} from "../../application/ports/notification-permission.js";
 import {
 	type NotificationSettingsPort,
 	notificationSettingsContext,
@@ -35,7 +42,27 @@ const leadLabel = (min: number): string =>
 		unitDisplay: "long",
 	}).format(min < 1440 ? min / 60 : min / 1440);
 
-/** Which notifications an account wants, and how early (ADR 0034). */
+const permissionText = (state: NotificationPermissionState): string => {
+	const texts: Record<NotificationPermissionState, string> = {
+		default: msg("This device has not been asked yet."),
+		granted: msg(
+			"This device allows notifications. To withdraw that, change the notification setting for this site in your browser or system settings.",
+		),
+		denied: msg(
+			"Notifications are blocked on this device. To enable them, allow notifications for this site in your browser or system settings, then reload this page.",
+		),
+		unsupported: msg("This browser cannot show notifications."),
+		"needs-install": msg(
+			"On iPhone and iPad, first add planu to your Home Screen (Share, then Add to Home Screen) and open it from there.",
+		),
+	};
+	return texts[state];
+};
+
+/**
+ * Which notifications an account wants, and how early, plus this device's
+ * permission to show them (ADR 0034).
+ */
 @localized()
 @customElement("planu-notification-settings-view")
 export class PlanuNotificationSettingsView extends LitElement {
@@ -48,6 +75,14 @@ export class PlanuNotificationSettingsView extends LitElement {
 			margin-inline: auto;
 			padding: var(--wa-space-l);
 		}
+
+		/* In Spanish one line is wider than a 320 px window. */
+		#allow::part(button) {
+			block-size: auto;
+			min-block-size: var(--wa-form-control-height);
+			padding-block: var(--wa-space-2xs);
+			white-space: normal;
+		}
 	`,
 	];
 
@@ -57,19 +92,34 @@ export class PlanuNotificationSettingsView extends LitElement {
 	@consume({ context: notificationSettingsContext, subscribe: true })
 	private port: NotificationSettingsPort | undefined;
 
+	@consume({ context: notificationPermissionContext })
+	private loadPermission:
+		| (() => Promise<NotificationPermissionPort>)
+		| undefined;
+
 	/** Last values known to be stored; `undefined` until they load. */
 	@state() private stored: NotificationSettings | undefined;
 	/** Shown instead of `stored` while it is being saved. */
 	@state() private draft: NotificationSettings | undefined;
 	/** Of the latest load or save; `undefined` while it runs. */
 	@state() private outcome: "saved" | "failed" | undefined;
+	/** Of this device; `undefined` until its port loads. */
+	@state() private permission: NotificationPermissionState | undefined;
 
 	#uid: string | undefined;
 	/** Numbers loads and saves, to tell a late answer from the latest one. */
 	#turn = 0;
 	#storedTurn = 0;
+	#permissionPort: NotificationPermissionPort | undefined;
+	#permissionLoad: Promise<void> | undefined;
 
 	override willUpdate(): void {
+		// Once, and ahead of any click: the request cannot wait for a chunk. A
+		// failed load reaches Sentry's global handler.
+		this.#permissionLoad ??= this.loadPermission?.().then((port) => {
+			this.#permissionPort = port;
+			this.permission = port.state();
+		});
 		const uid = this.user?.uid;
 		if (!this.port || uid === this.#uid) return;
 		this.#uid = uid;
@@ -123,6 +173,14 @@ export class PlanuNotificationSettingsView extends LitElement {
 		this.outcome = status === "fulfilled" ? "saved" : "failed";
 	}
 
+	async #allow(): Promise<void> {
+		// No `await` before it: Safari would drop the user gesture.
+		const answer = this.#permissionPort?.request();
+		// The button goes away and would take the focus with it.
+		this.renderRoot.querySelector("h3")?.focus();
+		this.permission = await answer;
+	}
+
 	override render() {
 		const settings = this.draft ?? this.stored;
 		return html`<section class="wa-stack" aria-labelledby="title">
@@ -131,6 +189,17 @@ export class PlanuNotificationSettingsView extends LitElement {
 			${settings || this.outcome ? nothing : html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`}
 			${this.outcome === "failed" ? this.#renderFailure(!settings) : nothing}
 			<p role="status">${this.outcome === "saved" ? msg("Saved.") : nothing}</p>
+			${this.#renderDevice()}
+		</section>`;
+	}
+
+	#renderDevice() {
+		const { permission } = this;
+		return html`<section class="wa-stack" aria-labelledby="device-title">
+			<h3 id="device-title" tabindex="-1">${msg("On this device")}</h3>
+			<p>${msg("With your permission, this device could show the notifications you turn on above: invitations, and plans about to end or start. planu does not send any notifications yet.")}</p>
+			<p id="device-state" role="status">${permission ? permissionText(permission) : nothing}</p>
+			${permission === "default" ? html`<wa-button id="allow" class="wa-align-self-start" @click=${this.#allow}>${msg("Allow notifications on this device")}</wa-button>` : nothing}
 		</section>`;
 	}
 
