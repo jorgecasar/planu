@@ -23,6 +23,7 @@ function event(
 		memberIds: [],
 		roles: {},
 		allDay,
+		isPublic: false,
 		tags: [],
 	} satisfies StoredEvent;
 }

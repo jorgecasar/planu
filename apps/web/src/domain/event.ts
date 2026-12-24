@@ -59,7 +59,7 @@ export const eventSchema = () =>
 			 */
 			allDay: z.boolean().default(true),
 			/** Allows suggested information (ADR 0035). Missing means private. */
-			isPublic: z.boolean().default(false).optional(),
+			isPublic: z.boolean().default(false),
 			/**
 			 * Free-form tags, normalized by `domain/tags.ts`.
 			 *

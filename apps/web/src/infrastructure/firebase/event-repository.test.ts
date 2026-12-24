@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { PlanuEvent } from "../../domain/event.js";
+import { eventSchema, type PlanuEvent } from "../../domain/event.js";
 
 // Same pattern as `analytics-adapter.test.ts`: mock the SDK functions this
 // adapter calls, so `toContent()`'s field mapping and `create()`/`update()`'s
@@ -148,6 +148,19 @@ describe("toContent", () => {
 	test("isPublic sólo se escribe cuando es true", () => {
 		expect(toContent(BASE_VALUES)).not.toHaveProperty("isPublic");
 		expect(toContent({ ...BASE_VALUES, isPublic: true }).isPublic).toBe(true);
+	});
+
+	test("un evento parseado sin isPublic recibe false por defecto y toContent sigue sin escribir el campo", () => {
+		const parsed = eventSchema().parse({
+			title: "Cena",
+			memberIds: ["owner-1"],
+			roles: {},
+		});
+		const content = toContent(parsed);
+
+		expect(parsed.isPublic).toBe(false);
+		expect(content).not.toHaveProperty("isPublic");
+		expect("isPublic" in content).toBe(false);
 	});
 });
 

@@ -34,6 +34,7 @@ function event(
 		memberIds: [],
 		roles: {},
 		allDay: true,
+		isPublic: false,
 		tags: [],
 	};
 }
