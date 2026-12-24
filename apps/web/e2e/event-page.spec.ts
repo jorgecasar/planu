@@ -13,10 +13,12 @@ async function createPlannedEvent(
 ): Promise<void> {
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
+	await page.locator("summary", { hasText: "Description" }).click();
 	await page
 		.getByLabel("Description")
 		.fill("Tickets at https://example.com/tickets");
 	await page.getByLabel("Location").fill("Madrid");
+	await page.locator("summary", { hasText: "Tags" }).click();
 	await page.getByRole("textbox", { name: "Tags" }).fill("música");
 	await page.getByRole("textbox", { name: "Tags" }).press("Enter");
 	await page.getByLabel("Start date").fill("2030-06-12");

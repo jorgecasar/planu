@@ -1598,3 +1598,112 @@ test("un enlace javascript: no se guarda y se explica por qué", async () => {
 
 	el.remove();
 });
+
+// --- Collapsible sections (HU-837) ------------------------------------------
+
+const openSections = (el: PlanuEventEditor): string[] =>
+	[...(el.shadowRoot?.querySelectorAll("details[open]") ?? [])].map(
+		(details) => details.getAttribute("data-field") ?? "",
+	);
+
+test("arriba quedan título, fechas y lugar; el resto, plegado", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+	const order = [
+		...(el.shadowRoot?.querySelectorAll("form [name], form details") ?? []),
+	].map((n) => n.getAttribute("data-field") ?? n.getAttribute("name"));
+
+	expect(order.slice(0, 8)).toEqual([
+		"title",
+		"startDate",
+		"startTime",
+		"endDate",
+		"endTime",
+		"location",
+		"description",
+		"description",
+	]);
+	expect(
+		[...(el.shadowRoot?.querySelectorAll("details") ?? [])].map((d) =>
+			d.getAttribute("data-field"),
+		),
+	).toEqual(["description", "infoUrl", "imageUrl", "tags"]);
+	expect(openSections(el)).toEqual([]);
+	expect(el.shadowRoot?.querySelectorAll("#cover")).toHaveLength(1);
+
+	el.remove();
+});
+
+test("lo escrito en secciones cerradas se guarda", async () => {
+	const repository = fakeRepository();
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+	await fillTitle(el, "Feria del libro");
+	await setField(el, "description", "Casetas");
+	await setField(el, "infoUrl", "https://feria.example");
+	expect(openSections(el)).toEqual([]);
+	await submitAndWaitForClose(el);
+
+	expect(repository.calls[0]?.values).toMatchObject({
+		description: "Casetas",
+		infoUrl: "https://feria.example",
+	});
+
+	el.remove();
+});
+
+test("al editar se abren las secciones con contenido", async () => {
+	const el = await mount((editor) => {
+		editor.draft = {
+			title: "Feria",
+			description: "Casetas",
+			infoUrl: "https://feria.example",
+			imageUrl: IMAGEN,
+			tags: ["cine"],
+		};
+		editor.open = true;
+	});
+
+	expect(openSections(el)).toEqual([
+		"description",
+		"infoUrl",
+		"imageUrl",
+		"tags",
+	]);
+
+	el.remove();
+});
+
+test("si la subida de la portada falló, su sección se abre", async () => {
+	const el = await mount((editor) => {
+		editor.draft = { title: "Feria" };
+		editor.coverUploadFailed = true;
+		editor.open = true;
+	});
+
+	expect(openSections(el)).toEqual(["imageUrl"]);
+
+	el.remove();
+});
+
+test.each([
+	["nope", "el navegador"],
+	["javascript:alert(1)", "el esquema"],
+])("un enlace no válido (%s, lo rechaza %s) abre su sección", async (url) => {
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", fakeRepository());
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+	await fillTitle(el, "Feria del libro");
+	await setField(el, "infoUrl", url);
+	submit(el);
+
+	await vi.waitFor(() => expect(openSections(el)).toEqual(["infoUrl"]));
+
+	el.remove();
+});

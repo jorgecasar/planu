@@ -32,6 +32,7 @@ async function openEditor(page: Page): Promise<void> {
 async function createEvent(page: Page, title: string): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
+	await page.locator("summary", { hasText: "Description" }).click();
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();
@@ -48,6 +49,7 @@ async function createTaggedEvent(
 ): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
+	await page.locator("summary", { hasText: "Tags" }).click();
 	for (const tag of tags) {
 		// Por rol y no `getByLabel("Tags")`: eso casa además con la lista
 		// «Chosen tags», y Playwright aborta por ambigüedad en cuanto hay una
@@ -273,6 +275,7 @@ test("una etiqueta puesta se puede quitar con el teclado", async ({ page }) => {
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Concierto de verano");
+	await page.locator("summary", { hasText: "Tags" }).click();
 	await page.getByRole("textbox", { name: "Tags" }).fill("música");
 	await page.getByRole("textbox", { name: "Tags" }).press("Enter");
 
@@ -312,6 +315,7 @@ test("el campo de etiquetas del editor no tiene violaciones de accesibilidad", a
 	// AA—. `tag-field.ts` les pone el color de texto normal.
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Concierto de verano");
+	await page.locator("summary", { hasText: "Tags" }).click();
 	const campo = page.getByRole("textbox", { name: "Tags" });
 	await campo.fill("música");
 	await campo.press("Enter");
@@ -407,6 +411,7 @@ test("sin IA, no se ofrece el botón de sugerir y el alta funciona igual", async
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Cena sin etiquetas");
+	await page.locator("summary", { hasText: "Tags" }).click();
 
 	await expect(
 		page.getByRole("button", { name: "Suggest tags with AI" }),
@@ -430,6 +435,7 @@ test("con la IA disponible, el botón aparece y un fallo real no bloquea nada", 
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Cena de fin de curso con el equipo");
+	await page.locator("summary", { hasText: "Tags" }).click();
 
 	const sugerir = page.getByRole("button", { name: "Suggest tags with AI" });
 	await expect(sugerir).toBeVisible();
@@ -471,6 +477,7 @@ async function createTaggedDatedEvent(
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Start date").fill(dayFromToday(offset));
 	await page.getByLabel("End date").fill(dayFromToday(offset));
+	await page.locator("summary", { hasText: "Tags" }).click();
 	const campo = page.getByRole("textbox", { name: "Tags" });
 	await campo.fill(tag);
 	await campo.press("Enter");
