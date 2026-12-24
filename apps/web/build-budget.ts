@@ -75,6 +75,10 @@ const KiB = 1024;
  *   select     8.85 -> 9.8   (now shared by two lazy pages, so it is its own
  *                             chunk instead of part of `events-view`)
  *
+ * Raised on 2026-12-24 (#839, the warning about unsaved changes):
+ *   event-route  17.50 -> 18.0 (the guard; the form needs it from the start)
+ *   es           14.62 -> 14.8 (its three strings)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -87,8 +91,8 @@ export const BUDGET: BudgetConfig = {
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.0 * KiB),
-		es: Math.round(14.6 * KiB),
-		"event-route": Math.round(16.8 * KiB),
+		es: Math.round(14.8 * KiB),
+		"event-route": Math.round(18.0 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),

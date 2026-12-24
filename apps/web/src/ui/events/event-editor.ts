@@ -1,6 +1,5 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
-import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome/dist/components/divider/divider.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
 import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
@@ -57,11 +56,13 @@ import {
 } from "../../domain/date-fields.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import { writableEventSchema } from "../../domain/event-period.js";
+import { normalizeTags } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
+import { LeaveGuard } from "./leave-guard.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
 
@@ -223,6 +224,11 @@ export class PlanuEventEditor extends LitElement {
 
 	#network = new ConnectivityController(this, () => this.connectivity);
 
+	private readonly leaveGuard = new LeaveGuard(this, () => this.#dirty);
+
+	/** The person has typed or picked something in this form. */
+	#touched = false;
+
 	#releaseBusy: (() => void) | undefined;
 
 	override connectedCallback(): void {
@@ -254,6 +260,13 @@ export class PlanuEventEditor extends LitElement {
 			// "no end date" is the same test the inputs use later: `!endDate &&
 			// !endTime`.
 			this.#endIsAuto = !{ ...this.event, ...this.draft }.endDate;
+		}
+		// A sync of the same event from another device keeps what was typed.
+		const before = changed.get("event") as StoredEvent | undefined;
+		const otherEvent = changed.has("event") && before?.id !== this.event?.id;
+		if (changed.has("open") || changed.has("draft") || otherEvent) {
+			this.#touched = false;
+			this.leaveGuard.arm();
 		}
 		// On opening, the form starts from what's being edited or from what
 		// the AI proposed. Without this the form would keep the previous
@@ -343,8 +356,26 @@ export class PlanuEventEditor extends LitElement {
 				}
 
 				${this.#renderForm(initial)}
+				${this.leaveGuard.render()}
 			</section>
 		`;
+	}
+
+	#onEdit(): void {
+		this.#touched = true;
+		this.leaveGuard.arm();
+	}
+
+	/** Tags and cover are compared: buttons change them without an `input`. */
+	get #dirty(): boolean {
+		if (!this.open || !this.user) return false;
+		const { tags = [], imageUrl = "" } = { ...this.event, ...this.draft };
+		return (
+			this.#touched ||
+			(this.draft !== undefined && !this.isSample) ||
+			this.tagField.tags.join("\n") !== normalizeTags(tags).join("\n") ||
+			this.coverField.imageUrl !== imageUrl
+		);
 	}
 
 	/**
@@ -362,7 +393,8 @@ export class PlanuEventEditor extends LitElement {
 		// times exist, otherwise the event is all-day and times don't apply.
 		const sameDay = live.startDate !== "" && live.startDate === live.endDate;
 		return html`
-			<form id="event-form" @submit=${this.#onSubmit} @invalid=${this.#onInvalid}>
+			<form id="event-form" @submit=${this.#onSubmit} @invalid=${this.#onInvalid}
+				@input=${this.#onEdit} @change=${this.#onEdit}>
 					<wa-input
 						name="title"
 						label=${msg("Title")}

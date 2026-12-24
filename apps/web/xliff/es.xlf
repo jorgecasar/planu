@@ -1926,6 +1926,18 @@
   <source>How long before</source>
   <target>Con cuánta antelación</target>
 </trans-unit>
+<trans-unit id="s8c786b99f00f0827">
+  <source>Leave without saving?</source>
+  <target>¿Salir sin guardar?</target>
+</trans-unit>
+<trans-unit id="sb61954dde6b10c86">
+  <source>Your changes will be lost.</source>
+  <target>Se perderán los cambios.</target>
+</trans-unit>
+<trans-unit id="s7b8db4b25760798c">
+  <source>Keep editing</source>
+  <target>Seguir editando</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

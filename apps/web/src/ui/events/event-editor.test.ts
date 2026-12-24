@@ -1095,7 +1095,10 @@ test("el formulario es una seccion con su titulo, Cancelar y Guardar, sin dialog
 	});
 
 	const section = el.shadowRoot?.querySelector("section");
-	expect(el.shadowRoot?.querySelector("wa-dialog")).toBeNull();
+	// The only dialog is the closed one that asks before leaving (#839).
+	expect(
+		el.shadowRoot?.querySelector("wa-dialog form, wa-dialog[open]"),
+	).toBeNull();
 	expect(section?.querySelector("h2")?.textContent).toContain("Edit event");
 	const buttons = [...(section?.querySelectorAll("wa-button") ?? [])].map((b) =>
 		b.textContent?.trim(),
