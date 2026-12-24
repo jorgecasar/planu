@@ -66,8 +66,8 @@ import {
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import type { NavigateRequest } from "../app-shell.js";
 import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
+import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import {

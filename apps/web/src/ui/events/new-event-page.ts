@@ -31,10 +31,10 @@ import {
 import type { PlanuEvent } from "../../domain/event.js";
 import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
-import type { NavigateRequest } from "../app-shell.js";
 import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
+import type { NavigateRequest } from "../navigation.js";
 import { claimShared } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";

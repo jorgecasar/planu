@@ -39,6 +39,7 @@ import {
 } from "./auth/guard.js";
 import { signOutToLanding } from "./auth/landing-path.js";
 import { loginNoticeState } from "./auth/login-notice.js";
+import type { NavigateRequest } from "./navigation.js";
 import { reloadOnceOnStaleChunk } from "./reload-on-stale-chunk.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
 
@@ -75,13 +76,6 @@ const loadEventsView = () => import("./events/events-view.js");
 
 /** What the shell needs once it is up, in one lazy chunk (#795): see it. */
 const loadDeferred = () => import("./shell-deferred.js");
-
-/** What a page asks for with `planu-navigate`: it knows no router. */
-export interface NavigateRequest {
-	path: string;
-	/** Replace the current entry, so Back does not return to it. */
-	replace?: boolean;
-}
 
 /** Application root: routing, header and session guard. */
 @customElement("planu-app")

@@ -14,8 +14,8 @@ import {
 import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { collectTags } from "../../domain/tags.js";
-import type { NavigateRequest } from "../app-shell.js";
 import { EVENTS_PATH, eventPath, HOME_PATH } from "../auth/guard.js";
+import type { NavigateRequest } from "../navigation.js";
 import { reloadOnceOnStaleChunk } from "../reload-on-stale-chunk.js";
 
 /**
