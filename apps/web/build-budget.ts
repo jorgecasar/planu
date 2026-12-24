@@ -87,6 +87,11 @@ const KiB = 1024;
  *                             privacy page, which shares the catalog; measured
  *                             15.17, +2.8 %)
  *
+ * Raised on 2026-12-24 (HU-838, the When block in the event editor):
+ *   event-route  18.0 -> 18.2 (nested fieldsets/legends, min-inline-size: 0,
+ *                              and the three localized legends; measured
+ *                              18503 B / 18.07 KiB)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -100,7 +105,7 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.2 * KiB),
 		es: Math.round(15.6 * KiB),
-		"event-route": Math.round(18.0 * KiB),
+		"event-route": Math.round(18.2 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),

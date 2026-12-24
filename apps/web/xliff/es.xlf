@@ -1986,6 +1986,14 @@
   <source>Allow notifications on this device</source>
   <target>Permitir notificaciones en este dispositivo</target>
 </trans-unit>
+<trans-unit id="s4adbb59c6fb7f59b">
+  <source>Starts (optional)</source>
+  <target>Empieza (opcional)</target>
+</trans-unit>
+<trans-unit id="sbbb2bd6c5f007e7b">
+  <source>Ends</source>
+  <target>Termina</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

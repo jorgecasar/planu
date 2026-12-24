@@ -96,14 +96,29 @@ export class PlanuEventEditor extends LitElement {
 			gap: var(--wa-space-m);
 		}
 
+		fieldset {
+			min-inline-size: 0;
+			margin: 0;
+		}
+
 		.dates {
 			display: flex;
 			flex-wrap: wrap;
 			gap: var(--wa-space-m);
+			padding: 0;
+			border: 0;
+		}
+
+		.dates > legend {
+			padding: 0;
+			margin-block-end: var(--wa-space-xs);
+			font-size: var(--wa-font-size-s);
+			color: var(--wa-color-text-quiet);
 		}
 
 		.dates > * {
 			flex: 1 1 10rem;
+			min-inline-size: 0;
 		}
 		`,
 	];
@@ -409,36 +424,7 @@ export class PlanuEventEditor extends LitElement {
 						.value=${initial.title ?? ""}
 					></wa-input>
 
-					<div class="dates" @change=${this.#onDateChange}>
-						<wa-input
-							type="date"
-							name="startDate"
-							label=${msg("Start date")}
-							max=${ifDefined(live.endDate || undefined)}
-							.value=${dates.startDate}
-						></wa-input>
-						<wa-input
-							type="time"
-							name="startTime"
-							label=${msg("Start time")}
-							.value=${dates.startTime}
-						></wa-input>
-						<wa-input
-							type="date"
-							name="endDate"
-							label=${msg("End date")}
-							min=${ifDefined(live.startDate || undefined)}
-							.value=${dates.endDate}
-						></wa-input>
-						<wa-input
-							type="time"
-							name="endTime"
-							label=${msg("End time")}
-							min=${ifDefined((sameDay && live.startTime) || undefined)}
-							enterkeyhint="done"
-							.value=${dates.endTime}
-						></wa-input>
-					</div>
+					${this.#renderWhen(dates, live, sameDay)}
 
 					<wa-input
 						name="location"
@@ -515,6 +501,46 @@ export class PlanuEventEditor extends LitElement {
 					</div>
 				</form>
 		`;
+	}
+
+	#renderWhen(dates: DateFields, live: DateFields, sameDay: boolean) {
+		return html`<fieldset class="wa-stack" @change=${this.#onDateChange}>
+			<legend>${msg("When")}</legend>
+			<fieldset class="dates">
+				<legend>${msg("Starts (optional)")}</legend>
+				<wa-input
+					type="date"
+					name="startDate"
+					label=${msg("Start date")}
+					max=${ifDefined(live.endDate || undefined)}
+					.value=${dates.startDate}
+				></wa-input>
+				<wa-input
+					type="time"
+					name="startTime"
+					label=${msg("Start time")}
+					.value=${dates.startTime}
+				></wa-input>
+			</fieldset>
+			<fieldset class="dates">
+				<legend>${msg("Ends")}</legend>
+				<wa-input
+					type="date"
+					name="endDate"
+					label=${msg("End date")}
+					min=${ifDefined(live.startDate || undefined)}
+					.value=${dates.endDate}
+				></wa-input>
+				<wa-input
+					type="time"
+					name="endTime"
+					label=${msg("End time")}
+					min=${ifDefined((sameDay && live.startTime) || undefined)}
+					enterkeyhint="done"
+					.value=${dates.endTime}
+				></wa-input>
+			</fieldset>
+		</fieldset>`;
 	}
 
 	/**
