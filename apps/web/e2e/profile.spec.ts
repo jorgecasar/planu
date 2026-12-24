@@ -36,7 +36,7 @@ test("el menú de la cabecera lleva de verdad a /app/profile", async ({
 	// fallo; los tests que ya había aquí usaban `page.goto("/app/profile")`
 	// directo y por eso ninguno lo cazó.
 	await signUp(page);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
 	// El botón de la cabecera es el único dentro de `banner`: `label` es el
 	// email generado al azar en `signUp`, así que se localiza por posición,
@@ -57,7 +57,7 @@ test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
 
 	await page.getByRole("link", { name: "Back to my plans" }).click();
 	await expect(page).toHaveURL(/\/app$/);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
 	// El logo de la cabecera también lleva a la lista.
 	await page.getByRole("banner").getByRole("button").click();

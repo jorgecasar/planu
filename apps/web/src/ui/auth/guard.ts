@@ -28,6 +28,13 @@ export const eventPath = (id: string): string =>
 export const editEventPath = (id: string): string => `${eventPath(id)}/edit`;
 
 /**
+ * Accounts without an email (none exist today; every adapter requires one)
+ * have nothing to verify.
+ */
+export const isVerified = (user: SessionUser): boolean =>
+	user.email === null || user.emailVerified;
+
+/**
  * Decides where to redirect to based on the session and the current route.
  * Returns `null` when there is nothing to move.
  *
@@ -51,10 +58,9 @@ export function guardRedirect(
 		return pathname === LOGIN_PATH ? null : LOGIN_PATH;
 	}
 
-	// Accounts without an email (none exist today; every adapter requires
-	// one) have nothing to verify, so they're left alone rather than sent
-	// into a redirect loop against a notice that would never resolve.
-	const unverified = user.email !== null && !user.emailVerified;
+	// Without an email they're left alone rather than sent into a redirect
+	// loop against a notice that would never resolve.
+	const unverified = !isVerified(user);
 
 	// Straight to the profile from the login, not via home: a detour through
 	// `/app` would push two history entries — Back bounces off the profile

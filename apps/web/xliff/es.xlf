@@ -1942,6 +1942,10 @@
   <source>My account</source>
   <target>Mi cuenta</target>
 </trans-unit>
+<trans-unit id="s175dc50b258db73c">
+  <source>New plan</source>
+  <target>Nuevo plan</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

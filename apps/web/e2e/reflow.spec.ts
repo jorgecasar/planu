@@ -17,7 +17,7 @@ test("events list, empty and with an event, does not scroll sideways at 320 px",
 	page,
 }) => {
 	await signUpVerified(page);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 	await expectNoHorizontalScroll(page, "empty list");
 
 	await openEditorByHand(page);

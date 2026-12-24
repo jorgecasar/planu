@@ -132,7 +132,7 @@ test("compartir algo que no es una imagen abre la app sin editor y no guarda nad
 	await share(page, "application/pdf", btoa("%PDF-1.4"));
 
 	await expect(page).toHaveURL(/\/app$/);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 	await expect(page.locator("planu-event-editor section")).toBeHidden();
 	expect(await keptImages(page)).toBe(false);
 });

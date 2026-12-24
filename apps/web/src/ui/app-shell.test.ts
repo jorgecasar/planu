@@ -791,6 +791,9 @@ test("con sesión, la cabecera lleva el enlace a la bandeja, y su módulo se car
 		const link = el.shadowRoot?.querySelector("header planu-inbox-link");
 		expect(link).not.toBeNull();
 		expect(customElements.get("planu-inbox-link")).toBeDefined();
+		// GH-848: «New plan» sits right before the inbox.
+		expect(link?.previousElementSibling?.localName).toBe("planu-new-plan-link");
+		expect(customElements.get("planu-new-plan-link")).toBeDefined();
 	});
 	el.remove();
 });

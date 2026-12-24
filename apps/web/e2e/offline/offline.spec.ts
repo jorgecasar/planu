@@ -75,7 +75,7 @@ test("sin red la app abre, enseña los eventos y deja editarlos; al volver se en
 	// The fixed notice shows the state; it is not a live region (the toast
 	// announces changes, and there is none when the page opens offline).
 	await expect(page.getByText(/You are offline\./)).toBeVisible();
-	await expect(page.getByRole("button", { name: "New event" })).toBeDisabled();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeDisabled();
 
 	await openEditorOfEvent(page);
 	await page.getByLabel("Title").fill("Cena de empresa");
@@ -87,7 +87,7 @@ test("sin red la app abre, enseña los eventos y deja editarlos; al volver se en
 	await backToListFromEvent(page);
 
 	await context.setOffline(false);
-	await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeEnabled();
 	await expect
 		.poll(() => savedTitles(page), { timeout: 30_000 })
 		.toContain("Cena de empresa");

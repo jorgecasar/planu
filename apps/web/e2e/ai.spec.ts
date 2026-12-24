@@ -110,7 +110,7 @@ test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", 
 	await expect(page.getByLabel("Title")).toBeVisible();
 	await page.getByRole("button", { name: "Cancel" }).click();
 	await expectBackOnList(page);
-	await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeEnabled();
 });
 
 test("pasarse del tope se explica, en vez de recortar el pegado en silencio", async ({
@@ -188,7 +188,7 @@ test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
 	await expect(page.getByLabel("Title")).toBeVisible();
 	await page.getByRole("button", { name: "Cancel" }).click();
 	await expectBackOnList(page);
-	await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeEnabled();
 });
 
 // --- Hour extracted by the AI (T44–T54) --------------------------------------

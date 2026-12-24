@@ -71,24 +71,8 @@ test("«Exportar el calendario» tiene borde, no parece deshabilitado", () => {
 	expect(exporter?.getAttribute("appearance")).toBe("outlined");
 });
 
-test("«Nuevo evento» va en la barra y nunca fijo encima de la lista", () => {
-	// Fixed to the bottom edge it covered the privacy banner's buttons (#777).
-	const button = el.shadowRoot?.querySelector("wa-button.new");
-	expect(button?.textContent?.trim()).toBe("Nuevo evento");
-	expect(button?.parentElement?.classList.contains("toolbar")).toBe(true);
-	const rules = [...(el.shadowRoot?.adoptedStyleSheets ?? [])].flatMap(
-		(sheet) => [...sheet.cssRules],
-	);
-	const all = rules.flatMap((rule) =>
-		rule instanceof CSSMediaRule ? [...rule.cssRules] : [rule],
-	);
-	expect(
-		all.some(
-			(rule) =>
-				(rule as CSSStyleRule).selectorText?.includes(".new") &&
-				(rule as CSSStyleRule).style.position === "fixed",
-		),
-	).toBe(false);
+test("la barra no repite el «Nuevo plan» de la cabecera", () => {
+	expect(el.shadowRoot?.querySelector(".toolbar wa-button")).toBeNull();
 });
 
 // Chrome flags a field with no name or no autocomplete hint.
@@ -286,18 +270,6 @@ function navigations(view: ViewProbe): unknown[] {
 	return seen;
 }
 
-test("«Nuevo evento» lleva a /app/events/new, el listado no tiene editor", async () => {
-	const view = await mountView("ready", [stored("a")]);
-	const seen = navigations(view);
-
-	view.shadowRoot?.querySelector<HTMLElement>("wa-button.new")?.click();
-	await view.updateComplete;
-
-	expect(seen).toEqual([{ path: "/app/events/new" }]);
-	expect(view.shadowRoot?.querySelector("planu-event-editor")).toBeNull();
-	view.remove();
-});
-
 test("desde el estado vacío, crear va a mano y la IA a las opciones de /app/events/new", async () => {
 	const view = await mountView("ready");
 	const seen = navigations(view);
@@ -407,26 +379,6 @@ test("with no card left to take the focus, a removal sends it to the search fiel
 	await vi.waitFor(() =>
 		expect(filters?.shadowRoot?.activeElement).toBe(search),
 	);
-});
-
-test("sin red, «New event» se desactiva y lo explica", async () => {
-	const view = document.createElement(
-		"planu-events-view",
-	) as unknown as ViewProbe;
-	Object.assign(view, {
-		eventsSnapshot: { status: "ready", events: [] },
-		user: { uid: "u1" },
-		connectivity: { online: () => false, subscribe: () => () => {} },
-	});
-	document.body.append(view);
-	await view.updateComplete;
-
-	const create = view.shadowRoot?.querySelector("wa-button.new");
-	expect(create?.hasAttribute("disabled")).toBe(true);
-	expect(view.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
-		/connection|conexión/i,
-	);
-	view.remove();
 });
 
 test("el aviso de error enseña el código técnico para poder diagnosticarlo", async () => {

@@ -192,5 +192,5 @@ test("confirmar el correo con el enlace y pulsar «I have verified it» abre los
 	await page.getByRole("button", { name: "I have verified it" }).click();
 	await expect(page.getByText(/Confirm your email/)).toHaveCount(0);
 	await page.goto("/app");
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 });

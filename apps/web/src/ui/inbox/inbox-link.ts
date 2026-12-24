@@ -8,7 +8,7 @@ import {
 	type SharingPort,
 	sharingContext,
 } from "../../application/ports/sharing.js";
-import { INBOX_PATH } from "../auth/guard.js";
+import { INBOX_PATH, isVerified } from "../auth/guard.js";
 import { ReceivedInvitesController } from "../sharing/received-invites-controller.js";
 
 /**
@@ -55,8 +55,7 @@ export class PlanuInboxLink extends LitElement {
 	}
 
 	#verified(): boolean {
-		const { user } = this;
-		return !!user && (user.email === null || user.emailVerified);
+		return !!this.user && isVerified(this.user);
 	}
 
 	override render() {

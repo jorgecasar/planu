@@ -203,7 +203,7 @@ test("recargar la página estando autenticado mantiene la sesión y el listado",
 	await expect(
 		page.getByRole("heading", { name: "Concierto de verano" }),
 	).toBeVisible();
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 });
 
 test("una etiqueta se guarda, se normaliza y se ofrece en el filtro", async ({
