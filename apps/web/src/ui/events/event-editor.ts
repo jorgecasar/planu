@@ -120,6 +120,10 @@ export class PlanuEventEditor extends LitElement {
 			flex: 1 1 10rem;
 			min-inline-size: 0;
 		}
+
+		.dates > wa-button {
+			flex-basis: 100%;
+		}
 		`,
 	];
 
@@ -481,8 +485,8 @@ export class PlanuEventEditor extends LitElement {
 						),
 					)}
 
-					<!-- By the buttons, where the person is when saving fails. -->
 					${
+						// By the buttons, where the person is when saving fails.
 						this.error
 							? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
 							: nothing
@@ -521,9 +525,10 @@ export class PlanuEventEditor extends LitElement {
 					label=${msg("Start time")}
 					.value=${dates.startTime}
 				></wa-input>
+				${this.#renderClear("start", msg("Clear start"), live)}
 			</fieldset>
 			<fieldset class="dates">
-				<legend>${msg("Ends")}</legend>
+				<legend>${msg("Ends (optional)")}</legend>
 				<wa-input
 					type="date"
 					name="endDate"
@@ -539,8 +544,55 @@ export class PlanuEventEditor extends LitElement {
 					enterkeyhint="done"
 					.value=${dates.endTime}
 				></wa-input>
+				${this.#renderClear("end", msg("Clear end"), live)}
 			</fieldset>
 		</fieldset>`;
+	}
+
+	/**
+	 * Native date and time pickers can't always be emptied, on a phone above
+	 * all. Offered only while there is something to clear, and for the end only
+	 * without a start: a start alone can't be saved.
+	 */
+	#renderClear(edge: "start" | "end", label: string, live: DateFields) {
+		if (!live[`${edge}Date`] && !live[`${edge}Time`]) return nothing;
+		if (edge === "end" && (live.startDate || live.startTime)) return nothing;
+		return html`<wa-button appearance="plain" @click=${() => this.#clear(edge)}
+			>${label}</wa-button
+		>`;
+	}
+
+	/**
+	 * Empties one edge and leaves the other as it is; only a form with no dates
+	 * left goes back to an automatic end.
+	 */
+	#clear(edge: "start" | "end"): void {
+		const next: DateFields = {
+			...this.#currentDates(),
+			[`${edge}Date`]: "",
+			[`${edge}Time`]: "",
+		};
+		this.#endIsAuto = !Object.values(next).join("");
+		this.#writeDates(next);
+		this.typedDates = next;
+		this.#onEdit();
+		// The button goes away with the value: keep the focus in its group.
+		this.renderRoot.querySelector<HTMLElement>(`[name="${edge}Date"]`)?.focus();
+	}
+
+	/** What the four fields hold now. */
+	#currentDates(): DateFields {
+		return { ...this.#shownDates(), ...this.typedDates };
+	}
+
+	/** Lit won't rewrite a field whose bound value didn't change. */
+	#writeDates(fields: DateFields): void {
+		for (const [key, value] of Object.entries(fields)) {
+			const input = this.renderRoot.querySelector<
+				HTMLElement & { value?: string }
+			>(`[name="${key}"]`);
+			if (input && input.value !== value) input.value = value;
+		}
 	}
 
 	/**
@@ -602,8 +654,8 @@ export class PlanuEventEditor extends LitElement {
 			value?: string;
 		};
 		const name = host.name as keyof DateFields | undefined;
-		if (!name || !(name in this.#dateFieldNames)) return;
-		const now: DateFields = { ...this.#shownDates(), ...this.typedDates };
+		const now = this.#currentDates();
+		if (!name || !(name in now)) return;
 		const auto = this.#endIsAuto;
 		let value = host.value ?? "";
 		if (value) {
@@ -637,21 +689,9 @@ export class PlanuEventEditor extends LitElement {
 		) {
 			next.endTime = next.startTime;
 		}
-		for (const key of ["endDate", "endTime"] as const) {
-			const input = this.renderRoot.querySelector<
-				HTMLElement & { value?: string }
-			>(`[name="${key}"]`);
-			if (input && input.value !== next[key]) input.value = next[key];
-		}
+		this.#writeDates(next);
 		this.typedDates = next;
 	}
-
-	readonly #dateFieldNames = {
-		startDate: true,
-		startTime: true,
-		endDate: true,
-		endTime: true,
-	};
 
 	/** A `wa-input` can only take the focus once it has rendered its own input. */
 	async #focusTitle(): Promise<void> {

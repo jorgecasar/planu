@@ -1986,13 +1986,21 @@
   <source>Starts (optional)</source>
   <target>Empieza (opcional)</target>
 </trans-unit>
-<trans-unit id="sbbb2bd6c5f007e7b">
-  <source>Ends</source>
-  <target>Termina</target>
-</trans-unit>
 <trans-unit id="s6d8c02aee480af7a">
   <source>Menu</source>
   <target>Menú</target>
+</trans-unit>
+<trans-unit id="s7cc358bc9d1f6246">
+  <source>Clear start</source>
+  <target>Borrar inicio</target>
+</trans-unit>
+<trans-unit id="sb75c27a03ce9d0c6">
+  <source>Ends (optional)</source>
+  <target>Termina (opcional)</target>
+</trans-unit>
+<trans-unit id="s6946f28d97daf383">
+  <source>Clear end</source>
+  <target>Borrar fin</target>
 </trans-unit>
 </body>
 </file>
