@@ -437,6 +437,18 @@ test("abrir /app/admin sin el claim admin lleva al inicio y no carga el panel", 
 	el.remove();
 });
 
+test("/app/settings/notifications shows the settings page, linked from nowhere", async () => {
+	const el = await mountSignedIn("/app/settings/notifications", plainUser);
+
+	await vi.waitFor(() =>
+		expect(
+			el.shadowRoot?.querySelector("planu-notification-settings-view"),
+		).not.toBeNull(),
+	);
+	expect(el.shadowRoot?.querySelector('[href*="/settings"]')).toBeNull();
+	el.remove();
+});
+
 function titleLink(el: PlanuApp): HTMLAnchorElement | null {
 	return el.shadowRoot?.querySelector<HTMLAnchorElement>("header h1 a") ?? null;
 }
@@ -499,9 +511,15 @@ test("pulsar el logo con una tecla modificadora conserva el comportamiento nativ
 		button: 0,
 		ctrlKey: true,
 	});
+	// On macOS Ctrl opens no tab: unstopped, the test page itself navigates.
+	let prevented = true;
+	link.addEventListener("click", (event) => {
+		prevented = event.defaultPrevented;
+		event.preventDefault();
+	});
 	link.dispatchEvent(click);
 
-	expect(click.defaultPrevented).toBe(false);
+	expect(prevented).toBe(false);
 	expect(window.location.pathname).toBe("/app/profile");
 	el.remove();
 });

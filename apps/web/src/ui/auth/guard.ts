@@ -15,6 +15,8 @@ export const PROFILE_PATH = `${APP_BASE}/profile`;
 export const ADMIN_PATH = `${APP_BASE}/admin`;
 /** Pending invitations, answered from their own page (GH-804). */
 export const INBOX_PATH = `${APP_BASE}/inbox`;
+/** Linked from nowhere until #802 (ADR 0034). */
+export const NOTIFICATIONS_PATH = `${APP_BASE}/settings/notifications`;
 /** Not a page of its own: the events are listed at `HOME_PATH`. */
 export const EVENTS_PATH = `${APP_BASE}/events`;
 /** Creating an event; `?mode=image|text|manual` picks the way. */

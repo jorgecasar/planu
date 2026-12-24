@@ -44,3 +44,8 @@ export function onSession(
 	if (user) import("./inbox/inbox.js").catch(() => {});
 	return hasAdminClaim(user);
 }
+
+/** Pages few people open: their `import()` weighs here and not in the shell. */
+export const loadNotificationSettings = () =>
+	import("./settings/notification-settings-view.js");
+export const loadAdmin = () => import("./admin/admin-view.js");
