@@ -1737,3 +1737,47 @@ test("on a narrow screen the pinned Save bar reserves its room, until it closes"
 	el.remove();
 	await page.viewport(innerWidth, innerHeight);
 });
+
+// --- «When» block (HU-838) --------------------------------------------------
+
+test("en inglés el bloque «Cuándo» usa leyendas y etiquetas en inglés, no cadenas fijas en español", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	const topFieldsets = [
+		...(el.shadowRoot?.querySelectorAll(
+			"form fieldset:not(fieldset fieldset)",
+		) ?? []),
+	];
+	expect(topFieldsets).toHaveLength(1);
+	const whenFieldset = topFieldsets[0] ?? null;
+	expect(
+		whenFieldset?.querySelector(":scope > legend")?.textContent?.trim(),
+	).toBe("When");
+
+	const whenLocator = page.getByRole("group", { name: "When", exact: true });
+	expect(whenLocator.query()).toBe(whenFieldset);
+
+	const startGroup = whenLocator
+		.getByRole("group", { name: /starts?.*optional/i })
+		.query();
+	const endGroup = whenLocator.getByRole("group", { name: /^Ends?$/i }).query();
+	expect(startGroup).not.toBeNull();
+	expect(endGroup).not.toBeNull();
+
+	const labelOf = (container: Element | null, name: string) => {
+		const input = container?.querySelector(`[name="${name}"]`);
+		return (
+			input?.getAttribute("label")?.trim() ||
+			input?.querySelector('[slot="label"]')?.textContent?.trim() ||
+			""
+		);
+	};
+	expect(labelOf(startGroup, "startDate")).toMatch(/date/i);
+	expect(labelOf(startGroup, "startTime")).toMatch(/time/i);
+	expect(labelOf(endGroup, "endDate")).toMatch(/date/i);
+	expect(labelOf(endGroup, "endTime")).toMatch(/time/i);
+
+	el.remove();
+});
