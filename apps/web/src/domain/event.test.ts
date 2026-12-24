@@ -136,3 +136,37 @@ test("infoUrl tiene tope de longitud, el mismo que las reglas", () => {
 	expect(parse({ infoUrl: at }).success).toBe(true);
 	expect(parse({ infoUrl: `${at}a` }).success).toBe(false);
 });
+
+test("isPublic por defecto es false (evento sin el campo)", () => {
+	const result = parse();
+	expect(result.success).toBe(true);
+	expect(result.data?.isPublic).toBe(false);
+});
+
+test("isPublic a undefined es lo mismo que no traerlo", () => {
+	const result = parse({ isPublic: undefined });
+	expect(result.success).toBe(true);
+	expect(result.data?.isPublic).toBe(false);
+});
+
+test("isPublic: true explícito se acepta", () => {
+	const result = parse({ isPublic: true });
+	expect(result.success).toBe(true);
+	expect(result.data?.isPublic).toBe(true);
+});
+
+test("isPublic: false se acepta y se guarda como false", () => {
+	const result = parse({ isPublic: false });
+	expect(result.success).toBe(true);
+	expect(result.data?.isPublic).toBe(false);
+});
+
+test("isPublic rechaza string", () => {
+	const result = parse({ isPublic: "true" });
+	expect(result.success).toBe(false);
+});
+
+test("isPublic rechaza number", () => {
+	const result = parse({ isPublic: 1 });
+	expect(result.success).toBe(false);
+});

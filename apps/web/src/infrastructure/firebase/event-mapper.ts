@@ -39,6 +39,7 @@ export function toStoredEvent(
 		// field — keeps working the same way: `document["allDay"]` is
 		// `undefined` for them, and the same `default(true)` decides all-day.
 		allDay: document["allDay"],
+		isPublic: document["isPublic"],
 	});
 
 	if (!parsed.success) {

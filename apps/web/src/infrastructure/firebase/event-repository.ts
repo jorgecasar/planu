@@ -48,6 +48,8 @@ export function toContent(values: PlanuEvent) {
 		startDate: values.startDate ? Timestamp.fromDate(values.startDate) : null,
 		endDate: values.endDate ? Timestamp.fromDate(values.endDate) : null,
 		allDay: values.allDay,
+		// Only written when set: the rules do not admit the key yet (ADR 0035).
+		...(values.isPublic ? { isPublic: true } : {}),
 		tags: values.tags,
 	};
 }

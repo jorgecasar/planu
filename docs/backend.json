@@ -42,6 +42,11 @@
           "default": true,
           "description": "Whether the event spans whole days rather than a specific time. Optional: an event written before this field existed has none, and the client's Zod schema reads that as true (default(true)). NOT required by the rule's hasAll, precisely so those older events stay editable; when present, the rule only checks it is a bool."
         },
+        "isPublic": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the event is public and may get suggested information (ADR 0035). It does not change who can read the event. Optional: missing means false, and the client only writes it when true. firestore.rules does not admit it yet."
+        },
         "imageUrl": {
           "type": "string",
           "maxLength": 2048,
