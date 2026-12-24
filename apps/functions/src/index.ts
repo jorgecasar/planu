@@ -1,9 +1,11 @@
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
 import { getRemoteConfig } from "firebase-admin/remote-config";
 import { getStorage } from "firebase-admin/storage";
 import { logger } from "firebase-functions";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onCall } from "firebase-functions/v2/https";
 import { onUserDeleted } from "firebase-functions/v2/identity";
 import { handleAdminAiUsage } from "./admin-ai-usage.js";
@@ -17,6 +19,7 @@ import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { logDeletedUser } from "./log-deleted-user.js";
+import { handleInvitationCreated } from "./notify-invitation.js";
 import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
@@ -50,6 +53,39 @@ export const onAccountDeleted = onUserDeleted(
 		// Before the directory sweep: it reads the directory to find old emails.
 		await sweepReferences(uid, { firestore, email: event.data.email });
 		await sweepDirectory(uid, { firestore });
+	},
+);
+
+/**
+ * Sends a generic push to the invitee when an invitation is created (HU-895),
+ * only if they opted in and have a registered device. Email-only offers
+ * (`eventInvitesByEmail`) have no account yet, so nobody to notify.
+ */
+export const onInvitationCreated = onDocumentCreated(
+	{
+		region: FUNCTIONS_REGION,
+		database: "planu",
+		document: "eventInvites/{inviteId}",
+	},
+	async (event) => {
+		const firestore = getFirestore(app, "planu");
+		const outcome = await handleInvitationCreated(event.data?.data(), {
+			getSettings: async (uid) =>
+				(
+					await firestore.collection("notificationSettings").doc(uid).get()
+				).data(),
+			listPushTokens: async (uid) =>
+				(
+					await firestore
+						.collection("pushTokens")
+						.where("userId", "==", uid)
+						.get()
+				).docs
+					.map((doc) => doc.get("token"))
+					.filter((value): value is string => typeof value === "string"),
+			messaging: getMessaging(app),
+		});
+		logger.info("Invitation notice", { outcome });
 	},
 );
 
