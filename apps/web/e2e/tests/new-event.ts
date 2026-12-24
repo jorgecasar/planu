@@ -11,7 +11,7 @@ export const HOME_URL = /\/app\/?$/;
  * image, from a text, write it by hand), not a dialog over the list.
  */
 export async function openNewEventPage(page: Page): Promise<void> {
-	await page.getByRole("button", { name: "New event" }).click();
+	await page.getByRole("link", { name: "New plan" }).click();
 	await expect(page).toHaveURL(NEW_EVENT_URL);
 	await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
 }

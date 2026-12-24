@@ -634,9 +634,7 @@ test("cancelling an invitation can be undone, and the guest still has to accept 
 	await expectNoViolations(page);
 	await guestPage.reload();
 	// Absence only means something once the page has rendered.
-	await expect(
-		guestPage.getByRole("button", { name: "New event" }),
-	).toBeVisible();
+	await expect(guestPage.getByRole("link", { name: "New plan" })).toBeVisible();
 	await expect(guestPage.getByRole("button", { name: "Accept" })).toHaveCount(
 		0,
 	);

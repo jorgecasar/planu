@@ -99,7 +99,7 @@ export async function signIn(
 	password = "secret123",
 ): Promise<void> {
 	await submitLogin(page, email, password);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 }
 
 /** Creates a verified account and signs into it — the common case for specs

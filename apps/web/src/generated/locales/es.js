@@ -61,6 +61,7 @@ export const templates = {
 	s16d2155176aaba45: `Rellenar con IA`,
 	s170ee6b60e074f7e: `Has alcanzado el límite de generaciones con IA por ahora. Inténtalo más tarde o crea el evento a mano.`,
 	s17535c545c8c7d0a: `Retirar premium`,
+	s175dc50b258db73c: `Nuevo plan`,
 	s18059d87aa01352e: `No ha funcionado. Inténtalo de nuevo.`,
 	s183ca06155e5e69b: `Tus eventos`,
 	s18752c426100cb1a: `Sin fecha`,

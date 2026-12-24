@@ -9,7 +9,7 @@ import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
 import { collectTags } from "../../domain/tags.js";
@@ -66,13 +66,8 @@ import {
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import {
-	appConnectivity,
-	type Connectivity,
-} from "../../domain/connectivity.js";
 import type { NavigateRequest } from "../app-shell.js";
 import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
-import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import {
@@ -107,9 +102,7 @@ export class PlanuEventsView extends LitElement {
     }
 
     /* One row (#777): search and «Filters», whose drawer also holds the
-       view, the order and the export, then «New event». It wraps under the
-       search only where the three do not fit; it is never fixed over the
-       list, where it covered the privacy banner's buttons. */
+       view, the order and the export. */
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -119,15 +112,6 @@ export class PlanuEventsView extends LitElement {
 
     planu-event-filters {
       flex: 1 1 10rem;
-    }
-
-    .new {
-      flex: none;
-    }
-
-    [data-offline] {
-      flex-basis: 100%;
-      margin: 0;
     }
 
     .list-options {
@@ -270,12 +254,6 @@ export class PlanuEventsView extends LitElement {
 		}
 	}
 
-	/** Injected so tests can use their own; the app-wide one by default. */
-	@property({ attribute: false })
-	connectivity: Connectivity = appConnectivity();
-
-	#network = new ConnectivityController(this, () => this.connectivity);
-
 	override render() {
 		const all = this.eventsSnapshot?.events ?? [];
 		const visible = filterEvents(
@@ -347,22 +325,6 @@ export class PlanuEventsView extends LitElement {
             ></planu-calendar-export>
           </div>
         </planu-event-filters>
-
-        <wa-button
-          class="new"
-          variant="brand"
-          ?disabled=${!this.#network.online}
-          @click=${this.#onNew}
-        >
-          ${msg("New event")}
-        </wa-button>
-        ${
-					this.#network.online
-						? nothing
-						: html`<p data-offline>
-              ${msg("Creating an event needs a connection.")}
-            </p>`
-				}
       </div>
 
       ${this.#renderList(visible, all)}

@@ -21,7 +21,7 @@ test("events list, empty and with an event, passes on desktop and mobile", async
 	page,
 }) => {
 	await signUpVerified(page);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 	await atEachViewport(page, (name) =>
 		expectNoViolations(page, `empty ${name}`),
 	);

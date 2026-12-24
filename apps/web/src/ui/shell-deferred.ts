@@ -1,4 +1,5 @@
 import "./install/install-toast.js";
+import "./new-plan-link.js";
 
 import { hasAdminClaim } from "../application/is-admin.js";
 import type { SessionUser } from "../application/ports/session.js";

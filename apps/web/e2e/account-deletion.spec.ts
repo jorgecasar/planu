@@ -375,7 +375,7 @@ test("borrar la cuenta no deja nada suyo: eventos propios, imágenes, directorio
 	await panel.getByRole("button", { name: "Sign in" }).click();
 	await expect(guestPage.getByRole("alert")).toBeVisible();
 	await expect(
-		guestPage.getByRole("button", { name: "New event" }),
+		guestPage.getByRole("link", { name: "New plan" }),
 	).not.toBeVisible();
 
 	await context.close();

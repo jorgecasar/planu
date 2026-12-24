@@ -103,14 +103,12 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	).toBeLessThan(8);
 	await expect(page.getByRole("radiogroup", { name: "View" })).toBeHidden();
 
-	// Inline, never fixed over the list or the privacy banner.
-	const newEvent = page.getByRole("button", { name: "New event" });
-	expect(await inViewport(page, newEvent)).toBe(true);
-	expect(
-		await page
-			.locator("planu-events-view wa-button.new")
-			.evaluate((el) => getComputedStyle(el).position),
-	).not.toBe("fixed");
+	// GH-848: in the header, icon only, never fixed over the list.
+	const newPlan = page.getByRole("link", { name: "New plan" });
+	expect(await inViewport(page, newPlan)).toBe(true);
+	const box = await newPlan.boundingBox();
+	expect(box?.width).toBeGreaterThanOrEqual(44);
+	expect(box?.height).toBeGreaterThanOrEqual(44);
 	const consent = page.getByRole("region", { name: "Your privacy choices" });
 	if ((await consent.count()) > 0) {
 		await consent
@@ -120,30 +118,6 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 
 	const results = await axeBuilder(page).analyze();
 	expect(results.violations).toEqual([]);
-});
-
-test("en escritorio, «Nuevo evento» va en la misma fila que la búsqueda", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await signUpVerified(page);
-
-	const newEvent = page.locator("planu-events-view wa-button.new");
-	await expect(newEvent).toBeVisible();
-	expect(
-		await newEvent.evaluate((el) => getComputedStyle(el).position),
-	).not.toBe("fixed");
-	const search = await page
-		.getByRole("searchbox", { name: "Search" })
-		.boundingBox();
-	const button = await newEvent.boundingBox();
-	expect(
-		Math.abs(
-			(search?.y ?? 0) +
-				(search?.height ?? 0) -
-				((button?.y ?? 0) + (button?.height ?? 0)),
-		),
-	).toBeLessThan(8);
 });
 
 test("vista, orden y exportar se abren en el cajón de «Filters»", async ({

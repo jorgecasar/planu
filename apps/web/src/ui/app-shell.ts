@@ -555,6 +555,7 @@ export class PlanuApp extends LitElement {
 				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
 					<img src="/logo.svg" alt="planu" width="40" height="40" loading="eager" />
 				</a></h1>
+				<planu-new-plan-link></planu-new-plan-link>
 				<planu-inbox-link></planu-inbox-link>
 				<wa-dropdown @wa-select=${this.#onMenuSelect}>
 					<wa-button slot="trigger" appearance="plain" aria-label=${label}>
