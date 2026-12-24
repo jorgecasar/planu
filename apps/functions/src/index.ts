@@ -17,6 +17,8 @@ import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { logDeletedUser } from "./log-deleted-user.js";
+import { nodePageTransport, resolveHost } from "./page-transport-node.js";
+import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
 import { shrinkInlineImage } from "./shrink-image.js";
@@ -77,6 +79,23 @@ export const generateWithCloudAi = onCall(
 			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
 			models: modelSource,
 			shrinkImage: shrinkInlineImage,
+		}),
+);
+
+/**
+ * Reads a web page the user wants to turn into a plan (issue #778): the
+ * server fetches it so the browser need not (CORS) and so the SSRF checks
+ * cannot be skipped. Returns text only; the client runs its text-to-event
+ * generator on it. Sign-in and App Check required; per-user limits apply.
+ */
+export const readPageFromUrl = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true, timeoutSeconds: 30 },
+	(request) =>
+		handleReadPageRequest(request, {
+			resolve: resolveHost,
+			transport: nodePageTransport,
+			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
+			models: modelSource,
 		}),
 );
 
