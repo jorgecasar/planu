@@ -1,6 +1,5 @@
 import type { ErrorReporterPort } from "../../application/ports/error-reporter.js";
-import { toReportableError } from "../../domain/error-report.js";
-import { getActiveCapture } from "./index.js";
+import { reportHandledFailure } from "./index.js";
 
 /**
  * `ErrorReporterPort` over Sentry. A no-op until `startErrorTracking()` has
@@ -11,15 +10,5 @@ import { getActiveCapture } from "./index.js";
  * extra data, no original message or stack.
  */
 export function createSentryErrorReporter(): ErrorReporterPort {
-	return {
-		report(error, context) {
-			const capture = getActiveCapture();
-			if (!capture) return;
-			try {
-				capture(toReportableError(error, context), { tags: { context } });
-			} catch {
-				// Reporting must never break the flow it observes.
-			}
-		},
-	};
+	return { report: reportHandledFailure };
 }

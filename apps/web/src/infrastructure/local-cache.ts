@@ -5,6 +5,7 @@
  * startup, and whoever needs to close Firestore hands in `terminate`.
  */
 
+import type { ErrorReporterPort } from "../application/ports/error-reporter.js";
 import { COVER_CACHE, SHARE_CACHE } from "./service-worker/sw-core.js";
 
 /** Firestore names its databases `firestore/<key>/<project>/main`. */
@@ -18,17 +19,45 @@ export interface LocalCacheDeps {
 	storage?: Storage | undefined;
 	/** The Cache API that holds the event covers (ADR 0030). */
 	covers?: CacheStorage | undefined;
+	errorReporter?: ErrorReporterPort | undefined;
+}
+
+/** Storage the person blocked, or that is full, only degrades; the rest is a bug. */
+function reportUnexpected(
+	reporter: ErrorReporterPort | undefined,
+	cause: unknown,
+	context: string,
+): void {
+	const expected =
+		cause instanceof DOMException &&
+		(cause.name === "SecurityError" || cause.name === "QuotaExceededError");
+	if (!expected) reporter?.report(cause, context);
+}
+
+/** Runs `work`, reporting an unexpected rejection; a synchronous throw counts too. */
+function observed<T>(
+	work: () => Promise<T>,
+	reporter: ErrorReporterPort | undefined,
+	context: string,
+): Promise<T> {
+	return Promise.resolve()
+		.then(work)
+		.catch((cause: unknown) => {
+			reportUnexpected(reporter, cause, context);
+			throw cause;
+		});
 }
 
 /** Drops the covers (and any image shared and not yet read) the service worker kept. Never throws, never waits long. */
 async function wipeCovers(deps: LocalCacheDeps): Promise<void> {
 	const covers = "covers" in deps ? deps.covers : globalThis.caches;
 	if (!covers) return;
+	const reporter = deps.errorReporter;
 	// The image of a share nobody picked up goes with them.
 	await Promise.all(
 		[COVER_CACHE, SHARE_CACHE].map((name) =>
 			within(
-				Promise.resolve().then(() => covers.delete(name)),
+				observed(() => covers.delete(name), reporter, "local-cache-covers"),
 				false,
 			),
 		),
@@ -96,11 +125,15 @@ function dropDatabase(idb: IDBFactory, name: string): Promise<boolean> {
  */
 export async function wipeFirestoreDatabases(
 	idb: IDBFactory | undefined,
+	reporter?: ErrorReporterPort,
 ): Promise<boolean> {
 	if (!idb) return true;
 	if (typeof idb.databases !== "function") return false;
 	try {
-		const listed = await within(idb.databases(), null);
+		const listed = await within(
+			observed(() => idb.databases(), reporter, "local-cache-list"),
+			null,
+		);
 		if (!listed) return false;
 		const names = listed
 			.map((database) => database.name)
@@ -109,7 +142,16 @@ export async function wipeFirestoreDatabases(
 					typeof name === "string" && name.startsWith(FIRESTORE_DB_PREFIX),
 			);
 		const done = await Promise.all(
-			names.map((name) => within(dropDatabase(idb, name), false)),
+			names.map((name) =>
+				within(
+					observed(
+						() => dropDatabase(idb, name),
+						reporter,
+						"local-cache-delete",
+					),
+					false,
+				),
+			),
 		);
 		return done.every(Boolean);
 	} catch (cause) {
@@ -129,23 +171,26 @@ export async function prepareLocalCache(
 	deps: LocalCacheDeps = {},
 ): Promise<boolean> {
 	const storage = "storage" in deps ? deps.storage : defaultStorage();
+	const reporter = deps.errorReporter;
 	let owner: string | null = null;
 	try {
 		owner = storage?.getItem(CACHE_OWNER_KEY) ?? null;
-	} catch {
-		owner = null;
+	} catch (cause) {
+		reportUnexpected(reporter, cause, "local-cache-owner-read");
 	}
 	if (owner !== uid) {
 		const verified = await wipeFirestoreDatabases(
 			"idb" in deps ? deps.idb : defaultIdb(),
+			reporter,
 		);
 		if (!verified) return false;
 		await wipeCovers(deps);
 	}
 	try {
 		storage?.setItem(CACHE_OWNER_KEY, uid);
-	} catch {
+	} catch (cause) {
 		// Without storage the owner is not remembered: the next start wipes.
+		reportUnexpected(reporter, cause, "local-cache-owner-write");
 	}
 	return true;
 }
@@ -162,26 +207,35 @@ export interface ClearLocalCacheDeps extends LocalCacheDeps {
 export async function clearLocalCache(
 	deps: ClearLocalCacheDeps = {},
 ): Promise<void> {
+	const reporter = deps.errorReporter;
 	// Each step on its own: one that fails must not leave the next undone.
 	if (deps.terminate) {
 		const { terminate } = deps;
 		// Through a promise, so a synchronous throw is a failure like any other.
 		const closed = await within(
-			Promise.resolve().then(async () => {
-				await terminate();
-				return true;
-			}),
+			observed(
+				async () => {
+					await terminate();
+					return true;
+				},
+				reporter,
+				"local-cache-terminate",
+			),
 			false,
 		);
 		if (!closed) console.error("Could not close Firestore in time");
 	}
-	await wipeFirestoreDatabases("idb" in deps ? deps.idb : defaultIdb());
+	await wipeFirestoreDatabases(
+		"idb" in deps ? deps.idb : defaultIdb(),
+		reporter,
+	);
 	await wipeCovers(deps);
 	try {
 		const storage = "storage" in deps ? deps.storage : defaultStorage();
 		storage?.removeItem(CACHE_OWNER_KEY);
-	} catch {
-		// Blocked storage: the next start sees no owner and wipes.
+	} catch (cause) {
+		// The next start sees another owner, or none, and wipes.
+		reportUnexpected(reporter, cause, "local-cache-owner-remove");
 	}
 }
 

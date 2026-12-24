@@ -157,6 +157,7 @@ async function clearLocalData(): Promise<void> {
 	if (services) dataOwner = null;
 	const { clearLocalCache } = await import("../local-cache.js");
 	await clearLocalCache({
+		errorReporter: createSentryErrorReporter(),
 		terminate:
 			services &&
 			(() =>
@@ -196,7 +197,9 @@ export function loadDataServices(
 		// it, and the copy is kept in IndexedDB for every tab so events can be read
 		// and edited without a connection.
 		const cache = await import("../local-cache.js");
-		const usable = await cache.prepareLocalCache(ownerUid);
+		const usable = await cache.prepareLocalCache(ownerUid, {
+			errorReporter: createSentryErrorReporter(),
+		});
 		const firestore = cache.openFirestore(
 			firestoreModule,
 			app,
