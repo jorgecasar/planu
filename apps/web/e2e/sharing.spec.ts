@@ -17,6 +17,7 @@ const newTitle = (base: string) =>
 async function createEvent(page: Page, title: string): Promise<void> {
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
+	await page.locator("summary", { hasText: "Description" }).click();
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();

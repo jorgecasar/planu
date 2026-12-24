@@ -196,6 +196,8 @@ export class PlanuEventEditor extends LitElement {
 		getTitle: () => this.#fieldValue("title") || this.event?.title || "",
 		setError: (message) => {
 			this.error = message;
+			// The section may have been closed while the image was uploading.
+			if (message) this.#reveal("imageUrl");
 		},
 	});
 
@@ -360,9 +362,7 @@ export class PlanuEventEditor extends LitElement {
 		// times exist, otherwise the event is all-day and times don't apply.
 		const sameDay = live.startDate !== "" && live.startDate === live.endDate;
 		return html`
-			<form id="event-form" @submit=${this.#onSubmit}>
-					${this.coverField.render()}
-
+			<form id="event-form" @submit=${this.#onSubmit} @invalid=${this.#onInvalid}>
 					<wa-input
 						name="title"
 						label=${msg("Title")}
@@ -371,41 +371,6 @@ export class PlanuEventEditor extends LitElement {
 						enterkeyhint="next"
 						.value=${initial.title ?? ""}
 					></wa-input>
-
-					<wa-textarea
-						name="description"
-						label=${msg("Description")}
-						.value=${initial.description ?? ""}
-					></wa-textarea>
-
-					<wa-input
-						name="location"
-						label=${msg("Location")}
-						enterkeyhint="next"
-						.value=${initial.location ?? ""}
-					></wa-input>
-
-					<wa-input
-						type="url"
-						name="infoUrl"
-						label=${msg("More information (link)")}
-						placeholder="https://"
-						enterkeyhint="next"
-						.value=${initial.infoUrl ?? ""}
-					></wa-input>
-
-					${this.tagField.render(this.knownTags, (full) =>
-						this.tagSuggestions.render({
-							available: this.aiAvailable,
-							full,
-							offline: aiNeedsNetwork(
-								this.#network.online,
-								this.localAvailability,
-							),
-							onSuggest: () => void this.#onSuggestTags(),
-							onAccept: (tag) => this.#addAiSuggestedTag(tag),
-						}),
-					)}
 
 					<div class="dates" @change=${this.#onDateChange}>
 						<wa-input
@@ -438,6 +403,61 @@ export class PlanuEventEditor extends LitElement {
 						></wa-input>
 					</div>
 
+					<wa-input
+						name="location"
+						label=${msg("Location")}
+						enterkeyhint="next"
+						.value=${initial.location ?? ""}
+					></wa-input>
+
+					${this.#renderSection(
+						"description",
+						msg("Description"),
+						Boolean(initial.description),
+						html`<wa-textarea
+							name="description"
+							label=${msg("Description")}
+							.value=${initial.description ?? ""}
+						></wa-textarea>`,
+					)}
+					${this.#renderSection(
+						"infoUrl",
+						msg("More information (link)"),
+						Boolean(initial.infoUrl),
+						html`<wa-input
+							type="url"
+							name="infoUrl"
+							label=${msg("More information (link)")}
+							placeholder="https://"
+							enterkeyhint="next"
+							.value=${initial.infoUrl ?? ""}
+						></wa-input>`,
+					)}
+					${this.#renderSection(
+						"imageUrl",
+						msg("Cover image"),
+						Boolean(initial.imageUrl) ||
+							(this.coverUploadFailed && this.draft !== undefined),
+						this.coverField.render(),
+					)}
+					${this.#renderSection(
+						"tags",
+						msg("Tags"),
+						Boolean(initial.tags?.length),
+						this.tagField.render(this.knownTags, (full) =>
+							this.tagSuggestions.render({
+								available: this.aiAvailable,
+								full,
+								offline: aiNeedsNetwork(
+									this.#network.online,
+									this.localAvailability,
+								),
+								onSuggest: () => void this.#onSuggestTags(),
+								onAccept: (tag) => this.#addAiSuggestedTag(tag),
+							}),
+						),
+					)}
+
 					<!-- By the buttons, where the person is when saving fails. -->
 					${
 						this.error
@@ -459,6 +479,42 @@ export class PlanuEventEditor extends LitElement {
 				</form>
 		`;
 	}
+
+	/**
+	 * A collapsible part of the form. `open` only says how it starts: Lit
+	 * rewrites it when the answer changes, so what the person toggles stays.
+	 */
+	#renderSection(
+		field: string,
+		label: string,
+		open: boolean,
+		content: unknown,
+	) {
+		return html`<details data-field=${field} ?open=${open}>
+			<summary>${label}</summary>
+			${content}
+		</details>`;
+	}
+
+	/** An error in a closed section would be invisible. */
+	#reveal(field: PropertyKey | undefined): void {
+		const section = this.renderRoot.querySelector<HTMLDetailsElement>(
+			`details[data-field="${String(field)}"]`,
+		);
+		if (section) section.open = true;
+	}
+
+	/**
+	 * The browser blocks the submit on its own, and says nothing about a field
+	 * it cannot focus. `invalid` doesn't bubble, hence the capture.
+	 */
+	readonly #onInvalid = {
+		capture: true,
+		handleEvent: (domEvent: Event) => {
+			const section = (domEvent.target as Element).closest("details");
+			this.#reveal(section?.dataset["field"]);
+		},
+	};
 
 	/**
 	 * The dates the form opens with. An event with only a start — saved
@@ -581,6 +637,7 @@ export class PlanuEventEditor extends LitElement {
 
 		if (!parsed.success) {
 			this.error = parsed.error.issues[0]?.message ?? msg("Check the form.");
+			this.#reveal(parsed.error.issues[0]?.path[0]);
 			return;
 		}
 
