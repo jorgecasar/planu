@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
 import type {
 	AiModelPort,
 	AiModelRequest,
@@ -1709,4 +1710,30 @@ test.each([
 	await vi.waitFor(() => expect(openSections(el)).toEqual(["infoUrl"]));
 
 	el.remove();
+});
+
+test("on a narrow screen the pinned Save bar reserves its room, until it closes", async () => {
+	const { innerWidth, innerHeight } = window;
+	await page.viewport(320, 640);
+	const root = document.documentElement;
+	const reserved = () => root.style.getPropertyValue("--planu-bottom-bar");
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	await vi.waitFor(() => expect(reserved()).toMatch(/^[1-9]\d*px$/));
+	expect(root.style.scrollPaddingBlockEnd).toBe(reserved());
+
+	await page.viewport(1024, 640);
+	await vi.waitFor(() => expect(reserved()).toBe(""));
+	await page.viewport(320, 640);
+	await vi.waitFor(() => expect(reserved()).not.toBe(""));
+
+	el.open = false;
+	await el.updateComplete;
+	expect(reserved()).toBe("");
+	expect(root.style.scrollPaddingBlockEnd).toBe("");
+
+	el.remove();
+	await page.viewport(innerWidth, innerHeight);
 });
