@@ -26,6 +26,7 @@ import {
 } from "../../application/ports/notification-settings.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
+	CURRENT_CONSENT_VERSION,
 	LEAD_TIMES_MIN,
 	type NotificationSettings,
 } from "../../domain/notification-settings.js";
@@ -160,6 +161,12 @@ export class PlanuNotificationSettingsView extends LitElement {
 		if (!port || !uid || !current || current[name] === value) return;
 		const turn = ++this.#turn;
 		const next = { ...current, [name]: value };
+		if (
+			(next.invitations || next.expiring || next.starting) &&
+			next.consentVersion < CURRENT_CONSENT_VERSION
+		) {
+			next.consentVersion = CURRENT_CONSENT_VERSION;
+		}
 		this.draft = next;
 		this.outcome = undefined;
 		const [{ status }] = await Promise.allSettled([port.save(uid, next)]);
@@ -179,6 +186,14 @@ export class PlanuNotificationSettingsView extends LitElement {
 		// The button goes away and would take the focus with it.
 		this.renderRoot.querySelector("h3")?.focus();
 		this.permission = await answer;
+		const current = this.draft ?? this.stored;
+		if (
+			this.permission === "granted" &&
+			current &&
+			current.consentVersion < CURRENT_CONSENT_VERSION
+		) {
+			await this.#save("consentVersion", CURRENT_CONSENT_VERSION);
+		}
 	}
 
 	override render() {
