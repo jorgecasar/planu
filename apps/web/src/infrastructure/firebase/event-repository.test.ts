@@ -84,6 +84,7 @@ const BASE_VALUES: PlanuEvent = {
 	startDate: null,
 	endDate: null,
 	allDay: true,
+	isPublic: false,
 	imageUrl: undefined,
 	userId: "abc",
 	memberIds: [],
@@ -142,6 +143,11 @@ describe("toContent", () => {
 
 		expect(content.allDay).toBe(false);
 		expect(content.tags).toEqual(["cine"]);
+	});
+
+	test("isPublic sólo se escribe cuando es true", () => {
+		expect(toContent(BASE_VALUES)).not.toHaveProperty("isPublic");
+		expect(toContent({ ...BASE_VALUES, isPublic: true }).isPublic).toBe(true);
 	});
 });
 

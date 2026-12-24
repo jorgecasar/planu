@@ -90,4 +90,16 @@ describe("toStoredEvent", () => {
 
 		expect(event?.allDay).toBe(true);
 	});
+
+	test("lee isPublic: true del documento", () => {
+		const event = toStoredEvent({ ...BASE_DOCUMENT, isPublic: true });
+
+		expect(event?.isPublic).toBe(true);
+	});
+
+	test("un evento sin el campo isPublic se trata como privado (false)", () => {
+		const event = toStoredEvent(BASE_DOCUMENT);
+
+		expect(event?.isPublic).toBe(false);
+	});
 });

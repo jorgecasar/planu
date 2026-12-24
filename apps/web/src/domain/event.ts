@@ -58,6 +58,8 @@ export const eventSchema = () =>
 			 * would turn into a midnight appointment in the .ics.
 			 */
 			allDay: z.boolean().default(true),
+			/** Allows suggested information (ADR 0035). Missing means private. */
+			isPublic: z.boolean().default(false).optional(),
 			/**
 			 * Free-form tags, normalized by `domain/tags.ts`.
 			 *
