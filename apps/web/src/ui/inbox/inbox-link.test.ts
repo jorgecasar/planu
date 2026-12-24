@@ -80,6 +80,27 @@ test("lleva a la bandeja, sin número mientras no hay nada pendiente", async () 
 	expect(status(el)).toBe("");
 });
 
+test("is an icon with no visible text and a target of at least 44px", async () => {
+	const sharing = fakeSharing();
+	const el = await mount(sharing.port);
+	sharing.push([invite("a")]);
+	await el.updateComplete;
+
+	const icon = link(el)?.querySelector("svg");
+	expect(icon?.getAttribute("aria-hidden")).toBe("true");
+	const visible = [...(link(el)?.childNodes ?? [])].filter(
+		(node) =>
+			// Lit's comment markers carry text too.
+			node.nodeType !== Node.COMMENT_NODE &&
+			node.textContent?.trim() &&
+			!(node as Element).matches?.(".wa-visually-hidden, [aria-hidden]"),
+	);
+	expect(visible).toEqual([]);
+	const box = link(el)?.getBoundingClientRect();
+	expect(box?.width).toBeGreaterThanOrEqual(44);
+	expect(box?.height).toBeGreaterThanOrEqual(44);
+});
+
 test("muestra cuántas invitaciones esperan, y el lector de pantalla lo oye", async () => {
 	const sharing = fakeSharing();
 	const el = await mount(sharing.port);

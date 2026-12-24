@@ -69,11 +69,18 @@ export class PlanuInboxLink extends LitElement {
 					margin-inline-start: auto;
 				}
 				planu-inbox-link a {
+					position: relative;
 					display: inline-flex;
 					align-items: center;
-					gap: var(--wa-space-2xs);
+					justify-content: center;
+					min-inline-size: 44px;
+					min-block-size: 44px;
+					font-size: var(--wa-font-size-xl);
 				}
 				planu-inbox-link .count {
+					position: absolute;
+					inset-block-start: 0;
+					inset-inline-end: 0;
 					min-inline-size: 1.5em;
 					padding-inline: var(--wa-space-2xs);
 					border-radius: var(--wa-border-radius-pill);
@@ -85,7 +92,8 @@ export class PlanuInboxLink extends LitElement {
 				}
 			</style>
 			<a href=${INBOX_PATH}>
-				${msg("Inbox")}
+				<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"></path></svg>
+				<span class="wa-visually-hidden">${msg("Inbox")}</span>
 				${
 					count > 0
 						? html`<span class="count" aria-hidden="true">${count}</span>
