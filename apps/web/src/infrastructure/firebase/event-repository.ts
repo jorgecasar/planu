@@ -143,19 +143,22 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		});
 		// Cleanup runs after the event is gone, never in the same batch: the rules
 		// let the owner delete invitations and offers only once the event no longer
-		// exists. The event is already deleted, so a failure here must not reject
-		// (the card would claim "could not be deleted" and a retry would be
-		// denied); it is logged and the leftovers stay orphaned.
-		for (const name of [
+		// exists. Both collections are cleaned in parallel; a failure in one never
+		// rejects the deletion and never stops the other. Each failure is logged and
+		// the leftovers stay orphaned.
+		const collections = [
 			INVITES_COLLECTION,
 			PENDING_INVITES_BY_EMAIL_COLLECTION,
-		]) {
-			try {
-				await this.#deleteOwnedBy(name, id, ownerUid);
-			} catch (error) {
+		];
+		const results = await Promise.allSettled(
+			collections.map((name) => this.#deleteOwnedBy(name, id, ownerUid)),
+		);
+		for (const [index, name] of collections.entries()) {
+			const result = results[index];
+			if (result?.status === "rejected") {
 				console.error(
 					`Cleanup of ${name} after deleting event ${id} failed`,
-					error,
+					result.reason,
 				);
 			}
 		}
