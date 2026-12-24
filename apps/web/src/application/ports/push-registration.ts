@@ -1,0 +1,7 @@
+/** This device's push token, stored per account (ADR 0034). */
+export interface PushRegistrationPort {
+	/** Gets this device's token with the public VAPID key and stores it. */
+	register(uid: string, vapidKey: string): Promise<void>;
+	/** Deletes this device's token, if any. */
+	unregister(uid: string): Promise<void>;
+}
