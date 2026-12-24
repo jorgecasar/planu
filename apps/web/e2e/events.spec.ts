@@ -274,12 +274,12 @@ test("una etiqueta puesta se puede quitar con el teclado", async ({ page }) => {
 	await page.getByRole("textbox", { name: "Tags" }).fill("música");
 	await page.getByRole("textbox", { name: "Tags" }).press("Enter");
 
-	// El botón de borrado que trae wa-tag sale con tabindex -1 y no se puede
-	// alcanzar; por eso hay uno propio. Se activa por su nombre accesible.
-	await page.getByRole("button", { name: "Remove tag música" }).press("Enter");
+	// Desde el campo vacío, flecha a la etiqueta y Suprimir.
+	await page.getByRole("textbox", { name: "Tags" }).press("ArrowLeft");
+	await page.keyboard.press("Delete");
 
 	await expect(
-		page.getByRole("button", { name: "Remove tag música" }),
+		page.getByRole("listitem").filter({ hasText: "música" }),
 	).toBeHidden();
 });
 
@@ -307,8 +307,7 @@ test("el campo de etiquetas del editor no tiene violaciones de accesibilidad", a
 	await signUp(page);
 	// Este test encontró una violación de verdad: las etiquetas del editor se
 	// pintaban con el neutro por defecto de Web Awesome —4,42:1, por debajo de
-	// AA— porque los colores por tono vivían sólo en la tarjeta. De ahí que el
-	// estilo esté ahora compartido en `tag-styles.ts`.
+	// AA—. `tag-field.ts` les pone el color de texto normal.
 	//
 	// Se abre el editor **una sola vez** y se escanea sin guardar. Reabrirlo
 	// destapa un defecto distinto que ya existe en `main`: en la segunda
@@ -321,7 +320,7 @@ test("el campo de etiquetas del editor no tiene violaciones de accesibilidad", a
 	await campo.fill("música");
 	await campo.press("Enter");
 	await expect(
-		page.getByRole("button", { name: "Remove tag música" }),
+		page.getByRole("listitem").filter({ hasText: "música" }),
 	).toBeVisible();
 	// Settled, not just visible: the scan must not land while the dialog fades in.
 	await expect(page.locator("wa-dialog[open] .dialog")).toHaveCSS(
@@ -374,7 +373,11 @@ test("una etiqueta seleccionada no desaparece al dejar de usarse", async ({
 	// Se edita el evento y se le quita la etiqueta, así que el vocabulario del
 	// usuario se queda vacío y `availableTags` con él.
 	await openEditorOfEvent(page);
-	await page.getByRole("button", { name: "Remove tag música" }).click();
+	await page
+		.getByRole("listitem")
+		.filter({ hasText: "música" })
+		.getByRole("button")
+		.click();
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 

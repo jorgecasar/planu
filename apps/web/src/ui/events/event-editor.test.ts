@@ -139,6 +139,8 @@ async function pressEnter(el: PlanuEventEditor): Promise<void> {
 			cancelable: true,
 		}),
 	);
+	// The component reports the change once it has repainted.
+	await new Promise((resolve) => setTimeout(resolve));
 	await el.updateComplete;
 }
 
@@ -148,9 +150,9 @@ async function addTag(el: PlanuEventEditor, text: string): Promise<void> {
 }
 
 const chosen = (el: PlanuEventEditor): string[] =>
-	[...(el.shadowRoot?.querySelectorAll("ul.chosen wa-tag") ?? [])].map(
-		(tag) => tag.textContent?.trim() ?? "",
-	);
+	el.shadowRoot?.querySelector<HTMLElement & { value: string[] }>(
+		"wa-tag-input",
+	)?.value ?? [];
 
 const suggested = (el: PlanuEventEditor): string[] =>
 	[...(el.shadowRoot?.querySelectorAll("ul.suggestions wa-button") ?? [])].map(
@@ -201,8 +203,7 @@ test("la portada y las etiquetas conservan su maquetación en el editor", async 
 	};
 	expect(style(".cover").flexDirection).toBe("column");
 	expect(style(".cover img").objectFit).toBe("contain");
-	expect(style(".tags .chosen li").display).toBe("flex");
-	expect(style(".tags .chosen li").alignItems).toBe("center");
+	expect(style(".tags").flexDirection).toBe("column");
 
 	el.remove();
 });
@@ -367,7 +368,7 @@ test("añadir una etiqueta no borra un aviso ajeno", async () => {
 	el.remove();
 });
 
-test("con el cupo lleno el campo se deshabilita y no se sugiere nada", async () => {
+test("con el cupo lleno el campo no admite más y no se sugiere nada", async () => {
 	// Offering what can't be added is noise, and a live field that ignores
 	// every Enter is worse: it doesn't explain why.
 	const el = await mount((editor) => {
@@ -379,9 +380,7 @@ test("con el cupo lleno el campo se deshabilita y no se sugiere nada", async () 
 	});
 
 	expect(chosen(el)).toHaveLength(MAX_TAGS);
-	expect(el.shadowRoot?.querySelector("#tag")?.hasAttribute("disabled")).toBe(
-		true,
-	);
+	expect((await tagField(el)).readOnly).toBe(true);
 	expect(el.shadowRoot?.querySelector("ul.suggestions")).toBeNull();
 
 	el.remove();
@@ -395,31 +394,6 @@ test("las sugerencias excluyen las etiquetas ya puestas", async () => {
 	});
 
 	expect(suggested(el)).toEqual(["cena"]);
-
-	el.remove();
-});
-
-test("el botón de quitar una etiqueta es alcanzable con Tab y la quita", async () => {
-	// The one that `wa-tag` ships with comes out with `tabindex="-1"`, so
-	// someone navigating by keyboard couldn't remove a tag added by
-	// mistake. Hence the control of our own next to it.
-	const el = await mount((editor) => {
-		editor.draft = { tags: ["cine", "teatro"] };
-		editor.open = true;
-	});
-
-	const button = el.shadowRoot?.querySelector<HTMLElement>(
-		"ul.chosen li:first-child wa-button",
-	);
-	await (button as InputHost | null)?.updateComplete;
-	const focusable = button?.shadowRoot?.querySelector("button, a");
-	expect(button?.getAttribute("tabindex")).not.toBe("-1");
-	expect(focusable?.getAttribute("tabindex")).not.toBe("-1");
-
-	button?.click();
-	await el.updateComplete;
-
-	expect(chosen(el)).toEqual(["teatro"]);
 
 	el.remove();
 });

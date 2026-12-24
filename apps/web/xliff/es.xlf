@@ -470,10 +470,6 @@
   <source>Tags</source>
         <target>Etiquetas</target>
 </trans-unit>
-<trans-unit id="s2c49904474150064">
-  <source>Chosen tags</source>
-        <target>Etiquetas puestas</target>
-</trans-unit>
 <trans-unit id="s25bda34028289ced">
   <source>Suggested tags</source>
         <target>Etiquetas sugeridas</target>
@@ -489,10 +485,6 @@
 <trans-unit id="sdbc43ba11c5e6114">
   <source>Press Enter to add. Up to <x id="0" equiv-text="${MAX_TAGS}"/>.</source>
         <target>Pulsa Intro para añadirla. Hasta <x id="0" equiv-text="${MAX_TAGS}"/>.</target>
-</trans-unit>
-<trans-unit id="s5362f1ecc6a1354b">
-  <source>Remove tag <x id="0" equiv-text="${tag}"/></source>
-        <target>Quitar la etiqueta <x id="0" equiv-text="${tag}"/></target>
 </trans-unit>
 <trans-unit id="sfb7c3cba82400d06">
   <source>A tag must be <x id="0" equiv-text="${MAX_TAG_LENGTH}"/> characters or fewer.</source>
@@ -1449,10 +1441,6 @@
 <trans-unit id="saeb3dfef02963c8a">
   <source>Image removed</source>
   <target>Imagen quitada</target>
-</trans-unit>
-<trans-unit id="s440e8e2a2cd23d35">
-  <source>Tag <x id="0" equiv-text="${tag}"/> removed</source>
-  <target>Etiqueta <x id="0" equiv-text="${tag}"/> quitada</target>
 </trans-unit>
 <trans-unit id="see1e4176ed6dbd70">
   <source>The list of people could not be loaded.</source>
