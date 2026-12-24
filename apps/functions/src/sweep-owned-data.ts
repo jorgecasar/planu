@@ -13,7 +13,7 @@ export interface SweepDeps {
 
 /**
  * Deletes what a deleted account left behind that it owned: its events, its
- * write counter, its notification settings (and anonymises its AI usage records) and
+ * write counter, its notification settings, its push tokens (and anonymises its AI usage records) and
  * everything under `events/{uid}/` in Storage. It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
  * second run on a clean account finds nothing and does nothing.
@@ -76,6 +76,14 @@ export async function sweepOwnedData(
 	const quotaDeletions = Promise.all(
 		quotas.docs.map((quota) => writer.delete(quota.ref)),
 	);
+	// Push tokens (HU-893): a device must stop receiving the account's notices.
+	const tokens = await firestore
+		.collection("pushTokens")
+		.where("userId", "==", uid)
+		.get();
+	const tokenDeletions = Promise.all(
+		tokens.docs.map((token) => writer.delete(token.ref)),
+	);
 	// Admin audit records (ADR 0025): anonymised like the usage records. As
 	// the target the account loses its uid and the hash of its email; as the
 	// actor (a deleted admin) only the uid. Once rewritten they stop matching.
@@ -106,6 +114,7 @@ export async function sweepOwnedData(
 		settings,
 		anonymised,
 		quotaDeletions,
+		tokenDeletions,
 		audits,
 	]);
 

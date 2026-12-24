@@ -244,6 +244,20 @@
       "additionalProperties": false,
       "required": ["invitations", "expiring", "starting", "expiringLeadMin", "startingLeadMin", "consentVersion", "updatedAt"],
       "$comment": "Document id is the user's own uid. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
+    },
+    "PushToken": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "PushToken",
+      "description": "A device's push notification token, one document per device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "uid of the account the device belongs to." },
+        "token": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server time." }
+      },
+      "additionalProperties": false,
+      "required": ["userId", "token", "createdAt"],
+      "$comment": "Never updated: a refreshed token is a new document. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
     }
   },
   "auth": {
@@ -307,6 +321,14 @@
           "description": "Notification preferences. Read, created and updated only by its own verified uid, deletable by its own uid, never listable.",
           "entityName": "NotificationSettings",
           "schema": { "$ref": "#/entities/NotificationSettings" }
+        }
+      },
+      {
+        "path": "/pushTokens/{tokenId}",
+        "definition": {
+          "description": "Push notification tokens. Created only by a verified account for itself, read (get and list) and deleted only by the account it belongs to, verified or not; never updated.",
+          "entityName": "PushToken",
+          "schema": { "$ref": "#/entities/PushToken" }
         }
       }
     ],
