@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { defaultNotificationSettings } from "../../domain/notification-settings.js";
 import { emailHash } from "../firestore-schema/user-directory.js";
 
 // The SDK is mocked, as in `account-data-adapter.test.ts`: no emulator.
@@ -18,6 +19,10 @@ const getDoc = vi.fn(async (ref: { path: string }) => ({
 	data: () => documents.get(ref.path),
 }));
 
+const setDoc = vi.fn((_ref: { path: string }, _data: Record<string, unknown>) =>
+	Promise.resolve(),
+);
+
 vi.mock("firebase/firestore", () => ({
 	collection: (_db: unknown, path: string) => path,
 	where: (field: string, op: string, value: string) =>
@@ -26,11 +31,12 @@ vi.mock("firebase/firestore", () => ({
 	doc: (_db: unknown, ...segments: string[]) => ({ path: segments.join("/") }),
 	getDoc,
 	getDocs,
+	setDoc,
+	serverTimestamp: () => "server-time",
 }));
 
-const { createAccountExportAdapter } = await import(
-	"./account-export-adapter.js"
-);
+const { createAccountExportAdapter, createNotificationSettingsAdapter } =
+	await import("./account-export-adapter.js");
 
 const HASH = await emailHash("ana@example.com");
 const adapterFor = (email: string | null) =>
@@ -95,6 +101,76 @@ describe("what the person can read about themselves", () => {
 
 		const asked = getDocs.mock.calls.map(([key]) => key);
 		expect(asked.some((key) => String(key).includes("emailHash"))).toBe(false);
-		expect(getDoc).toHaveBeenCalledTimes(1);
+		// The profile and the notification settings.
+		expect(getDoc).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("notification settings (HU-825)", () => {
+	const stored = {
+		...defaultNotificationSettings(),
+		invitations: true,
+		consentVersion: 1,
+	};
+	const at = new Date("2026-12-24T10:00:00.000Z");
+	const settings = (online = true, graceMs = 4000) =>
+		createNotificationSettingsAdapter({} as Firestore, () => online, graceMs);
+
+	test("loads the account's own document, with the server time as a date", async () => {
+		documents.set("notificationSettings/ana", {
+			...stored,
+			updatedAt: { toDate: () => at },
+		});
+
+		await expect(settings().load("ana")).resolves.toEqual({
+			...stored,
+			updatedAt: at,
+		});
+	});
+
+	test("everything is off when nothing is stored", async () => {
+		await expect(settings().load("ana")).resolves.toEqual(
+			defaultNotificationSettings(),
+		);
+	});
+
+	test("saves the whole document, stamped by the server", async () => {
+		await settings().save("ana", stored);
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "notificationSettings/ana" },
+			{ ...stored, updatedAt: "server-time" },
+		);
+	});
+
+	test("a refusal reaches the caller", async () => {
+		setDoc.mockRejectedValueOnce(new Error("permission-denied"));
+
+		await expect(settings().save("ana", stored)).rejects.toThrow(
+			"permission-denied",
+		);
+	});
+
+	test.each([
+		["offline", false, 4000],
+		["a server that never answers", true, 1],
+	])("saving does not wait for %s", async (_case, online, graceMs) => {
+		setDoc.mockReturnValueOnce(new Promise<void>(() => {}));
+
+		await expect(
+			settings(online, graceMs).save("ana", stored),
+		).resolves.toBeUndefined();
+	});
+
+	test("the export carries the stored settings, and null when there are none", async () => {
+		await expect(adapterFor(null).read("ana")).resolves.toMatchObject({
+			notificationSettings: null,
+		});
+
+		documents.set("notificationSettings/ana", stored);
+
+		await expect(adapterFor(null).read("ana")).resolves.toMatchObject({
+			notificationSettings: stored,
+		});
 	});
 });

@@ -33,6 +33,7 @@ import {
 } from "../../application/ports/analytics.js";
 import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { errorReporterContext } from "../../application/ports/error-reporter.js";
+import { notificationSettingsContext } from "../../application/ports/notification-settings.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { appConsent } from "../../domain/consent.js";
 import {
@@ -257,6 +258,10 @@ export class PlanuFirebaseProvider extends LitElement {
 		context: accountExportContext,
 	});
 
+	readonly #notificationSettings = new ContextProvider(this, {
+		context: notificationSettingsContext,
+	});
+
 	// `SharingPort`, built once both Firestore is ready — see
 	// `#provideDataServices()`. This is the one place allowed to import
 	// `infrastructure/firebase/sharing-adapter.js`, so components like
@@ -436,7 +441,7 @@ export class PlanuFirebaseProvider extends LitElement {
 				{ FirebaseEventRepository },
 				{ FirebaseImageStore },
 				{ createAccountDataAdapter },
-				{ createAccountExportAdapter },
+				{ createAccountExportAdapter, createNotificationSettingsAdapter },
 				{ createSharingAdapter },
 				{ EventsController },
 			] = await Promise.all([
@@ -456,6 +461,9 @@ export class PlanuFirebaseProvider extends LitElement {
 					firestore,
 					() => this.#core.auth.currentUser?.email ?? null,
 				),
+			);
+			this.#notificationSettings.setValue(
+				createNotificationSettingsAdapter(firestore),
 			);
 			const sharing = createSharingAdapter(firestore, (...write) => {
 				// Lazy, like `main.ts`: a static import adds a chunk to sign-in.

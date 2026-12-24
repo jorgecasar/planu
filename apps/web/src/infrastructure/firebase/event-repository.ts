@@ -20,6 +20,7 @@ import type {
 } from "../../application/ports/event-repository.js";
 import { appConnectivity } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
+import { boundedWrite } from "../bounded-write.js";
 import {
 	INVITES_COLLECTION,
 	inviteId,
@@ -125,29 +126,7 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 				merge: true,
 			},
 		);
-		// Offline, Firestore settles this promise only when the server confirms,
-		// which can be hours away. The change is already stored on the device and
-		// shown, and it is sent when the connection returns (ADR 0030), so the
-		// editor must not wait. A server that later refuses it has nobody left to
-		// tell, so the rejection is dropped rather than left unhandled.
-		//
-		// `navigator.onLine` is not enough: with a network that is up but leads
-		// nowhere it says yes and the server never answers. So even online the
-		// wait has a limit; a refusal that comes sooner (rules) still reaches
-		// the editor.
-		write.catch(() => {});
-		if (!this.#online()) return;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		try {
-			await Promise.race([
-				write,
-				new Promise<void>((resolve) => {
-					timer = setTimeout(resolve, this.#graceMs);
-				}),
-			]);
-		} finally {
-			clearTimeout(timer);
-		}
+		await boundedWrite(write, this.#online, this.#graceMs);
 	}
 
 	async delete(id: string, ownerUid: string): Promise<void> {
