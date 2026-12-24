@@ -96,7 +96,7 @@ const HEADINGS: [string, object, string][] = [
 	// The body only exists while the dialog is open (GH-206).
 	["planu-share-dialog", { ...OWN, open: true }, "h3"],
 	["planu-share-dialog", OWN, DIALOG],
-	["planu-event-editor", { user: USER }, DIALOG],
+	["planu-event-editor", { ...OWN, open: true }, "h2"],
 ];
 
 test.each(HEADINGS)(

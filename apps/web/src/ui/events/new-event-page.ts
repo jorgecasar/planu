@@ -1,5 +1,4 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
-import "./ai-event-generator.js";
 import "./event-editor.js";
 
 import { consume } from "@lit/context";
@@ -35,15 +34,12 @@ import { collectTags } from "../../domain/tags.js";
 import type { NavigateRequest } from "../app-shell.js";
 import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
+import { loadDialog } from "../load-dialog.js";
 import { claimShared } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import {
-	AI_MODES,
-	type AiMode,
-	type GeneratedDraft,
-	modeTitle,
-} from "./ai-event-generator.js";
+import type { GeneratedDraft } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
+import { AI_MODES, type AiMode, modeTitle } from "./ai-modes.js";
 
 /**
  * The ways to create an event, as the `mode` query parameter spells them:
@@ -53,6 +49,9 @@ import { cloudReachable } from "./ai-model-session.js";
 export type NewEventMode = AiMode | "manual" | "sample";
 
 const MODES: readonly NewEventMode[] = [...AI_MODES, "manual", "sample"];
+
+/** Only the AI modes show it: not in the editor's chunk (#798). */
+const loadAiGenerator = loadDialog(() => import("./ai-event-generator.js"));
 
 const isAiMode = (mode: NewEventMode | undefined): mode is AiMode =>
 	AI_MODES.some((known) => known === mode);
@@ -115,6 +114,8 @@ export class PlanuNewEventPage extends LitElement {
 
 	@state() private mode: NewEventMode | undefined;
 	@state() private aiAvailable = false;
+	/** Rendered only once defined: it reads what was shared as it connects. */
+	@state() private generatorReady = false;
 	@state() private localAvailability: ModelAvailability | undefined;
 	@state() private draft: Partial<PlanuEvent> | undefined;
 	@state() private draftSource: InferenceSourceName | undefined;
@@ -155,6 +156,11 @@ export class PlanuNewEventPage extends LitElement {
 
 	#readMode(): void {
 		this.mode = parseNewEventMode(window.location.search);
+		if (isAiMode(this.mode)) {
+			void loadAiGenerator().then((ready) => {
+				this.generatorReady = ready;
+			});
+		}
 		this.draft = this.mode === "sample" ? sampleEventDraft() : undefined;
 		this.draftSource = undefined;
 		this.draftUsage = undefined;
@@ -218,7 +224,7 @@ export class PlanuNewEventPage extends LitElement {
 					: nothing
 			}
 			${
-				isAiMode(this.mode) && !this.readingShare
+				isAiMode(this.mode) && !this.readingShare && this.generatorReady
 					? html`<planu-ai-event-generator
 							.mode=${this.mode}
 							.initialImage=${this.sharedImage}
@@ -235,7 +241,6 @@ export class PlanuNewEventPage extends LitElement {
 				.draftSource=${this.draftSource}
 				.draftUsage=${this.draftUsage}
 				?coverUploadFailed=${this.coverUploadFailed}
-				?withoutAi=${true}
 				?isSample=${this.mode === "sample"}
 				?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
 				@planu-editor-close=${this.#onEditorClose}

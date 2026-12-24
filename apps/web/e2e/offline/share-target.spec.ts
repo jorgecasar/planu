@@ -96,7 +96,7 @@ test("compartir una imagen abre «Nuevo evento» desde imagen para confirmarla, 
 	await expect(
 		page.locator("planu-ai-event-generator .drop img"),
 	).toBeVisible();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expect(page.locator("planu-event-editor section")).toBeHidden();
 	expect(await keptImages(page)).toBe(false);
 });
 
@@ -119,7 +119,7 @@ test("compartir un texto o enlace abre «Nuevo evento» con el texto escrito, si
 		"value",
 		"Cena\nViernes a las 21:00\nhttps://example.com/cena",
 	);
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expect(page.locator("planu-event-editor section")).toBeHidden();
 	expect(await keptImages(page)).toBe(false);
 });
 
@@ -133,6 +133,6 @@ test("compartir algo que no es una imagen abre la app sin editor y no guarda nad
 
 	await expect(page).toHaveURL(/\/app$/);
 	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
-	await expect(page.locator("planu-event-editor dialog")).toBeHidden();
+	await expect(page.locator("planu-event-editor section")).toBeHidden();
 	expect(await keptImages(page)).toBe(false);
 });

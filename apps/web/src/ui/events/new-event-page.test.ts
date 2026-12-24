@@ -39,8 +39,17 @@ async function mount(
 	document.body.append(el);
 	mounted = el;
 	await el.updateComplete;
+	if (/mode=(image|text)/.test(search)) await generatorShown(el);
 	return el;
 }
+
+/** The generator loads with `import()`: it appears a moment after its mode. */
+const generatorShown = (el: PlanuNewEventPage) =>
+	vi.waitFor(() =>
+		expect(
+			el.shadowRoot?.querySelector("planu-ai-event-generator"),
+		).not.toBeNull(),
+	);
 
 const option = (el: PlanuNewEventPage, mode: string) =>
 	el.shadowRoot?.querySelector<HTMLElement>(`[data-mode="${mode}"]`) ?? null;
@@ -117,6 +126,7 @@ test("elegir una opción pone el modo en la URL y lo muestra", async () => {
 	await el.updateComplete;
 
 	expect(window.location.search).toBe("?mode=image");
+	await generatorShown(el);
 	const generator = el.shadowRoot?.querySelector("planu-ai-event-generator");
 	expect(generator?.mode).toBe("image");
 });
@@ -136,13 +146,12 @@ test("atrás desde un modo vuelve a las tres opciones", async () => {
 	expect(el.shadowRoot?.querySelector("planu-ai-event-generator")).toBeNull();
 });
 
-test("mode=manual abre el editor sin el bloque de IA", async () => {
+test("mode=manual abre el editor", async () => {
 	setAvailability("available");
 	const el = await mount("?mode=manual");
 
 	const editor = el.shadowRoot?.querySelector("planu-event-editor");
 	expect(editor?.open).toBe(true);
-	expect(editor?.withoutAi).toBe(true);
 });
 
 test("un modo desconocido se trata como sin modo", async () => {
