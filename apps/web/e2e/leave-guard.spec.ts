@@ -41,7 +41,7 @@ test("links, Back and the menu ask before unsaved changes are lost", async ({
 	await expect(title).toHaveValue("Unsaved plan");
 
 	await page.locator("header wa-dropdown wa-button").click();
-	await page.getByRole("menuitem", { name: "Profile" }).click();
+	await page.getByRole("menuitem", { name: "My account" }).click();
 	await expect(dialog).toBeVisible();
 	await expect(page).toHaveURL(EDITOR_URL);
 	await leave.click();

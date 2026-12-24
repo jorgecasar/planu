@@ -476,6 +476,7 @@ export const templates = {
 	sf3c9b70b9b78d04a: `Elige una foto o captura del cartel o folleto`,
 	sf3f752ef031b25d8: `Dónde`,
 	sf521a48823934511: `Nuevo evento`,
+	sf5bf8ccb65f3e738: `Mi cuenta`,
 	sf6794e7e16be8116: str`Comienza el ${0}`,
 	sf686d1a2556422bd: `Desde un texto`,
 	sf6994b2f96eb8a7f: `La fecha de fin no puede ser anterior a la de inicio.`,

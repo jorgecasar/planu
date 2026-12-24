@@ -121,6 +121,16 @@ export class PlanuApp extends LitElement {
 			block-size: 40px;
 		}
 
+		.identity {
+			max-inline-size: 18rem;
+			padding: var(--wa-space-xs) var(--wa-space-s);
+			overflow-wrap: anywhere;
+		}
+
+		wa-dropdown hr {
+			margin: var(--wa-space-2xs) 0;
+		}
+
 		h1 a:focus-visible,
 		.back-link:focus-visible {
 			outline: var(--wa-focus-ring);
@@ -215,6 +225,12 @@ export class PlanuApp extends LitElement {
 
 	#onNavigateRequest(event: CustomEvent<NavigateRequest>): void {
 		void this.#navigate(event.detail.path, {}, event.detail.replace);
+	}
+
+	/** A rename fires no auth event: without this the menu keeps the old name. */
+	#onNameUpdated(event: CustomEvent<SessionUser>): void {
+		this.user = event.detail;
+		this.requestUpdate();
 	}
 
 	/**
@@ -465,7 +481,7 @@ export class PlanuApp extends LitElement {
 			${this.user ? this.#renderHeader(this.user) : null}
 			<planu-offline-notice></planu-offline-notice>
 			<planu-connectivity-toast></planu-connectivity-toast>
-			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest}>
+			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onNameUpdated}>
 				${this.#renderBackLink()}
 				${
 					this.loadFailed
@@ -528,6 +544,12 @@ export class PlanuApp extends LitElement {
 
 	#renderHeader(user: SessionUser) {
 		const label = user.displayName ?? user.email ?? msg("Account");
+		// Its label names the menu button: `wa-button` keeps `aria-label` to itself.
+		const avatar = html`<wa-avatar
+			label=${label}
+			initials=${(user.email?.[0] ?? "?").toUpperCase()}
+			image=${user.photoURL ?? ""}
+		></wa-avatar>`;
 		return html`
 			<header>
 				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
@@ -536,19 +558,24 @@ export class PlanuApp extends LitElement {
 				<planu-inbox-link></planu-inbox-link>
 				<wa-dropdown @wa-select=${this.#onMenuSelect}>
 					<wa-button slot="trigger" appearance="plain" aria-label=${label}>
-						<wa-avatar
-							label=${label}
-							initials=${(user.email?.[0] ?? "?").toUpperCase()}
-							image=${user.photoURL ?? ""}
-						></wa-avatar>
+						${avatar}
 					</wa-button>
-					<wa-dropdown-item value="profile">${msg("Profile")}</wa-dropdown-item>
+					<div class="identity wa-cluster wa-gap-s wa-flex-nowrap">
+						<div aria-hidden="true">${avatar}</div>
+						<div class="wa-stack wa-gap-0">
+							${user.displayName ? html`<strong>${user.displayName}</strong>` : nothing}
+							<span>${user.email}</span>
+						</div>
+					</div>
+					<wa-dropdown-item value="profile">${msg("My account")}</wa-dropdown-item>
 					${
 						this.isAdmin
 							? html`<wa-dropdown-item value="admin">${msg("Admin")}</wa-dropdown-item>`
 							: nothing
 					}
+					<hr />
 					<wa-dropdown-item value="signout">${msg("Sign out")}</wa-dropdown-item>
+					<wa-dropdown-item value="privacy" href=${msg("/privacy.html")} target="_blank" rel="noopener">${msg("Privacy")}</wa-dropdown-item>
 				</wa-dropdown>
 			</header>
 		`;

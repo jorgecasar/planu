@@ -79,6 +79,9 @@ const KiB = 1024;
  *   event-route  17.50 -> 18.0 (the guard; the form needs it from the start)
  *   es           14.62 -> 14.8 (its three strings)
  *
+ * Raised on 2026-12-24 (#847, the user menu):
+ *   app-shell  12.11 -> 12.2 (who is signed in and the privacy link)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -90,7 +93,7 @@ export const BUDGET: BudgetConfig = {
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(12.0 * KiB),
+		"app-shell": Math.round(12.2 * KiB),
 		es: Math.round(14.8 * KiB),
 		"event-route": Math.round(18.0 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
