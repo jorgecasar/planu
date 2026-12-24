@@ -36,6 +36,8 @@ export interface AccountExportSource {
 	events: ExportEventSource[];
 	sentInvites: ExportInviteSource[];
 	receivedInvites: ExportInviteSource[];
+	/** As stored; null when the person never saved any. */
+	notificationSettings: Record<string, unknown> | null;
 }
 
 export interface ExportInvite {
@@ -53,6 +55,7 @@ export interface AccountExport {
 	directoryEntry: PublicCard | null;
 	events: Array<{ id: string; data: Record<string, unknown> }>;
 	invitations: { sent: ExportInvite[]; received: ExportInvite[] };
+	notificationSettings: Record<string, unknown> | null;
 }
 
 const ownInvite = ({
@@ -87,5 +90,6 @@ export function buildAccountExport(
 			sent: source.sentInvites.map(ownInvite),
 			received: source.receivedInvites.map(ownInvite),
 		},
+		notificationSettings: source.notificationSettings,
 	};
 }

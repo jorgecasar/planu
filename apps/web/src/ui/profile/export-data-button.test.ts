@@ -15,6 +15,7 @@ const SOURCE = {
 	events: [],
 	sentInvites: [],
 	receivedInvites: [],
+	notificationSettings: null,
 };
 
 afterEach(() => {

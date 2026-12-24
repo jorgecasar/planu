@@ -18,6 +18,7 @@ const source = (
 	events: [],
 	sentInvites: [],
 	receivedInvites: [],
+	notificationSettings: null,
 	...over,
 });
 
@@ -38,6 +39,14 @@ test("it carries the profile and the directory entry of the person", () => {
 
 	expect(out.profile).toEqual({ displayName: "Me", photoURL: "" });
 	expect(out.directoryEntry).toEqual({ displayName: "Me", photoURL: "" });
+});
+
+test("it carries the notification settings of the person", () => {
+	const notificationSettings = { invitations: true, consentVersion: 1 };
+
+	const out = buildAccountExport(source({ notificationSettings }), NOW);
+
+	expect(out.notificationSettings).toEqual(notificationSettings);
 });
 
 test("only the events the person owns are exported, not the ones shared with them", () => {
