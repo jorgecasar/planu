@@ -66,8 +66,8 @@ import {
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import type { NavigateRequest } from "../app-shell.js";
 import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
+import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import {
@@ -76,12 +76,6 @@ import {
 	untilDialogsClosed,
 	untilRemoved,
 } from "./focus-after-removal.js";
-
-/**
- * The pages under `/app/events/` ("New event", editing one), loaded on
- * demand: see `app-shell.ts`.
- */
-export const loadEventRoute = () => import("./event-route.js");
 
 /** Listing of the user's events, with search and date filtering. */
 @customElement("planu-events-view")

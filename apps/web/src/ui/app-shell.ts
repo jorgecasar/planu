@@ -39,6 +39,7 @@ import {
 } from "./auth/guard.js";
 import { signOutToLanding } from "./auth/landing-path.js";
 import { loginNoticeState } from "./auth/login-notice.js";
+import type { NavigateRequest } from "./navigation.js";
 import { reloadOnceOnStaleChunk } from "./reload-on-stale-chunk.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
 
@@ -65,23 +66,18 @@ const SESSION_CHECK_TIMEOUT_MS = 8000;
 const ARROW_LEFT_PATH =
 	"M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z";
 
-/**
- * The listing's chunk, shared by its route and the pages under
- * `/app/events/` (new, edit, not found): those are
- * loaded through it (`loadEventRoute`) so its dependency map lives there and
- * not in this always-loaded chunk.
- */
+/** The listing's chunk, for its route. */
 const loadEventsView = () => import("./events/events-view.js");
+
+/**
+ * The pages under `/app/events/` (new, edit, not found), in their own chunk:
+ * `events-view` does not import it, which keeps the listing and these pages
+ * free of an import cycle (HU-865).
+ */
+const loadEventRoute = () => import("./events/event-route.js");
 
 /** What the shell needs once it is up, in one lazy chunk (#795): see it. */
 const loadDeferred = () => import("./shell-deferred.js");
-
-/** What a page asks for with `planu-navigate`: it knows no router. */
-export interface NavigateRequest {
-	path: string;
-	/** Replace the current entry, so Back does not return to it. */
-	replace?: boolean;
-}
 
 /** Application root: routing, header and session guard. */
 @customElement("planu-app")
@@ -249,10 +245,7 @@ export class PlanuApp extends LitElement {
 		{
 			// `new`, `:id`, `:id/edit`: told apart in that chunk, not here.
 			path: `${EVENTS_PATH}/*`,
-			enter: () =>
-				this.enterPrivate(() =>
-					loadEventsView().then((view) => view.loadEventRoute()),
-				),
+			enter: () => this.enterPrivate(loadEventRoute),
 			render: () => html`<planu-event-route></planu-event-route>`,
 		},
 		{
