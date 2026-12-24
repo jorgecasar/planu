@@ -217,6 +217,7 @@ export class PlanuNewEventPage extends LitElement {
 					? html`<wa-button
 							data-change-option
 							appearance="plain"
+							href=${NEW_EVENT_PATH}
 							@click=${this.#changeOption}
 						>
 							${msg("Change option")}
@@ -280,8 +281,11 @@ export class PlanuNewEventPage extends LitElement {
 			</div>`;
 	}
 
-	/** Back to the options, to pick another way (the browser's Back also does it). */
-	#changeOption(): void {
+	/** Back to the options, like the browser's; a link, for `LeaveGuard` to ask. */
+	#changeOption(event: MouseEvent): void {
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+			return;
+		event.preventDefault();
 		window.history.pushState(null, "", NEW_EVENT_PATH);
 		this.#readMode();
 	}

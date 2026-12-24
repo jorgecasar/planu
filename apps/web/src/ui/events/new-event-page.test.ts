@@ -115,6 +115,31 @@ test("elegida una opción de IA, se puede volver a las opciones y elegir otra", 
 	expect(window.location.search).toBe("?mode=text");
 });
 
+test("«Change option» con un borrador pregunta antes de descartarlo, como Atrás", async () => {
+	setAvailability("available");
+	const el = await mount("?mode=text");
+	generatorOf(el)?.dispatchEvent(
+		new CustomEvent<GeneratedDraft>("planu-event-generated", {
+			detail: { event: { title: "Concierto" }, source: "on_device" },
+		}),
+	);
+	await el.updateComplete;
+	const editor = el.shadowRoot?.querySelector("planu-event-editor");
+	(editor as unknown as { user: unknown }).user = { uid: "abc" };
+
+	el.shadowRoot?.querySelector<HTMLElement>("[data-change-option]")?.click();
+	await el.updateComplete;
+	expect(window.location.search).toBe("?mode=text");
+	expect(editor?.draft).toEqual({ title: "Concierto" });
+
+	editor?.shadowRoot
+		?.querySelector<HTMLElement>("wa-button[data-leave]")
+		?.click();
+	await el.updateComplete;
+	expect(window.location.search).toBe("");
+	expect(editor?.draft).toBeUndefined();
+});
+
 test("elegir una opción pone el modo en la URL y lo muestra", async () => {
 	setAvailability("available");
 	const el = await mount();
