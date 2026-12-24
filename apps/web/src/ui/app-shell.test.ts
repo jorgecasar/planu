@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import "./app-shell.js";
 import { ContextEvent } from "@lit/context";
+import axe from "axe-core";
 import type { SessionUser } from "../application/ports/session.js";
 import type { PlanuApp } from "./app-shell.js";
 import {
@@ -330,6 +331,109 @@ test("elegir Perfil en el menú de la cabecera navega al perfil", async () => {
 		expect(window.location.pathname).toBe("/app/profile");
 		expect(el.shadowRoot?.querySelector("planu-profile-view")).not.toBeNull();
 	});
+	el.remove();
+});
+
+const menuOf = (el: PlanuApp) =>
+	vi.waitFor(() => {
+		const found = el.shadowRoot?.querySelector("wa-dropdown");
+		if (!found) throw new Error("no header yet");
+		return found;
+	});
+
+const identityLines = (menu: Element) =>
+	[...menu.querySelectorAll(".identity :is(strong, span)")].map((line) =>
+		line.textContent?.trim(),
+	);
+
+test("the menu shows name and email as text, not as an option", async () => {
+	const el = await mountSignedIn("/app/profile", {
+		...plainUser,
+		displayName: "Ana",
+	});
+	const menu = await menuOf(el);
+
+	expect(identityLines(menu)).toEqual(["Ana", "a@example.com"]);
+	expect(menu.querySelector(".identity wa-avatar")).not.toBeNull();
+	expect(menu.querySelector(".identity")?.closest("wa-dropdown-item")).toBe(
+		null,
+	);
+	el.remove();
+});
+
+test("without a name the menu shows only the email", async () => {
+	const el = await mountSignedIn("/app/profile", plainUser);
+
+	expect(identityLines(await menuOf(el))).toEqual(["a@example.com"]);
+	el.remove();
+});
+
+test("a name saved in the profile reaches the menu without a reload", async () => {
+	const el = await mountSignedIn("/app/profile", plainUser);
+	const menu = await menuOf(el);
+	const view = await vi.waitFor(() => {
+		const found = el.shadowRoot?.querySelector("planu-profile-view");
+		if (!found) throw new Error("no profile view yet");
+		return found;
+	});
+
+	view.dispatchEvent(
+		new CustomEvent("display-name-updated", {
+			detail: { ...plainUser, displayName: "Ana" },
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+
+	expect(identityLines(menu)).toEqual(["Ana", "a@example.com"]);
+	el.remove();
+});
+
+test("the open menu passes axe: its button has a name and the avatar inside is hidden", async () => {
+	const el = await mountSignedIn("/app/profile", {
+		...plainUser,
+		displayName: "Ana",
+	});
+	const menu = await menuOf(el);
+	const shown = new Promise((resolve) =>
+		menu.addEventListener("wa-after-show", resolve, { once: true }),
+	);
+	menu.open = true;
+	await shown;
+
+	const { violations } = await axe.run(menu, {
+		runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+	});
+	expect(violations.map(({ id }) => id)).toEqual([]);
+	el.remove();
+});
+
+test("menu order: identity, My account, Admin, separator, Sign out, Privacy", async () => {
+	const el = await mountSignedIn("/app/profile", adminUser);
+	const menu = await menuOf(el);
+	await vi.waitFor(() =>
+		expect(menu.querySelector('[value="admin"]')).not.toBeNull(),
+	);
+
+	const entries = [...menu.children]
+		.filter((child) => child.slot !== "trigger")
+		.map((child) => child.getAttribute("value") ?? child.localName);
+	expect(entries).toEqual([
+		"div",
+		"profile",
+		"admin",
+		"hr",
+		"signout",
+		"privacy",
+	]);
+	expect(menu.querySelector('[value="profile"]')?.textContent).toBe(
+		"My account",
+	);
+	const privacy = menu.querySelector('[value="privacy"]');
+	expect(privacy?.getAttribute("href")).toBe("/privacy.html");
+	// A new tab: nothing unsaved is lost, so the leave guard has nothing to ask.
+	expect(privacy?.getAttribute("target")).toBe("_blank");
 	el.remove();
 });
 

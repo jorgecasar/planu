@@ -1938,6 +1938,10 @@
   <source>Keep editing</source>
   <target>Seguir editando</target>
 </trans-unit>
+<trans-unit id="sf5bf8ccb65f3e738">
+  <source>My account</source>
+  <target>Mi cuenta</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
