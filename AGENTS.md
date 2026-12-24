@@ -421,9 +421,9 @@ uno de los tests.
 su salida junto a la landing. Si `public` volviera a apuntar a `apps/web/dist`,
 se desplegaría la aplicación sin la portada.
 
-`npm run emulators` necesita **Java 21 o superior en el PATH**. `firebase-tools`
-15 rechaza cualquier versión anterior y aborta con «no longer supports Java
-version before 21», sin llegar a levantar nada.
+`npm run emulators` necesita **Java 25 o superior en el PATH**. `firebase-tools`
+16 rechaza cualquier versión anterior y aborta con «no longer supports Java
+version before 25», sin llegar a levantar nada.
 
 Homebrew instala `openjdk` como *keg-only*, así que no basta con
 `brew install openjdk`; hay que añadirlo:
