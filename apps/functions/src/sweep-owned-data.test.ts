@@ -151,62 +151,38 @@ function fakeBucket(): SweepBucket {
 const GONE = "gone-user";
 const STAYS = "other-user";
 const AT = Timestamp.fromDate(new Date("2026-12-24T10:00:00Z"));
+const fakeDevice = (label: string) => `MARKER_PUSH_${label}`;
+const deviceEntry = (userId: string, label: string): Data => ({
+	userId,
+	token: fakeDevice(label),
+	createdAt: AT,
+});
 
 describe("sweepOwnedData — pushTokens", () => {
 	it("deletes every push token owned by the deleted account and leaves other accounts' tokens intact", async () => {
 		const { firestore, docs } = fakeFirestore({
-			"pushTokens/device-a": {
-				userId: GONE,
-				token: "MARKER_PUSH_DEVICE_1",
-				createdAt: AT,
-			},
-			"pushTokens/device-b": {
-				userId: GONE,
-				token: "MARKER_PUSH_DEVICE_2",
-				createdAt: AT,
-			},
-			"pushTokens/device-other": {
-				userId: STAYS,
-				token: "MARKER_PUSH_OTHER",
-				createdAt: AT,
-			},
-			"pushTokens/device-prefix": {
-				userId: `${GONE}-2`,
-				token: "MARKER_PUSH_PREFIX",
-				createdAt: AT,
-			},
-			[`pushTokens/${GONE}-by-id-only`]: {
-				userId: STAYS,
-				token: "MARKER_PUSH_OTHER_ID",
-				createdAt: AT,
-			},
+			"pushTokens/device-a": deviceEntry(GONE, "DEVICE_1"),
+			"pushTokens/device-b": deviceEntry(GONE, "DEVICE_2"),
+			"pushTokens/device-other": deviceEntry(STAYS, "OTHER"),
+			"pushTokens/device-prefix": deviceEntry(`${GONE}-2`, "PREFIX"),
+			[`pushTokens/${GONE}-by-id-only`]: deviceEntry(STAYS, "OTHER_ID"),
 		});
 
 		await sweepOwnedData(GONE, { firestore, bucket: fakeBucket() });
 
 		expect(docs.has("pushTokens/device-a")).toBe(false);
 		expect(docs.has("pushTokens/device-b")).toBe(false);
-		expect(docs.get("pushTokens/device-other")).toEqual({
-			userId: STAYS,
-			token: "MARKER_PUSH_OTHER",
-			createdAt: AT,
-		});
+		expect(docs.get("pushTokens/device-other")).toEqual(
+			deviceEntry(STAYS, "OTHER"),
+		);
 		expect(docs.has("pushTokens/device-prefix")).toBe(true);
 		expect(docs.has(`pushTokens/${GONE}-by-id-only`)).toBe(true);
 	});
 
 	it("is idempotent when run again after the account's push tokens are already gone", async () => {
 		const { firestore, docs } = fakeFirestore({
-			"pushTokens/device-a": {
-				userId: GONE,
-				token: "MARKER_PUSH_DEVICE_1",
-				createdAt: AT,
-			},
-			"pushTokens/device-other": {
-				userId: STAYS,
-				token: "MARKER_PUSH_OTHER",
-				createdAt: AT,
-			},
+			"pushTokens/device-a": deviceEntry(GONE, "DEVICE_1"),
+			"pushTokens/device-other": deviceEntry(STAYS, "OTHER"),
 		});
 		const bucket = fakeBucket();
 
@@ -221,20 +197,12 @@ describe("sweepOwnedData — pushTokens", () => {
 
 	it("sweeps push tokens written after an earlier run", async () => {
 		const { firestore, docs } = fakeFirestore({
-			"pushTokens/device-a": {
-				userId: GONE,
-				token: "MARKER_PUSH_DEVICE_1",
-				createdAt: AT,
-			},
+			"pushTokens/device-a": deviceEntry(GONE, "DEVICE_1"),
 		});
 		const bucket = fakeBucket();
 
 		await sweepOwnedData(GONE, { firestore, bucket });
-		docs.set("pushTokens/device-late", {
-			userId: GONE,
-			token: "MARKER_PUSH_LATE",
-			createdAt: AT,
-		});
+		docs.set("pushTokens/device-late", deviceEntry(GONE, "LATE"));
 		await sweepOwnedData(GONE, { firestore, bucket });
 
 		expect(docs.has("pushTokens/device-a")).toBe(false);

@@ -59,9 +59,11 @@ const db = (uid = ME, verified = true) =>
 	env.authenticatedContext(uid, { email_verified: verified }).firestore();
 const anonymous = () => env.unauthenticatedContext().firestore();
 
+const fakeDevice = (label: string) => `MARKER_PUSH_${label}`;
+
 const tokenDoc = (over: Record<string, unknown> = {}) => ({
 	userId: ME,
-	token: "MARKER_PUSH_DEVICE_1",
+	token: fakeDevice("DEVICE_1"),
 	createdAt: serverTimestamp(),
 	...over,
 });
@@ -125,12 +127,12 @@ describe("pushTokens: owner", () => {
 		await seed();
 		await expect(
 			assertFails(
-				updateDoc(doc(db(), MINE), { token: "MARKER_PUSH_DEVICE_2" }),
+				updateDoc(doc(db(), MINE), { token: fakeDevice("DEVICE_2") }),
 			),
 		).resolves.toBeDefined();
 		await expect(
 			assertFails(
-				setDoc(doc(db(), MINE), tokenDoc({ token: "MARKER_PUSH_DEVICE_2" })),
+				setDoc(doc(db(), MINE), tokenDoc({ token: fakeDevice("DEVICE_2") })),
 			),
 		).resolves.toBeDefined();
 	});
@@ -159,7 +161,7 @@ describe("pushTokens: anyone else", () => {
 			),
 		).resolves.toBeDefined();
 		await expect(
-			assertFails(updateDoc(doc(other, MINE), { token: "MARKER_PUSH_OTHER" })),
+			assertFails(updateDoc(doc(other, MINE), { token: fakeDevice("OTHER") })),
 		).resolves.toBeDefined();
 		await expect(
 			assertFails(deleteDoc(doc(other, MINE))),
@@ -187,7 +189,7 @@ describe("pushTokens: anyone else", () => {
 			),
 		).resolves.toBeDefined();
 		await expect(
-			assertFails(updateDoc(doc(anon, MINE), { token: "MARKER_PUSH_ANON" })),
+			assertFails(updateDoc(doc(anon, MINE), { token: fakeDevice("ANON") })),
 		).resolves.toBeDefined();
 		await expect(
 			assertFails(deleteDoc(doc(anon, MINE))),
