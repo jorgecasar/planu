@@ -33,12 +33,14 @@ import {
 	guardRedirect,
 	HOME_PATH,
 	INBOX_PATH,
+	isVerified,
 	LOGIN_PATH,
 	NOTIFICATIONS_PATH,
 	PROFILE_PATH,
 } from "./auth/guard.js";
 import { signOutToLanding } from "./auth/landing-path.js";
 import { loginNoticeState } from "./auth/login-notice.js";
+import type { InboxChange } from "./inbox/inbox-link.js";
 import type { NavigateRequest } from "./navigation.js";
 import { reloadOnceOnStaleChunk } from "./reload-on-stale-chunk.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
@@ -125,6 +127,11 @@ export class PlanuApp extends LitElement {
 			margin: var(--wa-space-2xs) 0;
 		}
 
+		[slot="trigger"]::part(button) {
+			min-inline-size: 44px;
+			min-block-size: 44px;
+		}
+
 		h1 a:focus-visible,
 		.back-link:focus-visible {
 			outline: var(--wa-focus-ring);
@@ -182,6 +189,12 @@ export class PlanuApp extends LitElement {
 
 	/** The ID token carries the `admin` claim: only decides what is shown. */
 	@state() private isAdmin = false;
+
+	/** As `planu-inbox-link` last told it, for outside the closed menu. */
+	@state() private inbox: InboxChange = { pending: "", status: "" };
+
+	/** The account `inbox` belongs to. */
+	#inboxUid: string | undefined;
 
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
@@ -383,8 +396,16 @@ export class PlanuApp extends LitElement {
 	 */
 	#seenUid: string | null | undefined;
 
+	/** One account's invitations never show in another's header. */
+	#resetInboxOnAccountChange(): void {
+		if (this.user?.uid === this.#inboxUid) return;
+		this.#inboxUid = this.user?.uid;
+		this.inbox = { pending: "", status: "" };
+	}
+
 	override willUpdate(): void {
 		this.#watchSessionCheck();
+		this.#resetInboxOnAccountChange();
 		// Not even the session ending moves us: the deletion decides first.
 		if (this.deletion.running) return;
 
@@ -536,32 +557,46 @@ export class PlanuApp extends LitElement {
 		);
 	}
 
+	/**
+	 * Named by its hidden text: `wa-button` keeps `aria-label` to itself. The
+	 * look of `.mark` comes with the count, from `inbox-link.ts`.
+	 */
+	#renderMenuButton() {
+		const { pending } = this.inbox;
+		return html`<wa-button slot="trigger" appearance="plain">
+			<svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 5h18v2H3zM3 11h18v2H3zM3 17h18v2H3z"></path></svg>
+			<span class="wa-visually-hidden">${msg("Menu")} ${pending}</span>
+			${pending && html`<span class="mark" aria-hidden="true"></span>`}
+		</wa-button>`;
+	}
+
 	#renderHeader(user: SessionUser) {
-		const label = user.displayName ?? user.email ?? msg("Account");
-		// Its label names the menu button: `wa-button` keeps `aria-label` to itself.
-		const avatar = html`<wa-avatar
-			label=${label}
-			initials=${(user.email?.[0] ?? "?").toUpperCase()}
-			image=${user.photoURL ?? ""}
-		></wa-avatar>`;
 		return html`
 			<header>
 				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
 					<img src="/logo.svg" alt="planu" width="40" height="40" loading="eager" />
 				</a></h1>
 				<planu-new-plan-link></planu-new-plan-link>
-				<planu-inbox-link></planu-inbox-link>
 				<wa-dropdown @wa-select=${this.#onMenuSelect}>
-					<wa-button slot="trigger" appearance="plain" aria-label=${label}>
-						${avatar}
-					</wa-button>
+					${this.#renderMenuButton()}
 					<div class="identity wa-cluster wa-gap-s wa-flex-nowrap">
-						<div aria-hidden="true">${avatar}</div>
+						<div aria-hidden="true"><wa-avatar
+							initials=${(user.email?.[0] ?? "?").toUpperCase()}
+							image=${user.photoURL ?? ""}
+						></wa-avatar></div>
 						<div class="wa-stack wa-gap-0">
 							${user.displayName ? html`<strong>${user.displayName}</strong>` : nothing}
 							<span>${user.email}</span>
 						</div>
 					</div>
+					${
+						isVerified(user)
+							? html`<wa-dropdown-item value="inbox">
+									${msg("Inbox")}
+									<planu-inbox-link slot="details" @planu-inbox-change=${this.#onInboxChange}></planu-inbox-link>
+								</wa-dropdown-item>`
+							: nothing
+					}
 					<wa-dropdown-item value="profile">${msg("My account")}</wa-dropdown-item>
 					${
 						this.isAdmin
@@ -572,8 +607,13 @@ export class PlanuApp extends LitElement {
 					<wa-dropdown-item value="signout">${msg("Sign out")}</wa-dropdown-item>
 					<wa-dropdown-item value="privacy" href=${msg("/privacy.html")} target="_blank" rel="noopener">${msg("Privacy")}</wa-dropdown-item>
 				</wa-dropdown>
+				<span class="wa-visually-hidden" role="status">${this.inbox.status}</span>
 			</header>
 		`;
+	}
+
+	#onInboxChange(event: CustomEvent<InboxChange>): void {
+		this.inbox = event.detail;
 	}
 
 	#onMenuSelect(event: Event): void {
@@ -587,6 +627,7 @@ export class PlanuApp extends LitElement {
 		// Same treatment as the guard redirect: a failed route load has no UI
 		// to recover in, and the rejection reaches Sentry's global
 		// unhandledrejection handler.
+		if (item.value === "inbox") void this.#navigate(INBOX_PATH);
 		if (item.value === "profile") void this.#navigate(PROFILE_PATH);
 		if (item.value === "admin") void this.#navigate(ADMIN_PATH);
 		if (item.value === "signout") this.#onSignOut();

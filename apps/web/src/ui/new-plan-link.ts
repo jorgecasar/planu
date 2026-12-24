@@ -38,9 +38,6 @@ export class PlanuNewPlanLink extends LitElement {
 				planu-new-plan-link {
 					margin-inline-start: auto;
 				}
-				planu-new-plan-link ~ planu-inbox-link {
-					margin-inline-start: 0;
-				}
 				planu-new-plan-link a {
 					display: inline-flex;
 					align-items: center;

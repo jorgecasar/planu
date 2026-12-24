@@ -6,10 +6,6 @@
   <source>Checking your session</source>
         <target>Comprobando tu sesión</target>
 </trans-unit>
-<trans-unit id="s846b3790b6e25c1c">
-  <source>Account</source>
-        <target>Cuenta</target>
-</trans-unit>
 <trans-unit id="s736157452e7fc7af">
   <source>Something went wrong. Please try again.</source>
         <target>Algo ha ido mal. Inténtalo de nuevo.</target>
@@ -1993,6 +1989,10 @@
 <trans-unit id="sbbb2bd6c5f007e7b">
   <source>Ends</source>
   <target>Termina</target>
+</trans-unit>
+<trans-unit id="s6d8c02aee480af7a">
+  <source>Menu</source>
+  <target>Menú</target>
 </trans-unit>
 </body>
 </file>

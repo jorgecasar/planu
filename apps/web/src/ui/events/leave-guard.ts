@@ -4,7 +4,7 @@ import { msg } from "@lit/localize";
 import { html, type ReactiveController, type ReactiveElement } from "lit";
 
 /** The items of the header's menu that leave the page. */
-const LEAVING_ITEMS = ["profile", "admin", "signout"];
+const LEAVING_ITEMS = ["inbox", "profile", "admin", "signout"];
 
 /** What is used of the Navigation API: TypeScript has no types for it. */
 type NavigateEvent = Event & {

@@ -92,6 +92,11 @@ const KiB = 1024;
  *                              and the three localized legends; measured
  *                              18503 B / 18.07 KiB)
  *
+ * Raised on 2026-12-24 (HU-864, the menu button and the inbox in its menu):
+ *   app-shell  12.2 -> 12.4 (the icon, the inbox's entry, the mark and its live
+ *                            region; the count, its words and the look of the
+ *                            mark stay in the lazy `inbox`; measured 12662 B)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -103,7 +108,7 @@ export const BUDGET: BudgetConfig = {
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(12.2 * KiB),
+		"app-shell": Math.round(12.4 * KiB),
 		es: Math.round(15.6 * KiB),
 		"event-route": Math.round(18.2 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
