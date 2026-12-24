@@ -3,7 +3,6 @@ import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome/dist/components/tag/tag.js";
-import "./event-editor.js";
 // Always loaded before this page (the shell enters `/app/events/*` through
 // it). Imported here so the bundler sees that everything this page shares
 // with the listing is already loaded: without it, each shared module split
@@ -30,7 +29,7 @@ import { formatEventDates } from "../../domain/format-dates.js";
 import { linkify } from "../../domain/linkify.js";
 import { tagHue } from "../../domain/tags.js";
 import type { NavigateRequest } from "../app-shell.js";
-import { HOME_PATH } from "../auth/guard.js";
+import { editEventPath, HOME_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
 import {
@@ -128,7 +127,6 @@ export class PlanuEventPage extends LitElement {
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
-	@state() private editing = false;
 	@state() private sharing = false;
 	@state() private confirm: Confirm = "";
 	@state() private busy = false;
@@ -196,9 +194,7 @@ export class PlanuEventPage extends LitElement {
 			<div class="actions wa-cluster wa-gap-xs">
 				${
 					canEdit(event, uid)
-						? html`<wa-button data-action="edit" variant="brand" @click=${() => {
-								this.editing = true;
-							}}>${msg("Edit")}</wa-button>`
+						? html`<wa-button data-action="edit" variant="brand" @click=${() => this.#navigate(editEventPath(this.event.id))}>${msg("Edit")}</wa-button>`
 						: nothing
 				}
 				${
@@ -245,18 +241,6 @@ export class PlanuEventPage extends LitElement {
 								this.sharing = false;
 							}}
 						></planu-share-dialog>`
-					: nothing
-			}
-			${
-				canEdit(event, uid)
-					? html`<planu-event-editor
-							.knownTags=${this.knownTags}
-							.open=${this.editing}
-							.event=${event}
-							@planu-editor-close=${() => {
-								this.editing = false;
-							}}
-						></planu-event-editor>`
 					: nothing
 			}
 		`;
@@ -329,6 +313,16 @@ export class PlanuEventPage extends LitElement {
 				}
 			</wa-button>
 		</wa-dialog>`;
+	}
+
+	#navigate(path: string): void {
+		this.dispatchEvent(
+			new CustomEvent<NavigateRequest>("planu-navigate", {
+				detail: { path },
+				bubbles: true,
+				composed: true,
+			}),
+		);
 	}
 
 	#openShare(): void {

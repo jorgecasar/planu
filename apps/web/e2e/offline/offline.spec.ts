@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.js";
 import {
+	backToListFromEvent,
 	expectBackOnList,
 	openEditorByHand,
 	openEditorOfEvent,
@@ -83,6 +84,7 @@ test("sin red la app abre, enseña los eventos y deja editarlos; al volver se en
 		page.getByRole("heading", { name: "Cena de empresa" }),
 	).toBeVisible();
 	expect(await savedTitles(page)).not.toContain("Cena de empresa");
+	await backToListFromEvent(page);
 
 	await context.setOffline(false);
 	await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();

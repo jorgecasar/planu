@@ -97,12 +97,28 @@ test("quien tiene rol de editor también llega a editar el evento", async () => 
 	expect(edit.el.querySelector("planu-event-editor")).not.toBeNull();
 });
 
-test("guardar o cancelar la edición vuelve a la lista sin apilar historial", async () => {
+test("guardar o cancelar la edición vuelve a la página del evento sin apilar historial", async () => {
 	const { el, navigations } = await mount("mine/edit");
 	el.querySelector("planu-event-editor")?.dispatchEvent(
 		new CustomEvent("planu-editor-close"),
 	);
-	expect(navigations).toEqual([{ path: "/app", replace: true }]);
+	expect(navigations).toEqual([{ path: "/app/events/mine", replace: true }]);
+});
+
+test("al navegar entre dos de estas páginas relee la dirección", async () => {
+	const { el } = await mount("mine/edit");
+	// The shell changes the address after the event has bubbled past the route.
+	el.addEventListener("planu-navigate", (e) =>
+		window.history.replaceState(null, "", (e as CustomEvent).detail.path),
+	);
+	el.querySelector("planu-event-editor")?.dispatchEvent(
+		new CustomEvent("planu-editor-close"),
+	);
+	await vi.waitFor(
+		() => expect(el.querySelector("planu-event-page")).not.toBeNull(),
+		{ timeout: 5000 },
+	);
+	expect(el.querySelector("planu-event-editor")).toBeNull();
 });
 
 /** The page arrives in its own chunk: wait for it to be on screen. */

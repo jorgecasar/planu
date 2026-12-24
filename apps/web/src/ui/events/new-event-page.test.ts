@@ -287,3 +287,11 @@ test("sin nada compartido el generador aparece sin texto ni imagen", async () =>
 	expect(generatorOf(el)?.initialText).toBeUndefined();
 	expect(generatorOf(el)?.initialImage).toBeUndefined();
 });
+
+test("«mode=sample» abre el editor con el evento de ejemplo, sin guardarlo", async () => {
+	const el = await mount("?mode=sample");
+	const editor = el.shadowRoot?.querySelector("planu-event-editor");
+	expect(editor?.open).toBe(true);
+	expect(editor?.isSample).toBe(true);
+	expect(editor?.draft?.title).toBeTruthy();
+});

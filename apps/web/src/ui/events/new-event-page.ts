@@ -30,6 +30,7 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
+import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
 import type { NavigateRequest } from "../app-shell.js";
 import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
@@ -46,11 +47,12 @@ import { cloudReachable } from "./ai-model-session.js";
 
 /**
  * The ways to create an event, as the `mode` query parameter spells them:
- * the AI ones (`AI_MODES`, in the order they are offered), then by hand.
+ * the AI ones (`AI_MODES`, in the order they are offered), then by hand;
+ * `sample` is the empty listing's example, not offered here.
  */
-export type NewEventMode = AiMode | "manual";
+export type NewEventMode = AiMode | "manual" | "sample";
 
-const MODES: readonly NewEventMode[] = [...AI_MODES, "manual"];
+const MODES: readonly NewEventMode[] = [...AI_MODES, "manual", "sample"];
 
 const isAiMode = (mode: NewEventMode | undefined): mode is AiMode =>
 	AI_MODES.some((known) => known === mode);
@@ -153,7 +155,7 @@ export class PlanuNewEventPage extends LitElement {
 
 	#readMode(): void {
 		this.mode = parseNewEventMode(window.location.search);
-		this.draft = undefined;
+		this.draft = this.mode === "sample" ? sampleEventDraft() : undefined;
 		this.draftSource = undefined;
 		this.draftUsage = undefined;
 		this.coverUploadFailed = false;
@@ -234,6 +236,7 @@ export class PlanuNewEventPage extends LitElement {
 				.draftUsage=${this.draftUsage}
 				?coverUploadFailed=${this.coverUploadFailed}
 				?withoutAi=${true}
+				?isSample=${this.mode === "sample"}
 				?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
 				@planu-editor-close=${this.#onEditorClose}
 			></planu-event-editor>

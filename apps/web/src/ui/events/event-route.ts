@@ -15,7 +15,7 @@ import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { collectTags } from "../../domain/tags.js";
 import type { NavigateRequest } from "../app-shell.js";
-import { EVENTS_PATH, HOME_PATH } from "../auth/guard.js";
+import { EVENTS_PATH, eventPath, HOME_PATH } from "../auth/guard.js";
 import { reloadOnceOnStaleChunk } from "../reload-on-stale-chunk.js";
 
 /**
@@ -99,6 +99,18 @@ export class PlanuEventRoute extends LitElement {
 		this.rest = window.location.pathname.slice(EVENTS_PATH.length + 1);
 	};
 
+	/**
+	 * The shell keeps this element between two of its pages, and changes the
+	 * address once the request has bubbled past here.
+	 */
+	readonly #onNavigate = (): void => {
+		queueMicrotask(() => {
+			if (window.location.pathname.startsWith(`${EVENTS_PATH}/`)) {
+				this.#onPopState();
+			}
+		});
+	};
+
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
@@ -118,6 +130,7 @@ export class PlanuEventRoute extends LitElement {
 		this.#onPopState();
 		window.addEventListener("popstate", this.#onPopState);
 		this.addEventListener("planu-event-removing", this.#onRemoving);
+		this.addEventListener("planu-navigate", this.#onNavigate);
 		this.setEventsInterest?.(true);
 	}
 
@@ -125,6 +138,7 @@ export class PlanuEventRoute extends LitElement {
 		super.disconnectedCallback();
 		window.removeEventListener("popstate", this.#onPopState);
 		this.removeEventListener("planu-event-removing", this.#onRemoving);
+		this.removeEventListener("planu-navigate", this.#onNavigate);
 		this.setEventsInterest?.(false);
 	}
 
@@ -193,7 +207,7 @@ export class PlanuEventRoute extends LitElement {
 			.knownTags=${collectTags(this.eventsSnapshot?.events ?? [])}
 			.open=${true}
 			.event=${event}
-			@planu-editor-close=${() => this.#go(HOME_PATH)}
+			@planu-editor-close=${() => this.#go(eventPath(event.id))}
 		></planu-event-editor>`;
 	}
 
