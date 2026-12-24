@@ -63,6 +63,7 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { LeaveGuard } from "./leave-guard.js";
+import { PinnedActions, pinnedActionsStyles } from "./pinned-actions.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
 
@@ -72,6 +73,7 @@ export class PlanuEventEditor extends LitElement {
 		webAwesomeStyles,
 		tagFieldStyles,
 		coverFieldStyles,
+		pinnedActionsStyles,
 		css`
 		:host {
 			display: block;
@@ -230,6 +232,9 @@ export class PlanuEventEditor extends LitElement {
 	#touched = false;
 
 	#releaseBusy: (() => void) | undefined;
+
+	/** Not private: nothing reads it, and `tsc` rejects an unread private. */
+	readonly pinnedActions = new PinnedActions(this);
 
 	override connectedCallback(): void {
 		super.connectedCallback();
@@ -496,7 +501,7 @@ export class PlanuEventEditor extends LitElement {
 							? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
 							: nothing
 					}
-					<div class="wa-cluster wa-justify-content-end">
+					<div class="actions wa-cluster wa-justify-content-end">
 						<wa-button appearance="outlined" data-cancel @click=${this.#close}>
 							${msg("Cancel")}
 						</wa-button>
@@ -639,7 +644,18 @@ export class PlanuEventEditor extends LitElement {
 		this.tagSuggestions.accept(tag);
 	}
 
+	/** Pinned on a phone, Save can be pressed with its error out of sight. */
 	async #onSubmit(domEvent: SubmitEvent): Promise<void> {
+		await this.#save(domEvent);
+		await this.updateComplete;
+		const error = this.renderRoot.querySelector<
+			HTMLElement & { updateComplete?: Promise<unknown> }
+		>('[role="alert"]');
+		await error?.updateComplete;
+		error?.scrollIntoView({ block: "nearest" });
+	}
+
+	async #save(domEvent: SubmitEvent): Promise<void> {
 		domEvent.preventDefault();
 
 		const { eventRepository, user } = this;
