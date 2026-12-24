@@ -2,6 +2,7 @@ import "@awesome.me/webawesome/dist/components/badge/badge.js";
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+import "@awesome.me/webawesome/dist/components/tag/tag.js";
 import "./event-editor.js";
 // Always loaded before this page (the shell enters `/app/events/*` through
 // it). Imported here so the bundler sees that everything this page shares
@@ -27,6 +28,7 @@ import {
 import type { StoredEvent } from "../../domain/event.js";
 import { formatEventDates } from "../../domain/format-dates.js";
 import { linkify } from "../../domain/linkify.js";
+import { tagHue } from "../../domain/tags.js";
 import type { NavigateRequest } from "../app-shell.js";
 import { HOME_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
@@ -40,6 +42,8 @@ import {
 } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
+import { renderTagList } from "./tag-list.js";
+import { tagChipStyles } from "./tag-styles.js";
 
 /** The share dialog's chunk loads when someone first opens it, as on the card. */
 const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
@@ -60,6 +64,7 @@ type Confirm = "" | "delete" | "leave";
 export class PlanuEventPage extends LitElement {
 	static override styles = [
 		webAwesomeStyles,
+		tagChipStyles,
 		css`
 			:host {
 				display: block;
@@ -93,6 +98,13 @@ export class PlanuEventPage extends LitElement {
 
 			.description {
 				white-space: pre-line;
+			}
+
+			.tags {
+				display: flex;
+				flex-wrap: wrap;
+				gap: var(--wa-space-2xs);
+				margin: var(--wa-space-s) 0 0;
 			}
 
 			.actions {
@@ -174,6 +186,13 @@ export class PlanuEventPage extends LitElement {
 						>${msg("More information")}</a></p>`
 					: nothing
 			}
+			${renderTagList(
+				"tags",
+				msg("Tags"),
+				event.tags,
+				(tag) =>
+					html`<wa-tag size="s" style=${`--hue: ${tagHue(tag)}`}>${tag}</wa-tag>`,
+			)}
 			<div class="actions wa-cluster wa-gap-xs">
 				${
 					canEdit(event, uid)

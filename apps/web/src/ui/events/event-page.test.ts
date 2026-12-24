@@ -98,16 +98,78 @@ test("si la portada falla y luego llega otra imagen, la nueva se intenta", async
 test("la descripción entera, con sus enlaces, y el enlace de más información", async () => {
 	const el = await mount(
 		event({
-			description: "Entradas en https://example.com/entradas ya.",
+			description: "Entradas en https://example.com/entradas <b>ya</b>.",
 			infoUrl: "https://example.com/info",
 		}),
 	);
 	const link = $(el, ".description a");
 	expect(link?.getAttribute("href")).toBe("https://example.com/entradas");
 	expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
-	expect($(el, "[data-info-url]")?.getAttribute("href")).toBe(
-		"https://example.com/info",
+	expect(link?.getAttribute("target")).toBe("_blank");
+	// What someone wrote is text, never markup.
+	expect($(el, ".description b")).toBeNull();
+	expect($(el, ".description")?.textContent).toContain("<b>ya</b>");
+	const info = $(el, "[data-info-url]");
+	expect(info?.getAttribute("href")).toBe("https://example.com/info");
+	expect(info?.getAttribute("rel")).toBe("noopener noreferrer");
+	expect(info?.getAttribute("target")).toBe("_blank");
+});
+
+test("las etiquetas del evento se ven en su página", async () => {
+	const el = await mount(event({ tags: ["música", "verano"] }));
+	const list = $(el, "ul.tags");
+	expect(list?.getAttribute("aria-label")).toBe("Tags");
+	expect(
+		[...(list?.querySelectorAll("li") ?? [])].map((li) =>
+			li.textContent?.trim(),
+		),
+	).toEqual(["música", "verano"]);
+	const plain = await mount(event());
+	expect($(plain, "ul.tags")).toBeNull();
+});
+
+/** A plan: a day and a time, which is what goes to a calendar. */
+const planned = () =>
+	event({ startDate: new Date(2026, 5, 12, 21, 30), allDay: false });
+
+test("«Añadir al calendario» baja el .ics de ese evento", async () => {
+	const el = await mount(planned());
+	const downloads: string[] = [];
+	const onClick = (e: Event) => {
+		const a = e.target as HTMLAnchorElement;
+		if (!a.download) return;
+		e.preventDefault();
+		downloads.push(a.download);
+	};
+	document.addEventListener("click", onClick, true);
+	$(el, '[data-action="ics"]')?.click();
+	document.removeEventListener("click", onClick, true);
+	expect(downloads).toEqual(["concierto-de-verano.ics"]);
+});
+
+test("«Google Calendar» abre la plantilla en otra pestaña sin opener", async () => {
+	const el = await mount(planned());
+	const open = vi.spyOn(window, "open").mockReturnValue(null);
+	$(el, '[data-action="google"]')?.click();
+	const [url, target, features] = open.mock.calls[0] ?? [];
+	open.mockRestore();
+	expect(String(url)).toContain("calendar.google.com");
+	expect(String(url)).toContain("Concierto");
+	expect([target, features]).toEqual(["_blank", "noopener"]);
+});
+
+test("cancelar el borrado no escribe nada", async () => {
+	const el = await mount(event());
+	const calls = withRepository(el);
+	$(el, '[data-action="delete"]')?.click();
+	await el.updateComplete;
+	dialogOf(el, "Delete event")
+		?.querySelector<HTMLElement>('wa-button[appearance="outlined"]')
+		?.click();
+	await vi.waitFor(() =>
+		expect(dialogOf(el, "Delete event")?.open).toBe(false),
 	);
+	expect(calls).toEqual([]);
 });
 
 test("el dueño puede editar, compartir y borrar", async () => {
@@ -248,6 +310,22 @@ test("si borrar falla, el diálogo sigue abierto con el motivo", async () => {
 		).toBe("The event could not be deleted. Please try again."),
 	);
 	expect(dialogOf(el, "Delete event")?.open).toBe(true);
+});
+
+test("si salir falla, el diálogo sigue abierto con el motivo", async () => {
+	const el = await mount(
+		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
+		"u2",
+	);
+	withRepository(el, new Error("denied"));
+	await confirm(el, "leave", "Leave event");
+	await vi.waitFor(() =>
+		expect(
+			dialogOf(el, "Leave event")
+				?.querySelector("wa-callout")
+				?.textContent?.trim(),
+		).toBe("You could not be removed from this event."),
+	);
 });
 
 test("salir de un evento compartido escribe la salida de quien mira", async () => {

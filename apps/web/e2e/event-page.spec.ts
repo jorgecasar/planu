@@ -17,6 +17,8 @@ async function createPlannedEvent(
 		.getByLabel("Description")
 		.fill("Tickets at https://example.com/tickets");
 	await page.getByLabel("Location").fill("Madrid");
+	await page.getByRole("textbox", { name: "Tags" }).fill("música");
+	await page.getByRole("textbox", { name: "Tags" }).press("Enter");
 	await page.getByLabel("Start date").fill("2030-06-12");
 	await page.getByLabel("Start time").fill("20:00");
 	await page.getByLabel("End date").fill("2030-06-12");
@@ -53,6 +55,9 @@ test("pulsar la tarjeta abre la página del evento con todas sus acciones", asyn
 	]) {
 		await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
 	}
+	await expect(
+		page.getByRole("list", { name: "Tags" }).getByText("música"),
+	).toBeVisible();
 	expect((await axeBuilder(page).analyze()).violations).toEqual([]);
 
 	// Back to the list, the keyboard lands on the card it left from.
