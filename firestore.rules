@@ -835,6 +835,35 @@ service cloud.firestore {
       allow delete: if isSelf();
     }
 
+    // HU-893: one document per device that accepted push notifications.
+    // Read and deleted only by the account it belongs to; never updated: a
+    // refreshed token is a new document.
+    match /pushTokens/{tokenId} {
+
+      function isOwner() {
+        return request.auth != null
+            && resource.data.userId == request.auth.uid;
+      }
+
+      function hasValidToken() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['userId', 'token', 'createdAt'])
+            && d.keys().hasAll(['userId', 'token', 'createdAt'])
+            && d.userId == request.auth.uid
+            && d.token is string
+            && d.token.size() > 0
+            && d.token.size() <= 4096
+            && d.createdAt == request.time;
+      }
+
+      allow get: if isOwner();
+      allow list: if isOwner();
+      allow create: if request.auth != null && isVerified() && hasValidToken();
+      allow update: if false;
+      // Open to unverified accounts: dropping your own device is always safe.
+      allow delete: if isOwner();
+    }
+
     // ADR 0021: one document per cloud AI generation, tokens only. Written by
     // the `generateWithCloudAi` function with the admin SDK, which bypasses
     // these rules; clients have no access at all. The sweep anonymises them
