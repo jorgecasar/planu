@@ -48,6 +48,11 @@ const KiB = 1024;
  *   ai-event-generator  7.74 (#798, its own lazy chunk now)  -> 8.0 (+3 %)
  *   input         5.43 (#798: wa-input's internals, split out of
  *                 web-awesome when the generator became a lazy entry) -> 5.6
+ *   event-route   #835: only its pages import the editor now, so the bundler
+ *                 folds it in (no `event-editor` chunk left); measured 16.33,
+ *                 what the two added up to before -> 16.8 (+3 %).
+ *                 ai-event-generator takes the `strip-code-fence` chunk it
+ *                 shared with the editor: measured 11.32 -> 11.7 (+3 %)
  *   dropdown      16.40 (56.3)    -> 18.1
  *   schemas       23.89 (84.7)    -> 26.3
  *   events-view   28.10 (97.2)    -> 31.0
@@ -75,8 +80,8 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(11.9 * KiB),
 		es: Math.round(14.6 * KiB),
-		"event-editor": Math.round(14.6 * KiB),
-		"ai-event-generator": Math.round(8.0 * KiB),
+		"event-route": Math.round(16.8 * KiB),
+		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),
 		schemas: Math.round(26.3 * KiB),

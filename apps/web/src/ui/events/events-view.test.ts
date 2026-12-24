@@ -4,7 +4,6 @@ import "../styles/fonts.css";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { sortOptions } from "../../domain/sort-events.js";
 import { initLocale } from "../../i18n/localization.js";
-import { expectSharedImage } from "../shared-image-inbox.js";
 import "./events-view.js";
 
 // index.html puts the theme class on <html>; the test page has none.
@@ -153,10 +152,6 @@ type ViewProbe = HTMLElement & {
 	updateComplete: Promise<unknown>;
 	eventsSnapshot: unknown;
 	user: unknown;
-	editorOpen: boolean;
-	draft: unknown;
-	draftIsSample: boolean;
-	sharedImage: File | undefined;
 };
 
 const stored = (id: string, overrides: Record<string, unknown> = {}) => ({
@@ -203,24 +198,6 @@ async function filter(
 	await view.updateComplete;
 }
 
-/**
- * Removes the view once the editor's dialog has finished updating: a dialog
- * asked to open and detached in the same turn rejects `showModal()` with
- * nobody listening, and Vitest reports it as an unhandled error.
- */
-async function dispose(view: ViewProbe): Promise<void> {
-	const editor = view.shadowRoot?.querySelector("planu-event-editor") as
-		| (HTMLElement & { updateComplete: Promise<unknown> })
-		| null;
-	await editor?.updateComplete;
-	const dialog = editor?.shadowRoot?.querySelector("wa-dialog") as
-		| (HTMLElement & { updateComplete: Promise<unknown> })
-		| null
-		| undefined;
-	await dialog?.updateComplete;
-	view.remove();
-}
-
 const emptyMessage = (view: ViewProbe) =>
 	view.shadowRoot?.querySelector(".empty p")?.textContent?.trim();
 
@@ -264,18 +241,15 @@ test("cada filtro que vacía la lista dice su propio motivo", async () => {
 	view.remove();
 });
 
-test("sin ningún evento se ofrece crear uno, y «probar un ejemplo» abre el editor con él", async () => {
+test("sin ningún evento se ofrece crear uno, y «probar un ejemplo» lleva a la página de nuevo evento", async () => {
 	const view = await mountView("ready");
+	const seen = navigations(view);
 	const empty = view.shadowRoot?.querySelector("planu-empty-state");
 	expect(empty).not.toBeNull();
-	expect(view.editorOpen).toBe(false);
 
 	empty?.dispatchEvent(new CustomEvent("planu-try-sample"));
-	await view.updateComplete;
-	expect(view.editorOpen).toBe(true);
-	expect(view.draftIsSample).toBe(true);
-	expect(view.draft).toBeDefined();
-	await dispose(view);
+	expect(seen).toEqual([{ path: "/app/events/new?mode=sample" }]);
+	view.remove();
 });
 
 test("con invitaciones pendientes no dice «no tienes eventos» ni ofrece crear el primero (GH-791)", async () => {
@@ -312,7 +286,7 @@ function navigations(view: ViewProbe): unknown[] {
 	return seen;
 }
 
-test("«Nuevo evento» lleva a /app/events/new, no abre el editor de la lista", async () => {
+test("«Nuevo evento» lleva a /app/events/new, el listado no tiene editor", async () => {
 	const view = await mountView("ready", [stored("a")]);
 	const seen = navigations(view);
 
@@ -320,7 +294,7 @@ test("«Nuevo evento» lleva a /app/events/new, no abre el editor de la lista", 
 	await view.updateComplete;
 
 	expect(seen).toEqual([{ path: "/app/events/new" }]);
-	expect(view.editorOpen).toBe(false);
+	expect(view.shadowRoot?.querySelector("planu-event-editor")).toBeNull();
 	view.remove();
 });
 
@@ -336,7 +310,6 @@ test("desde el estado vacío, crear va a mano y la IA a las opciones de /app/eve
 		{ path: "/app/events/new?mode=manual" },
 		{ path: "/app/events/new" },
 	]);
-	expect(view.editorOpen).toBe(false);
 	view.remove();
 });
 
@@ -348,25 +321,8 @@ test("editar desde una tarjeta o elegir un evento sin fecha lleva a su página d
 		view.dispatchEvent(new CustomEvent(type, { detail: event }));
 		await view.updateComplete;
 		expect(seen).toEqual([{ path: "/app/events/a/edit" }]);
-		expect(view.editorOpen).toBe(false);
 		view.remove();
 	}
-});
-
-test("cerrar el editor del ejemplo lo cierra", async () => {
-	const view = await mountView("ready");
-	view.shadowRoot
-		?.querySelector("planu-empty-state")
-		?.dispatchEvent(new CustomEvent("planu-try-sample"));
-	await view.updateComplete;
-
-	view.shadowRoot
-		?.querySelector("planu-event-editor")
-		?.dispatchEvent(new CustomEvent("planu-editor-close"));
-	await view.updateComplete;
-
-	expect(view.editorOpen).toBe(false);
-	await dispose(view);
 });
 
 test("cambiar la vista pinta el calendario o la agenda y la recuerda", async () => {
@@ -491,56 +447,4 @@ test("el aviso de error enseña el código técnico para poder diagnosticarlo", 
 	const alert = view.shadowRoot?.querySelector("[role=alert]");
 	expect(alert?.textContent).toContain("permission-denied");
 	view.remove();
-});
-
-// --- An image shared to the app (Web Share Target) --------------------------
-
-const sharedFile = new File(["x"], "shared-image.png", { type: "image/png" });
-
-test("una imagen compartida abre «Nuevo evento» con la imagen puesta", async () => {
-	expectSharedImage(Promise.resolve(sharedFile));
-	const view = await mountView("ready");
-	await vi.waitFor(() => expect(view.editorOpen).toBe(true));
-
-	expect(view.sharedImage).toBe(sharedFile);
-	expect(view.draft).toBeUndefined();
-	await view.updateComplete;
-	const editor = view.shadowRoot?.querySelector("planu-event-editor") as
-		| (HTMLElement & { sharedImage?: File })
-		| null;
-	expect(editor?.sharedImage).toBe(sharedFile);
-
-	editor?.dispatchEvent(new CustomEvent("planu-editor-close"));
-	await view.updateComplete;
-	expect(view.sharedImage).toBeUndefined();
-	await dispose(view);
-});
-
-test("sin imagen compartida, o ya recogida, el editor no se abre solo", async () => {
-	expectSharedImage(Promise.resolve(null));
-	const view = await mountView("ready");
-	await new Promise((resolve) => setTimeout(resolve, 20));
-	expect(view.editorOpen).toBe(false);
-	view.remove();
-
-	const other = await mountView("ready");
-	await new Promise((resolve) => setTimeout(resolve, 20));
-	expect(other.editorOpen).toBe(false);
-	other.remove();
-});
-
-test("una imagen compartida abre el editor aunque no haya conexión", async () => {
-	expectSharedImage(Promise.resolve(sharedFile));
-	const view = document.createElement(
-		"planu-events-view",
-	) as unknown as ViewProbe;
-	(view as unknown as { connectivity: unknown }).connectivity = {
-		online: () => false,
-		subscribe: () => () => {},
-	};
-	view.eventsSnapshot = { status: "ready", events: [] };
-	view.user = { uid: "u1" };
-	document.body.append(view);
-	await vi.waitFor(() => expect(view.editorOpen).toBe(true));
-	await dispose(view);
 });

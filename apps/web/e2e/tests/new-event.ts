@@ -42,7 +42,17 @@ export async function openEditorOfEvent(
 	await expect(page.getByLabel("Title")).toBeVisible();
 }
 
-/** Saving or cancelling an editor page returns to the listing. */
+/** Saving or cancelling a new event returns to the listing. */
 export async function expectBackOnList(page: Page): Promise<void> {
 	await expect(page).toHaveURL(HOME_URL);
+}
+
+/**
+ * Saving or cancelling an edit lands on the event's own page (#835). Checks it
+ * and goes on to the listing through the header's logo, without reloading.
+ */
+export async function backToListFromEvent(page: Page): Promise<void> {
+	await expect(page).toHaveURL(/\/app\/events\/[^/]+$/);
+	await page.getByRole("link", { name: "planu" }).click();
+	await expectBackOnList(page);
 }

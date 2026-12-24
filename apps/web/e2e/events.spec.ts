@@ -4,6 +4,7 @@ import { axeBuilder } from "./tests/axe.js";
 import { cardAction } from "./tests/card-actions.js";
 import { closeFilters, openFilters } from "./tests/filters.js";
 import {
+	backToListFromEvent,
 	expectBackOnList,
 	openEditorByHand,
 	openEditorOfEvent,
@@ -114,6 +115,7 @@ test("editar un evento actualiza la tarjeta", async ({ page }) => {
 	await openEditorOfEvent(page);
 	await page.getByLabel("Title").fill("Concierto de invierno");
 	await page.getByRole("button", { name: "Save event" }).click();
+	await backToListFromEvent(page);
 
 	await expect(
 		page.getByRole("heading", { name: "Concierto de invierno" }),
@@ -379,7 +381,7 @@ test("una etiqueta seleccionada no desaparece al dejar de usarse", async ({
 		.getByRole("button")
 		.click();
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expectBackOnList(page);
+	await backToListFromEvent(page);
 
 	// Pintando sólo `availableTags`, la casilla desaparecía del DOM con el
 	// filtro todavía puesto: el listado se quedaba vacío para siempre y no había
@@ -804,7 +806,7 @@ test("borrar las dos horas devuelve el evento a día completo", async ({
 	await page.getByLabel("Start time").fill("");
 	await page.getByLabel("End time").fill("");
 	await page.getByRole("button", { name: "Save event" }).click();
-	await expectBackOnList(page);
+	await backToListFromEvent(page);
 
 	// Now it says only the date, with no hour.
 	await expect(page.getByText("Jul 4, 2026")).toBeVisible();

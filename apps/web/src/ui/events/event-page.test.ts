@@ -224,20 +224,15 @@ test("sin conexión, lo que la necesita se desactiva y se avisa", async () => {
 	expect($(el, "[data-offline]")).not.toBeNull();
 });
 
-test("«Editar» abre el editor de siempre con este evento, y cerrarlo se queda aquí", async () => {
+test("«Editar» lleva a la página de edición del evento", async () => {
 	const el = await mount(event());
-	const editor = () =>
-		el.shadowRoot?.querySelector("planu-event-editor") as
-			| (HTMLElement & { open: boolean; event?: { id: string } })
-			| null;
-	expect(editor()?.open).toBe(false);
+	const seen: unknown[] = [];
+	el.addEventListener("planu-navigate", (e) =>
+		seen.push((e as CustomEvent).detail),
+	);
 	$(el, '[data-action="edit"]')?.click();
-	await el.updateComplete;
-	expect(editor()?.open).toBe(true);
-	expect(editor()?.event?.id).toBe("e1");
-	editor()?.dispatchEvent(new CustomEvent("planu-editor-close"));
-	await el.updateComplete;
-	expect(editor()?.open).toBe(false);
+	expect(seen).toEqual([{ path: "/app/events/e1/edit" }]);
+	expect($(el, "planu-event-editor")).toBeNull();
 });
 
 test("«Compartir» abre el diálogo de compartir", async () => {

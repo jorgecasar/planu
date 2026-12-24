@@ -91,7 +91,7 @@ test("the event editor page traps Tab, leaves on Escape and hands the keyboard b
 	expect(path.join()).not.toBe("body,html");
 });
 
-test("editing an event opens its own page and Escape returns to the list with the keyboard usable", async ({
+test("editing an event opens its own page and Escape returns to the event's page with the keyboard usable", async ({
 	page,
 }) => {
 	const email = newEmail();
@@ -102,7 +102,7 @@ test("editing an event opens its own page and Escape returns to the list with th
 	await expect.poll(() => focusPath(page)).toContain("planu-event-editor");
 	await expectTabStaysIn(page, "planu-event-editor");
 	await page.keyboard.press("Escape");
-	await expectBackOnList(page);
+	await expect(page).toHaveURL(/\/app\/events\/[^/]+$/);
 	await expect(page.getByRole("heading", { name: "Edit probe" })).toBeVisible();
 	await page.keyboard.press("Tab");
 	const path = await focusPath(page);

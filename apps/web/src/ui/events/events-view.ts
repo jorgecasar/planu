@@ -12,7 +12,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
-import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
 import { buildAgenda } from "../calendar/agenda-days.js";
 import { cloudReachable } from "./ai-model-session.js";
@@ -25,7 +24,7 @@ import {
 	eventsInterestContext,
 	userContext,
 } from "../../application/context.js";
-import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import type { StoredEvent } from "../../domain/event.js";
 import {
 	type DateRange,
 	filterEvents,
@@ -74,8 +73,6 @@ import {
 import type { NavigateRequest } from "../app-shell.js";
 import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
-import { loadDialog } from "../load-dialog.js";
-import { claimSharedImage } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import {
@@ -173,19 +170,6 @@ export class PlanuEventsView extends LitElement {
 	@state() private range: DateRange = {};
 	@state() private ownership: OwnershipFilter = "all";
 	@state() private tags: string[] = [];
-	@state() private editorOpen = false;
-	/** The editor's chunk loads on first use, not with the listing. */
-	#loadEditor = loadDialog(() => import("./event-editor.js"));
-	@state() private draft: Partial<PlanuEvent> | undefined;
-
-	/**
-	 * Whether `draft` is T33's sample event, the one draft this view still
-	 * opens itself: creating and editing have their own pages (#761).
-	 */
-	@state() private draftIsSample = false;
-
-	/** An image shared to the app, for the editor opened because of it. */
-	@state() private sharedImage: File | undefined;
 	@state() private aiAvailable = false;
 	/** Invitations waiting above the list, as the inbox reports (GH-791). */
 	@state() private pendingInvites = 0;
@@ -236,21 +220,6 @@ export class PlanuEventsView extends LitElement {
 		// so explicitly instead of the subscription just always being open.
 		this.setEventsInterest?.(true);
 		void this.refreshAiAvailability();
-		void this.#openWithSharedImage();
-	}
-
-	/**
-	 * The app was opened from the share sheet with an image (`main.ts` read it
-	 * from the worker's cache): "New event" opens with it, and the AI block
-	 * fills the form in. Offline too: the editor says the AI needs a connection.
-	 */
-	async #openWithSharedImage(): Promise<void> {
-		const image = await claimSharedImage();
-		if (!image || !this.isConnected) return;
-		this.draft = undefined;
-		this.draftIsSample = false;
-		this.sharedImage = image;
-		this.editorOpen = true;
 	}
 
 	/**
@@ -397,39 +366,7 @@ export class PlanuEventsView extends LitElement {
       </div>
 
       ${this.#renderList(visible, all)}
-
-      <planu-event-editor
-        .knownTags=${knownTags}
-        .open=${this.editorOpen}
-        .draft=${this.draft}
-        .sharedImage=${this.sharedImage}
-        ?isSample=${this.draftIsSample}
-        ?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
-        @planu-editor-close=${this.#onEditorClose}
-      ></planu-event-editor>
     `;
-	}
-
-	protected override willUpdate(): void {
-		if (this.editorOpen) void this.#loadEditor();
-	}
-
-	#onEditorClose(): void {
-		this.editorOpen = false;
-		this.sharedImage = undefined;
-	}
-
-	/**
-	 * "Try a sample event" (T33): the draft is pre-filled with sample data
-	 * and the same editor opens as for a manual entry or an AI one — the
-	 * user reviews it and decides whether to save it, it never writes
-	 * itself.
-	 */
-	#onEmptySample(): void {
-		this.sharedImage = undefined;
-		this.draft = sampleEventDraft();
-		this.draftIsSample = true;
-		this.editorOpen = true;
 	}
 
 	#renderList(visible: StoredEvent[], all: StoredEvent[]) {
@@ -553,7 +490,7 @@ export class PlanuEventsView extends LitElement {
             ?aiAvailable=${this.aiAvailable}
             @planu-create-event=${() => this.#navigateTo(`${NEW_EVENT_PATH}?mode=manual`)}
             @planu-open-generator=${this.#onNew}
-            @planu-try-sample=${this.#onEmptySample}
+            @planu-try-sample=${() => this.#navigateTo(`${NEW_EVENT_PATH}?mode=sample`)}
           ></planu-empty-state>`
 			}
     </div>`;
