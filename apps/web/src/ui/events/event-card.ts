@@ -46,6 +46,9 @@ import { tagChipStyles } from "./tag-styles.js";
 const ELLIPSIS_PATH =
 	"M8 256a56 56 0 1 1 112 0A56 56 0 1 1 8 256zm160 0a56 56 0 1 1 112 0 56 56 0 1 1 -112 0zm216-56a56 56 0 1 1 0 112 56 56 0 1 1 0-112z";
 
+/** Matches the project's mobile breakpoint used in component stylesheets. */
+const NARROW_MEDIA = "(max-width: 40rem)";
+
 /** The card whose page was opened last, to take the focus back to it. */
 let returnFocusTo: string | undefined;
 
@@ -266,6 +269,25 @@ export class PlanuEventCard extends LitElement {
 	 * leave was completely silent.
 	 */
 	@state() private leaveError = "";
+	@state() private narrow = false;
+
+	#narrowQuery: MediaQueryList | undefined;
+	#onNarrowChange = (event: MediaQueryListEvent): void => {
+		this.narrow = event.matches;
+	};
+
+	override connectedCallback(): void {
+		super.connectedCallback();
+		this.#narrowQuery = window.matchMedia(NARROW_MEDIA);
+		this.narrow = this.#narrowQuery.matches;
+		this.#narrowQuery.addEventListener("change", this.#onNarrowChange);
+	}
+
+	override disconnectedCallback(): void {
+		this.#narrowQuery?.removeEventListener("change", this.#onNarrowChange);
+		this.#narrowQuery = undefined;
+		super.disconnectedCallback();
+	}
 
 	/** With no session there are no permissions; `roleFor` returns `null`. */
 	get #uid(): string {
@@ -312,12 +334,19 @@ export class PlanuEventCard extends LitElement {
 	#network = new ConnectivityController(this, () => this.connectivity);
 
 	/** All but «Edit» behind one «⋯» menu named after the event (GH-188):
-	 * seven cards used to read «Edit, Share, Delete» with nothing apart. */
-	#renderActions() {
+	 * seven cards used to read «Edit, Share, Delete» with nothing apart.
+	 * On mobile compact cards, «Edit» moves in here too (HU-800). */
+	#renderActions(editInMenu: boolean) {
 		const { event } = this;
 		const uid = this.#uid;
 		const online = this.#network.online;
 		const items = [
+			// Kept enabled offline, like the standalone Edit button on desktop.
+			editInMenu
+				? html`<wa-dropdown-item value="edit">
+						${msg("Edit")}
+					</wa-dropdown-item>`
+				: nothing,
 			// Only a plan —a day and a time— goes to the calendar (ADR 0032),
 			// and at the top of the menu, not in a submenu (GH-770).
 			...(hasPlannedTime(event)
@@ -374,7 +403,8 @@ export class PlanuEventCard extends LitElement {
 	#onAction(domEvent: Event): void {
 		const { value } = (domEvent as CustomEvent<{ item: { value: string } }>)
 			.detail.item;
-		if (value === "ics") downloadEventFile(this.event);
+		if (value === "edit") this.#onEdit();
+		else if (value === "ics") downloadEventFile(this.event);
 		else if (value === "google") openInGoogleCalendar(this.event);
 		else if (value === "share") this.#openShare();
 		else if (value === "leave") this.#askLeave();
@@ -424,13 +454,15 @@ export class PlanuEventCard extends LitElement {
 
 	override render() {
 		const { event, compact } = this;
+		const editable = canEdit(event, this.#uid);
+		const editInMenu = compact && this.narrow && editable;
 		const actions = html`<div
 			slot=${ifDefined(compact ? undefined : "footer")}
 			class="actions wa-cluster wa-gap-xs"
 		>
 			${this.#renderRoleBadge()}
 			${
-				canEdit(event, this.#uid)
+				editable && !editInMenu
 					? html`<wa-button appearance="plain" @click=${this.#onEdit}>
 							${msg("Edit")}
 							<span class="wa-visually-hidden">${event.title}</span>
@@ -452,7 +484,7 @@ export class PlanuEventCard extends LitElement {
 						</wa-button>`
 					: nothing
 			}
-			${this.#renderActions()}
+			${this.#renderActions(editInMenu)}
 		</div>`;
 		return html`
 			<wa-card class=${this.leaveError ? "alerting" : ""}>

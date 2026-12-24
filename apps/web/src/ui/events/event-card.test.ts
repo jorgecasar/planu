@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 import type { StoredEvent } from "../../domain/event.js";
 import "./event-card.js";
 import type { PlanuEventCard } from "./event-card.js";
@@ -605,6 +606,8 @@ test("sin red, compartir, salir y borrar se desactivan y el menú lo explica", a
 // ── Compact card (#777) ──────────────────────────────────────────────────────
 
 test("la tarjeta compacta deja la portada, la descripción y las etiquetas para el detalle", async () => {
+	const { innerWidth, innerHeight } = window;
+	await page.viewport(1280, 800);
 	const el = document.createElement("planu-event-card") as PlanuEventCard;
 	el.compact = true;
 	const compact = await mount(
@@ -617,29 +620,121 @@ test("la tarjeta compacta deja la portada, la descripción y las etiquetas para 
 		"u1",
 		el,
 	);
-	const root = compact.shadowRoot;
+	try {
+		const root = compact.shadowRoot;
 
-	expect(compact.hasAttribute("compact")).toBe(true);
-	expect(root?.querySelector("img, .description, .tags")).toBeNull();
-	expect(root?.querySelector("h3")?.textContent?.trim()).toBe(
-		"Concierto de verano",
-	);
-	// The actions stay: «Edit» and the «⋯» menu.
-	const buttons = [...(root?.querySelectorAll(".actions wa-button") ?? [])];
-	expect(
-		buttons.map((b) => b.textContent?.replace(/\s+/g, " ").trim()),
-	).toEqual([
-		"Edit Concierto de verano",
-		"More actions for “Concierto de verano”",
-	]);
-	// And no empty padded body left under the row.
-	const card = root?.querySelector("wa-card") as HTMLElement & {
-		updateComplete: Promise<unknown>;
+		expect(compact.hasAttribute("compact")).toBe(true);
+		expect(root?.querySelector("img, .description, .tags")).toBeNull();
+		expect(root?.querySelector("h3")?.textContent?.trim()).toBe(
+			"Concierto de verano",
+		);
+		// The actions stay: «Edit» and the «⋯» menu.
+		const buttons = [...(root?.querySelectorAll(".actions wa-button") ?? [])];
+		expect(
+			buttons.map((b) => b.textContent?.replace(/\s+/g, " ").trim()),
+		).toEqual([
+			"Edit Concierto de verano",
+			"More actions for “Concierto de verano”",
+		]);
+		// And no empty padded body left under the row.
+		const card = root?.querySelector("wa-card") as HTMLElement & {
+			updateComplete: Promise<unknown>;
+		};
+		await card.updateComplete;
+		const body = card.shadowRoot?.querySelector('[part~="body"]');
+		expect(body && getComputedStyle(body).display).toBe("none");
+	} finally {
+		compact.remove();
+		await page.viewport(innerWidth, innerHeight);
+	}
+});
+
+test("en móvil, focusEntry enfoca el disparador del menú en la tarjeta compacta", async () => {
+	const { innerWidth, innerHeight } = window;
+	await page.viewport(390, 844);
+	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.compact = true;
+	const compact = await mount(event(), "u1", el);
+	try {
+		compact.focusEntry();
+
+		const trigger = compact.shadowRoot?.querySelector(
+			'wa-dropdown [slot="trigger"]',
+		);
+		expect(trigger).not.toBeNull();
+		expect(compact.shadowRoot?.activeElement).toBe(trigger);
+	} finally {
+		compact.remove();
+		await page.viewport(innerWidth, innerHeight);
+	}
+});
+
+test("en móvil sin red, «Editar» sigue habilitado en el menú de la tarjeta compacta", async () => {
+	const { innerWidth, innerHeight } = window;
+	await page.viewport(390, 844);
+	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.compact = true;
+	el.connectivity = { online: () => false, subscribe: () => () => {} };
+	const compact = await mount(planned(), "u1", el);
+	try {
+		const editItem = compact.shadowRoot?.querySelector(
+			'wa-dropdown-item[value="edit"]',
+		);
+		expect(editItem).not.toBeNull();
+		expect(editItem?.hasAttribute("disabled")).toBe(false);
+		expect(
+			compact.shadowRoot
+				?.querySelector('wa-dropdown-item[value="share"]')
+				?.hasAttribute("disabled"),
+		).toBe(true);
+		expect(
+			compact.shadowRoot
+				?.querySelector('wa-dropdown-item[value="delete"]')
+				?.hasAttribute("disabled"),
+		).toBe(true);
+	} finally {
+		compact.remove();
+		await page.viewport(innerWidth, innerHeight);
+	}
+});
+
+test("la tarjeta compacta mueve «Editar» entre el menú y el botón al cambiar el ancho", async () => {
+	const { innerWidth, innerHeight } = window;
+	const resize = async (
+		card: PlanuEventCard,
+		width: number,
+		height: number,
+	) => {
+		await page.viewport(width, height);
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		await card.updateComplete;
 	};
-	await card.updateComplete;
-	const body = card.shadowRoot?.querySelector('[part~="body"]');
-	expect(body && getComputedStyle(body).display).toBe("none");
-	compact.remove();
+	const ownEdit = (card: PlanuEventCard) =>
+		[...(card.shadowRoot?.querySelectorAll(".actions wa-button") ?? [])].find(
+			(button) => button.textContent?.includes("Edit"),
+		);
+	const menuEdit = (card: PlanuEventCard) =>
+		card.shadowRoot?.querySelector('wa-dropdown-item[value="edit"]');
+
+	await page.viewport(390, 844);
+	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.compact = true;
+	const compact = await mount(event(), "u1", el);
+	try {
+		expect(ownEdit(compact)).toBeUndefined();
+		expect(menuEdit(compact)).not.toBeNull();
+
+		await resize(compact, 1280, 800);
+		expect(ownEdit(compact)).toBeDefined();
+		expect(menuEdit(compact)).toBeNull();
+
+		await resize(compact, 390, 844);
+		expect(ownEdit(compact)).toBeUndefined();
+		expect(menuEdit(compact)).not.toBeNull();
+	} finally {
+		compact.remove();
+		await page.viewport(innerWidth, innerHeight);
+	}
 });
 
 test("la nota de la tarjeta se lee junto a sus fechas", async () => {
