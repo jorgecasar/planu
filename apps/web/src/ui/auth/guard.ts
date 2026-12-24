@@ -1,4 +1,5 @@
 import type { SessionUser } from "../../application/ports/session.js";
+import { INBOX_PATH } from "../../domain/inbox-path.js";
 
 /**
  * The application lives under /app, leaving the root for the public landing.
@@ -14,7 +15,7 @@ export const HOME_PATH = APP_BASE;
 export const PROFILE_PATH = `${APP_BASE}/profile`;
 export const ADMIN_PATH = `${APP_BASE}/admin`;
 /** Pending invitations, answered from their own page (GH-804). */
-export const INBOX_PATH = `${APP_BASE}/inbox`;
+export { INBOX_PATH };
 /** Linked from nowhere until #802 (ADR 0034). */
 export const NOTIFICATIONS_PATH = `${APP_BASE}/settings/notifications`;
 /** Not a page of its own: the events are listed at `HOME_PATH`. */
