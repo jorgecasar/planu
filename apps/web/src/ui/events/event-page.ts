@@ -28,10 +28,10 @@ import type { StoredEvent } from "../../domain/event.js";
 import { formatEventDates } from "../../domain/format-dates.js";
 import { linkify } from "../../domain/linkify.js";
 import { tagHue } from "../../domain/tags.js";
-import type { NavigateRequest } from "../app-shell.js";
 import { editEventPath, HOME_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
+import type { NavigateRequest } from "../navigation.js";
 import {
 	canDelete,
 	canEdit,
