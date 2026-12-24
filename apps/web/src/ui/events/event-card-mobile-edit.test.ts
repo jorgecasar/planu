@@ -27,6 +27,7 @@ const event = (overrides: Partial<StoredEvent> = {}): StoredEvent => ({
 	memberIds: ["u1"],
 	roles: {},
 	allDay: true,
+	isPublic: false,
 	tags: [],
 	createdAt: null,
 	...overrides,

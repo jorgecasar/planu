@@ -389,6 +389,7 @@ test("a 320 px de ancho en español el bloque «Cuándo» no provoca desbordamie
 			startDate: new Date(2026, 6, 4, 19, 30),
 			endDate: new Date(2026, 6, 4, 23, 0),
 			allDay: false,
+			isPublic: false,
 			memberIds: ["abc"],
 			roles: {},
 			tags: [],

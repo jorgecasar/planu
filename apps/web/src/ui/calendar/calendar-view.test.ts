@@ -30,6 +30,7 @@ function event(
 		memberIds: [],
 		roles: {},
 		allDay,
+		isPublic: false,
 		tags: [],
 	} satisfies StoredEvent;
 }
@@ -610,6 +611,7 @@ test("a los eventos sin fecha se puede llegar, no sólo contarlos", async () => 
 				memberIds: [],
 				roles: {},
 				allDay: true,
+				isPublic: false,
 				tags: [],
 			},
 			{
@@ -620,6 +622,7 @@ test("a los eventos sin fecha se puede llegar, no sólo contarlos", async () => 
 				memberIds: [],
 				roles: {},
 				allDay: true,
+				isPublic: false,
 				tags: [],
 			},
 		];
@@ -662,6 +665,7 @@ test("elegir un evento sin fecha lo anuncia hacia fuera", async () => {
 				memberIds: [],
 				roles: {},
 				allDay: true,
+				isPublic: false,
 				tags: [],
 			},
 		];

@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
-import { eventSchema } from "./event.js";
+import { expect, expectTypeOf, test } from "vitest";
+import { z } from "zod";
+import { eventSchema, type PlanuEvent } from "./event.js";
 import { MAX_TAGS } from "./tags.js";
 
 /**
@@ -169,4 +170,18 @@ test("isPublic rechaza string", () => {
 test("isPublic rechaza number", () => {
 	const result = parse({ isPublic: 1 });
 	expect(result.success).toBe(false);
+});
+
+test("isPublic es z.boolean().default(false), sin optional por fuera", () => {
+	const field = eventSchema().shape.isPublic;
+	const parsed = parse();
+
+	expect(field).toBeInstanceOf(z.ZodDefault);
+	expect(field).not.toBeInstanceOf(z.ZodOptional);
+	expect(field.def.type).toBe("default");
+	expect(field.unwrap()).toBeInstanceOf(z.ZodBoolean);
+	expect(field.safeParse(undefined)).toEqual({ success: true, data: false });
+	expect(parsed.success).toBe(true);
+	expect(parsed.data?.isPublic).toBe(false);
+	expectTypeOf<PlanuEvent["isPublic"]>().toEqualTypeOf<boolean>();
 });

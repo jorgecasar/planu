@@ -27,6 +27,7 @@ const timed: PlanuEvent = {
 	startDate: new Date(2026, 6, 4, 19, 30),
 	endDate: new Date(2026, 6, 4, 23),
 	allDay: false,
+	isPublic: false,
 	memberIds: [],
 	roles: {},
 	tags: [],
