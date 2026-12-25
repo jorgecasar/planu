@@ -10,6 +10,7 @@ import {
 	type CollectionReference,
 	collection,
 	deleteDoc,
+	deleteField,
 	doc,
 	getDoc,
 	getDocs,
@@ -1214,6 +1215,173 @@ describe("allDay is typed but not required (T51/T52)", () => {
 	});
 });
 
+describe("isPublic is optional, boolean and owner-only (HU-862)", () => {
+	const withIsPublic = (value: unknown) =>
+		anEvent(ATTACKER, { isPublic: value });
+
+	const seedPublicShared = () =>
+		env.withSecurityRulesDisabled((ctx) =>
+			setDoc(
+				doc(ctx.firestore(), "events/public-shared"),
+				sharedEvent({ isPublic: true }),
+			),
+		);
+
+	test("an event without isPublic is still valid", async () => {
+		await expect(
+			assertSucceeds(
+				addDoc(collection(asAttacker(), "events"), anEvent(ATTACKER)),
+			),
+		).resolves.toBeDefined();
+	});
+
+	test("true and false are both accepted on create", async () => {
+		await expect(
+			assertSucceeds(
+				addDoc(collection(asAttacker(), "events"), withIsPublic(true)),
+			),
+		).resolves.toBeDefined();
+		await expect(
+			assertSucceeds(
+				addDoc(collection(asAttacker(), "events"), withIsPublic(false)),
+			),
+		).resolves.toBeDefined();
+	});
+
+	test.each<[string, unknown]>([
+		["a string", "true"],
+		["a number", 1],
+		["null", null],
+	])("rejects %s on create", async (_, value) => {
+		await expect(
+			assertFails(
+				addDoc(collection(asAttacker(), "events"), withIsPublic(value)),
+			),
+		).resolves.toBeDefined();
+	});
+
+	test("the owner can toggle and clear isPublic, but not write a non-boolean", async () => {
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(asVictim(), "events/victim-event"), { isPublic: true }),
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(asVictim(), "events/victim-event"), { isPublic: false }),
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(asVictim(), "events/victim-event"), { isPublic: true }),
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(asVictim(), "events/victim-event"), {
+					isPublic: deleteField(),
+				}),
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			assertFails(
+				updateDoc(doc(asVictim(), "events/victim-event"), { isPublic: "true" }),
+			),
+		).resolves.toBeDefined();
+		await expect(
+			assertFails(
+				updateDoc(doc(asVictim(), "events/victim-event"), { isPublic: null }),
+			),
+		).resolves.toBeDefined();
+	});
+
+	test("an editor cannot set or clear isPublic", async () => {
+		await expect(
+			assertFails(
+				updateDoc(doc(asEditor(), "events/shared-event"), { isPublic: true }),
+			),
+		).resolves.toBeDefined();
+
+		await seedPublicShared();
+		await expect(
+			assertFails(
+				updateDoc(doc(asEditor(), "events/public-shared"), { isPublic: false }),
+			),
+		).resolves.toBeDefined();
+		await expect(
+			assertFails(
+				updateDoc(doc(asEditor(), "events/public-shared"), {
+					isPublic: deleteField(),
+				}),
+			),
+		).resolves.toBeDefined();
+	});
+
+	test("an editor can edit another content field on a public event", async () => {
+		await seedPublicShared();
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(asEditor(), "events/public-shared"), {
+					title: "Editado por el editor",
+				}),
+			),
+		).resolves.toBeUndefined();
+	});
+
+	test("a viewer cannot change isPublic", async () => {
+		await expect(
+			assertFails(
+				updateDoc(doc(asViewer(), "events/shared-event"), { isPublic: true }),
+			),
+		).resolves.toBeDefined();
+
+		await seedPublicShared();
+		await expect(
+			assertFails(
+				updateDoc(doc(asViewer(), "events/public-shared"), { isPublic: false }),
+			),
+		).resolves.toBeDefined();
+		await expect(
+			assertFails(
+				updateDoc(doc(asViewer(), "events/public-shared"), {
+					isPublic: deleteField(),
+				}),
+			),
+		).resolves.toBeDefined();
+	});
+
+	test("isPublic does not open read access to strangers or unauthenticated callers", async () => {
+		await env.withSecurityRulesDisabled((ctx) =>
+			setDoc(
+				doc(ctx.firestore(), "events/public-event"),
+				anEvent(VICTIM, { isPublic: true }),
+			),
+		);
+
+		const snap = await assertSucceeds(
+			getDoc(doc(asVictim(), "events/public-event")),
+		);
+		expect(snap.data()?.["isPublic"]).toBe(true);
+
+		await expect(
+			assertFails(getDoc(doc(asAttacker(), "events/public-event"))),
+		).resolves.toBeDefined();
+		await expect(
+			assertFails(
+				getDocs(
+					query(
+						collection(asAttacker(), "events"),
+						where("isPublic", "==", true),
+					),
+				),
+			),
+		).resolves.toBeDefined();
+		await expect(
+			assertFails(getDoc(doc(asAnonymous(), "events/public-event"))),
+		).resolves.toBeDefined();
+	});
+});
+
 // ─── What an editor may write, pinned as a set ──────────────────────────────
 //
 // `changesContentOnly()` is a blacklist: it names the four fields an editor may
@@ -1245,7 +1413,7 @@ describe("the set an editor may write is pinned", () => {
 	];
 
 	/**
-	 * Not content: ownership, membership and the creation stamp.
+	 * Not content: ownership, membership, the creation stamp and `isPublic`.
 	 *
 	 * `memberIds` goes in as a **reordering**, and that is deliberate. Every
 	 * other way of touching it — adding, removing, duplicating — is already
@@ -1260,6 +1428,7 @@ describe("the set an editor may write is pinned", () => {
 		memberIds: { memberIds: [VICTIM, EDITOR, VIEWER] },
 		roles: { roles: { [VIEWER]: "editor", [EDITOR]: "editor" } },
 		createdAt: { createdAt: Timestamp.fromDate(new Date("2099-01-01")) },
+		isPublic: { isPublic: true },
 	};
 
 	test("every field the document may hold is classified as content or not", () => {
