@@ -8,6 +8,7 @@ import "@awesome.me/webawesome/dist/components/tag/tag.js";
 // with the listing is already loaded: without it, each shared module split
 // into a chunk of its own, and the shell's preload map grew with each one.
 import "./events-view.js";
+import "./suggested-info.js";
 
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
@@ -182,6 +183,11 @@ export class PlanuEventPage extends LitElement {
 							target="_blank"
 							rel="noopener noreferrer"
 						>${msg("More information")}</a></p>`
+					: nothing
+			}
+			${
+				event.isPublic && event.infoUrl
+					? html`<planu-suggested-info .eventId=${event.id} .infoUrl=${event.infoUrl} .online=${online}></planu-suggested-info>`
 					: nothing
 			}
 			${renderTagList(

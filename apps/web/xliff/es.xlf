@@ -2010,6 +2010,26 @@
   <source>For events anyone can attend, like a concert. It stays private: only people with access can see it.</source>
   <target>Para eventos a los que puede ir cualquiera, como un concierto. Sigue siendo privado: solo lo ven las personas con acceso.</target>
 </trans-unit>
+<trans-unit id="sf6d6a32255760ccc">
+  <source>Loading suggested information…</source>
+  <target>Cargando la información sugerida…</target>
+</trans-unit>
+<trans-unit id="sc01a7b67f1352a72">
+  <source>Suggested information</source>
+  <target>Información sugerida</target>
+</trans-unit>
+<trans-unit id="s91e3a47599412f51">
+  <source>Sources</source>
+  <target>Fuentes</target>
+</trans-unit>
+<trans-unit id="sd17611b433d90afb">
+  <source>Generate suggested information</source>
+  <target>Generar información sugerida</target>
+</trans-unit>
+<trans-unit id="s9142cc767e789442">
+  <source>The suggested information is not available. Please try again.</source>
+  <target>La información sugerida no está disponible. Inténtalo de nuevo.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
