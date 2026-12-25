@@ -78,7 +78,7 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-test("muestra cada invitación pendiente con quién invita y con qué rol, sin decidir ninguna: el consentimiento es explícito", async () => {
+test("muestra cada invitación pendiente con el título destacado, quién invita y con qué rol, sin decidir ninguna: el consentimiento es explícito", async () => {
 	const el = await mount();
 
 	expect(SHARING.watchReceivedInvites.mock.calls[0]?.[0]).toBe("u2");
@@ -87,11 +87,16 @@ test("muestra cada invitación pendiente con quién invita y con qué rol, sin d
 
 	const items = [...(el.shadowRoot?.querySelectorAll("li") ?? [])];
 	expect(
-		items.map((li) => li.textContent?.replace(/\s+/g, " ").trim()),
-	).toEqual([
-		expect.stringContaining("Ana invited you to see “Cena”."),
-		expect.stringContaining("Ana invited you to edit “Viaje”."),
-	]);
+		items.map((li) => li.querySelector("h3")?.textContent?.trim()),
+	).toEqual(["Cena", "Viaje"]);
+	const [viewerText, editorText] = items.map(
+		(li) => li.textContent?.replace(/\s+/g, " ").trim() ?? "",
+	);
+	expect(viewerText).toContain("Ana");
+	expect(viewerText).toMatch(/\b(view|viewer|see|read)\b/i);
+	expect(viewerText).not.toMatch(/\b(edit|editor)\b/i);
+	expect(editorText).toContain("Ana");
+	expect(editorText).toMatch(/\b(edit|editor)\b/i);
 });
 
 test("sin invitaciones pendientes no pinta nada", async () => {
@@ -262,13 +267,21 @@ test("muestra cuándo y dónde es el evento si la invitación lo trae", async ()
 	];
 	const el = await mount();
 
+	const item = [...(el.shadowRoot?.querySelectorAll("li") ?? [])].find((li) =>
+		li.textContent?.includes("Cabalgata de Reyes"),
+	);
+	expect(item?.querySelector("h3")?.textContent?.trim()).toBe(
+		"Cabalgata de Reyes",
+	);
 	const text = itemText(el, "Cabalgata de Reyes");
-	expect(text).toContain("Ana invited you to edit “Cabalgata de Reyes”.");
-	expect(text).toContain("When");
+	expect(text).toContain("Ana");
+	expect(text).toMatch(/\b(edit|editor)\b/i);
 	expect(text).toContain("Jan 5, 2027");
 	expect(text).toContain("6:00");
-	expect(text).toContain("Where");
 	expect(text).toContain("Plaza Mayor");
+	expect(text.indexOf("Cabalgata de Reyes")).toBeLessThan(text.indexOf("Ana"));
+	expect(text.indexOf("Ana")).toBeLessThan(text.indexOf("Jan 5, 2027"));
+	expect(text.indexOf("Jan 5, 2027")).toBeLessThan(text.indexOf("Plaza Mayor"));
 });
 
 test("un evento de día entero muestra la fecha sin hora", async () => {
@@ -305,7 +318,11 @@ test("sin nombre del que invita dice «Someone», nunca un dato que el invitado 
 	fakes.invites = [{ ...invite("inv-1", "Cena"), invitedByName: "" }];
 	const el = await mount();
 
-	expect(itemText(el, "Cena")).toContain("Someone invited you to see “Cena”.");
+	const item = el.shadowRoot?.querySelector("li");
+	expect(item?.querySelector("h3")?.textContent?.trim()).toBe("Cena");
+	const text = itemText(el, "Cena");
+	expect(text).toContain("Someone");
+	expect(text.indexOf("Cena")).toBeLessThan(text.indexOf("Someone"));
 });
 
 test("avisa de cuántas invitaciones hay pendientes, para que la lista no diga «no tienes eventos» debajo", async () => {

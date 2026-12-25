@@ -111,17 +111,21 @@ function copyEventDetails(
 	);
 }
 
+/** A stored timestamp as a `Date`; `null` for anything else. */
+function readDate(value: unknown): Date | null {
+	const { toDate } = Object(value) as { toDate?: unknown };
+	return typeof toDate === "function" ? (toDate.call(value) as Date) : null;
+}
+
 /** The copy as the inbox shows it: absent on older invitations. */
 function readEventDetails(data: Record<string, unknown>): InviteEventDetails {
 	const details: InviteEventDetails = {};
-	const date = (value: unknown) => {
-		const { toDate } = Object(value) as { toDate?: unknown };
-		return typeof toDate === "function" ? (toDate.call(value) as Date) : null;
-	};
 	if ("eventStartDate" in data) {
-		details.eventStartDate = date(data["eventStartDate"]);
+		details.eventStartDate = readDate(data["eventStartDate"]);
 	}
-	if ("eventEndDate" in data) details.eventEndDate = date(data["eventEndDate"]);
+	if ("eventEndDate" in data) {
+		details.eventEndDate = readDate(data["eventEndDate"]);
+	}
 	if (typeof data["eventAllDay"] === "boolean") {
 		details.eventAllDay = data["eventAllDay"];
 	}
@@ -368,6 +372,9 @@ export function createSharingAdapter(
 								inviteeUid: String(data["inviteeUid"] ?? ""),
 								invitedByName: String(data["invitedByName"] ?? ""),
 								role: data["role"] === "editor" ? "editor" : "viewer",
+								...("createdAt" in data
+									? { createdAt: readDate(data["createdAt"]) }
+									: {}),
 								...readEventDetails(data),
 							};
 						}),

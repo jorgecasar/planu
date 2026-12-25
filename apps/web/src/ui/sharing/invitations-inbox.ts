@@ -18,6 +18,10 @@ import { neighbourIds } from "../../domain/neighbour-ids.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { ReceivedInvitesController } from "./received-invites-controller.js";
 
+/** Undated ones (older, or not yet stamped by the server) go last. */
+const newestFirst = (a: ReceivedInvite, b: ReceivedInvite): number =>
+	(b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
+
 /**
  * Invitations waiting on this person: above their own events, and as the list
  * of the inbox page (GH-804).
@@ -38,30 +42,25 @@ export class PlanuInvitationsInbox extends LitElement {
 		ul {
 			display: flex;
 			flex-direction: column;
-			gap: var(--wa-space-s);
+			gap: var(--wa-space-m);
 			margin: 0 0 var(--wa-space-l);
 			padding: 0;
 			list-style: none;
 		}
 
+		h3,
 		p {
 			margin: 0;
-		}
-
-		dl {
-			display: grid;
-			grid-template-columns: auto 1fr;
-			gap: var(--wa-space-3xs) var(--wa-space-s);
-			margin: var(--wa-space-xs) 0 0;
-		}
-
-		dt {
-			font-weight: var(--wa-font-weight-semibold);
-		}
-
-		dd {
-			margin: 0;
 			overflow-wrap: anywhere;
+		}
+
+		h3 {
+			margin-block-end: var(--wa-space-2xs);
+		}
+
+		.details {
+			margin-block-start: var(--wa-space-xs);
+			font-size: var(--wa-font-size-s);
 		}
 
 		li[aria-current="true"] wa-callout {
@@ -100,7 +99,7 @@ export class PlanuInvitationsInbox extends LitElement {
 			() => [this.sharing, this.user],
 			(invites) => {
 				this.#answered = invites !== undefined;
-				this.invites = invites ?? [];
+				this.invites = [...(invites ?? [])].sort(newestFirst);
 			},
 		);
 	}
@@ -175,23 +174,22 @@ export class PlanuInvitationsInbox extends LitElement {
 							? html`<p><strong>${msg("From your notification")}</strong></p>`
 							: nothing
 					}
+					<h3>${invite.eventTitle}</h3>
 					<p>
 						${
 							invite.role === "editor"
-								? msg(str`${who} invited you to edit “${invite.eventTitle}”.`)
-								: msg(str`${who} invited you to see “${invite.eventTitle}”.`)
+								? msg(str`${who} invited you to edit this event.`)
+								: msg(str`${who} invited you to see this event.`)
 						}
 					</p>
-					<dl>
-						<dt>${msg("When")}</dt>
-						<dd>${this.#when(invite)}</dd>
+					<div class="details">
+						<p>${this.#when(invite)}</p>
 						${
 							invite.eventLocation
-								? html`<dt>${msg("Where")}</dt>
-										<dd>${invite.eventLocation}</dd>`
+								? html`<p>${invite.eventLocation}</p>`
 								: nothing
 						}
-					</dl>
+					</div>
 					<div class="actions">
 						<wa-button
 							variant="brand"

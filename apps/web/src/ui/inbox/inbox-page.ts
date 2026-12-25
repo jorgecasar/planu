@@ -1,4 +1,4 @@
-import { msg } from "@lit/localize";
+import { msg, str } from "@lit/localize";
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 
@@ -65,6 +65,19 @@ export class PlanuInboxPage extends LitElement {
 		this.#heading()?.focus();
 	}
 
+	/** Part of the title, so it is read along with it. */
+	#renderCount() {
+		const { count } = this;
+		if (!count) return nothing;
+		return html`<span class="total"
+			>${
+				count === 1
+					? msg("1 pending invitation")
+					: msg(str`${count} pending invitations`)
+			}</span
+		>`;
+	}
+
 	/** Always in the page, so that filling it is announced. */
 	#renderNotice() {
 		const texts = {
@@ -92,6 +105,12 @@ export class PlanuInboxPage extends LitElement {
 				planu-inbox-page h2 {
 					margin-block-end: var(--wa-space-m);
 				}
+				planu-inbox-page .total {
+					display: block;
+					font-family: var(--wa-font-family-body);
+					font-size: var(--wa-font-size-m);
+					font-weight: var(--wa-font-weight-normal);
+				}
 				planu-inbox-page h2:focus {
 					outline: none;
 				}
@@ -106,7 +125,9 @@ export class PlanuInboxPage extends LitElement {
 				aria-labelledby="inbox-title"
 				aria-busy=${this.count === undefined ? "true" : "false"}
 			>
-				<h2 id="inbox-title" tabindex="-1">${msg("Inbox")}</h2>
+				<h2 id="inbox-title" tabindex="-1">
+					${msg("Inbox")} ${this.#renderCount()}
+				</h2>
 				${this.#renderNotice()}
 				${this.#list}
 				${

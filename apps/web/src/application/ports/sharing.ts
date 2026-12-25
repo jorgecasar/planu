@@ -60,6 +60,8 @@ export interface ReceivedInvite extends InviteEventDetails {
 	inviteeUid: string;
 	invitedByName: string;
 	role: EventRole;
+	/** `null` while the server timestamp is pending. */
+	createdAt?: Date | null;
 }
 
 /**
