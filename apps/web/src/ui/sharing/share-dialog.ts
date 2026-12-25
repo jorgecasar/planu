@@ -428,6 +428,7 @@ export class PlanuShareDialog extends LitElement {
 			this.error = "";
 			this.copied = true;
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The link could not be copied.");
 		}
 	};
@@ -529,6 +530,7 @@ export class PlanuShareDialog extends LitElement {
 				await sharing.offerInviteByEmail(offer);
 			}
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The invitation could not be saved. Please try again.");
 			return;
 		} finally {
@@ -579,6 +581,7 @@ export class PlanuShareDialog extends LitElement {
 		try {
 			await sharing.changeInviteRole(person.key, role);
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The change could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
@@ -656,6 +659,7 @@ export class PlanuShareDialog extends LitElement {
 			this.reinvite = undefined;
 			this.announcement = msg("Invitation sent again.");
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The invitation could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
@@ -687,6 +691,7 @@ export class PlanuShareDialog extends LitElement {
 				role: person.role,
 			};
 		} catch {
+			// The user sees the failure and can try again.
 			this.#focusAfterRemoval = undefined;
 			this.error = msg("The change could not be saved. Please try again.");
 		} finally {
@@ -719,6 +724,7 @@ export class PlanuShareDialog extends LitElement {
 			this.undoCancel = undefined;
 			this.announcement = msg("Invitation restored.");
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The invitation could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
@@ -736,6 +742,7 @@ export class PlanuShareDialog extends LitElement {
 		try {
 			await sharing.revokeEmailOffer(id);
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The change could not be saved. Please try again.");
 		} finally {
 			this.busy = false;
@@ -764,6 +771,7 @@ export class PlanuShareDialog extends LitElement {
 			);
 			return { email };
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The change could not be saved. Please try again.");
 			return undefined;
 		} finally {

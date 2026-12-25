@@ -68,6 +68,7 @@ async function take<T>(
 		const cache = await storage.open(SHARE_CACHE);
 		return await read(cache, (deps.now ?? Date.now)());
 	} catch {
+		// An unreadable share is treated as none; the app still opens.
 		return null;
 	} finally {
 		try {

@@ -96,6 +96,7 @@ export function parseSuggestedTags(
 	try {
 		raw = JSON.parse(stripCodeFence(text));
 	} catch {
+		// Invalid JSON means no suggestions: nobody is waiting on them.
 		return [];
 	}
 
@@ -146,6 +147,7 @@ export async function suggestTagsWithAi(
 		const text = await generate([{ text: suggestTagsPrompt(input) }]);
 		return parseSuggestedTags(text, input.knownTags, input.chosenTags);
 	} catch {
+		// Suggestions are optional: a failed request offers none.
 		return [];
 	}
 }

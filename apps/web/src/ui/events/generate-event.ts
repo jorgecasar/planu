@@ -213,6 +213,7 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 	try {
 		raw = JSON.parse(stripCodeFence(text));
 	} catch {
+		// Rethrown as the error type the UI knows how to show.
 		throw new GenerationError("The model did not return valid JSON.");
 	}
 

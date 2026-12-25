@@ -678,6 +678,7 @@ export class PlanuEventCard extends LitElement {
 			await eventRepository.leave(event.id, this.#uid);
 			this.confirmingLeave = false;
 		} catch {
+			// The user sees the failure and can try again.
 			this.leaveError = msg("You could not be removed from this event.");
 			this.confirmingLeave = false;
 		} finally {

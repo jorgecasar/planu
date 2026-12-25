@@ -140,6 +140,7 @@ export function fallbackFirstDayOfWeek(locale: string | undefined): WeekDay {
 		// an unknown one —`und-ZZ`— makes up `US` and returned Sunday.
 		region = tag.region ?? tag.maximize().region;
 	} catch {
+		// Malformed locale tag: assume Monday.
 		return MONDAY;
 	}
 
@@ -196,6 +197,7 @@ export function safeLocale(locale?: string): string | undefined {
 	try {
 		return new Intl.DateTimeFormat(locale).resolvedOptions().locale;
 	} catch {
+		// Malformed locale tag: use the environment's locale.
 		return undefined;
 	}
 }

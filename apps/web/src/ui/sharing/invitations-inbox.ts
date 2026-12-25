@@ -208,6 +208,7 @@ export class PlanuInvitationsInbox extends LitElement {
 		try {
 			await action(sharing);
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("That did not work. Please try again.");
 			this.busyWith = "";
 			await this.updateComplete;

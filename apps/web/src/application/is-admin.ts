@@ -13,6 +13,7 @@ export async function hasAdminClaim(
 		const { claims } = await user.getIdTokenResult();
 		return claims["admin"] === true;
 	} catch {
+		// An unreadable token hides the admin UI: fail closed.
 		return false;
 	}
 }

@@ -166,6 +166,7 @@ export function parseInstallMemory(raw: string | null): InstallMemory {
 	try {
 		data = JSON.parse(raw ?? "{}");
 	} catch {
+		// Corrupt memory is dropped: it only drives reminders.
 		return {};
 	}
 	if (typeof data !== "object" || data === null || Array.isArray(data))

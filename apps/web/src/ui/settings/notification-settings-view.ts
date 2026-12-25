@@ -140,6 +140,7 @@ export class PlanuNotificationSettingsView extends LitElement {
 			const settings = await port.load(uid);
 			if (turn === this.#turn) this.stored = settings;
 		} catch {
+			// The view shows the failure and offers a retry.
 			if (turn === this.#turn) this.outcome = "failed";
 		}
 	}

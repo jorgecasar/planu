@@ -63,6 +63,7 @@ export class PlanuExportDataButton extends LitElement {
 			link.click();
 			URL.revokeObjectURL(url);
 		} catch {
+			// The user sees the failure and can try again.
 			this.failed = true;
 		} finally {
 			this.busy = false;

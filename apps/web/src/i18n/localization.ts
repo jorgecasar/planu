@@ -42,6 +42,7 @@ export async function initLocale(): Promise<string> {
 		await setLocale(locale);
 		return locale;
 	} catch {
+		// The source language is bundled: stay in English, not blank.
 		return sourceLocale;
 	}
 }
