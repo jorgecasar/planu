@@ -34,6 +34,7 @@ import { buildInvitationMessage } from "../../domain/invitation-message.js";
 import { inviteEventDetails } from "../../domain/invite-event-details.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import "../notifications/push-ask-card.js";
 import { AccessList, type Person } from "./access-list.js";
 import { accessRowStyles, renderOwner, renderPerson } from "./access-rows.js";
 import { buildInvitationLink } from "./invitation-link.js";
@@ -173,6 +174,7 @@ export class PlanuShareDialog extends LitElement {
 		| undefined;
 
 	@state() private copied = false;
+	@state() private offerPush = false;
 
 	/**
 	 * Whether the body is in the DOM: from opening until the hide animation
@@ -198,6 +200,7 @@ export class PlanuShareDialog extends LitElement {
 		}
 		// Not on `event`: the snapshot of the removal itself must not silence it.
 		if (changed.has("open")) {
+			this.offerPush = false;
 			this.announcement = "";
 			this.reinvite = undefined;
 			this.undoCancel = undefined;
@@ -384,6 +387,7 @@ export class PlanuShareDialog extends LitElement {
 							</wa-callout>`
 						: nothing
 				}
+				${this.offerPush ? html`<planu-push-ask-card></planu-push-ask-card>` : nothing}
 		`;
 	}
 
@@ -542,6 +546,7 @@ export class PlanuShareDialog extends LitElement {
 		// was not. Reporting failure for something that did happen invites the
 		// obvious reaction — doing it again.
 		this.notice = msg("Invitation sent. They join once they accept it.");
+		this.offerPush = true;
 		const link = buildInvitationLink(window.location.origin, event.id);
 		const message = buildInvitationMessage({
 			eventTitle: event.title,

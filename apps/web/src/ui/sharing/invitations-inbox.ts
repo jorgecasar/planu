@@ -16,6 +16,7 @@ import {
 import { formatEventDates } from "../../domain/format-dates.js";
 import { neighbourIds } from "../../domain/neighbour-ids.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import "../notifications/push-ask-card.js";
 import { ReceivedInvitesController } from "./received-invites-controller.js";
 
 /** Undated ones (older, or not yet stamped by the server) go last. */
@@ -85,6 +86,7 @@ export class PlanuInvitationsInbox extends LitElement {
 
 	@state() private busyWith = "";
 	@state() private error = "";
+	@state() private offerPush = false;
 	@state() private invites: ReceivedInvite[] = [];
 
 	/** The watch has answered for this session: an empty list is then a fact. */
@@ -143,18 +145,30 @@ export class PlanuInvitationsInbox extends LitElement {
 
 	override render() {
 		const { invites } = this;
-		if (invites.length === 0) return nothing;
-
 		return html`
 			${
-				this.error
-					? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
+				invites.length > 0
+					? html`
+						${
+							this.error
+								? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
+								: nothing
+						}
+						<ul class="wa-list-plain">
+							${invites.map((invite) => this.#renderInvite(invite))}
+						</ul>
+					`
 					: nothing
 			}
-			<ul class="wa-list-plain">
-				${invites.map((invite) => this.#renderInvite(invite))}
-			</ul>
+			${this.#offerPushCard() ? html`<planu-push-ask-card></planu-push-ask-card>` : nothing}
 		`;
+	}
+
+	// The inbox page has no shadow root and already carries the card, so the
+	// list must not add a second one; `closest` reaches the page for that reason.
+	#offerPushCard(): boolean {
+		const page = this.closest("planu-inbox-page");
+		return this.offerPush && !page?.querySelector("planu-push-ask-card");
 	}
 
 	#renderInvite(invite: ReceivedInvite) {
@@ -224,7 +238,10 @@ export class PlanuInvitationsInbox extends LitElement {
 
 	async #accept(invite: ReceivedInvite): Promise<void> {
 		const email = this.user?.email ?? undefined;
-		await this.#run(invite, (sharing) => sharing.acceptInvite(invite, email));
+		const accepted = await this.#run(invite, (sharing) =>
+			sharing.acceptInvite(invite, email),
+		);
+		if (accepted) this.offerPush = true;
 	}
 
 	async #decline(invite: ReceivedInvite): Promise<void> {
@@ -234,9 +251,9 @@ export class PlanuInvitationsInbox extends LitElement {
 	async #run(
 		invite: ReceivedInvite,
 		action: (sharing: SharingPort) => Promise<void>,
-	): Promise<void> {
+	): Promise<boolean> {
 		const { sharing } = this;
-		if (!sharing || this.busyWith) return;
+		if (!sharing || this.busyWith) return false;
 
 		this.error = "";
 		// Disabling the buttons while it runs drops the focus from the one
@@ -259,7 +276,7 @@ export class PlanuInvitationsInbox extends LitElement {
 			if (marked) this.#highlightDecided = false;
 			await this.updateComplete;
 			pressed?.focus();
-			return;
+			return false;
 		}
 		// Decided: the buttons stay locked until the watch drops the invitation
 		// (or the wait runs out), so a slow watch cannot take a second click.
@@ -271,6 +288,7 @@ export class PlanuInvitationsInbox extends LitElement {
 		} finally {
 			this.busyWith = "";
 		}
+		return true;
 	}
 
 	/**
