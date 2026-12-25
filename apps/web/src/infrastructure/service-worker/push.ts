@@ -88,6 +88,7 @@ function showInvitation(
 	return scope.registration.showNotification("planu", {
 		body: BODIES[locale] ?? "",
 		icon: "/icons/icon-192.png",
+		badge: "/icons/badge-96.png",
 		...(inviteId ? { data: { inviteId } } : {}),
 	});
 }
