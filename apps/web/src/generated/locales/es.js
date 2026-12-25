@@ -344,6 +344,7 @@ export const templates = {
 	s9da1c26232ea8233: `/assets/landing/share-es.webp`,
 	s9de6d1787593713a: `Privado hasta que tú digas`,
 	s9e484a22bb4f4f52: `Evento no encontrado`,
+	s9e978d5190aadbf5: `El día planificado debe estar dentro del periodo del evento.`,
 	s9eba0933010df96e: `Más información`,
 	s9fcbd8e2b1e489e4: `Lee la política de privacidad`,
 	s9ffef690d0290202: `Cuando alguien te invite a un plan, podrás aceptarlo o rechazarlo aquí.`,

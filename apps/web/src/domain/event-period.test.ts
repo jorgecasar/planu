@@ -133,3 +133,186 @@ test("leer sigue admitiendo un evento heredado con solo inicio", () => {
 		eventSchema().safeParse({ ...base, startDate: at(2026, 7, 4) }).success,
 	).toBe(true);
 });
+
+// ── writableEventSchema: kind and plannedAt (HU-920) ─────────────────────────
+
+test("al guardar se rechaza plannedAt cuando kind es multiDay", () => {
+	const result = write({
+		kind: "multiDay",
+		startDate: at(2026, 7, 7),
+		endDate: at(2026, 7, 10),
+		plannedAt: at(2026, 7, 8, 19, 0),
+	});
+	expect(result.success).toBe(false);
+	expect(result.error?.issues[0]?.path).toEqual(["plannedAt"]);
+});
+
+test("al guardar se rechaza plannedAt con kind multiDay incluso en un solo día", () => {
+	const result = write({
+		kind: "multiDay",
+		startDate: at(2026, 7, 7),
+		endDate: at(2026, 7, 7),
+		plannedAt: at(2026, 7, 7, 19, 0),
+	});
+	expect(result.success).toBe(false);
+	expect(result.error?.issues[0]?.path).toEqual(["plannedAt"]);
+});
+
+test("al guardar se admite kind multiDay sin plannedAt", () => {
+	expect(
+		write({
+			kind: "multiDay",
+			startDate: at(2026, 7, 7),
+			endDate: at(2026, 7, 10),
+		}).success,
+	).toBe(true);
+	expect(
+		write({
+			kind: "multiDay",
+			startDate: at(2026, 7, 7),
+			endDate: at(2026, 7, 10),
+			plannedAt: null,
+		}).success,
+	).toBe(true);
+});
+
+test.each([
+	["primer día a las 00:00", at(2026, 7, 7, 0, 0)],
+	["primer día a las 23:59", at(2026, 7, 7, 23, 59)],
+	["día intermedio", at(2026, 7, 8, 12, 30)],
+	["último día a las 00:00", at(2026, 7, 10, 0, 0)],
+	["último día a las 23:59", at(2026, 7, 10, 23, 59)],
+])(
+	"al guardar se admite plannedAt dentro del periodo por día local (%s)",
+	(_, plannedAt) => {
+		const result = write({
+			kind: "window",
+			startDate: at(2026, 7, 7, 10, 0),
+			endDate: at(2026, 7, 10, 20, 0),
+			plannedAt,
+		});
+		expect(result.success).toBe(true);
+	},
+);
+
+test("al guardar un evento de un solo día admite plannedAt a cualquier hora de ese día local", () => {
+	expect(
+		write({
+			startDate: at(2026, 7, 7, 10, 0),
+			endDate: at(2026, 7, 7, 12, 0),
+			plannedAt: at(2026, 7, 7, 8, 0),
+		}).success,
+	).toBe(true);
+	expect(
+		write({
+			startDate: at(2026, 7, 7, 10, 0),
+			endDate: at(2026, 7, 7, 12, 0),
+			plannedAt: at(2026, 7, 7, 23, 59),
+		}).success,
+	).toBe(true);
+});
+
+test("al guardar un evento de varios días sin kind se trata como window (ADR 0032) y admite plannedAt en rango", () => {
+	const result = write({
+		startDate: at(2026, 11, 20),
+		endDate: at(2027, 1, 6),
+		plannedAt: at(2026, 12, 5, 18, 0),
+	});
+	expect(result.success).toBe(true);
+});
+
+test.each([
+	["un día antes a las 23:59", at(2026, 7, 6, 23, 59)],
+	["un día después a las 00:00", at(2026, 7, 11, 0, 0)],
+])(
+	"al guardar se rechaza plannedAt fuera del periodo por día local (%s)",
+	(_, plannedAt) => {
+		const result = write({
+			kind: "window",
+			startDate: at(2026, 7, 7, 10, 0),
+			endDate: at(2026, 7, 10, 20, 0),
+			plannedAt,
+		});
+		expect(result.success).toBe(false);
+		expect(result.error?.issues[0]?.path).toEqual(["plannedAt"]);
+	},
+);
+
+test("al guardar se compara plannedAt por día local y no por día UTC", () => {
+	// In America/Santiago (UTC-3 in December), 2026-12-25 22:00 local is 2026-12-26 01:00 UTC.
+	const lateEveningLocal = at(2026, 12, 25, 22, 0);
+
+	expect(
+		write({
+			kind: "window",
+			startDate: at(2026, 12, 25),
+			endDate: at(2026, 12, 25),
+			plannedAt: lateEveningLocal,
+		}).success,
+	).toBe(true);
+
+	const outsideLocalDay = write({
+		kind: "window",
+		startDate: at(2026, 12, 26),
+		endDate: at(2026, 12, 27),
+		plannedAt: lateEveningLocal,
+	});
+	expect(outsideLocalDay.success).toBe(false);
+	expect(outsideLocalDay.error?.issues[0]?.path).toEqual(["plannedAt"]);
+});
+
+test("al guardar se rechaza plannedAt cuando no hay periodo completo", () => {
+	const noDates = write({
+		kind: "window",
+		plannedAt: at(2026, 7, 7, 18, 0),
+	});
+	const onlyEnd = write({
+		kind: "window",
+		endDate: at(2026, 7, 7),
+		plannedAt: at(2026, 7, 7, 18, 0),
+	});
+	expect(noDates.success).toBe(false);
+	expect(noDates.error?.issues[0]?.path).toEqual(["plannedAt"]);
+	expect(onlyEnd.success).toBe(false);
+	expect(onlyEnd.error?.issues[0]?.path).toEqual(["plannedAt"]);
+});
+
+test("al guardar un periodo invertido con plannedAt falla sin lanzar excepción", () => {
+	const result = write({
+		kind: "window",
+		startDate: at(2026, 7, 10),
+		endDate: at(2026, 7, 7),
+		plannedAt: at(2026, 7, 8, 18, 0),
+	});
+	expect(result.success).toBe(false);
+});
+
+test("al guardar se admite plannedDurationMin válido con plannedAt y se rechaza fuera de 15..1440", () => {
+	expect(
+		write({
+			kind: "window",
+			startDate: at(2026, 7, 7),
+			endDate: at(2026, 7, 10),
+			plannedAt: at(2026, 7, 8, 18, 0),
+			plannedDurationMin: 90,
+		}).success,
+	).toBe(true);
+	expect(
+		write({
+			kind: "window",
+			startDate: at(2026, 7, 7),
+			endDate: at(2026, 7, 10),
+			plannedAt: at(2026, 7, 8, 18, 0),
+			plannedDurationMin: 14,
+		}).success,
+	).toBe(false);
+	expect(
+		write({
+			kind: "window",
+			startDate: at(2026, 7, 7),
+			endDate: at(2026, 7, 10),
+			plannedAt: at(2026, 7, 8, 18, 0),
+			plannedDurationMin: 1441,
+		}).success,
+	).toBe(false);
+});

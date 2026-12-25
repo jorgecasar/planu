@@ -218,3 +218,126 @@ test("isPublic es z.boolean().default(false), sin optional por fuera", () => {
 	expect(parsed.data?.isPublic).toBe(false);
 	expectTypeOf<PlanuEvent["isPublic"]>().toEqualTypeOf<boolean>();
 });
+
+// ── kind, plannedAt, plannedDurationMin (HU-920) ─────────────────────────────
+
+test("kind es opcional y no tiene valor por defecto en el esquema", () => {
+	const field = eventSchema().shape.kind;
+	const omitted = parse();
+	const explicitUndefined = parse({ kind: undefined });
+
+	expect(field).toBeDefined();
+	expect(field).not.toBeInstanceOf(z.ZodDefault);
+	expect(omitted.success).toBe(true);
+	expect(omitted.data?.kind).toBeUndefined();
+	expect(explicitUndefined.success).toBe(true);
+	expect(explicitUndefined.data?.kind).toBeUndefined();
+	expectTypeOf<PlanuEvent["kind"]>().toEqualTypeOf<
+		"multiDay" | "window" | undefined
+	>();
+});
+
+test.each(["multiDay", "window"] as const)("kind acepta %j", (kind) => {
+	const result = parse({ kind });
+	expect(result.success).toBe(true);
+	expect(result.data?.kind).toBe(kind);
+});
+
+test.each(["single", "", "MULTIDAY", "WINDOW", 42, true, "__proto__"])(
+	"kind rechaza %j",
+	(kind) => {
+		expect(parse({ kind }).success).toBe(false);
+	},
+);
+
+test("plannedAt es opcional, admite null y no tiene valor por defecto", () => {
+	const field = eventSchema().shape.plannedAt;
+	const omitted = parse();
+	const explicitUndefined = parse({ plannedAt: undefined });
+	const explicitNull = parse({ plannedAt: null });
+
+	expect(field).toBeDefined();
+	expect(field).not.toBeInstanceOf(z.ZodDefault);
+	expect(omitted.success).toBe(true);
+	expect(omitted.data?.plannedAt).toBeUndefined();
+	expect(explicitUndefined.success).toBe(true);
+	expect(explicitUndefined.data?.plannedAt).toBeUndefined();
+	expect(explicitNull.success).toBe(true);
+	expect(explicitNull.data?.plannedAt).toBeNull();
+	expectTypeOf<PlanuEvent["plannedAt"]>().toEqualTypeOf<
+		Date | null | undefined
+	>();
+});
+
+test("plannedAt acepta Date y cadenas de fecha válidas", () => {
+	const date = new Date(2026, 6, 4, 19, 30);
+	const fromDate = parse({ plannedAt: date });
+	const fromIso = parse({ plannedAt: date.toISOString() });
+
+	expect(fromDate.success).toBe(true);
+	expect(fromDate.data?.plannedAt).toEqual(date);
+	expect(fromIso.success).toBe(true);
+	expect(fromIso.data?.plannedAt).toEqual(date);
+});
+
+test("plannedAt rechaza una fecha inválida", () => {
+	expect(parse({ plannedAt: "not-a-date" }).success).toBe(false);
+});
+
+test("plannedDurationMin es opcional y no tiene valor por defecto en el esquema", () => {
+	const field = eventSchema().shape.plannedDurationMin;
+	const omitted = parse();
+	const explicitUndefined = parse({ plannedDurationMin: undefined });
+
+	expect(field).toBeDefined();
+	expect(field).not.toBeInstanceOf(z.ZodDefault);
+	expect(omitted.success).toBe(true);
+	expect(omitted.data?.plannedDurationMin).toBeUndefined();
+	expect(explicitUndefined.success).toBe(true);
+	expect(explicitUndefined.data?.plannedDurationMin).toBeUndefined();
+	expectTypeOf<PlanuEvent["plannedDurationMin"]>().toEqualTypeOf<
+		number | undefined
+	>();
+});
+
+test.each([15, 120, 1440])("plannedDurationMin acepta %j", (minutes) => {
+	const result = parse({ plannedDurationMin: minutes });
+	expect(result.success).toBe(true);
+	expect(result.data?.plannedDurationMin).toBe(minutes);
+});
+
+test.each([
+	14,
+	1441,
+	0,
+	-15,
+	90.5,
+	Number.NaN,
+	Number.POSITIVE_INFINITY,
+	Number.NEGATIVE_INFINITY,
+	"120",
+	true,
+])("plannedDurationMin rechaza %j", (minutes) => {
+	expect(parse({ plannedDurationMin: minutes }).success).toBe(false);
+});
+
+test("eventSchema tolera plannedAt en multiDay, fuera del periodo o duración sin plan", () => {
+	// Write invariants belong to writableEventSchema so legacy reads keep working.
+	const onMultiDay = parse({
+		kind: "multiDay",
+		startDate: new Date(2026, 6, 7),
+		endDate: new Date(2026, 6, 10),
+		plannedAt: new Date(2026, 6, 8, 18, 0),
+	});
+	const outsidePeriod = parse({
+		kind: "window",
+		startDate: new Date(2026, 6, 7),
+		endDate: new Date(2026, 6, 10),
+		plannedAt: new Date(2026, 6, 20, 18, 0),
+	});
+	const durationOnly = parse({ plannedDurationMin: 90 });
+
+	expect(onMultiDay.success).toBe(true);
+	expect(outsidePeriod.success).toBe(true);
+	expect(durationOnly.success).toBe(true);
+});
