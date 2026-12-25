@@ -145,24 +145,26 @@ test("al volver de su página, el foco vuelve al enlace de esa tarjeta", async (
 });
 
 test("los controles del pie siguen recibiendo su clic", async () => {
-	const el = await mount(event());
-	const edit = [...(el.shadowRoot?.querySelectorAll("wa-button") ?? [])].find(
-		(button) => button.textContent?.includes("Edit"),
-	);
-	expect(hitAt(el, edit)?.closest("wa-button")).toBe(edit);
+	const el = await mount(event({ infoUrl: "https://feria.example/info" }));
+	const info = el.shadowRoot?.querySelector("[data-info-url]");
+	expect(info).not.toBeNull();
+	expect(hitAt(el, info)?.closest("wa-button")).toBe(info);
 	const more = el.shadowRoot?.querySelector('wa-dropdown [slot="trigger"]');
+	expect(more).not.toBeNull();
 	expect(hitAt(el, more)?.closest("wa-button")).toBe(more);
 	el.remove();
 });
 
-test("«Editar» dice qué evento edita", async () => {
+test("«Editar» vive en el menú de la tarjeta, no como botón propio", async () => {
 	const el = await mount(event());
-	const edit = [...(el.shadowRoot?.querySelectorAll("wa-button") ?? [])].find(
-		(button) => button.textContent?.includes("Edit"),
+	const ownEdit = [
+		...(el.shadowRoot?.querySelectorAll("wa-button") ?? []),
+	].find((button) => button.textContent?.includes("Edit"));
+	expect(ownEdit).toBeUndefined();
+	const menuEdit = el.shadowRoot?.querySelector(
+		'wa-dropdown-item[value="edit"]',
 	);
-	expect(edit?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-		"Edit Concierto de verano",
-	);
+	expect(menuEdit?.textContent?.trim()).toBe("Edit");
 	el.remove();
 });
 
@@ -211,16 +213,29 @@ const planned = (overrides: Partial<StoredEvent> = {}) =>
 
 test("sólo un plan con día y hora ofrece añadirlo al calendario", async () => {
 	const undated = await mount(event());
-	expect(menuItems(undated)).toEqual(["share", "delete"]);
+	expect(menuItems(undated)).not.toContain("ics");
+	expect(menuItems(undated)).not.toContain("google");
+	expect(menuItems(undated)).toEqual(
+		expect.arrayContaining(["edit", "share", "delete"]),
+	);
+	expect(menuItems(undated)).toHaveLength(3);
 	undated.remove();
 
 	// A day with no time has no hour to write (ADR 0032).
 	const allDay = await mount(event({ startDate: new Date(2026, 5, 12) }));
-	expect(menuItems(allDay)).toEqual(["share", "delete"]);
+	expect(menuItems(allDay)).not.toContain("ics");
+	expect(menuItems(allDay)).not.toContain("google");
+	expect(menuItems(allDay)).toEqual(
+		expect.arrayContaining(["edit", "share", "delete"]),
+	);
+	expect(menuItems(allDay)).toHaveLength(3);
 	allDay.remove();
 
 	const plan = await mount(planned());
-	expect(menuItems(plan)).toEqual(["ics", "google", "share", "delete"]);
+	expect(menuItems(plan)).toEqual(
+		expect.arrayContaining(["edit", "ics", "google", "share", "delete"]),
+	);
+	expect(menuItems(plan)).toHaveLength(5);
 	plan.remove();
 });
 
@@ -285,13 +300,21 @@ test("«Google Calendar» abre la plantilla en otra pestaña sin opener", async 
 	el.remove();
 });
 
-test("un invitado sólo puede salir", async () => {
-	const el = await mount(
+test("un invitado lector sólo puede salir y un editor puede editar y salir", async () => {
+	const viewer = await mount(
+		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
+		"u2",
+	);
+	expect(menuItems(viewer)).toEqual(["leave"]);
+	viewer.remove();
+
+	const editor = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "editor" } }),
 		"u2",
 	);
-	expect(menuItems(el)).toEqual(["leave"]);
-	el.remove();
+	expect(menuItems(editor)).toEqual(expect.arrayContaining(["edit", "leave"]));
+	expect(menuItems(editor)).toHaveLength(2);
+	editor.remove();
 });
 
 test("elegir «Borrar» en el menú pide confirmación", async () => {
@@ -629,14 +652,16 @@ test("la tarjeta compacta deja la portada, la descripción y las etiquetas para 
 		expect(root?.querySelector("h3")?.textContent?.trim()).toBe(
 			"Concierto de verano",
 		);
-		// The actions stay: «Edit» and the «⋯» menu.
+		// Only the «⋯» menu trigger stays in the row; «Edit» lives inside it.
 		const buttons = [...(root?.querySelectorAll(".actions wa-button") ?? [])];
 		expect(
 			buttons.map((b) => b.textContent?.replace(/\s+/g, " ").trim()),
-		).toEqual([
-			"Edit Concierto de verano",
-			"More actions for “Concierto de verano”",
-		]);
+		).toEqual(["More actions for “Concierto de verano”"]);
+		expect(
+			root
+				?.querySelector('wa-dropdown-item[value="edit"]')
+				?.textContent?.trim(),
+		).toBe("Edit");
 		// And no empty padded body left under the row.
 		const card = root?.querySelector("wa-card") as HTMLElement & {
 			updateComplete: Promise<unknown>;
@@ -699,7 +724,7 @@ test("en móvil sin red, «Editar» sigue habilitado en el menú de la tarjeta c
 	}
 });
 
-test("la tarjeta compacta mueve «Editar» entre el menú y el botón al cambiar el ancho", async () => {
+test("la tarjeta compacta mantiene «Editar» en el menú al cambiar el ancho", async () => {
 	const { innerWidth, innerHeight } = window;
 	const resize = async (
 		card: PlanuEventCard,
@@ -726,8 +751,8 @@ test("la tarjeta compacta mueve «Editar» entre el menú y el botón al cambiar
 		expect(menuEdit(compact)).not.toBeNull();
 
 		await resize(compact, 1280, 800);
-		expect(ownEdit(compact)).toBeDefined();
-		expect(menuEdit(compact)).toBeNull();
+		expect(ownEdit(compact)).toBeUndefined();
+		expect(menuEdit(compact)).not.toBeNull();
 
 		await resize(compact, 390, 844);
 		expect(ownEdit(compact)).toBeUndefined();

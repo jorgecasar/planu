@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { cardAction } from "./card-actions.js";
 
 /** `/app/events/new`, with or without its `?mode=` query. */
 const NEW_EVENT_URL = /\/app\/events\/new(\?mode=(image|text|manual))?$/;
@@ -32,12 +33,12 @@ export async function openEditorByHand(page: Page): Promise<void> {
 	await expect(page.getByLabel("Title")).toBeVisible();
 }
 
-/** Opens the editor of the only event on the list, on its own page. */
+/** Opens an event's editor through its card's «⋯» menu, on its own page. */
 export async function openEditorOfEvent(
 	page: Page,
-	name: string | RegExp = "Edit",
+	title?: string,
 ): Promise<void> {
-	await page.getByRole("button", { name }).click();
+	await cardAction(page, "Edit", title);
 	await expect(page).toHaveURL(/\/app\/events\/[^/]+\/edit$/);
 	await expect(page.getByLabel("Title")).toBeVisible();
 }
