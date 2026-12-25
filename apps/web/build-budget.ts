@@ -115,6 +115,14 @@ const KiB = 1024;
  *   event-route  18.6 -> 18.8 (the notice with its links, on the form from the
  *                             start; measured 19135 B, 89 B over)
  *
+ * Changed on 2026-12-25 (HU-936, Markdown descriptions):
+ *   markdown     26.3 (new, lazy: Marked, DOMPurify and wa-markdown, loaded
+ *                when there is a description to show; measured 24484 B)
+ *   live         37.8 (new name, not new code: wa-markdown shares the Web
+ *                Awesome base, so rolldown split the old `web-awesome` chunk in
+ *                two; measured 35158 B)
+ *   web-awesome  53.3 -> 10.6 (what is left of it; measured 9.88 kB)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -134,7 +142,9 @@ export const BUDGET: BudgetConfig = {
 		dropdown: Math.round(18.1 * KiB),
 		schemas: Math.round(26.3 * KiB),
 		"events-view": Math.round(31.0 * KiB),
-		"web-awesome": Math.round(53.3 * KiB),
+		"web-awesome": Math.round(10.6 * KiB),
+		live: Math.round(37.8 * KiB),
+		markdown: Math.round(26.3 * KiB),
 		"index.esm": Math.round(184.6 * KiB),
 		"firebase-provider": Math.round(5.6 * KiB),
 	},
