@@ -258,6 +258,47 @@
       "additionalProperties": false,
       "required": ["userId", "token", "createdAt"],
       "$comment": "Never updated: a refreshed token is a new document. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
+    },
+    "SuggestedInfo": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "SuggestedInfo",
+      "description": "Suggested information of a public event, cached for everyone. Holds no personal data.",
+      "type": "object",
+      "properties": {
+        "infoUrlKey": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "infoUrl": { "type": "string", "maxLength": 2048, "description": "Normalized http(s) URL." },
+        "links": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "url": { "type": "string", "maxLength": 2048 }
+            },
+            "additionalProperties": false,
+            "required": ["label", "url"]
+          }
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "url": { "type": "string", "maxLength": 2048 }
+            },
+            "additionalProperties": false,
+            "required": ["title", "url"]
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false,
+      "required": ["infoUrlKey", "infoUrl", "links", "sources", "updatedAt", "expiresAt"],
+      "$comment": "Source: apps/web/src/domain/suggested-info.ts."
     }
   },
   "auth": {
@@ -329,6 +370,14 @@
           "description": "Push notification tokens. Created only by a verified account for itself, read (get and list) and deleted only by the account it belongs to, verified or not; never updated.",
           "entityName": "PushToken",
           "schema": { "$ref": "#/entities/PushToken" }
+        }
+      },
+      {
+        "path": "/suggestedInfo/{infoUrlKey}",
+        "definition": {
+          "description": "Suggested information of public events, shared by everyone and keyed by the SHA-256 of the normalized infoUrl (docs/adr/0035-informacion-sugerida-de-eventos-publicos.md). Readable by any signed-in user with a verified email by exact key, never listable; no client writes it, only the server with the admin SDK.",
+          "entityName": "SuggestedInfo",
+          "schema": { "$ref": "#/entities/SuggestedInfo" }
         }
       }
     ],

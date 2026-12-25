@@ -902,6 +902,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Suggested information of public events (ADR 0035), shared by everyone:
+    // read by exact key with a verified email, never listed. Only the server
+    // writes it, with the admin SDK.
+    match /suggestedInfo/{infoUrlKey} {
+      allow get: if request.auth != null && isVerified();
+      allow list, write: if false;
+    }
+
     match /userDirectory/{emailHash} {
 
       // The document is tied to the token's email, and only if it is
