@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/divider/divider.js";
+import "@awesome.me/webawesome/dist/components/input/input.js";
 import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
 import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
 
@@ -31,6 +32,10 @@ import {
 	noopErrorReporter,
 } from "../../application/ports/error-reporter.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
+import {
+	type PageReaderPort,
+	pageReaderContext,
+} from "../../application/ports/page-reader.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
 	aiNeedsNetwork,
@@ -50,6 +55,9 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
+import { extractEventFromLinks } from "../../domain/event-from-links.js";
+import { isHttpUrl, isOnlyUrl, MAX_URL_LENGTH } from "../../domain/linkify.js";
+import { utf8ByteLength } from "../../domain/utf8.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { aiEventGeneratorStyles } from "./ai-event-generator-styles.js";
@@ -96,7 +104,7 @@ export interface GeneratedDraft {
 }
 
 /**
- * Generates an event from the photo of a poster or from pasted text.
+ * Generates an event from the photo of a poster, pasted text or a link.
  *
  * Uses Firebase AI Logic in hybrid mode: if the browser ships built-in AI it
  * runs on the device —free, no network, and the image never leaves here—;
@@ -104,7 +112,7 @@ export interface GeneratedDraft {
  * goes through the editor for the user to review: Gemini Nano often gets
  * dates wrong.
  *
- * The two inputs share the model, the response schema and the cloud policy:
+ * The inputs share the model, the response schema and the cloud policy:
  * the only things that change are the prompt and, for the image, that the
  * poster gets uploaded as the cover. That's why the common path lives in
  * `#generate()` and each input only contributes how to extract and what to
@@ -126,6 +134,9 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	@consume({ context: imageStoreContext, subscribe: true })
 	private imageStore: ImageStorePort | undefined;
+
+	@consume({ context: pageReaderContext, subscribe: true })
+	private pageReader: PageReaderPort | undefined;
 
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
@@ -180,8 +191,8 @@ export class PlanuAiEventGenerator extends LitElement {
 	initialImage: File | undefined;
 
 	/**
-	 * A text that already arrived (shared to the app, #764): written into the
-	 * text area on mount and never analysed by itself. The person reviews it
+	 * A text or link that already arrived (shared to the app, #764): written
+	 * into its field on mount and never analysed by itself. The person reviews it
 	 * and asks for the analysis, offline included (the notice explains).
 	 */
 	@property({ attribute: false })
@@ -315,11 +326,21 @@ export class PlanuAiEventGenerator extends LitElement {
 						: nothing
 				}
 
-				${this.mode === "text" ? nothing : this.#renderImage(noNetwork)}
+				${
+					this.mode === "both" || this.mode === "image"
+						? this.#renderImage(noNetwork)
+						: nothing
+				}
 
 				${this.mode === "both" ? html`<wa-divider></wa-divider>` : nothing}
 
-				${this.mode === "image" ? nothing : this.#renderText(noNetwork)}
+				${
+					this.mode === "both" || this.mode === "text"
+						? this.#renderText(noNetwork)
+						: nothing
+				}
+
+				${this.mode === "link" ? this.#renderLink(noNetwork) : nothing}
 
 				<!-- A single place for the status, and the text is decided by the
 				     input that triggered it. It used to live inside the image
@@ -413,6 +434,26 @@ export class PlanuAiEventGenerator extends LitElement {
 				</div>`;
 	}
 
+	#renderLink(noNetwork: boolean) {
+		return html`<div class="paste">
+					<wa-input
+						type="url"
+						label=${msg("Link to the event page")}
+						?disabled=${this.busy}
+						.value=${this.text}
+						@input=${this.#onUrl}
+					></wa-input>
+					<wa-button
+						type="button"
+						variant="brand"
+						?disabled=${this.busy || noNetwork || !this.#hasReadableUrl}
+						@click=${this.#onAnalyzeLink}
+					>
+						${msg("Analyze")}
+					</wa-button>
+				</div>`;
+	}
+
 	#renderWorking() {
 		return html`${
 			this.busy || this.downloading || this.preparing
@@ -431,7 +472,8 @@ export class PlanuAiEventGenerator extends LitElement {
 										${progressHint({
 											downloading: this.downloading,
 											uploading: this.uploading,
-											onDevice: this.onDevice,
+											// A link is sent to be read: no on-device promise.
+											onDevice: this.onDevice && this.workingOn !== "link",
 										})}
 									</p>
 								</div>
@@ -525,8 +567,79 @@ export class PlanuAiEventGenerator extends LitElement {
 	}
 
 	#onText(domEvent: globalThis.Event): void {
+		const value = this.#valueOf(domEvent);
+		const link =
+			this.mode === "text" &&
+			this.#arrivedAtOnce(domEvent, value) &&
+			isOnlyUrl(value);
+		this.text = link ? value.trim() : value;
+		if (link) this.#offerLinkMode();
+	}
+
+	#onUrl(domEvent: globalThis.Event): void {
+		this.text = this.#valueOf(domEvent);
+	}
+
+	#valueOf(domEvent: globalThis.Event): string {
 		const source = domEvent.composedPath()[0] as HTMLInputElement | undefined;
-		this.text = source?.value ?? "";
+		return source?.value ?? "";
+	}
+
+	/** Pasted or dropped, not typed: typing a link must not switch halfway. */
+	#arrivedAtOnce(domEvent: globalThis.Event, value: string): boolean {
+		const { inputType } = domEvent as InputEvent;
+		if (inputType?.startsWith("insertFrom")) return true;
+		return value.length - this.text.length > 1;
+	}
+
+	/** The page owns the mode: it switches to «From a link» keeping this URL. */
+	#offerLinkMode(): void {
+		this.error = "";
+		this.dispatchEvent(
+			new CustomEvent<string>("planu-generator-link", {
+				detail: this.text,
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
+
+	get #hasReadableUrl(): boolean {
+		const url = this.text.trim();
+		return isHttpUrl(url) && utf8ByteLength(url) <= MAX_URL_LENGTH;
+	}
+
+	async #onAnalyzeLink(): Promise<void> {
+		const { aiModel, pageReader } = this;
+		if (!aiModel || !pageReader || !this.#hasReadableUrl) return;
+		const url = this.text.trim();
+
+		await this.#generate({
+			on: "link",
+			extract: (generate) => this.#fromLink(pageReader, generate, url),
+			unreadable: msg(
+				"No event could be found on that page. Paste its text instead, or create the event by hand.",
+			),
+		});
+	}
+
+	/** Reads first: if the page cannot be read, the model is never called. */
+	async #fromLink(
+		pageReader: PageReaderPort,
+		generate: GenerateContent,
+		url: string,
+	): Promise<GeneratedEvent> {
+		const page = await pageReader.read(url);
+		// Left meanwhile: `#generate` drops this quietly, and nothing is spent.
+		if (this.#disposed) throw new Error("Generator removed.");
+		const { failedUrls: _, ...event } = await extractEventFromLinks({
+			text: url,
+			urls: [url],
+			today: new Date(),
+			readPage: async () => page,
+			generate,
+		});
+		return event;
 	}
 
 	async #onGenerateText(): Promise<void> {

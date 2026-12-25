@@ -2,11 +2,10 @@ import { msg } from "@lit/localize";
 
 /**
  * The AI options of the "New event" page (#761), one input each; a picture
- * is only previewed until the person confirms. A future "from a link" mode
- * goes here, with its title in `modeTitle` and its input in the generator.
+ * is only previewed, and a link only read, once the person confirms.
  * Apart from the generator so the page can list them without loading it.
  */
-export const AI_MODES = ["image", "text"] as const;
+export const AI_MODES = ["image", "text", "link"] as const;
 export type AiMode = (typeof AI_MODES)[number];
 
 /** Which inputs the generator offers: one AI mode, or `both`. */
@@ -19,5 +18,6 @@ export type GeneratorMode = "both" | AiMode;
 export function modeTitle(mode: GeneratorMode): string {
 	if (mode === "image") return msg("From a poster or flyer");
 	if (mode === "text") return msg("From a text");
+	if (mode === "link") return msg("From a link");
 	return msg("Fill in with AI");
 }

@@ -2030,6 +2030,66 @@
   <source>The suggested information is not available. Please try again.</source>
   <target>La información sugerida no está disponible. Inténtalo de nuevo.</target>
 </trans-unit>
+<trans-unit id="s073607fbd8e146b2">
+  <source>Reading the page and pulling out the event…</source>
+  <target>Leyendo la página y extrayendo el evento…</target>
+</trans-unit>
+<trans-unit id="sc523d81f4663bf60">
+  <source>That link is not valid. Check it, or create the event by hand.</source>
+  <target>Ese enlace no es válido. Revísalo o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s7b4ab541f8480ac3">
+  <source>That address cannot be opened. Use a public web page, or create the event by hand.</source>
+  <target>No se puede abrir esa dirección. Usa una página web pública o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="sb2b4db3d5c19b087">
+  <source>That page is too large to read. Paste its text instead, or create the event by hand.</source>
+  <target>Esa página es demasiado grande para leerla. Pega su texto o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s1ed03efd78c39f9c">
+  <source>That page could not be read. Paste its text instead, or create the event by hand.</source>
+  <target>No se ha podido leer esa página. Pega su texto o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s648b0209e7edf38a">
+  <source>That page took too long to answer. Try again, or create the event by hand.</source>
+  <target>Esa página ha tardado demasiado en responder. Inténtalo de nuevo o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s135f4db743765169">
+  <source>Your session has expired. Sign in again to read links, or create the event by hand.</source>
+  <target>Tu sesión ha caducado. Vuelve a iniciar sesión para leer enlaces o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="sb1a53ff99984871e">
+  <source>You have read too many links for now. Try again later or create the event by hand.</source>
+  <target>Has leído demasiados enlaces por ahora. Inténtalo más tarde o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s74806d9881feedb4">
+  <source>This app could not be verified. Reload the page and try again, or create the event by hand.</source>
+  <target>No se ha podido verificar la aplicación. Recarga la página e inténtalo de nuevo, o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="sc9fe268fe22b84dd">
+  <source>You seem to be offline. Reading a link needs a connection. Try again later or create the event by hand.</source>
+  <target>Parece que no tienes conexión, y leer un enlace la necesita. Inténtalo más tarde o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="sea5c550a28835b59">
+  <source>The link reader is not responding right now. Try again in a few minutes or create the event by hand.</source>
+  <target>El lector de enlaces no responde ahora mismo. Inténtalo en unos minutos o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="sb547e4a2ebfeae4d">
+  <source>Something went wrong while reading that link. Try again or create the event by hand.</source>
+  <target>Algo ha fallado al leer ese enlace. Inténtalo de nuevo o crea el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s34552ee40848f3d6">
+  <source>From a link</source>
+  <target>Desde un enlace</target>
+</trans-unit>
+<trans-unit id="s6f82c4f19069c6b8">
+  <source>Link to the event page</source>
+  <target>Enlace a la página del evento</target>
+</trans-unit>
+<trans-unit id="s977e0d5d0ee1b92d">
+  <source>No event could be found on that page. Paste its text instead, or create the event by hand.</source>
+  <target>No se ha encontrado ningún evento en esa página. Pega su texto o crea el evento a mano.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
