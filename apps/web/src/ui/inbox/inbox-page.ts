@@ -33,13 +33,23 @@ export class PlanuInboxPage extends LitElement {
 	/** How many wait, as the list reports; `undefined` until it has an answer. */
 	@state() private count: number | undefined;
 
+	/** The invitation the notice pointed at (HU-958), as the list reports it. */
+	@state() private target: "found" | "gone" | "" = "";
+
 	/** The same list as above the events, created by hand: see above. */
 	readonly #list = document.createElement("planu-invitations-inbox");
 
 	constructor() {
 		super();
+		const invite = new URLSearchParams(window.location.search).get("invite");
+		if (invite?.trim()) this.#list.setAttribute("highlight", invite);
 		this.#list.addEventListener("planu-invites-change", (event) => {
-			this.count = (event as CustomEvent<{ count: number }>).detail.count;
+			const { detail } = event as CustomEvent<{
+				count: number;
+				highlight?: "found" | "gone" | "";
+			}>;
+			this.count = detail.count;
+			this.target = detail.highlight ?? "";
 		});
 		this.#list.addEventListener("planu-invites-focus-out", () =>
 			this.#heading()?.focus(),
@@ -53,6 +63,20 @@ export class PlanuInboxPage extends LitElement {
 	override firstUpdated(): void {
 		// A new page: the focus starts at its title, not left on the link.
 		this.#heading()?.focus();
+	}
+
+	/** Always in the page, so that filling it is announced. */
+	#renderNotice() {
+		const texts = {
+			found: () => msg("The invitation from your notification is highlighted."),
+			gone: () =>
+				msg("The invitation from your notification is no longer pending."),
+			"": () => "",
+		};
+		return html`<p
+			role="status"
+			class=${this.target === "gone" ? "gone" : "wa-visually-hidden"}
+		>${texts[this.target]()}</p>`;
 	}
 
 	override render() {
@@ -83,6 +107,7 @@ export class PlanuInboxPage extends LitElement {
 				aria-busy=${this.count === undefined ? "true" : "false"}
 			>
 				<h2 id="inbox-title" tabindex="-1">${msg("Inbox")}</h2>
+				${this.#renderNotice()}
 				${this.#list}
 				${
 					this.count === 0

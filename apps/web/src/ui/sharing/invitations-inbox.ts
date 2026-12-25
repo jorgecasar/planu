@@ -4,7 +4,8 @@ import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { userContext } from "../../application/context.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
@@ -20,6 +21,10 @@ import { ReceivedInvitesController } from "./received-invites-controller.js";
 /**
  * Invitations waiting on this person: above their own events, and as the list
  * of the inbox page (GH-804).
+ *
+ * `highlight` is the invitation a notice pointed at (HU-958): it is marked,
+ * scrolled to and focused once, and `planu-invites-change` says whether it was
+ * `found`, is `gone`, or neither (none asked for, or answered right here).
  */
 @customElement("planu-invitations-inbox")
 export class PlanuInvitationsInbox extends LitElement {
@@ -59,6 +64,10 @@ export class PlanuInvitationsInbox extends LitElement {
 			overflow-wrap: anywhere;
 		}
 
+		li[aria-current="true"] wa-callout {
+			border-width: var(--wa-border-width-l);
+		}
+
 		.actions {
 			display: flex;
 			gap: var(--wa-space-xs);
@@ -73,12 +82,16 @@ export class PlanuInvitationsInbox extends LitElement {
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
+	@property() highlight = "";
+
 	@state() private busyWith = "";
 	@state() private error = "";
 	@state() private invites: ReceivedInvite[] = [];
 
 	/** The watch has answered for this session: an empty list is then a fact. */
 	#answered = false;
+	#highlightFocused = false;
+	#highlightDecided = false;
 
 	constructor() {
 		super();
@@ -93,6 +106,7 @@ export class PlanuInvitationsInbox extends LitElement {
 	}
 
 	override updated(changed: Map<string, unknown>): void {
+		this.#focusHighlight();
 		// The listing hides its "no events yet" while an invitation waits
 		// (GH-791): an invitation right above "you have no events" reads as a
 		// contradiction.
@@ -101,11 +115,31 @@ export class PlanuInvitationsInbox extends LitElement {
 		if (!changed.has("invites") || !this.#answered) return;
 		this.dispatchEvent(
 			new CustomEvent("planu-invites-change", {
-				detail: { count: this.invites.length },
+				detail: {
+					count: this.invites.length,
+					highlight: this.#highlightState(),
+				},
 				bubbles: true,
 				composed: true,
 			}),
 		);
+	}
+
+	#highlightState(): "found" | "gone" | "" {
+		if (!this.highlight) return "";
+		if (this.invites.some((i) => i.id === this.highlight)) return "found";
+		return this.#highlightDecided ? "" : "gone";
+	}
+
+	#focusHighlight(): void {
+		if (!this.highlight || this.#highlightFocused) return;
+		const item = this.renderRoot.querySelector<HTMLElement>(
+			`li[data-invite="${CSS.escape(this.highlight)}"]`,
+		);
+		if (!item) return;
+		this.#highlightFocused = true;
+		item.scrollIntoView({ block: "center" });
+		item.focus({ preventScroll: true });
 	}
 
 	override render() {
@@ -127,10 +161,20 @@ export class PlanuInvitationsInbox extends LitElement {
 	#renderInvite(invite: ReceivedInvite) {
 		const who = invite.invitedByName || msg("Someone");
 		const busy = this.busyWith === invite.id;
+		const marked = invite.id === this.highlight;
 
 		return html`
-			<li data-invite=${invite.id}>
+			<li
+				data-invite=${invite.id}
+				aria-current=${ifDefined(marked ? "true" : undefined)}
+				tabindex="-1"
+			>
 				<wa-callout variant="brand">
+					${
+						marked
+							? html`<p><strong>${msg("From your notification")}</strong></p>`
+							: nothing
+					}
 					<p>
 						${
 							invite.role === "editor"
@@ -201,6 +245,9 @@ export class PlanuInvitationsInbox extends LitElement {
 		// pressed: on failure it goes back there, to try again.
 		const pressed = this.shadowRoot?.activeElement as HTMLElement | null;
 		this.busyWith = invite.id;
+		// Set before the write: the watch can drop it before the action resolves.
+		const marked = invite.id === this.highlight;
+		if (marked) this.#highlightDecided = true;
 		const neighbours = neighbourIds(
 			this.invites.map((i) => i.id),
 			invite.id,
@@ -211,6 +258,7 @@ export class PlanuInvitationsInbox extends LitElement {
 			// The user sees the failure and can try again.
 			this.error = msg("That did not work. Please try again.");
 			this.busyWith = "";
+			if (marked) this.#highlightDecided = false;
 			await this.updateComplete;
 			pressed?.focus();
 			return;

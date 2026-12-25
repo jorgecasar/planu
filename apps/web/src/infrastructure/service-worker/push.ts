@@ -3,8 +3,9 @@ import { browserLocales, pickLocale } from "../../domain/pick-locale.js";
 
 /**
  * Invitation pushes (HU-896): what the worker shows, and where a tap leads.
- * The text is fixed and the destination is always the inbox, so nothing the
- * push carries is ever shown or followed.
+ * The text is fixed and the destination is always the inbox. The only thing
+ * taken from the push is the invitation id (HU-958): never shown, and only ever
+ * an encoded query value of the inbox path.
  */
 
 /** `msg()` needs the page's locale setup, which the worker does not have. */
@@ -41,54 +42,90 @@ export interface PushScope {
 interface PushEventLike {
 	waitUntil(promise: Promise<unknown>): void;
 }
+interface PushMessageEventLike extends PushEventLike {
+	data?: { json(): unknown } | null;
+}
 interface NotificationClickEventLike extends PushEventLike {
-	notification: { close(): void };
+	notification: { close(): void; data?: unknown };
 }
 
 export function handlePush(scope: PushScope): void {
-	scope.addEventListener("push", (event: PushEventLike) => {
-		event.waitUntil(showInvitation(scope));
+	scope.addEventListener("push", (event: PushMessageEventLike) => {
+		event.waitUntil(showInvitation(scope, pushedInviteId(event)));
 	});
 	scope.addEventListener(
 		"notificationclick",
 		(event: NotificationClickEventLike) => {
 			event.notification.close();
-			event.waitUntil(openInbox(scope));
+			const inviteId = inviteIdOf(event.notification.data);
+			event.waitUntil(openInbox(scope, inviteId));
 		},
 	);
 }
 
-function showInvitation(scope: PushScope): Promise<void> {
+/** The `inviteId` of a `{ inviteId }` object, if it is a non-blank string. */
+function inviteIdOf(data: unknown): string | undefined {
+	const id = (data as { inviteId?: unknown } | null | undefined)?.inviteId;
+	return typeof id === "string" && id.trim() !== "" ? id : undefined;
+}
+
+/** A push with no body, or one that is not JSON, still gets its notice. */
+function pushedInviteId(event: PushMessageEventLike): string | undefined {
+	try {
+		const payload = event.data?.json() as { data?: unknown } | null | undefined;
+		return inviteIdOf(payload?.data);
+	} catch {
+		return undefined;
+	}
+}
+
+function showInvitation(
+	scope: PushScope,
+	inviteId: string | undefined,
+): Promise<void> {
 	const preferred = scope.navigator ? browserLocales(scope.navigator) : [];
 	const locale = pickLocale(preferred, Object.keys(BODIES), "en");
 	return scope.registration.showNotification("planu", {
 		body: BODIES[locale] ?? "",
 		icon: "/icons/icon-192.png",
+		...(inviteId ? { data: { inviteId } } : {}),
 	});
 }
 
-/** A window already on the inbox, else any app window, else a new one. */
-async function openInbox(scope: PushScope): Promise<void> {
+const inboxTarget = (inviteId: string | undefined): string =>
+	inviteId
+		? `${INBOX_PATH}?${new URLSearchParams({ invite: inviteId })}`
+		: INBOX_PATH;
+
+/**
+ * A window already on the inbox, else any app window, else a new one. The inbox
+ * window is only reloaded when there is an invitation to point at.
+ */
+async function openInbox(
+	scope: PushScope,
+	inviteId: string | undefined,
+): Promise<void> {
 	const windows = await scope.clients.matchAll({
 		type: "window",
 		includeUncontrolled: true,
 	});
 	const app = windows.filter((client) => isAppPath(pathOf(client)));
 	const inbox = app.find((client) => pathOf(client) === INBOX_PATH);
-	if (inbox) {
+	if (inbox && !inviteId) {
 		await inbox.focus();
 		return;
 	}
-	const [other] = app;
-	if (other && (await moveToInbox(other))) return;
-	await scope.clients.openWindow(`${scope.location.origin}${INBOX_PATH}`);
+	const target = inboxTarget(inviteId);
+	const open = inbox ?? app[0];
+	if (open && (await moveTo(open, target))) return;
+	await scope.clients.openWindow(`${scope.location.origin}${target}`);
 }
 
 /** `false` when the browser refuses, as for a window this worker does not control. */
-async function moveToInbox(client: AppWindow): Promise<boolean> {
+async function moveTo(client: AppWindow, target: string): Promise<boolean> {
 	try {
 		await client.focus();
-		return (await client.navigate(INBOX_PATH)) !== null;
+		return (await client.navigate(target)) !== null;
 	} catch {
 		return false;
 	}

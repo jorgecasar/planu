@@ -2102,6 +2102,18 @@
   <source>The planned day must fall within the event's period.</source>
   <target>El día planificado debe estar dentro del periodo del evento.</target>
 </trans-unit>
+<trans-unit id="sa95370a6708736ce">
+  <source>The invitation from your notification is highlighted.</source>
+  <target>La invitación de tu aviso está destacada.</target>
+</trans-unit>
+<trans-unit id="s6c6fcb514f22f748">
+  <source>The invitation from your notification is no longer pending.</source>
+  <target>La invitación de tu aviso ya no está pendiente.</target>
+</trans-unit>
+<trans-unit id="se99fa6bfe0e1dccb">
+  <source>From your notification</source>
+  <target>La de tu aviso</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

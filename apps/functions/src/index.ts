@@ -20,7 +20,10 @@ import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { logDeletedUser } from "./log-deleted-user.js";
-import { handleInvitationCreated } from "./notify-invitation.js";
+import {
+	handleInvitationCreated,
+	type NotifyInvitationDeps,
+} from "./notify-invitation.js";
 import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
@@ -72,7 +75,7 @@ export const onInvitationCreated = onDocumentCreated(
 	},
 	async (event) => {
 		const firestore = getFirestore(app, "planu");
-		const outcome = await handleInvitationCreated(event.data?.data(), {
+		const deps: NotifyInvitationDeps = {
 			getSettings: async (uid) =>
 				(
 					await firestore.collection("notificationSettings").doc(uid).get()
@@ -87,7 +90,12 @@ export const onInvitationCreated = onDocumentCreated(
 					.map((doc) => doc.get("token"))
 					.filter((value): value is string => typeof value === "string"),
 			messaging: getMessaging(app),
-		});
+		};
+		const outcome = await handleInvitationCreated(
+			event.data?.data(),
+			deps,
+			event.params.inviteId,
+		);
 		logger.info("Invitation notice", { outcome });
 	},
 );
