@@ -10,6 +10,7 @@ import type { EventPart } from "../../application/ports/ai-model.js";
 import {
 	dateRules,
 	type GeneratedEvent,
+	KIND_RULE,
 	parseGeneratedEvent,
 	TAG_RULE,
 } from "../../domain/generated-event.js";
@@ -19,6 +20,7 @@ export {
 	dateRules,
 	type GeneratedEvent,
 	GenerationError,
+	KIND_RULE,
 	MAX_GENERATED_TAGS,
 	parseGeneratedEvent,
 	TAG_RULE,
@@ -51,6 +53,7 @@ Identify the event's title, a detailed description, its location, and start/end 
 - Be creative but accurate. The goal is to create a complete and helpful event entry.
 ${TAG_RULE}
 ${INFO_URL_RULE}
+${KIND_RULE}
 ${dateRules(today)}`;
 }
 
@@ -70,6 +73,7 @@ export const RESPONSE_JSON_SCHEMA = {
 		endDate: { type: "string" },
 		tags: { type: "array", items: { type: "string" } },
 		infoUrl: { type: "string" },
+		kind: { type: "string", enum: ["multiDay", "window"] },
 	},
 	required: ["title", "description", "location"],
 } as const;

@@ -318,14 +318,15 @@ test("acepta JSON envuelto en un bloque de código", () => {
 
 test("el esquema para la IA del navegador exige los campos con contenido", () => {
 	expect(RESPONSE_JSON_SCHEMA.required).toContain("title");
-	expect(Object.keys(RESPONSE_JSON_SCHEMA.properties)).toEqual([
-		"title",
+	expect(Object.keys(RESPONSE_JSON_SCHEMA.properties).sort()).toEqual([
 		"description",
+		"endDate",
+		"infoUrl",
+		"kind",
 		"location",
 		"startDate",
-		"endDate",
 		"tags",
-		"infoUrl",
+		"title",
 	]);
 });
 
@@ -639,4 +640,75 @@ test("las reglas de fecha: la descripcion conserva cada horario con sus dias y l
 	expect(rules).toMatch(/with its days|con sus días/i);
 	expect(rules).toMatch(/closed days|días cerrados/i);
 	expect(rules).toMatch(/not folded into startDate or endDate/i);
+});
+
+// ── Event kind (HU-923) ─────────────────────────────────────────────────────
+
+const MULTI_DAY_EXAMPLE =
+	/festival|conference|congress|congreso|camp|trip|viaje|retreat|tour|workshop|taller|course|curso|hackathon|summit|jornadas|championship|tournament|torneo|seminar|seminario|bootcamp|convention|convención/i;
+
+const WINDOW_EXAMPLE =
+	/circus|circo|exhibition|exhibit|exposición|expo|fair|feria|market|mercado|museum|museo|theatre|theater|teatro|show|espectáculo|season|temporada|play|obra|cinema|cine|pop-?up|gallery|galería|park|parque|musical|opera|ópera|ballet|installation|instalación/i;
+
+function kindLinesOf(prompt: string): string {
+	return prompt
+		.split("\n")
+		.filter((line) => /\bkind\b|multiDay|window/i.test(line))
+		.join("\n");
+}
+
+test("el esquema de respuesta declara kind como enum opcional de multiDay y window", () => {
+	const properties = RESPONSE_JSON_SCHEMA.properties as Record<
+		string,
+		{ type?: string; enum?: readonly string[] } | undefined
+	>;
+	const kindSchema = properties["kind"];
+
+	expect(RESPONSE_JSON_SCHEMA.required).not.toContain("kind");
+	expect(kindSchema).toBeDefined();
+	expect(kindSchema?.type).toBe("string");
+	expect(kindSchema?.enum).toBeDefined();
+	expect(kindSchema?.enum).toContain("multiDay");
+	expect(kindSchema?.enum).toContain("window");
+	for (const value of kindSchema?.enum ?? []) {
+		expect(["multiDay", "window", ""]).toContain(value);
+	}
+});
+
+test("el prompt de imagen explica kind con ejemplos para multiDay y window", () => {
+	const lines = kindLinesOf(extractionPrompt(new Date(2026, 7, 17)));
+
+	expect(lines).toMatch(/\bkind\b/);
+	expect(lines).toContain("multiDay");
+	expect(lines).toContain("window");
+	expect(lines).toMatch(MULTI_DAY_EXAMPLE);
+	expect(lines).toMatch(WINDOW_EXAMPLE);
+});
+
+test("generateEventFromImage conserva kind válido en varios días y lo omite en un día", async () => {
+	const multiDay = await generateEventFromImage(
+		async () =>
+			JSON.stringify({
+				title: "Circo de Navidad",
+				startDate: "2026-11-20",
+				endDate: "2027-01-06",
+				kind: "window",
+			}),
+		image(),
+		new Date(2026, 10, 1),
+	);
+	const singleDay = await generateEventFromImage(
+		async () =>
+			JSON.stringify({
+				title: "Concierto",
+				startDate: "2026-11-20",
+				endDate: "2026-11-20",
+				kind: "multiDay",
+			}),
+		image(),
+		new Date(2026, 10, 1),
+	);
+
+	expect((multiDay as { kind?: unknown }).kind).toBe("window");
+	expect(singleDay).not.toHaveProperty("kind");
 });
