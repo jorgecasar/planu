@@ -122,6 +122,7 @@ export class PlanuNewEventPage extends LitElement {
 	@state() private draftSource: InferenceSourceName | undefined;
 	@state() private draftUsage: CloudAiUsage | undefined;
 	@state() private coverUploadFailed = false;
+	@state() private failedUrls: readonly string[] = [];
 
 	/**
 	 * What was shared to the app (Web Share Target, #764), for the generator
@@ -166,6 +167,7 @@ export class PlanuNewEventPage extends LitElement {
 		this.draftSource = undefined;
 		this.draftUsage = undefined;
 		this.coverUploadFailed = false;
+		this.failedUrls = [];
 		this.sharedImage = undefined;
 		this.sharedText = undefined;
 	}
@@ -255,6 +257,7 @@ export class PlanuNewEventPage extends LitElement {
 				.draftSource=${this.draftSource}
 				.draftUsage=${this.draftUsage}
 				?coverUploadFailed=${this.coverUploadFailed}
+				.failedUrls=${this.failedUrls}
 				?isSample=${this.mode === "sample"}
 				?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
 				@planu-editor-close=${this.#onEditorClose}
@@ -304,13 +307,14 @@ export class PlanuNewEventPage extends LitElement {
 	}
 
 	#onGenerated(domEvent: Event): void {
-		const { event, source, usage, coverUploadFailed } = (
+		const { event, source, usage, coverUploadFailed, failedUrls } = (
 			domEvent as CustomEvent<GeneratedDraft>
 		).detail;
 		this.draft = event;
 		this.draftSource = source;
 		this.draftUsage = usage;
 		this.coverUploadFailed = coverUploadFailed === true;
+		this.failedUrls = failedUrls ?? [];
 	}
 
 	/** Saved or cancelled, the page is done: back to the list, not to here. */

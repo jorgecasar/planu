@@ -2090,6 +2090,14 @@
   <source>No event could be found on that page. Paste its text instead, or create the event by hand.</source>
   <target>No se ha encontrado ningún evento en esa página. Pega su texto o crea el evento a mano.</target>
 </trans-unit>
+<trans-unit id="sb69cdaeb052c35d0">
+  <source>The description is too long.</source>
+  <target>La descripción es demasiado larga.</target>
+</trans-unit>
+<trans-unit id="sc0deb23a3a5c2a2c">
+  <source>Couldn't read these pages:</source>
+  <target>No se han podido leer estas páginas:</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

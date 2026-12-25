@@ -236,6 +236,73 @@ test("«Write it by hand» en el generador pasa al modo a mano", async () => {
 	expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(true);
 });
 
+test("las páginas no leídas del generador llegan al editor y se limpian al cambiar de borrador o modo", async () => {
+	setAvailability("available");
+	const failed = [
+		"https://bad-one.example/MARKER_FAIL_1",
+		"https://bad-two.example/MARKER_FAIL_2",
+	];
+	const el = await mount("?mode=text");
+	const generator = el.shadowRoot?.querySelector("planu-ai-event-generator");
+
+	type DraftWithFailures = GeneratedDraft & { failedUrls?: string[] };
+	type EditorWithFailures = HTMLElement & {
+		open: boolean;
+		failedUrls?: readonly string[];
+	};
+
+	generator?.dispatchEvent(
+		new CustomEvent<DraftWithFailures>("planu-event-generated", {
+			detail: {
+				event: { title: "MARKER_CONCERT" },
+				source: "on_device",
+				failedUrls: failed,
+			},
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+
+	const editor = el.shadowRoot?.querySelector(
+		"planu-event-editor",
+	) as EditorWithFailures | null;
+	expect(editor?.open).toBe(true);
+	expect(editor?.failedUrls).toEqual(failed);
+
+	generator?.dispatchEvent(
+		new CustomEvent<DraftWithFailures>("planu-event-generated", {
+			detail: {
+				event: { title: "MARKER_CONCERT_CLEAN" },
+				source: "on_device",
+			},
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+	expect(editor?.failedUrls ?? []).toEqual([]);
+
+	generator?.dispatchEvent(
+		new CustomEvent<DraftWithFailures>("planu-event-generated", {
+			detail: {
+				event: { title: "MARKER_CONCERT_AGAIN" },
+				source: "on_device",
+				failedUrls: failed,
+			},
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+	expect(editor?.failedUrls).toEqual(failed);
+
+	window.history.pushState(null, "", "/app/events/new?mode=manual");
+	window.dispatchEvent(new PopStateEvent("popstate"));
+	await el.updateComplete;
+	expect(editor?.failedUrls ?? []).toEqual([]);
+});
+
 test("cerrar el editor pide volver a la lista sin apilar historial", async () => {
 	setAvailability("available");
 	const el = await mount("?mode=manual");

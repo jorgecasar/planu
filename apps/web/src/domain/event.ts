@@ -2,6 +2,8 @@ import { msg } from "@lit/localize";
 import { z } from "zod";
 import { isHttpUrl, MAX_URL_LENGTH } from "../domain/linkify.js";
 import { normalizeTags } from "../domain/tags.js";
+import { MAX_DESCRIPTION_BYTES } from "./event-from-links.js";
+import { utf8ByteLength } from "./utf8.js";
 
 /**
  * Factory and not a constant: validation messages are interface and must be
@@ -15,7 +17,12 @@ export const eventSchema = () =>
 			title: z
 				.string()
 				.min(3, { message: msg("Title must be at least 3 characters.") }),
-			description: z.string().optional(),
+			description: z
+				.string()
+				.refine((text) => utf8ByteLength(text) <= MAX_DESCRIPTION_BYTES, {
+					message: msg("The description is too long."),
+				})
+				.optional(),
 			location: z.string().optional(),
 			startDate: z.coerce.date().nullable().optional(),
 			endDate: z.coerce.date().nullable().optional(),
@@ -32,7 +39,9 @@ export const eventSchema = () =>
 			infoUrl: z
 				.string()
 				.trim()
-				.max(MAX_URL_LENGTH, { message: msg("The link is too long.") })
+				.refine((url) => utf8ByteLength(url) <= MAX_URL_LENGTH, {
+					message: msg("The link is too long."),
+				})
 				.refine((url) => url === "" || isHttpUrl(url), {
 					message: msg("The link must start with http:// or https://."),
 				})
