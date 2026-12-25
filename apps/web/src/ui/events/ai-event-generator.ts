@@ -56,7 +56,12 @@ import {
 } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import { extractEventFromLinks } from "../../domain/event-from-links.js";
-import { isHttpUrl, isOnlyUrl, MAX_URL_LENGTH } from "../../domain/linkify.js";
+import {
+	extractHttpUrls,
+	isHttpUrl,
+	isOnlyUrl,
+	MAX_URL_LENGTH,
+} from "../../domain/linkify.js";
 import { utf8ByteLength } from "../../domain/utf8.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
@@ -101,7 +106,12 @@ export interface GeneratedDraft {
 	usage?: CloudAiUsage;
 	/** Set when the poster couldn't be uploaded as the cover: the editor tells the user. */
 	coverUploadFailed?: true;
+	/** Links in the text whose page could not be read: the editor lists them. */
+	failedUrls?: string[];
 }
+
+/** What an input extracts: the event, plus the links it could not read. */
+type Extracted = GeneratedEvent & { failedUrls?: string[] };
 
 /**
  * Generates an event from the photo of a poster, pasted text or a link.
@@ -643,14 +653,41 @@ export class PlanuAiEventGenerator extends LitElement {
 	}
 
 	async #onGenerateText(): Promise<void> {
-		if (!this.aiModel) return;
+		const { aiModel, pageReader, text } = this;
+		if (!aiModel || this.#tooLong) return;
+		const urls = extractHttpUrls(text);
+		if (urls.length > 0 && !pageReader) return;
 
 		await this.#generate({
-			on: "text",
-			extract: (generate) => generateEventFromText(generate, this.text),
+			// Links are sent away to be read, so no on-device promise for them.
+			on: urls.length > 0 ? "link" : "text",
+			extract: (generate) =>
+				pageReader && urls.length > 0
+					? this.#fromTextWithLinks(pageReader, generate, text, urls)
+					: generateEventFromText(generate, text),
 			unreadable: msg(
 				"No event could be found in that text. Add the date and the place, or create the event by hand.",
 			),
+		});
+	}
+
+	/** A page that cannot be read does not stop the rest: it is reported. */
+	async #fromTextWithLinks(
+		pageReader: PageReaderPort,
+		generate: GenerateContent,
+		text: string,
+		urls: string[],
+	): Promise<Extracted> {
+		return extractEventFromLinks({
+			text,
+			urls,
+			today: new Date(),
+			readPage: (url) => pageReader.read(url),
+			generate: async (parts) => {
+				// Left while the pages were read: nothing is spent on the model.
+				if (this.#disposed) throw new Error("Generator removed.");
+				return generate(parts);
+			},
 		});
 	}
 
@@ -668,7 +705,7 @@ export class PlanuAiEventGenerator extends LitElement {
 		unreadable,
 	}: {
 		on: WorkingOn;
-		extract: (generate: GenerateContent) => Promise<GeneratedEvent>;
+		extract: (generate: GenerateContent) => Promise<Extracted>;
 		cover?: File;
 		unreadable: string;
 	}): Promise<void> {
@@ -684,7 +721,7 @@ export class PlanuAiEventGenerator extends LitElement {
 
 			let source: InferenceSourceName | undefined;
 			let usage: CloudAiUsage | undefined;
-			const generated = await extract(async (parts) => {
+			const { failedUrls, ...generated } = await extract(async (parts) => {
 				const response = await session.generate(parts);
 				source = response.source;
 				// Every call that reached the cloud was paid for: they add up.
@@ -713,6 +750,7 @@ export class PlanuAiEventGenerator extends LitElement {
 				source,
 				...(usage ? { usage } : {}),
 				...(coverUploadFailed ? { coverUploadFailed: true as const } : {}),
+				...(failedUrls?.length ? { failedUrls } : {}),
 			});
 			this.analytics.trackAiUsed({ fromImage: on === "image" });
 		} catch (cause) {

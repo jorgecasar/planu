@@ -138,6 +138,39 @@ test("infoUrl tiene tope de longitud, el mismo que las reglas", () => {
 	expect(parse({ infoUrl: `${at}a` }).success).toBe(false);
 });
 
+test("infoUrl mide el tope de 2048 en bytes UTF-8, igual que firestore.rules", () => {
+	// "https://example.com/" is 20 ASCII bytes; each "é" is 2 UTF-8 bytes (1 UTF-16 unit).
+	const at = `https://example.com/${"é".repeat(1014)}`;
+	const over = `https://example.com/${"é".repeat(1015)}`;
+	expect(new TextEncoder().encode(at).length).toBe(2048);
+	expect(new TextEncoder().encode(over).length).toBe(2050);
+	expect(parse({ infoUrl: at }).success).toBe(true);
+	expect(parse({ infoUrl: over }).success).toBe(false);
+});
+
+test("description mide el tope de 5000 en bytes UTF-8, igual que firestore.rules", () => {
+	const asciiAt = "a".repeat(5000);
+	const asciiOver = "a".repeat(5001);
+	// "é" takes 2 UTF-8 bytes but only 1 UTF-16 code unit.
+	const multibyteAt = "é".repeat(2500);
+	const multibyteOver = "é".repeat(2501);
+	// "🎉" takes 4 UTF-8 bytes and 2 UTF-16 code units.
+	const emojiAt = "🎉".repeat(1250);
+	const emojiOver = "🎉".repeat(1251);
+
+	expect(new TextEncoder().encode(multibyteAt).length).toBe(5000);
+	expect(new TextEncoder().encode(multibyteOver).length).toBe(5002);
+	expect(new TextEncoder().encode(emojiAt).length).toBe(5000);
+	expect(new TextEncoder().encode(emojiOver).length).toBe(5004);
+
+	expect(parse({ description: asciiAt }).success).toBe(true);
+	expect(parse({ description: asciiOver }).success).toBe(false);
+	expect(parse({ description: multibyteAt }).success).toBe(true);
+	expect(parse({ description: multibyteOver }).success).toBe(false);
+	expect(parse({ description: emojiAt }).success).toBe(true);
+	expect(parse({ description: emojiOver }).success).toBe(false);
+});
+
 test("isPublic por defecto es false (evento sin el campo)", () => {
 	const result = parse();
 	expect(result.success).toBe(true);

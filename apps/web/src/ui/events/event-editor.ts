@@ -101,6 +101,10 @@ export class PlanuEventEditor extends LitElement {
 			margin: 0;
 		}
 
+		[data-failed-urls] {
+			overflow-wrap: anywhere;
+		}
+
 		.dates {
 			display: flex;
 			flex-wrap: wrap;
@@ -145,6 +149,9 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	@property({ attribute: false }) draftUsage: CloudAiUsage | undefined;
 	@property({ type: Boolean }) coverUploadFailed = false;
+
+	/** Links whose page the generator could not read. */
+	@property({ attribute: false }) failedUrls: readonly string[] = [];
 
 	/**
 	 * Whether `draft` is T33's sample event and not something the AI
@@ -379,10 +386,23 @@ export class PlanuEventEditor extends LitElement {
 						: nothing
 				}
 
+				${this.#renderFailedUrls()}
+
 				${this.#renderForm(initial)}
 				${this.leaveGuard.render()}
 			</section>
 		`;
+	}
+
+	#renderFailedUrls() {
+		if (!this.draft || this.failedUrls.length === 0) return nothing;
+		return html`<wa-callout variant="warning" data-failed-urls role="status">
+			${msg("Couldn't read these pages:")}
+			${this.failedUrls.map(
+				(url) =>
+					html`<br /><a href=${url} target="_blank" rel="noreferrer">${url}</a>`,
+			)}
+		</wa-callout>`;
 	}
 
 	#onEdit(): void {

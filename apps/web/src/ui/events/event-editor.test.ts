@@ -1174,6 +1174,68 @@ test("si la portada de la IA no se pudo subir, el editor lo avisa de forma acces
 	el.remove();
 });
 
+test("si algunas páginas del borrador no se pudieron leer, el editor avisa con sus enlaces", async () => {
+	const failed = [
+		"https://bad-one.example/MARKER_UNREAD_1",
+		"https://bad-two.example/MARKER_UNREAD_2",
+	];
+	const el = await mount((editor) => {
+		editor.draft = { title: "Feria del libro" };
+		(editor as typeof editor & { failedUrls?: readonly string[] }).failedUrls =
+			failed;
+		editor.open = true;
+	});
+
+	try {
+		const notice = el.shadowRoot?.querySelector("[data-failed-urls]");
+		expect(notice).not.toBeNull();
+		expect(notice?.getAttribute("variant")).toBe("warning");
+		expect(notice?.getAttribute("role")).toBe("status");
+		expect(notice?.textContent).toContain(failed[0]);
+		expect(notice?.textContent).toContain(failed[1]);
+	} finally {
+		el.remove();
+	}
+});
+
+test("sin páginas fallidas o sin borrador, el editor no muestra aviso de lectura fallida", async () => {
+	const emptyEl = await mount((editor) => {
+		editor.draft = { title: "Feria del libro" };
+		(editor as typeof editor & { failedUrls?: readonly string[] }).failedUrls =
+			[];
+		editor.open = true;
+	});
+	try {
+		expect(emptyEl.shadowRoot?.querySelector("[data-failed-urls]")).toBeNull();
+	} finally {
+		emptyEl.remove();
+	}
+
+	const editingEl = await mount((editor) => {
+		editor.event = {
+			id: "ev-1",
+			title: "Feria del libro",
+			description: "",
+			location: "",
+			memberIds: ["u1"],
+			roles: {},
+			allDay: true,
+			isPublic: false,
+			tags: [],
+		};
+		(editor as typeof editor & { failedUrls?: readonly string[] }).failedUrls =
+			["https://bad-one.example/MARKER_SHOULD_HIDE"];
+		editor.open = true;
+	});
+	try {
+		expect(
+			editingEl.shadowRoot?.querySelector("[data-failed-urls]"),
+		).toBeNull();
+	} finally {
+		editingEl.remove();
+	}
+});
+
 test("una generación en la nube muestra tokens y coste estimado; en el dispositivo no", async () => {
 	const el = await mount((editor) => {
 		editor.draft = { title: "Feria del libro" };

@@ -111,6 +111,10 @@ const KiB = 1024;
  *                             page cannot be read; measured 16147 B, +2 %)
  *   app        2.55 -> 2.6   (measured 2612 B, 1 B over)
  *
+ * Raised on 2026-12-25 (HU-934, unread pages in the event editor):
+ *   event-route  18.6 -> 18.8 (the notice with its links, on the form from the
+ *                             start; measured 19135 B, 89 B over)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -124,7 +128,7 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.5 * KiB),
 		es: Math.round(16.1 * KiB),
-		"event-route": Math.round(18.6 * KiB),
+		"event-route": Math.round(18.8 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),
