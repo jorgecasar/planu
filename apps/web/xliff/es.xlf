@@ -2098,6 +2098,10 @@
   <source>Couldn't read these pages:</source>
   <target>No se han podido leer estas páginas:</target>
 </trans-unit>
+<trans-unit id="s9e978d5190aadbf5">
+  <source>The planned day must fall within the event's period.</source>
+  <target>El día planificado debe estar dentro del periodo del evento.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

@@ -16,6 +16,13 @@ export const DEFAULT_TIMED_DURATION_MS = 60 * 60 * 1000;
 
 type Period = Pick<PlanuEvent, "startDate" | "endDate">;
 
+/** Día local de una fecha, en hora local, para comparar sin zona horaria. */
+function localDay(date: Date): number {
+	return (
+		date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate()
+	);
+}
+
 /** The end for a start with no end: the same day if all-day, one hour later if timed. */
 export function defaultEnd(start: Date, allDay: boolean): Date {
 	return new Date(start.getTime() + (allDay ? 0 : DEFAULT_TIMED_DURATION_MS));
@@ -46,7 +53,27 @@ export function completeEnd<T extends Partial<Period> & { allDay: boolean }>(
  * until migration 0001 completes it (`effective-end.ts` covers it meanwhile).
  */
 export const writableEventSchema = () =>
-	eventSchema().refine((data) => !hasOnlyStart(data), {
-		message: msg("An event with a start date needs an end date."),
-		path: ["endDate"],
-	});
+	eventSchema()
+		.refine((data) => !hasOnlyStart(data), {
+			message: msg("An event with a start date needs an end date."),
+			path: ["endDate"],
+		})
+		.refine(
+			(data) => {
+				const { kind, plannedAt, startDate, endDate } = data;
+				// `multiDay` events never carry a planned day: every day of the
+				// period is the plan.
+				if (kind === "multiDay") return !plannedAt;
+				// `window` needs a complete period to place the planned day in.
+				if (!plannedAt) return true;
+				if (!startDate || !endDate) return false;
+				const start = localDay(startDate);
+				const end = localDay(endDate);
+				const day = localDay(plannedAt);
+				return start <= day && day <= end;
+			},
+			{
+				message: msg("The planned day must fall within the event's period."),
+				path: ["plannedAt"],
+			},
+		);

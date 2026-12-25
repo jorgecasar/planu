@@ -67,7 +67,25 @@ export const eventSchema = () =>
 			 * would turn into a midnight appointment in the .ics.
 			 */
 			allDay: z.boolean().default(true),
-			/** Allows suggested information (ADR 0035). Missing means private. */
+			/**
+			 * Tipo de evento (ADR 0032): `multiDay` dura todos los días del
+			 * periodo; `window` permite ir cualquier día de él. El esquema no
+			 * le pone un default: `window` se asume solo en la capa de
+			 * aplicación (`effectiveKind`) y al escribir (`writableEventSchema`).
+			 */
+			kind: z.enum(["multiDay", "window"]).optional(),
+			/**
+			 * Día concreto elegido dentro del periodo (opcional). Se lee como
+			 * fecha local; el esquema no le pone un default.
+			 */
+			plannedAt: z.coerce.date().nullable().optional(),
+			/**
+			 * Duración del plan en minutos (15..1440), sin default: los 120
+			 * minutos se aplican solo cuando hay `plannedAt` (`plannedEnd`).
+			 */
+			plannedDurationMin: z.number().int().min(15).max(1440).optional(),
+			/**
+			 * Allows suggested information (ADR 0035). Missing means private. */
 			isPublic: z.boolean().default(false),
 			/**
 			 * Free-form tags, normalized by `domain/tags.ts`.
