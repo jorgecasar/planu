@@ -90,7 +90,7 @@ const CODES: Record<UrlReadReason, FunctionsErrorCode> = {
 	timeout: "deadline-exceeded",
 };
 
-const toHttpsError = (reason: UrlReadReason): HttpsError =>
+export const toHttpsError = (reason: UrlReadReason): HttpsError =>
 	new HttpsError(CODES[reason], `The page could not be read (${reason})`, {
 		reason,
 	});
@@ -226,7 +226,7 @@ async function fetchPage(
 }
 
 /** `fetchPage` under one deadline for the whole read, redirects and body included. */
-async function fetchWithDeadline(
+export async function fetchWithDeadline(
 	url: URL,
 	deps: ReadPageDeps,
 ): Promise<ReadPageResult> {
