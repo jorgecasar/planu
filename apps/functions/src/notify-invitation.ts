@@ -4,12 +4,12 @@
  * a lock screen is not a private place.
  */
 
-export const INVITATION_NOTICE = {
+const INVITATION_NOTICE = {
 	title: "Planu",
 	body: "Tienes una invitación nueva",
 } as const;
 
-export interface InvitationMulticast {
+interface InvitationMulticast {
 	tokens: string[];
 	notification: { title: string; body: string };
 }

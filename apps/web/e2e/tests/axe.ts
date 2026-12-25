@@ -8,7 +8,7 @@ import { expect } from "@playwright/test";
  * default rule set: an unpinned scan also runs best-practice rules and drifts
  * with every upgrade.
  */
-export const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 export const VIEWPORTS = {
 	desktop: { width: 1280, height: 800 },

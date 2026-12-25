@@ -23,8 +23,8 @@ import {
  * Meetup 292 KB, Ticketmaster 546 KB, Eventbrite 892 KB, esMadrid 1155 KB).
  */
 export const MAX_PAGE_BYTES = 2 * 1024 * 1024;
-export const MAX_REDIRECTS = 3;
-export const READ_TIMEOUT_MS = 8_000;
+const MAX_REDIRECTS = 3;
+const READ_TIMEOUT_MS = 8_000;
 export const USER_AGENT =
 	"planu-link-reader/1.0 (+https://planu-app.web.app; reads one page a user shared to create a plan)";
 

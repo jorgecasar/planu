@@ -5,7 +5,7 @@ import { asError } from "./log-error.js";
 
 export type Claims = Record<string, unknown>;
 
-export interface AuditEntry {
+interface AuditEntry {
 	actorUid: string;
 	action: "grant_premium" | "revoke_premium";
 	targetUid: string;

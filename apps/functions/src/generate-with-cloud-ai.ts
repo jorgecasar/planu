@@ -26,7 +26,7 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set([
 export type CloudPart =
 	{ text: string } | { inlineData: { mimeType: string; data: string } };
 
-export interface TokenUsage {
+interface TokenUsage {
 	promptTokenCount: number;
 	candidatesTokenCount: number;
 	totalTokenCount: number;
@@ -41,7 +41,7 @@ export interface GeminiClient {
 	}): Promise<{ text: string; usage: TokenUsage }>;
 }
 
-export interface UsageRecord extends TokenUsage {
+interface UsageRecord extends TokenUsage {
 	userId: string;
 	model: string;
 	durationMs: number;
@@ -88,7 +88,7 @@ export interface GenerateResult {
 }
 
 /** A retired or unknown model: the API answers 404 / NOT_FOUND. */
-export function isModelNotFound(error: unknown): boolean {
+function isModelNotFound(error: unknown): boolean {
 	if (typeof error !== "object" || error === null) return false;
 	const { status, code } = error as { status?: unknown; code?: unknown };
 	return (
@@ -111,7 +111,7 @@ const hasValue = (value: unknown, ...wanted: unknown[]): boolean =>
 	wanted.includes(value);
 
 /** The precise code for a model failure; `internal` when it is not a known one. */
-export function modelFailureCode(
+function modelFailureCode(
 	error: unknown,
 ): "resource-exhausted" | "unavailable" | "failed-precondition" | "internal" {
 	if (error instanceof ModelBlockedError) return "failed-precondition";
@@ -135,11 +135,6 @@ export function modelFailureCode(
 		return "unavailable";
 	}
 	return "internal";
-}
-
-/** `yyyymmdd` of the UTC day, the key of the per-day counter. */
-export function utcDayKey(date: Date): string {
-	return date.toISOString().slice(0, 10).replaceAll("-", "");
 }
 
 export function startOfUtcDay(date: Date): Date {

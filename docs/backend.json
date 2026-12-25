@@ -351,7 +351,7 @@
       {
         "path": "/userQuotas/{uid}",
         "definition": {
-          "description": "How many events an account holds, capped at 500 (MAX_EVENTS_PER_USER). Rules cannot count a collection, so the count only moves together with an event: up by one when the event named in lastEventId is created in the same batch, down by one when it is deleted in the same batch. Read only by its own uid, never listable, written only by its own verified uid, and deletable only at zero (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
+          "description": "How many events an account holds, capped at 500 (maxEvents() in firestore.rules). Rules cannot count a collection, so the count only moves together with an event: up by one when the event named in lastEventId is created in the same batch, down by one when it is deleted in the same batch. Read only by its own uid, never listable, written only by its own verified uid, and deletable only at zero (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
           "entityName": "UserQuota",
           "schema": { "$ref": "#/entities/UserQuota" }
         }

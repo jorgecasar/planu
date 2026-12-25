@@ -16,7 +16,7 @@ import {
 import { isStandalone } from "./standalone.js";
 
 /** Chromium's event: not in the DOM typings. Single-use. */
-export interface BeforeInstallPromptEvent extends Event {
+interface BeforeInstallPromptEvent extends Event {
 	prompt(): Promise<unknown>;
 	readonly userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }

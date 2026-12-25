@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 
 /** `/app/events/new`, with or without its `?mode=` query. */
-export const NEW_EVENT_URL = /\/app\/events\/new(\?mode=(image|text|manual))?$/;
+const NEW_EVENT_URL = /\/app\/events\/new(\?mode=(image|text|manual))?$/;
 
 /** The listing: where saving or cancelling the editor leaves the person. */
-export const HOME_URL = /\/app\/?$/;
+const HOME_URL = /\/app\/?$/;
 
 /**
  * Since #761, «New event» is a page of its own with three options (from an

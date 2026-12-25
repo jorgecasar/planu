@@ -27,7 +27,7 @@ export interface RunOptions {
 	readonly now?: () => Date;
 }
 
-export interface MigrationResult {
+interface MigrationResult {
 	readonly id: string;
 	readonly status: "would-apply" | "applied" | "failed" | "rolled-back";
 	readonly counts: MigrationCounts;
