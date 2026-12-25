@@ -29,6 +29,7 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
+import { isOnlyUrl } from "../../domain/linkify.js";
 import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
 import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
@@ -63,7 +64,7 @@ export function parseNewEventMode(search: string): NewEventMode | undefined {
 }
 
 /**
- * "New event" as a page of its own (`/app/events/new`, #761): first the three
+ * "New event" as a page of its own (`/app/events/new`, #761): first the
  * ways to create it, each a separate option, then the chosen one. The mode
  * lives in the address (`?mode=`), so Back returns to the options and a link
  * can open one directly. The editor opens from here once there is something
@@ -174,11 +175,22 @@ export class PlanuNewEventPage extends LitElement {
 		const item = await shared;
 		this.readingShare = false;
 		if (!item || !this.isConnected) return;
-		const text = typeof item === "string";
-		const mode = text ? "text" : "image";
+		if (typeof item !== "string") {
+			if (this.mode !== "image") this.#choose("image", true);
+			this.sharedImage = item;
+			return;
+		}
+		// A lone link is read as a page; anything around it makes it a text.
+		const link = isOnlyUrl(item);
+		const mode = link ? "link" : "text";
 		if (this.mode !== mode) this.#choose(mode, true);
-		if (text) this.sharedText = item;
-		else this.sharedImage = item;
+		this.sharedText = link ? item.trim() : item;
+	}
+
+	/** A lone link pasted as text: same field value, now as a link. */
+	#onLinkPasted(domEvent: CustomEvent<string>): void {
+		this.#choose("link", true);
+		this.sharedText = domEvent.detail;
 	}
 
 	/** Same check as the listing's: a button that always fails is worse than none. */
@@ -231,6 +243,7 @@ export class PlanuNewEventPage extends LitElement {
 							.initialImage=${this.sharedImage}
 							.initialText=${this.sharedText}
 							@planu-event-generated=${this.#onGenerated}
+							@planu-generator-link=${this.#onLinkPasted}
 							@planu-generator-dismiss=${() => this.#choose("manual", true)}
 						></planu-ai-event-generator>`
 					: nothing

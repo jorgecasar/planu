@@ -1,9 +1,20 @@
+import { ContextProvider } from "@lit/context";
 import { afterEach, expect, test, vi } from "vitest";
+import {
+	type AiModelPort,
+	aiModelContext,
+} from "../../application/ports/ai-model.js";
+import {
+	PageReadError,
+	type PageReaderPort,
+	pageReaderContext,
+} from "../../application/ports/page-reader.js";
 import type { ModelAvailability } from "../../domain/ai-availability.js";
 import { busyGuard } from "../../domain/busy-guard.js";
 import type { Connectivity } from "../../domain/connectivity.js";
-import { expectSharedImage } from "../shared-image-inbox.js";
+import { claimShared, expectSharedImage } from "../shared-image-inbox.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
+import type { ModelLike } from "./ai-model-session.js";
 import "./new-event-page.js";
 import type { PlanuNewEventPage } from "./new-event-page.js";
 
@@ -328,4 +339,254 @@ test("«mode=sample» abre el editor con el evento de ejemplo, sin guardarlo", a
 	expect(editor?.open).toBe(true);
 	expect(editor?.isSample).toBe(true);
 	expect(editor?.draft?.title).toBeTruthy();
+});
+
+// --- Link mode ("From a link", HU-933) -------------------------------------
+
+let mountedHost: HTMLElement | undefined;
+
+afterEach(() => {
+	mountedHost?.remove();
+	mountedHost = undefined;
+	claimShared();
+});
+
+function createFakePorts(
+	readImpl: PageReaderPort["read"] = async (url) => ({
+		url,
+		title: "Example Page",
+		text: "Concert on Friday at 21:00 in Teatro Central.",
+	}),
+) {
+	const generateContent = vi.fn(async () => ({
+		response: {
+			text: () =>
+				JSON.stringify({
+					title: "MARKER_LINK_EVENT",
+					description: "Concert details",
+					location: "Teatro Central",
+					startDate: "2027-05-14T21:00",
+					endDate: "2027-05-14T22:00",
+				}),
+			inferenceSource: "on_device",
+		},
+	}));
+	const aiModel: AiModelPort = {
+		build: vi.fn(
+			async (): Promise<ModelLike> => ({
+				initializeDeviceModel: async () => {},
+				generateContent,
+			}),
+		),
+	};
+	const pageReader: PageReaderPort = { read: vi.fn(readImpl) };
+	return { aiModel, pageReader, generateContent };
+}
+
+async function mountWithPorts(
+	search: string,
+	ports: ReturnType<typeof createFakePorts>,
+	connectivity: Connectivity = online,
+): Promise<PlanuNewEventPage> {
+	window.history.replaceState(null, "", `/app/events/new${search}`);
+	const host = document.createElement("div");
+	new ContextProvider(host, {
+		context: aiModelContext,
+		initialValue: ports.aiModel,
+	});
+	new ContextProvider(host, {
+		context: pageReaderContext,
+		initialValue: ports.pageReader,
+	});
+	const el = document.createElement(
+		"planu-new-event-page",
+	) as PlanuNewEventPage;
+	el.connectivity = connectivity;
+	host.append(el);
+	document.body.append(host);
+	mountedHost = host;
+	await el.updateComplete;
+	return el;
+}
+
+const urlInputOf = (el: PlanuNewEventPage) =>
+	generatorOf(el)?.shadowRoot?.querySelector<HTMLElement & { value: string }>(
+		'wa-input[type="url"], input[type="url"]',
+	) ?? null;
+
+const buttonWithText = (root: ParentNode | null | undefined, label: string) =>
+	[...(root?.querySelectorAll<HTMLElement>("wa-button") ?? [])].find((btn) =>
+		btn.textContent?.includes(label),
+	) ?? null;
+
+test("ofrece la opción «From a link», que se desactiva sin red ni modelo local", async () => {
+	setAvailability("available");
+	const el = await mount();
+	await vi.waitFor(() =>
+		expect(option(el, "link")?.hasAttribute("disabled")).toBe(false),
+	);
+	expect(option(el, "link")?.textContent?.trim()).toBe("From a link");
+
+	const modes = (await import("./ai-modes.js")) as {
+		AI_MODES: readonly string[];
+		modeTitle: (mode: string) => string;
+	};
+	expect(modes.AI_MODES).toContain("link");
+	expect(modes.modeTitle("link")).toBe("From a link");
+
+	el.remove();
+	mounted = undefined;
+
+	setAvailability("downloadable");
+	const offlineEl = await mount("", {
+		online: () => false,
+		subscribe: () => () => {},
+	});
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	await offlineEl.updateComplete;
+	expect(option(offlineEl, "link")?.hasAttribute("disabled")).toBe(true);
+});
+
+test("?mode=link abre el generador en modo enlace", async () => {
+	setAvailability("available");
+	const ports = createFakePorts();
+	const el = await mountWithPorts("?mode=link", ports);
+
+	await vi.waitFor(() =>
+		expect((generatorOf(el) as { mode?: string } | null)?.mode).toBe("link"),
+	);
+	expect(urlInputOf(el)).not.toBeNull();
+	expect(ports.pageReader.read).not.toHaveBeenCalled();
+	expect(ports.generateContent).not.toHaveBeenCalled();
+});
+
+test("compartir sólo una URL abre el modo enlace con la URL puesta y no analiza hasta pulsar el botón", async () => {
+	setAvailability("available");
+	const ports = createFakePorts();
+	const sharedUrl = "https://example.com/MARKER_SHARED_URL";
+	expectSharedImage(Promise.resolve(`  ${sharedUrl}  `));
+
+	const el = await mountWithPorts("?mode=text", ports);
+
+	await vi.waitFor(() =>
+		expect((generatorOf(el) as { mode?: string } | null)?.mode).toBe("link"),
+	);
+	expect(window.location.search).toBe("?mode=link");
+	expect(urlInputOf(el)?.value.trim()).toBe(sharedUrl);
+
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(ports.pageReader.read).not.toHaveBeenCalled();
+	expect(ports.generateContent).not.toHaveBeenCalled();
+	expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(false);
+
+	const analyze = buttonWithText(generatorOf(el)?.shadowRoot, "Analyze");
+	expect(analyze).not.toBeNull();
+	analyze?.click();
+	await vi.waitFor(() =>
+		expect(ports.pageReader.read).toHaveBeenCalledExactlyOnceWith(sharedUrl),
+	);
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(true),
+	);
+	expect(
+		el.shadowRoot?.querySelector("planu-event-editor")?.draft?.infoUrl,
+	).toBe(sharedUrl);
+});
+
+test("compartir texto con una URL sigue abriendo el modo texto", async () => {
+	setAvailability("available");
+	const ports = createFakePorts();
+	const shared = "Cena el viernes https://example.com/MARKER_MIXED";
+	expectSharedImage(Promise.resolve(shared));
+
+	const el = await mountWithPorts("?mode=image", ports);
+
+	await vi.waitFor(() => expect(generatorOf(el)?.initialText).toBe(shared));
+	expect(generatorOf(el)?.mode).toBe("text");
+	expect(window.location.search).toBe("?mode=text");
+});
+
+test("pegar sólo una URL en modo texto abre el modo enlace con la URL puesta y no analiza sola", async () => {
+	setAvailability("available");
+	const ports = createFakePorts();
+	const pastedUrl = "https://example.com/MARKER_PASTED_URL";
+	const el = await mountWithPorts("?mode=text", ports);
+	await generatorShown(el);
+
+	const area = generatorOf(el)?.shadowRoot?.querySelector<
+		HTMLElement & { value: string }
+	>("wa-textarea");
+	expect(area).not.toBeNull();
+	if (!area) return;
+
+	area.value = pastedUrl;
+	area.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+
+	await vi.waitFor(() =>
+		expect((generatorOf(el) as { mode?: string } | null)?.mode).toBe("link"),
+	);
+	expect(window.location.search).toBe("?mode=link");
+	expect(urlInputOf(el)?.value.trim()).toBe(pastedUrl);
+
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(ports.pageReader.read).not.toHaveBeenCalled();
+	expect(ports.generateContent).not.toHaveBeenCalled();
+	expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(false);
+});
+
+test("pegar texto junto con una URL permanece en modo texto", async () => {
+	setAvailability("available");
+	const ports = createFakePorts();
+	const mixed = "Concierto el sábado https://example.com/MARKER_NOT_ONLY";
+	const el = await mountWithPorts("?mode=text", ports);
+	await generatorShown(el);
+
+	const area = generatorOf(el)?.shadowRoot?.querySelector<
+		HTMLElement & { value: string }
+	>("wa-textarea");
+	expect(area).not.toBeNull();
+	if (!area) return;
+
+	area.value = mixed;
+	area.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	expect(generatorOf(el)?.mode).toBe("text");
+	expect(window.location.search).toBe("?mode=text");
+});
+
+test("tras un fallo de lectura en modo enlace, se explica y permite pasar a escribir a mano", async () => {
+	setAvailability("available");
+	const ports = createFakePorts(async () => {
+		throw new PageReadError("timeout", {
+			cause: new Error("MARKER_TIMEOUT_DETAIL"),
+		});
+	});
+	const el = await mountWithPorts("?mode=link", ports);
+	await vi.waitFor(() => expect(urlInputOf(el)).not.toBeNull());
+
+	const input = urlInputOf(el);
+	if (!input) return;
+	input.value = "https://example.com/MARKER_SLOW_PAGE";
+	input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+	await generatorOf(el)?.updateComplete;
+
+	buttonWithText(generatorOf(el)?.shadowRoot, "Analyze")?.click();
+	await vi.waitFor(() =>
+		expect(
+			generatorOf(el)
+				?.shadowRoot?.querySelector('[role="alert"]')
+				?.textContent?.trim(),
+		).toBeTruthy(),
+	);
+	expect(
+		generatorOf(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent,
+	).not.toContain("MARKER_TIMEOUT_DETAIL");
+	expect(ports.generateContent).not.toHaveBeenCalled();
+
+	buttonWithText(generatorOf(el)?.shadowRoot, "Write it by hand")?.click();
+	await el.updateComplete;
+
+	expect(window.location.search).toBe("?mode=manual");
+	expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(true);
 });

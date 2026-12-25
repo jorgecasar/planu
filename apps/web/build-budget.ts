@@ -106,19 +106,24 @@ const KiB = 1024;
  *   app        2.5  -> 2.55 (measured 2577 B)
  *   app-shell  12.4 -> 12.5 (measured 12721 B)
  *
+ * Raised on 2026-12-25 (HU-933, «From a link»):
+ *   es         15.6 -> 16.1  (fifteen new strings, eleven of them the reasons a
+ *                             page cannot be read; measured 16147 B, +2 %)
+ *   app        2.55 -> 2.6   (measured 2612 B, 1 B over)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
 	defaultBytes: 5 * KiB,
 	chunks: {
-		app: Math.round(2.55 * KiB),
+		app: Math.round(2.6 * KiB),
 		select: Math.round(9.8 * KiB),
 		"profile-view": Math.round(5.8 * KiB),
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.5 * KiB),
-		es: Math.round(15.6 * KiB),
+		es: Math.round(16.1 * KiB),
 		"event-route": Math.round(18.6 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),

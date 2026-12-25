@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { CloudAiError } from "../../application/ports/cloud-ai.js";
+import { PageReadError } from "../../application/ports/page-reader.js";
 import { explainFailure } from "./ai-failure.js";
 import { GenerationError } from "./generate-event.js";
 import { TextInputError } from "./generate-from-text.js";
@@ -89,4 +90,46 @@ test("a cloud failure is explained even if the model looks ready", () => {
 			modelReady: true,
 		}),
 	).toMatch(/limit of AI generations/i);
+});
+
+test("each page read error reason gets a distinct explanation without leaking cause details", () => {
+	const reasons = [
+		"invalid-url",
+		"blocked-address",
+		"too-large",
+		"unreadable",
+		"timeout",
+		"signed-out",
+		"rate-limited",
+		"app-check",
+		"offline",
+		"service",
+	] as const;
+	const messages = reasons.map((reason) =>
+		fallo({
+			cause: new PageReadError(reason, {
+				cause: new Error("MARKER_PRIVATE_DETAIL"),
+			}),
+			modelReady: true,
+		}),
+	);
+
+	expect(new Set(messages).size).toBe(reasons.length);
+	for (const message of messages) {
+		expect(message).not.toMatch(/unavailable right now/i);
+		expect(message).not.toMatch(/No event could be found/i);
+		expect(message).not.toContain("MARKER_PRIVATE_DETAIL");
+	}
+});
+
+test("an unknown page read error explains the failure without leaking details and offers manual entry", () => {
+	const message = fallo({
+		cause: new PageReadError("unknown", {
+			cause: new Error("MARKER_UNKNOWN_DETAIL"),
+		}),
+		modelReady: true,
+	});
+
+	expect(message).not.toContain("MARKER_UNKNOWN_DETAIL");
+	expect(message).toMatch(/by hand/i);
 });
