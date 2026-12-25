@@ -1,3 +1,5 @@
+import { createContext } from "@lit/context";
+
 /** This device's push token, stored per account (ADR 0034). */
 export interface PushRegistrationPort {
 	/** Gets this device's token with the public VAPID key and stores it. */
@@ -5,3 +7,7 @@ export interface PushRegistrationPort {
 	/** Deletes this device's token, if any. */
 	unregister(uid: string): Promise<void>;
 }
+
+export const pushRegistrationContext = createContext<PushRegistrationPort>(
+	Symbol("planu-push-registration"),
+);

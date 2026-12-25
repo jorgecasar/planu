@@ -4,11 +4,14 @@
  *
  * `NotificationSettingsPort` (HU-825) lives here too: the export reads the same
  * document, and the cap on files coupled to Firebase leaves no room for one more.
+ * The same cap puts `PushRegistrationPort` (HU-901) here.
  */
 
+import type { FirebaseApp } from "firebase/app";
 import type { Firestore } from "firebase/firestore";
 import {
 	collection,
+	deleteDoc,
 	doc,
 	getDoc,
 	getDocs,
@@ -19,6 +22,7 @@ import {
 } from "firebase/firestore";
 import type { AccountExportPort } from "../../application/ports/account-export.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
+import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
 import type {
 	ExportInviteSource,
 	PublicCard,
@@ -140,5 +144,86 @@ export function createAccountExportAdapter(
 				notificationSettings: settings.data() ?? null,
 			};
 		},
+	};
+}
+
+/** Where this browser remembers the document it created for an account. */
+const pushDocKey = (uid: string): string => `planu:push-doc:${uid}`;
+
+type WorkerSource = () => Promise<ServiceWorkerRegistration | undefined>;
+
+/** The app's own worker (ADR 0030). Only deployed builds register one. */
+const appWorker: WorkerSource = async () => {
+	if (!import.meta.env.PROD) return undefined;
+	// `ready` never settles if the registration failed: do not wait for ever.
+	return Promise.race([
+		navigator.serviceWorker.ready,
+		new Promise<undefined>((resolve) => setTimeout(resolve, 10_000)),
+	]);
+};
+
+/** `undefined` where this browser cannot receive push. */
+async function deviceToken(
+	app: FirebaseApp,
+	vapidKey: string,
+	worker: WorkerSource,
+): Promise<string | undefined> {
+	const { getMessaging, getToken, isSupported } = await import(
+		"firebase/messaging"
+	);
+	if (!(await isSupported())) return undefined;
+	// Without it the SDK would register Firebase's own worker.
+	const serviceWorkerRegistration = await worker();
+	if (!serviceWorkerRegistration) return undefined;
+	return getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration });
+}
+
+/** One `pushTokens` document per device and account. */
+export function createPushRegistrationAdapter(
+	app: FirebaseApp,
+	firestore: Firestore,
+	worker: WorkerSource = appWorker,
+): PushRegistrationPort {
+	const tokenRef = (id: string) => doc(firestore, "pushTokens", id);
+	// Offline a write is never acknowledged: it stays queued.
+	const settle = (write: Promise<void>) =>
+		boundedWrite(write, () => appConnectivity().online(), 4000);
+
+	const remove = async (uid: string) => {
+		const id = localStorage.getItem(pushDocKey(uid));
+		if (!id) return;
+		await settle(deleteDoc(tokenRef(id)));
+		localStorage.removeItem(pushDocKey(uid));
+	};
+
+	const store = async (uid: string, vapidKey: string) => {
+		const token = await deviceToken(app, vapidKey, worker);
+		if (!token) return;
+		// The rules forbid updates, so a new document replaces the old one, which
+		// the server may have deleted already: that must not block this one.
+		await remove(uid).catch(() => {});
+		const id = `${uid}_${crypto.randomUUID()}`;
+		// Before the write: sign out must find it even while it is pending.
+		localStorage.setItem(pushDocKey(uid), id);
+		await settle(
+			setDoc(tokenRef(id), {
+				userId: uid,
+				token,
+				createdAt: serverTimestamp(),
+			}),
+		);
+	};
+
+	// Sign out must not overtake a registration that is still running.
+	let last: Promise<unknown> = Promise.resolve();
+	const inOrder = (task: () => Promise<void>) => {
+		const run = last.then(task);
+		last = run.catch(() => {});
+		return run;
+	};
+
+	return {
+		register: (uid, vapidKey) => inOrder(() => store(uid, vapidKey)),
+		unregister: (uid) => inOrder(() => remove(uid)),
 	};
 }
