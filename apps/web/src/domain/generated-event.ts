@@ -5,6 +5,7 @@
  */
 
 import { completeEnd, defaultEnd } from "./event-period.js";
+import { type EventKind, isMultiDaySpan } from "./event-plan.js";
 import { toInputDate } from "./format-dates.js";
 import { isHttpUrl, MAX_URL_LENGTH } from "./linkify.js";
 import { stripCodeFence } from "./strip-code-fence.js";
@@ -33,6 +34,8 @@ export interface GeneratedEvent {
 	 * empty, when there is none or it is not http(s).
 	 */
 	infoUrl?: string;
+	/** The proposed kind (ADR 0032), only on events that span several days. */
+	kind?: EventKind;
 }
 
 /**
@@ -79,6 +82,11 @@ export function userTimeZone(): string {
 
 /** The rule that makes tags part of the same answer, not a second request. */
 export const TAG_RULE = `- Add "tags": up to ${MAX_GENERATED_TAGS} short lowercase tags for the event, in the same language as the text. An empty list when nothing fits.`;
+
+/** How the model tells the two kinds of multi-day event apart (ADR 0032). */
+export const KIND_RULE = `- Add "kind" only when startDate and endDate fall on different days; otherwise leave it out.
+- kind "multiDay": the plan takes all those days, such as a festival, a conference, a camp, a course or a trip.
+- kind "window": any one day of the period will do, such as a circus, an exhibition, a fair, a market or a theatre season.`;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_INSTANT =
@@ -188,7 +196,7 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 	// HU-786: an event never has only a start. The prompt still lets the model
 	// leave an open-ended end empty; the code completes it with the editor's
 	// own defaults, and the person adjusts it before saving.
-	return completeEnd({
+	const event = completeEnd({
 		title,
 		description: asText("description"),
 		location: asText("location"),
@@ -198,6 +206,16 @@ export function parseGeneratedEvent(text: string): GeneratedEvent {
 		allDay: !(start?.hasTime || end?.hasTime),
 		...infoUrlOf(asText("infoUrl").trim()),
 	});
+	return { ...event, ...kindOf(record["kind"], event) };
+}
+
+/** A known kind, and only where the question makes sense: several days. */
+function kindOf(
+	value: unknown,
+	period: Pick<GeneratedEvent, "startDate" | "endDate">,
+): { kind?: EventKind } {
+	const known = value === "multiDay" || value === "window";
+	return known && isMultiDaySpan(period) ? { kind: value } : {};
 }
 
 /** The link only when it is one the event may store. */

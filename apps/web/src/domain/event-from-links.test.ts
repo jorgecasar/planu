@@ -428,4 +428,87 @@ describe("extractEventFromLinks", () => {
 			{ url: blocked, reason: "blocked-address" },
 		]);
 	});
+
+	test("el prompt de enlaces incluye kind con ejemplos para multiDay y window", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		let sentPrompt = "";
+		await extract({
+			text: "Festival del 7 al 10 de julio.",
+			urls: ["https://festival.example/2026"],
+			today,
+			readPage: async (url) => pageOf(url),
+			generate: async (parts) => {
+				sentPrompt = parts[0]?.text ?? "";
+				return eventAnswer({ kind: "multiDay" });
+			},
+		});
+
+		const kindLines = sentPrompt
+			.split("\n")
+			.filter((line) => /\bkind\b|multiDay|window/i.test(line))
+			.join("\n");
+
+		expect(kindLines).toMatch(/\bkind\b/);
+		expect(kindLines).toContain("multiDay");
+		expect(kindLines).toContain("window");
+		expect(kindLines).toMatch(
+			/festival|conference|congress|congreso|camp|trip|viaje|retreat|tour|workshop|taller|course|curso|hackathon|summit|jornadas|championship|tournament|torneo|seminar|seminario|bootcamp|convention|convención/i,
+		);
+		expect(kindLines).toMatch(
+			/circus|circo|exhibition|exhibit|exposición|expo|fair|feria|market|mercado|museum|museo|theatre|theater|teatro|show|espectáculo|season|temporada|play|obra|cinema|cine|pop-?up|gallery|galería|park|parque|musical|opera|ópera|ballet|installation|instalación/i,
+		);
+	});
+
+	test("conserva kind válido en eventos de varios días y lo omite si es de un día o inválido", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		const readPage: ReadPage = async (url) => pageOf(url);
+		const multiDay = await extract({
+			text: "Festival del 10 al 12 de julio.",
+			urls: ["https://festival.example/2026"],
+			today,
+			readPage,
+			generate: async () =>
+				eventAnswer({
+					startDate: "2026-07-10",
+					endDate: "2026-07-12",
+					kind: "multiDay",
+				}),
+		});
+		const singleDay = await extract({
+			text: "Concierto el 10 de julio.",
+			urls: ["https://concierto.example/2026"],
+			today,
+			readPage,
+			generate: async () =>
+				eventAnswer({
+					startDate: "2026-07-10",
+					endDate: "2026-07-10",
+					kind: "window",
+				}),
+		});
+		const invalidKind = await extract({
+			text: "Festival del 10 al 12 de julio.",
+			urls: ["https://festival.example/2026"],
+			today,
+			readPage,
+			generate: async () =>
+				eventAnswer({
+					startDate: "2026-07-10",
+					endDate: "2026-07-12",
+					kind: "unknown",
+				}),
+		});
+
+		expect((multiDay as { kind?: unknown }).kind).toBe("multiDay");
+		expect(singleDay).not.toHaveProperty("kind");
+		expect(invalidKind).not.toHaveProperty("kind");
+	});
 });
