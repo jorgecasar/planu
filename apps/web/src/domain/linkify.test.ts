@@ -91,3 +91,147 @@ describe("linkify", () => {
 		]);
 	});
 });
+
+const LINKIFY_MODULE = "./linkify.js";
+
+type ExtractHttpUrls = (text: string) => string[];
+type IsOnlyUrl = (text: string) => boolean;
+
+async function loadLinkifyUrlHelpers(): Promise<{
+	extractHttpUrls?: ExtractHttpUrls;
+	isOnlyUrl?: IsOnlyUrl;
+}> {
+	try {
+		return (await import(/* @vite-ignore */ LINKIFY_MODULE)) as {
+			extractHttpUrls?: ExtractHttpUrls;
+			isOnlyUrl?: IsOnlyUrl;
+		};
+	} catch {
+		// Fallback so missing exports fail through expect() rather than module load.
+		return {};
+	}
+}
+
+describe("extractHttpUrls", () => {
+	test("returns an empty array when the text has no http(s) URLs", async () => {
+		const { extractHttpUrls } = await loadLinkifyUrlHelpers();
+		expect(extractHttpUrls).toBeDefined();
+		if (!extractHttpUrls) return;
+
+		expect(extractHttpUrls("")).toEqual([]);
+		expect(extractHttpUrls("Cena el sábado a las 21:00 en casa")).toEqual([]);
+	});
+
+	test("extracts http and https URLs in order, trimming trailing sentence punctuation", async () => {
+		const { extractHttpUrls } = await loadLinkifyUrlHelpers();
+		expect(extractHttpUrls).toBeDefined();
+		if (!extractHttpUrls) return;
+
+		expect(
+			extractHttpUrls(
+				"Mira https://example.com/fiesta. Entradas en (http://tickets.example/a?x=1), info en https://es.wikipedia.org/wiki/Planu_(app)!",
+			),
+		).toEqual([
+			"https://example.com/fiesta",
+			"http://tickets.example/a?x=1",
+			"https://es.wikipedia.org/wiki/Planu_(app)",
+		]);
+	});
+
+	test("ignores non-http(s) schemes and malformed candidates", async () => {
+		const { extractHttpUrls } = await loadLinkifyUrlHelpers();
+		expect(extractHttpUrls).toBeDefined();
+		if (!extractHttpUrls) return;
+
+		expect(
+			extractHttpUrls(
+				"javascript:alert(1) data:text/html,x ftp://files.example/a mailto:a@b.c example.com https://",
+			),
+		).toEqual([]);
+		expect(
+			extractHttpUrls(
+				"ftp://files.example/a https://ok.example/1 javascript:alert(1) http://ok.example/2",
+			),
+		).toEqual(["https://ok.example/1", "http://ok.example/2"]);
+	});
+
+	test("deduplicates repeated URLs while preserving first-seen order", async () => {
+		const { extractHttpUrls } = await loadLinkifyUrlHelpers();
+		expect(extractHttpUrls).toBeDefined();
+		if (!extractHttpUrls) return;
+
+		expect(
+			extractHttpUrls(
+				"Primero https://a.example/1 luego https://b.example/2 y otra vez https://a.example/1",
+			),
+		).toEqual(["https://a.example/1", "https://b.example/2"]);
+	});
+
+	test("caps extracted URLs at 3 unique URLs per text", async () => {
+		const { extractHttpUrls } = await loadLinkifyUrlHelpers();
+		expect(extractHttpUrls).toBeDefined();
+		if (!extractHttpUrls) return;
+
+		expect(
+			extractHttpUrls(
+				"https://a.example https://b.example https://c.example https://d.example https://e.example",
+			),
+		).toEqual(["https://a.example", "https://b.example", "https://c.example"]);
+	});
+
+	test("deduplicates before applying the 3-URL limit", async () => {
+		const { extractHttpUrls } = await loadLinkifyUrlHelpers();
+		expect(extractHttpUrls).toBeDefined();
+		if (!extractHttpUrls) return;
+
+		expect(
+			extractHttpUrls(
+				"https://a.example https://a.example https://b.example https://c.example https://d.example",
+			),
+		).toEqual(["https://a.example", "https://b.example", "https://c.example"]);
+	});
+});
+
+describe("isOnlyUrl", () => {
+	test.each([
+		"https://example.com/evento",
+		"http://example.com/path?a=1#top",
+		"  https://example.com/evento\n",
+		"\thttps://es.wikipedia.org/wiki/Planu_(app)  ",
+	])(
+		"returns true for a single http(s) URL with no other text: %j",
+		async (input) => {
+			const { isOnlyUrl } = await loadLinkifyUrlHelpers();
+			expect(isOnlyUrl).toBeDefined();
+			if (!isOnlyUrl) return;
+
+			expect(isOnlyUrl(input)).toBe(true);
+		},
+	);
+
+	test.each([
+		"",
+		"   ",
+		"\n\t",
+		"Cena el sábado en casa",
+		"Mira https://example.com/evento",
+		"https://example.com/evento ¡Ven!",
+		"Entradas: https://example.com/evento mañana",
+		"https://a.example https://b.example",
+		"https://a.example\nhttps://a.example",
+		"ftp://example.com/file",
+		"javascript:alert(1)",
+		"mailto:hola@example.com",
+		"example.com/evento",
+		"https://",
+	])(
+		"returns false when input is not a single http(s) URL alone: %j",
+		async (input) => {
+			const { isOnlyUrl } = await loadLinkifyUrlHelpers();
+			expect(isOnlyUrl).toBeDefined();
+			if (!isOnlyUrl) return;
+
+			expect(isOnlyUrl(input)).toBe(false);
+		},
+	);
+});
