@@ -2097,3 +2097,165 @@ test("con inicio puesto no se ofrece vaciar el fin; vaciar el inicio conserva el
 		el.remove();
 	}
 });
+
+// --- Public event flag (HU-863) ---------------------------------------------
+
+function publicCheckbox(el: PlanuEventEditor): HTMLInputElement | null {
+	return (
+		el.shadowRoot?.querySelector<HTMLInputElement>(
+			'input[type="checkbox"][name="isPublic"]',
+		) ?? null
+	);
+}
+
+test("un evento nuevo empieza con isPublic desmarcado y guarda isPublic: false", async () => {
+	const repository = fakeRepository();
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+
+	try {
+		const checkbox = publicCheckbox(el);
+		expect(checkbox).not.toBeNull();
+		if (!checkbox) return;
+		expect(checkbox.checked).toBe(false);
+
+		await fillTitle(el, "Cena en casa");
+		await submitAndWaitForClose(el);
+
+		expect(repository.calls).toHaveLength(1);
+		expect(repository.calls[0]?.values).toMatchObject({ isPublic: false });
+	} finally {
+		el.remove();
+	}
+});
+
+test("marcar un evento nuevo como público guarda isPublic: true", async () => {
+	const repository = fakeRepository();
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+
+	try {
+		const checkbox = publicCheckbox(el);
+		expect(checkbox).not.toBeNull();
+		if (!checkbox) return;
+
+		await fillTitle(el, "Concierto en la plaza");
+		checkbox.click();
+		await el.updateComplete;
+		expect(checkbox.checked).toBe(true);
+
+		await submitAndWaitForClose(el);
+
+		expect(repository.calls).toHaveLength(1);
+		expect(repository.calls[0]?.values).toMatchObject({ isPublic: true });
+	} finally {
+		el.remove();
+	}
+});
+
+test("editar un evento público abre la casilla marcada y permite desmarcarlo al guardar", async () => {
+	const repository = fakeRepository();
+	const publicEvent = {
+		id: "1",
+		title: "Festival de verano",
+		userId: "abc",
+		allDay: true,
+		isPublic: true,
+		memberIds: ["abc"],
+		roles: {},
+		tags: [],
+	};
+	const el = await mount((editor) => {
+		setState(editor, "eventRepository", repository);
+		setState(editor, "user", { uid: "abc" });
+		editor.event = publicEvent;
+		editor.open = true;
+	});
+
+	try {
+		const checkbox = publicCheckbox(el);
+		expect(checkbox).not.toBeNull();
+		if (!checkbox) return;
+		expect(checkbox.checked).toBe(true);
+
+		await submitAndWaitForClose(el);
+		expect(repository.calls).toHaveLength(1);
+		expect(repository.calls[0]?.id).toBe("1");
+		expect(repository.calls[0]?.values).toMatchObject({ isPublic: true });
+
+		el.event = publicEvent;
+		el.open = true;
+		await el.updateComplete;
+
+		const reopened = publicCheckbox(el);
+		expect(reopened).not.toBeNull();
+		if (!reopened) return;
+		expect(reopened.checked).toBe(true);
+		reopened.click();
+		await el.updateComplete;
+		expect(reopened.checked).toBe(false);
+
+		await submitAndWaitForClose(el);
+		expect(repository.calls).toHaveLength(2);
+		expect(repository.calls[1]?.id).toBe("1");
+		expect(repository.calls[1]?.values).toMatchObject({ isPublic: false });
+	} finally {
+		el.remove();
+	}
+});
+
+test("la casilla de evento público tiene etiqueta, ayuda asociada por aria-describedby y marca cambios sin guardar", async () => {
+	const link = document.createElement("a");
+	link.href = "/app/elsewhere";
+	document.body.append(link);
+	const router = vi.fn((event: Event) => event.preventDefault());
+	const onClick = (event: Event) => {
+		if (event.target === link) router(event);
+	};
+	window.addEventListener("click", onClick);
+
+	const el = await mount((editor) => {
+		setState(editor, "user", { uid: "abc" });
+		editor.open = true;
+	});
+
+	try {
+		const checkbox = publicCheckbox(el);
+		expect(checkbox).not.toBeNull();
+		if (!checkbox) return;
+		const byRole = page.getByRole("checkbox", { name: "Open to the public" });
+		expect(byRole.query()).toBe(checkbox);
+
+		const hintId = checkbox.getAttribute("aria-describedby");
+		expect(hintId).toBeTruthy();
+		const hint = hintId ? el.shadowRoot?.getElementById(hintId) : null;
+		expect(hint).not.toBeNull();
+		expect(hint?.textContent?.trim()).toMatch(/private/i);
+		expect(hint?.textContent?.trim()).toMatch(/access/i);
+
+		checkbox.click();
+		await el.updateComplete;
+
+		const unload = new Event("beforeunload", { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(true);
+
+		link.click();
+		await el.updateComplete;
+		const dialog = el.shadowRoot?.querySelector<
+			HTMLElement & { open: boolean }
+		>("wa-dialog[data-leave]");
+		expect(router).not.toHaveBeenCalled();
+		expect(dialog?.open).toBe(true);
+	} finally {
+		window.removeEventListener("click", onClick);
+		link.remove();
+		el.remove();
+	}
+});

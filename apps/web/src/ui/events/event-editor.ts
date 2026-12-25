@@ -460,6 +460,7 @@ export class PlanuEventEditor extends LitElement {
 							.value=${initial.infoUrl ?? ""}
 						></wa-input>`,
 					)}
+					${this.#renderPublic(initial.isPublic ?? false)}
 					${this.#renderSection(
 						"imageUrl",
 						msg("Cover image"),
@@ -505,6 +506,24 @@ export class PlanuEventEditor extends LitElement {
 					</div>
 				</form>
 		`;
+	}
+
+	/** Marks the event as open to the public; it grants no read access (ADR 0035). */
+	#renderPublic(checked: boolean) {
+		return html`<div class="wa-stack wa-gap-2xs">
+			<label>
+				<input
+					type="checkbox"
+					name="isPublic"
+					aria-describedby="public-hint"
+					.checked=${checked}
+				/>
+				${msg("Open to the public")}
+			</label>
+			<small id="public-hint" class="wa-font-size-s wa-color-text-quiet"
+				>${msg("For events anyone can attend, like a concert. It stays private: only people with access can see it.")}</small
+			>
+		</div>`;
 	}
 
 	#renderWhen(dates: DateFields, live: DateFields, sameDay: boolean) {
@@ -747,6 +766,7 @@ export class PlanuEventEditor extends LitElement {
 			infoUrl: text("infoUrl"),
 			userId: user.uid,
 			tags: this.tagField.tags,
+			isPublic: data.has("isPublic"),
 		});
 
 		if (!parsed.success) {
