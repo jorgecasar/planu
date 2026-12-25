@@ -8,9 +8,8 @@ import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome/dist/components/tag/tag.js";
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ifDefined } from "lit/directives/if-defined.js";
 import {
 	eventRepositoryContext,
 	userContext,
@@ -39,6 +38,7 @@ import {
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
 import { renderDescription } from "./description.js";
+import layoutStyles from "./event-card-layout.css?inline";
 import { tagChipStyles } from "./tag-styles.js";
 
 /** Font Awesome Free 6 «ellipsis» (CC BY 4.0), inline for the same reason
@@ -59,8 +59,10 @@ export class PlanuEventCard extends LitElement {
 		webAwesomeStyles,
 		tagChipStyles,
 		css`
+		/* A column, so the card fills the height its grid row gives the host. */
 		:host {
-			display: block;
+			display: flex;
+			flex-direction: column;
 		}
 
 		/* h3, not h2: since T19 the card always lives inside a group, and that
@@ -72,20 +74,29 @@ export class PlanuEventCard extends LitElement {
 		h3 {
 			margin: 0;
 			font-size: var(--wa-font-size-l);
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			overflow: hidden;
+			overflow-wrap: break-word;
 		}
 
 		img {
 			display: block;
 			inline-size: 100%;
-			aspect-ratio: 16 / 9;
+			aspect-ratio: 16 / 7;
 			object-fit: cover;
 		}
 
 		/* Stands in for a cover that cannot be loaded (offline, no kept copy). */
 		.cover-placeholder {
 			inline-size: 100%;
-			aspect-ratio: 16 / 9;
+			aspect-ratio: 16 / 7;
 			background: var(--wa-color-neutral-fill-quiet);
+		}
+
+		:host(:not([compact])) :is(img, .cover-placeholder) {
+			aspect-ratio: 16 / 9;
 		}
 
 		p {
@@ -96,12 +107,11 @@ export class PlanuEventCard extends LitElement {
 		.heading {
 			display: flex;
 			align-items: flex-start;
-			gap: var(--wa-space-m);
+			gap: var(--wa-space-s);
 		}
 
 		.title-block {
-			display: grid;
-			gap: var(--wa-space-2xs);
+			flex: 1;
 			min-inline-size: 0;
 		}
 
@@ -112,6 +122,7 @@ export class PlanuEventCard extends LitElement {
 			justify-items: center;
 			inline-size: 3.5rem;
 			min-block-size: 3.5rem;
+			text-align: center;
 			border-radius: var(--wa-border-radius-m);
 			background: var(--wa-color-brand-fill-quiet);
 			color: var(--wa-color-brand-on-quiet);
@@ -130,6 +141,7 @@ export class PlanuEventCard extends LitElement {
 		}
 
 		.date-block.undated {
+			padding-inline: var(--wa-space-xs);
 			background: var(--wa-color-neutral-fill-quiet);
 			color: var(--wa-color-neutral-on-quiet);
 			font-size: var(--wa-font-size-xs);
@@ -140,6 +152,7 @@ export class PlanuEventCard extends LitElement {
 		   footer's own controls sit above that layer and keep their clicks. */
 		wa-card {
 			position: relative;
+			flex: 1;
 		}
 
 		.open {
@@ -163,33 +176,31 @@ export class PlanuEventCard extends LitElement {
 			outline-offset: var(--wa-focus-ring-offset);
 		}
 
-		/* One wrapper lifts all footer controls above the title's layer. */
-		.actions {
+		/* Lifts the controls above the title's stretched link. */
+		.actions,
+		.extras {
 			position: relative;
 			z-index: 1;
 		}
 
-		/* wa-dropdown is display: contents, so the margin goes on its
-		   trigger, which is the actual flex item. */
-		.actions [slot="trigger"] {
-			margin-inline-start: auto;
-		}
-
-		:host([compact]) wa-card {
-			--spacing: var(--wa-space-s);
-		}
-
-		/* Nothing in the body but a failed-leave alert: no empty padded band. */
-		:host([compact]) wa-card:not(.alerting)::part(body) {
-			display: none;
-		}
-
-		:host([compact]) .title-block {
-			flex: 1;
-		}
-
-		:host([compact]) .actions {
+		/* The dots sit at the card's edge and leave the title the width. */
+		.actions {
 			flex: none;
+			margin-inline-end: calc(-1 * var(--wa-space-xs));
+		}
+
+		.actions wa-button::part(base) {
+			min-inline-size: 2.5rem;
+			padding-inline: var(--wa-space-xs);
+		}
+
+		.extras {
+			justify-content: flex-end;
+			margin-block-start: var(--wa-space-s);
+		}
+
+		.extras:not(:has(*)) {
+			display: none;
 		}
 
 		.note {
@@ -204,7 +215,7 @@ export class PlanuEventCard extends LitElement {
 			-webkit-line-clamp: 2;
 			overflow: hidden;
 			line-height: var(--wa-line-height-normal);
-			margin-block-end: var(--wa-space-s);
+			margin-block-start: var(--wa-space-s);
 			/* No gaps between blocks: they would take room from the two lines. */
 			--wa-content-spacing: 0;
 		}
@@ -213,9 +224,19 @@ export class PlanuEventCard extends LitElement {
 		   <div> that don't contain dt/dd is invalid and axe flags it. */
 		.meta {
 			display: grid;
+			grid-template-columns: minmax(0, 1fr);
 			gap: var(--wa-space-2xs);
+			margin-block-start: var(--wa-space-s);
 			color: var(--wa-color-text-quiet);
 			font-size: var(--wa-font-size-s);
+		}
+
+		.location {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			overflow: hidden;
+			overflow-wrap: break-word;
 		}
 
 		/* An actual list, not a handful of <span>: a screen reader announces
@@ -230,12 +251,14 @@ export class PlanuEventCard extends LitElement {
 		}
 
 		`,
+		// Last, so its rules win over the narrow layout above.
+		unsafeCSS(layoutStyles),
 	];
 
 	@property({ attribute: false }) event!: StoredEvent;
 
-	/** A row for the home screen's lists (#777): no cover, description or
-	 * tags, and the actions beside the title instead of in a footer. */
+	/** Every card but «Next up»: no description and no «More information»,
+	 * which wait on the event's page. */
 	@property({ type: Boolean, reflect: true }) compact = false;
 
 	/** A line of status under the dates, such as "3 days left" (#777). */
@@ -427,59 +450,52 @@ export class PlanuEventCard extends LitElement {
 		/>`;
 	}
 
+	#renderInfoLink() {
+		const { event, compact } = this;
+		if (!event.infoUrl || compact) return nothing;
+
+		return html`<wa-button
+			data-info-url
+			appearance="plain"
+			href=${event.infoUrl}
+			target="_blank"
+			rel="noopener noreferrer"
+		>
+			${msg("More information")}
+			<span class="wa-visually-hidden">${event.title}</span>
+		</wa-button>`;
+	}
+
 	override render() {
 		const { event, compact } = this;
-		const editable = canEdit(event, this.#uid);
-		const editInMenu = editable;
-		const actions = html`<div
-			slot=${ifDefined(compact ? undefined : "footer")}
-			class="actions wa-cluster wa-gap-xs"
-		>
-			${this.#renderRoleBadge()}
-			${
-				// A compact row keeps to one line: the link waits in the editor.
-				event.infoUrl && !compact
-					? html`<wa-button
-							data-info-url
-							appearance="plain"
-							href=${event.infoUrl}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							${msg("More information")}
-							<span class="wa-visually-hidden">${event.title}</span>
-						</wa-button>`
-					: nothing
-			}
-			${this.#renderActions(editInMenu)}
-		</div>`;
 		return html`
-			<wa-card class=${this.leaveError ? "alerting" : ""}>
-				${compact ? nothing : this.#renderCover()}
+			<wa-card class=${event.imageUrl ? "has-cover" : ""}>
+				${this.#renderCover()}
 
-				<div slot="header" class="heading">
+				<div class="heading">
 					${this.#renderDateBlock()}
 					<div class="title-block">
 						<h3><a class="open" href=${eventPath(event.id)} @click=${this.#onOpen}>${event.title}</a></h3>
-						<div class="meta">
-							<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
-							${event.location ? html`<span>${event.location}</span>` : nothing}
-							${this.note ? html`<span class="note">${this.note}</span>` : nothing}
-						</div>
 					</div>
-					${compact ? actions : nothing}
+					<div class="actions">
+						${this.#renderActions(canEdit(event, this.#uid))}
+					</div>
 				</div>
 
+				<div class="meta">
+					<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
+					${event.location ? html`<span class="location">${event.location}</span>` : nothing}
+					${this.note ? html`<span class="note">${this.note}</span>` : nothing}
+				</div>
 				${
-					compact
-						? nothing
-						: html`${
-								event.description
-									? renderDescription(event.description)
-									: nothing
-							}
-							${this.#renderTags()} ${actions}`
+					!compact && event.description
+						? renderDescription(event.description)
+						: nothing
 				}
+				${this.#renderTags()}
+				<div class="extras wa-cluster wa-gap-xs">
+					${this.#renderRoleBadge()} ${this.#renderInfoLink()}
+				</div>
 
 				${
 					this.leaveError
