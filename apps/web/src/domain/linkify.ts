@@ -22,6 +22,7 @@ export function isHttpUrl(value: string): boolean {
 	try {
 		return new URL(value).hostname !== "";
 	} catch {
+		// Not parseable as a URL: it stays plain text.
 		return false;
 	}
 }

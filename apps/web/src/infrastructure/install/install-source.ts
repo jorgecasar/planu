@@ -69,6 +69,7 @@ export function createInstallSource(
 		try {
 			return parseInstallMemory(win.localStorage.getItem(KEY));
 		} catch {
+			// Blocked storage: behave as if nothing was remembered.
 			return {};
 		}
 	};

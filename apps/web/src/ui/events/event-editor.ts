@@ -794,6 +794,7 @@ export class PlanuEventEditor extends LitElement {
 			});
 			this.#close();
 		} catch {
+			// The user sees the failure and can try again.
 			this.error = msg("The event could not be saved. Please try again.");
 		} finally {
 			this.saving = false;

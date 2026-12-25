@@ -142,6 +142,7 @@ export function createAiModelSession(
 			const token = await user.getIdTokenResult();
 			return mayUseCloud({ premium: token.claims["premium"] === true });
 		} catch {
+			// An unreadable token means no premium: no billed cloud calls.
 			return false;
 		}
 	}
@@ -244,6 +245,7 @@ export async function cloudReachable(
 		const token = await claims.getIdTokenResult();
 		return mayUseCloud({ premium: token.claims["premium"] === true });
 	} catch {
+		// An unreadable token means no premium: the cloud is not offered.
 		return false;
 	}
 }

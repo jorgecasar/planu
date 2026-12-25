@@ -81,6 +81,7 @@ export class CoverField {
 				},
 			);
 		} catch {
+			// The user sees the failure and can try again.
 			setError(msg("The image could not be uploaded. Please try again."));
 		} finally {
 			this.uploading = false;

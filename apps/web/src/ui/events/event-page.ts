@@ -366,6 +366,7 @@ export class PlanuEventPage extends LitElement {
 				}),
 			);
 		} catch {
+			// The user sees the failure and can try again.
 			this.error =
 				kind === "leave"
 					? msg("You could not be removed from this event.")

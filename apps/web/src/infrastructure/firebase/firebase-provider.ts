@@ -519,6 +519,7 @@ export class PlanuFirebaseProvider extends LitElement {
 			// Offers made before this address had an account become invitations (GH-280).
 			await sharing.claimPendingOffers(sessionUser).catch(() => {});
 		} catch {
+			// The session survives without data services; announced by event only.
 			this.dispatchEvent(
 				new CustomEvent("planu-data-services-failed", {
 					bubbles: true,

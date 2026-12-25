@@ -128,6 +128,7 @@ export function createAccountDataAdapter(
 			try {
 				target = ref(storage, imageUrl);
 			} catch {
+				// Not a Storage URL: nothing this account can delete.
 				return;
 			}
 			// Only names the app itself creates under `events/{uid}/`: `ref()`

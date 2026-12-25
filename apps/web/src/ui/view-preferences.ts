@@ -35,6 +35,7 @@ export function readSortPreference(storage?: Storage): SortPreference {
 	try {
 		return parseSortPreference((storage ?? localStorage).getItem(SORT_KEY));
 	} catch {
+		// Storage denied: use the default rather than break the view.
 		return { ...DEFAULT_SORT };
 	}
 }
@@ -66,6 +67,7 @@ export function readViewMode(storage?: Storage): ViewMode {
 	try {
 		return parseViewMode((storage ?? localStorage).getItem(VIEW_KEY));
 	} catch {
+		// Storage denied: use the default rather than break the view.
 		return DEFAULT_VIEW;
 	}
 }
