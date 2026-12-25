@@ -35,6 +35,7 @@ import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { errorReporterContext } from "../../application/ports/error-reporter.js";
 import { notificationSettingsContext } from "../../application/ports/notification-settings.js";
 import { sharingContext } from "../../application/ports/sharing.js";
+import { suggestedInfoContext } from "../../application/ports/suggested-info.js";
 import { appConsent } from "../../domain/consent.js";
 import {
 	DATABASE_ID,
@@ -51,7 +52,6 @@ import { createAdminApiAdapter } from "./admin-api-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
 import { startAppCheckAtStartup } from "./app-check.js";
-import { createCloudAiAdapter } from "./cloud-ai-adapter.js";
 import type { EventsController } from "./events-controller.js";
 import { FirebaseSessionAdapter, toSessionUser } from "./session-adapter.js";
 
@@ -312,11 +312,25 @@ export class PlanuFirebaseProvider extends LitElement {
 		provide(this, aiModelContext, createAiModelAdapter(this.#core.app));
 		const errorReporter = createSentryErrorReporter();
 		provide(this, errorReporterContext, errorReporter);
-		provide(
-			this,
-			cloudAiContext,
-			createCloudAiAdapter(this.#core.app, undefined, errorReporter),
-		);
+		// Loaded on first use: neither port is needed to start the app.
+		const cloud = () => import("./cloud-ai-adapter.js");
+		provide(this, cloudAiContext, {
+			generate: async (input) =>
+				(await cloud())
+					.createCloudAiAdapter(this.#core.app, undefined, errorReporter)
+					.generate(input),
+		});
+		const suggestedInfo = async () =>
+			(await cloud()).createSuggestedInfoAdapter(
+				this.#core.app,
+				undefined,
+				() => this.#openFirestore(),
+			);
+		provide(this, suggestedInfoContext, {
+			readCached: async (url) => (await suggestedInfo()).readCached(url),
+			requestGeneration: async (eventId) =>
+				(await suggestedInfo()).requestGeneration(eventId),
+		});
 		provide(this, adminApiContext, createAdminApiAdapter(this.#core.app));
 		// Install invitation (#781): the event is caught now, the code loads later.
 		catchInstallPrompt(window);
@@ -341,6 +355,13 @@ export class PlanuFirebaseProvider extends LitElement {
 			this.#eventsController?.setInterested(interested);
 			this.#publishEvents();
 		});
+	}
+
+	/** The same Firestore as the rest of the app, started for this session. */
+	async #openFirestore(): Promise<Firestore> {
+		const uid = this.#core.auth.currentUser?.uid;
+		if (!uid) throw new Error("Firestore needs a session");
+		return (await loadDataServices(this.#core.app, uid)).firestore;
 	}
 
 	override connectedCallback(): void {

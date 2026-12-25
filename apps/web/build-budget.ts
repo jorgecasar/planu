@@ -100,18 +100,24 @@ const KiB = 1024;
  * Raised on 2026-12-25 (HU-863, the public flag in the event editor):
  *   event-route  18.2 -> 18.6 (checkbox and its hint; measured 18818 B)
  *
+ * Raised on 2026-12-25 (HU-858, preload map entries for the two new lazy
+ * chunks, `cloud-ai-adapter` and `app-check`; `firebase-provider` went down
+ * from 5517 to 5000 B):
+ *   app        2.5  -> 2.55 (measured 2577 B)
+ *   app-shell  12.4 -> 12.5 (measured 12721 B)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
 	defaultBytes: 5 * KiB,
 	chunks: {
-		app: Math.round(2.5 * KiB),
+		app: Math.round(2.55 * KiB),
 		select: Math.round(9.8 * KiB),
 		"profile-view": Math.round(5.8 * KiB),
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(12.4 * KiB),
+		"app-shell": Math.round(12.5 * KiB),
 		es: Math.round(15.6 * KiB),
 		"event-route": Math.round(18.6 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
