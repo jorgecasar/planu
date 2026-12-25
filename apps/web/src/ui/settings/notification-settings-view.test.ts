@@ -1,15 +1,26 @@
+import { type Context, ContextProvider } from "@lit/context";
 import { afterEach, expect, test, vi } from "vitest";
 import type { NotificationPermissionState } from "../../application/ports/notification-permission.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { defaultNotificationSettings } from "../../domain/notification-settings.js";
 import type { PlanuNotificationSettingsView } from "./notification-settings-view.js";
+
+const [VAPID, sync, pr] = vi.hoisted(() => {
+	const v = "MARKER_HU901_VAPID";
+	(import.meta.env as Record<string, string>)["VITE_FIREBASE_VAPID_KEY"] = v;
+	const fn = vi.fn(async (..._a: unknown[]) => {});
+	return [v, fn, { syncPushRegistration: fn }] as const;
+});
+vi.mock("../../application/push-registration.js", () => pr);
+
 import "./notification-settings-view.js";
 
 const USER = { uid: "ana" } as SessionUser;
 
 afterEach(() => {
 	document.body.replaceChildren();
+	sync.mockReset();
 });
 
 function port(
@@ -163,23 +174,28 @@ test("a failed load shows an alert and no controls, and can be retried", async (
 	expect(one(el, "[role=alert]")).toBeNull();
 });
 
-async function mountDevice(initial: NotificationPermissionState) {
+type Ctx = Context<unknown, unknown>;
+type Opts = Partial<NotificationSettingsPort>;
+async function mountDevice(s: NotificationPermissionState, o?: Opts, c?: Ctx) {
 	const permission = {
-		state: vi.fn(() => initial),
+		state: vi.fn(() => s),
 		request: vi.fn(async () => "granted" as const),
 	};
+	const push = { register: vi.fn(), unregister: vi.fn() };
 	const el = document.createElement(
 		"planu-notification-settings-view",
 	) as PlanuNotificationSettingsView;
 	Object.assign(el, {
 		user: USER,
-		port: port(),
+		port: port(o),
 		loadPermission: async () => permission,
 	});
-	document.body.append(el);
+	const host = document.body.appendChild(document.createElement("div"));
+	if (c) new ContextProvider(host, { context: c, initialValue: push });
+	host.append(el);
 	await loaded(el);
 	await vi.waitFor(() => expect(device(el)).not.toBe(""));
-	return { el, permission };
+	return { el, permission, push };
 }
 
 const device = (el: PlanuNotificationSettingsView) =>
@@ -215,4 +231,45 @@ test("the device section says that nothing is sent yet", async () => {
 	expect(el.shadowRoot?.textContent).toContain(
 		"does not send any notifications yet",
 	);
+});
+
+test("HU-901: toggle, save rollback, permission grant, serialized syncs", async () => {
+	const m = await import("../../application/ports/push-registration.js");
+	const ctx = (m as { pushRegistrationContext?: Ctx }).pushRegistrationContext;
+	expect(ctx).toBeDefined();
+	if (!ctx) return;
+	const wait = vi.waitFor;
+	const A = { session: "active", uid: "ana", permission: "granted" };
+	const st = (i: boolean) => ({ ...A, invitations: i, vapidKey: VAPID });
+	const seq: string[] = [];
+	let done = () => {};
+	const hold = new Promise<void>((r) => {
+		done = r;
+	});
+	sync.mockImplementation(async (_p, s) => {
+		const x = (s as { invitations?: boolean }).invitations;
+		seq.push(x ? "on>" : "off>");
+		if (x) await hold;
+		seq.push(x ? "on<" : "off<");
+	});
+	const a = await mountDevice("granted", {}, ctx);
+	toggle(a.el, "invitations");
+	await wait(() => expect(seq).toEqual(["on>"]));
+	toggle(a.el, "invitations");
+	await new Promise((r) => setTimeout(r, 20));
+	expect(sync).toHaveBeenCalledTimes(1);
+	done();
+	await wait(() => expect(seq).toEqual(["on>", "on<", "off>", "off<"]));
+	expect(sync.mock.calls).toEqual([a.push, a.push].map((p, i) => [p, st(!i)]));
+	sync.mockReset();
+	const bad = { save: () => Promise.reject(new Error("x")) };
+	const b = await mountDevice("granted", bad, ctx);
+	toggle(b.el, "invitations");
+	await wait(() => expect(sync.mock.lastCall).toEqual([b.push, st(false)]));
+	sync.mockReset();
+	const def = defaultNotificationSettings();
+	const on = { ...def, invitations: true, consentVersion: 1 };
+	const c = await mountDevice("default", { load: async () => on }, ctx);
+	one(c.el, "#allow").click();
+	await wait(() => expect(sync.mock.lastCall).toEqual([c.push, st(true)]));
 });

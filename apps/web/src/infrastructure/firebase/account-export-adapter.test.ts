@@ -1,5 +1,7 @@
+import type { FirebaseApp } from "firebase/app";
 import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
 import { defaultNotificationSettings } from "../../domain/notification-settings.js";
 import { emailHash } from "../firestore-schema/user-directory.js";
 
@@ -12,31 +14,58 @@ const snap = (path: string, data: Record<string, unknown> = {}): Snapshot => ({
 	data: () => data,
 });
 
+type Ref = { path: string };
+type Rec = Record<string, unknown>;
+let seq = 0;
+const P = "pushTokens/";
+const pDocs = (k: string) =>
+	[...documents]
+		.filter(([p, d]) => p.startsWith(P) && k.endsWith(` ${d["userId"]}`))
+		.map(([p, d]) => ({ id: p.slice(11), ref: { path: p }, data: () => d }));
 const getDocs = vi.fn(async (key: string) => ({
-	docs: answers.get(key) ?? [],
+	docs: answers.get(key) ?? pDocs(key),
 }));
 const getDoc = vi.fn(async (ref: { path: string }) => ({
 	data: () => documents.get(ref.path),
 }));
-
-const setDoc = vi.fn((_ref: { path: string }, _data: Record<string, unknown>) =>
-	Promise.resolve(),
-);
-
+const setDoc = vi.fn(async (r: Ref, d: Rec) => {
+	if (r.path.startsWith(P) && documents.has(r.path)) throw new Error("denied");
+	documents.set(r.path, d);
+});
 vi.mock("firebase/firestore", () => ({
 	collection: (_db: unknown, path: string) => path,
 	where: (field: string, op: string, value: string) =>
 		`${field} ${op} ${value}`,
 	query: (path: string, constraint: string) => `${path}|${constraint}`,
-	doc: (_db: unknown, ...segments: string[]) => ({ path: segments.join("/") }),
+	doc: (db: unknown, ...s: string[]) => ({
+		path: typeof db === "string" && !s.length ? `${db}/a${++seq}` : s.join("/"),
+	}),
 	getDoc,
 	getDocs,
 	setDoc,
+	addDoc: vi.fn(async (c: string, d: Rec) => {
+		const r = { path: `${c}/a${++seq}` };
+		documents.set(r.path, d);
+		return r;
+	}),
+	deleteDoc: vi.fn(async (r: Ref) => void documents.delete(r.path)),
 	serverTimestamp: () => "server-time",
 }));
-
-const { createAccountExportAdapter, createNotificationSettingsAdapter } =
-	await import("./account-export-adapter.js");
+let msgLoaded = false;
+const isSupported = vi.fn(async () => true);
+const getToken = vi.fn(async () => "MARKER_HU901_A");
+const deleteToken = vi.fn(async () => true);
+const msg = { isSupported, getMessaging: () => msg, getToken, deleteToken };
+vi.mock("firebase/messaging", () => {
+	msgLoaded = true;
+	return msg;
+});
+type Sw = () => Promise<ServiceWorkerRegistration | undefined>;
+type PushFn = (a: FirebaseApp, d: Firestore, s?: Sw) => PushRegistrationPort;
+const mod = await import("./account-export-adapter.js");
+const { createAccountExportAdapter, createNotificationSettingsAdapter } = mod;
+const pushFn = (mod as { createPushRegistrationAdapter?: PushFn })
+	.createPushRegistrationAdapter;
 
 const HASH = await emailHash("ana@example.com");
 const adapterFor = (email: string | null) =>
@@ -45,6 +74,7 @@ const adapterFor = (email: string | null) =>
 beforeEach(() => {
 	answers.clear();
 	documents.clear();
+	localStorage.clear();
 	vi.clearAllMocks();
 });
 
@@ -173,4 +203,31 @@ describe("notification settings (HU-825)", () => {
 			notificationSettings: stored,
 		});
 	});
+});
+test("push adapter (HU-901): dynamic messaging, SW, 1 doc/device, unregister", async () => {
+	expect(msgLoaded).toBe(false);
+	const sw = { scope: "/app" } as ServiceWorkerRegistration;
+	const make = (s: Sw = async () => sw) =>
+		pushFn?.({} as FirebaseApp, {} as Firestore, s);
+	const push = make();
+	expect(push).toBeDefined();
+	if (!push) return;
+	const [K, S, V] = ["token", "server-time", "MARKER_HU901_VAPID"];
+	const r = (t: string) => ({ userId: "ana", [K]: t, createdAt: S });
+	const other = r("MARKER_HU901_B");
+	documents.set(`${P}o`, other);
+	await push.register("ana", V);
+	await push.register("ana", V);
+	expect(msgLoaded).toBe(true);
+	const opt = { vapidKey: V, serviceWorkerRegistration: sw };
+	expect(getToken).toHaveBeenCalledWith(msg, opt);
+	const list = () => [...documents].filter(([p]) => p.startsWith(P));
+	expect(list().map(([, d]) => d)).toEqual([other, r("MARKER_HU901_A")]);
+	await push.unregister("ana");
+	expect(list()).toEqual([[`${P}o`, other]]);
+	vi.clearAllMocks();
+	await make(async () => undefined)?.register("ana", V);
+	isSupported.mockResolvedValueOnce(false);
+	await push.register("ana", V);
+	expect(getToken).not.toHaveBeenCalled();
 });

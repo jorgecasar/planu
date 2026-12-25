@@ -7,6 +7,8 @@ interface ImportMetaEnv {
 	readonly VITE_FIREBASE_STORAGE_BUCKET: string;
 	readonly VITE_FIREBASE_MESSAGING_SENDER_ID: string;
 	readonly VITE_FIREBASE_APP_ID: string;
+	/** Public Web Push (VAPID) key; without it push is never registered. */
+	readonly VITE_FIREBASE_VAPID_KEY?: string;
 	/**
 	 * Global switch for cloud inference, which bills per token.
 	 * "true" enables it for accounts with the right; any other value closes

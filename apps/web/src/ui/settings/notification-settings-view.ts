@@ -24,7 +24,12 @@ import {
 	type NotificationSettingsPort,
 	notificationSettingsContext,
 } from "../../application/ports/notification-settings.js";
+import {
+	type PushRegistrationPort,
+	pushRegistrationContext,
+} from "../../application/ports/push-registration.js";
 import type { SessionUser } from "../../application/ports/session.js";
+import { syncPushRegistration } from "../../application/push-registration.js";
 import {
 	CURRENT_CONSENT_VERSION,
 	LEAD_TIMES_MIN,
@@ -98,6 +103,9 @@ export class PlanuNotificationSettingsView extends LitElement {
 		| (() => Promise<NotificationPermissionPort>)
 		| undefined;
 
+	@consume({ context: pushRegistrationContext, subscribe: true })
+	private push: PushRegistrationPort | undefined;
+
 	/** Last values known to be stored; `undefined` until they load. */
 	@state() private stored: NotificationSettings | undefined;
 	/** Shown instead of `stored` while it is being saved. */
@@ -113,6 +121,8 @@ export class PlanuNotificationSettingsView extends LitElement {
 	#storedTurn = 0;
 	#permissionPort: NotificationPermissionPort | undefined;
 	#permissionLoad: Promise<void> | undefined;
+	/** Tail of the push syncs: they run one at a time, in order. */
+	#pushSyncs: Promise<void> = Promise.resolve();
 
 	override willUpdate(): void {
 		// Once, and ahead of any click: the request cannot wait for a chunk. A
@@ -170,6 +180,8 @@ export class PlanuNotificationSettingsView extends LitElement {
 		}
 		this.draft = next;
 		this.outcome = undefined;
+		// Ahead of the save: offline it stays pending.
+		if (name === "invitations") this.#syncPush(next.invitations);
 		const [{ status }] = await Promise.allSettled([port.save(uid, next)]);
 		// Offline, a later save can settle first: never step back from it.
 		if (status === "fulfilled" && turn > this.#storedTurn) {
@@ -179,6 +191,28 @@ export class PlanuNotificationSettingsView extends LitElement {
 		if (turn !== this.#turn) return;
 		this.draft = undefined;
 		this.outcome = status === "fulfilled" ? "saved" : "failed";
+		// A change that was not stored must not stay applied to this device.
+		const kept = this.stored?.invitations;
+		if (status === "rejected" && kept !== undefined) {
+			if (kept !== next.invitations) this.#syncPush(kept);
+		}
+	}
+
+	/** A failure reaches Sentry's global handler and does not stop the next. */
+	#syncPush(invitations: boolean): void {
+		const uid = this.#uid;
+		const { push } = this;
+		if (!uid || !push) return;
+		const state = {
+			session: "active" as const,
+			uid,
+			invitations,
+			permission: this.permission ?? "default",
+			vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
+		};
+		this.#pushSyncs = this.#pushSyncs
+			.then(() => syncPushRegistration(push, state))
+			.catch(reportError);
 	}
 
 	async #allow(): Promise<void> {
@@ -188,6 +222,10 @@ export class PlanuNotificationSettingsView extends LitElement {
 		this.renderRoot.querySelector("h3")?.focus();
 		this.permission = await answer;
 		const current = this.draft ?? this.stored;
+		// The notice may have been on before this device could show it.
+		if (this.permission === "granted" && current?.invitations) {
+			this.#syncPush(true);
+		}
 		if (
 			this.permission === "granted" &&
 			current &&
