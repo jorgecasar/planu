@@ -1,4 +1,5 @@
 import type { FirebaseApp } from "firebase/app";
+import type { Firestore } from "firebase/firestore";
 import {
 	CloudAiError,
 	type CloudAiPort,
@@ -7,11 +8,17 @@ import {
 	type ErrorReporterPort,
 	noopErrorReporter,
 } from "../../application/ports/error-reporter.js";
+import type { SuggestedInfoPort } from "../../application/ports/suggested-info.js";
 import {
 	classifyAiFailure,
 	isUnexpectedAiFailure,
 } from "../../domain/ai-failure.js";
-import { APP_CHECK_SITE_KEY } from "../config.js";
+import {
+	infoUrlKey,
+	parseSuggestedInfo,
+	type SuggestedInfo,
+} from "../../domain/suggested-info.js";
+import { APP_CHECK_SITE_KEY, DATABASE_ID } from "../config.js";
 import { startAppCheck } from "./app-check.js";
 
 /** Same region as the function (`apps/functions/src/region.ts`). */
@@ -61,4 +68,51 @@ async function generateOnce(
 		...(responseSchema ? { responseSchema } : {}),
 	});
 	return result.data;
+}
+
+/**
+ * `SuggestedInfoPort` over the shared `suggestedInfo` collection and the
+ * callable `suggestEventInfo`. The app passes its own `openDb`: Firestore must
+ * be started with the local cache options before anyone else asks for it.
+ */
+export function createSuggestedInfoAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+	openDb: () => Promise<Firestore> = async () =>
+		(await import("firebase/firestore")).getFirestore(app, DATABASE_ID),
+): SuggestedInfoPort {
+	return {
+		readCached: (infoUrl) => readSuggestedInfo(openDb, infoUrl),
+		async requestGeneration(eventId) {
+			await startAppCheck(app, siteKey);
+			const { getFunctions, httpsCallable } = await import(
+				"firebase/functions"
+			);
+			await httpsCallable<{ eventId: string }>(
+				getFunctions(app, FUNCTIONS_REGION),
+				"suggestEventInfo",
+			)({ eventId });
+		},
+	};
+}
+
+/** Expired entries count as absent: their deletion is not immediate. */
+async function readSuggestedInfo(
+	openDb: () => Promise<Firestore>,
+	infoUrl: string,
+): Promise<SuggestedInfo | null> {
+	const key = await infoUrlKey(infoUrl);
+	if (key === null) return null;
+	const { doc, getDoc, Timestamp } = await import("firebase/firestore");
+	const snapshot = await getDoc(doc(await openDb(), "suggestedInfo", key));
+	if (!snapshot.exists()) return null;
+	const data = snapshot.data();
+	const toDate = (value: unknown) =>
+		value instanceof Timestamp ? value.toDate() : value;
+	const info = parseSuggestedInfo({
+		...data,
+		updatedAt: toDate(data["updatedAt"]),
+		expiresAt: toDate(data["expiresAt"]),
+	});
+	return info && info.expiresAt.getTime() > Date.now() ? info : null;
 }

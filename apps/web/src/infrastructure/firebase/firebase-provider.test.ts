@@ -1,4 +1,4 @@
-import { ContextConsumer } from "@lit/context";
+import { type Context, ContextConsumer } from "@lit/context";
 import { getApps } from "firebase/app";
 import { LitElement } from "lit";
 import { afterEach, expect, test, vi } from "vitest";
@@ -187,4 +187,24 @@ test("with no session, a leftover local copy of data is dropped (ADR 0030)", asy
 			name,
 		);
 	});
+});
+
+test("the provider publishes the suggested-info port through suggestedInfoContext", async () => {
+	type Port = { readCached?: unknown; requestGeneration?: unknown };
+	const portPath = "../../application/ports/suggested-info.js";
+	const mod = (await import(/* @vite-ignore */ portPath).catch(
+		() => undefined,
+	)) as
+		| { suggestedInfoContext?: Context<unknown, Port | undefined> }
+		| undefined;
+	expect(mod?.suggestedInfoContext).toBeDefined();
+	if (!mod?.suggestedInfoContext) return;
+	const { probe } = mount();
+	await probe.updateComplete;
+	const consumer = new ContextConsumer(probe, {
+		context: mod.suggestedInfoContext,
+		subscribe: true,
+	});
+	expect(typeof consumer.value?.readCached).toBe("function");
+	expect(typeof consumer.value?.requestGeneration).toBe("function");
 });
