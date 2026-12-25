@@ -109,12 +109,16 @@ service cloud.firestore {
       // `createdAt` counts as membership, not content: T19 will order by it,
       // and an editor able to rewrite it could pin any event to the top of
       // everyone's listing — or drop it out of the ordering entirely.
+      // `isPublic` is the owner's decision (ADR 0035), so it is not content
+      // either; an absent field counts as false.
       function changesContentOnly() {
         return request.resource.data.userId == resource.data.userId
             && request.resource.data.memberIds == resource.data.memberIds
             && request.resource.data.roles == resource.data.roles
             && request.resource.data.get('createdAt', null)
-               == resource.data.get('createdAt', null);
+               == resource.data.get('createdAt', null)
+            && request.resource.data.get('isPublic', false)
+               == resource.data.get('isPublic', false);
       }
 
       // Joining an event you were invited to.
@@ -209,7 +213,7 @@ service cloud.firestore {
         return d.keys().hasOnly(
                  ['title', 'description', 'location', 'userId',
                   'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
-                  'memberIds', 'roles', 'createdAt', 'tags'])
+                  'memberIds', 'roles', 'createdAt', 'tags', 'isPublic'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
             && isValidMembership(d)
@@ -248,6 +252,8 @@ service cloud.firestore {
             // `default(true)` on read; the rule only has to keep the field
             // honest when it is present.
             && (!('allDay' in d) || d.allDay is bool)
+            // Optional for the same reason. It does not open reading.
+            && (!('isPublic' in d) || d.isPublic is bool)
             && isValidTags(d);
       }
 
