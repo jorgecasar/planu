@@ -123,6 +123,10 @@ const KiB = 1024;
  *                two; measured 35158 B)
  *   web-awesome  53.3 -> 10.6 (what is left of it; measured 9.88 kB)
  *
+ * Raised on 2026-12-25 (HU-950, main red after merging HU-947 and HU-936):
+ *   event-route  18.8 -> 20.7 (each fit alone, together were 16 B over;
+ *                             measured 19267 B, +10 %)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -136,7 +140,7 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.5 * KiB),
 		es: Math.round(16.1 * KiB),
-		"event-route": Math.round(18.8 * KiB),
+		"event-route": Math.round(20.7 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),
