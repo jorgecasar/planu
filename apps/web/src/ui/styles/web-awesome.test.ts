@@ -201,6 +201,7 @@ test("the glob finds the components, light-DOM ones included", () => {
 		"planu-inbox-page",
 		"planu-install-toast",
 		"planu-new-plan-link",
+		"planu-push-ask-card",
 		"planu-change-email-form",
 		"planu-display-name-form",
 	]);

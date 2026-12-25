@@ -2118,6 +2118,26 @@
   <source><x id="0" equiv-text="${who}"/> invited you to see this event.</source>
   <target><x id="0" equiv-text="${who}"/> te ha invitado a ver este evento.</target>
 </trans-unit>
+<trans-unit id="s6bb329b249dd1ee7">
+  <source>Turn on</source>
+  <target>Activar</target>
+</trans-unit>
+<trans-unit id="s275772c501fb3b2e">
+  <source>Not now</source>
+  <target>Ahora no</target>
+</trans-unit>
+<trans-unit id="s8b85c16d602c5b7f">
+  <source>planu can notify you when someone invites you to a plan. You can turn it off in the notification settings.</source>
+  <target>planu puede avisarte cuando alguien te invite a un plan. Puedes desactivarlo en los ajustes de avisos.</target>
+</trans-unit>
+<trans-unit id="sf91cb20d887d3d8c">
+  <source>On iPhone or iPad, first add planu to your Home Screen: tap Share, then Add to Home Screen, and open it from there.</source>
+  <target>En iPhone o iPad, añade primero planu a tu pantalla de inicio: pulsa Compartir, luego Añadir a pantalla de inicio, y ábrela desde allí.</target>
+</trans-unit>
+<trans-unit id="s43f362e966cc0fee">
+  <source>Invitation notifications</source>
+  <target>Avisos de invitaciones</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

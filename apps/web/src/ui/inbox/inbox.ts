@@ -1,5 +1,7 @@
 import "./inbox-link.js";
 import "./inbox-page.js";
+// Here and not in the page, which creates it by hand, as the invitation list.
+import "../notifications/push-ask-card.js";
 
 /**
  * The inbox's chunk (GH-804): the pending count in the header menu, and the
