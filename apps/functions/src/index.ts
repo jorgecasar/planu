@@ -15,6 +15,10 @@ import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
 } from "./firestore-admin-stores.js";
+import {
+	createFirestoreEventStore,
+	createFirestoreSuggestedInfoStore,
+} from "./firestore-suggested-info-store.js";
 import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
@@ -25,6 +29,8 @@ import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
 import { shrinkInlineImage } from "./shrink-image.js";
+import { handleSuggestEventInfo } from "./suggest-event-info.js";
+import { generateSuggestedInfo } from "./suggest-info-ai.js";
 import { sweepDirectory } from "./sweep-directory.js";
 import { sweepOwnedData } from "./sweep-owned-data.js";
 import { sweepReferences } from "./sweep-references.js";
@@ -97,6 +103,12 @@ const modelSource = createRemoteConfigModelSource({
 	template: getRemoteConfig(app).initServerTemplate(),
 });
 
+/** Vertex AI through Application Default Credentials: no API key. */
+const vertexGemini = () =>
+	createVertexGemini({
+		project: process.env["GCLOUD_PROJECT"] ?? "planu-app",
+	});
+
 /**
  * Cloud AI, the last resort: the web app calls it only when the device has no
  * built-in model and the account is premium (ADR 0003, 0021). App Check is
@@ -109,9 +121,7 @@ export const generateWithCloudAi = onCall(
 	{ region: FUNCTIONS_REGION, enforceAppCheck: true, memory: "512MiB" },
 	(request) =>
 		handleCloudAiRequest(request, {
-			gemini: createVertexGemini({
-				project: process.env["GCLOUD_PROJECT"] ?? "planu-app",
-			}),
+			gemini: vertexGemini(),
 			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
 			models: modelSource,
 			shrinkImage: shrinkInlineImage,
@@ -133,6 +143,29 @@ export const readPageFromUrl = onCall(
 			usage: createFirestoreUsageStore(getFirestore(app, "planu")),
 			models: modelSource,
 		}),
+);
+
+/**
+ * Suggested links of a public event's `infoUrl` (ADR 0035). App Check
+ * enforced; premium, membership and the AI quota are checked by the handlers.
+ */
+export const suggestEventInfo = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true, timeoutSeconds: 30 },
+	(request) => {
+		const firestore = getFirestore(app, "planu");
+		return handleSuggestEventInfo(request, {
+			events: createFirestoreEventStore(firestore),
+			cache: createFirestoreSuggestedInfoStore(firestore),
+			generate: (infoRequest) =>
+				generateSuggestedInfo(infoRequest, {
+					gemini: vertexGemini(),
+					usage: createFirestoreUsageStore(firestore),
+					models: modelSource,
+					resolve: resolveHost,
+					transport: nodePageTransport,
+				}),
+		});
+	},
 );
 
 /** Claims of an account as they are NOW, not as the token says (ADR 0025). */
