@@ -27,7 +27,6 @@ import {
 } from "../../domain/connectivity.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { formatEventDates } from "../../domain/format-dates.js";
-import { linkify } from "../../domain/linkify.js";
 import { tagHue } from "../../domain/tags.js";
 import { editEventPath, HOME_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
@@ -42,6 +41,7 @@ import {
 } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
+import { renderDescription } from "./description.js";
 import { renderTagList } from "./tag-list.js";
 import { tagChipStyles } from "./tag-styles.js";
 
@@ -97,6 +97,10 @@ export class PlanuEventPage extends LitElement {
 			}
 
 			.description {
+				margin-block: var(--wa-space-m);
+			}
+
+			planu-markdown:not(:defined) {
 				white-space: pre-line;
 			}
 
@@ -165,16 +169,7 @@ export class PlanuEventPage extends LitElement {
 				<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
 				${event.location ? html`<span>${event.location}</span>` : nothing}
 			</div>
-			${
-				event.description
-					? html`<p class="description">${linkify(event.description).map(
-							({ text, href }) =>
-								href
-									? html`<a href=${href} target="_blank" rel="noopener noreferrer">${text}</a>`
-									: text,
-						)}</p>`
-					: nothing
-			}
+			${event.description ? renderDescription(event.description) : nothing}
 			${
 				event.infoUrl
 					? html`<p><a

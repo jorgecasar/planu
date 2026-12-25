@@ -1,6 +1,6 @@
 import WaMarkdown from "@awesome.me/webawesome/dist/components/markdown/markdown.js";
 import DOMPurify from "dompurify";
-import { LitElement, type PropertyValues } from "lit";
+import { css, LitElement, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 
 import { webAwesomeStyles } from "./styles/web-awesome";
@@ -19,6 +19,9 @@ purifier.addHook("afterSanitizeAttributes", (node) => {
 	if (node.tagName !== "A") return;
 	if (!WEB_URL.test(node.getAttribute("href") ?? "")) {
 		node.removeAttribute("href");
+	} else {
+		// A link in a description must not replace the app.
+		node.setAttribute("target", "_blank");
 	}
 	node.setAttribute("rel", "noopener noreferrer");
 });
@@ -31,19 +34,44 @@ const sanitize = (html: string): string =>
 		ALLOW_DATA_ATTR: false,
 	});
 
+const escapeHtml = (text: string): string =>
+	text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+
+/** Raw HTML is shown as written, never parsed. */
+const htmlAsText = (html: string, block = false): string =>
+	block
+		? `<p>${escapeHtml(html.trimEnd()).replaceAll("\n", "<br>")}</p>`
+		: escapeHtml(html);
+
 // The Marked instance is shared by every <wa-markdown> in the application.
 WaMarkdown.getMarked().use({
+	// Descriptions written as plain text keep their line breaks.
+	breaks: true,
 	renderer: {
-		html: () => "",
+		html: htmlAsText,
 		image: (_href, _title, alt) => alt,
 	},
 	hooks: { postprocess: sanitize },
 });
 
-/** Renders untrusted Markdown: no raw HTML, no images, only http(s) links. */
+/** Renders untrusted Markdown: raw HTML as text, no images, only http(s) links. */
 @customElement("planu-markdown")
 export class PlanuMarkdown extends LitElement {
-	static override styles = [webAwesomeStyles];
+	static override styles = [
+		webAwesomeStyles,
+		css`
+			:host {
+				display: block;
+				overflow-wrap: anywhere;
+			}
+
+			/* Above a clickable card's stretched layer, so links stay clickable. */
+			a {
+				position: relative;
+				z-index: 1;
+			}
+		`,
+	];
 
 	@property() content = "";
 

@@ -24,7 +24,6 @@ import {
 } from "../../domain/connectivity.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
-import { linkify } from "../../domain/linkify.js";
 import { tagHue } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
 import { eventPath } from "../auth/guard.js";
@@ -39,6 +38,7 @@ import {
 } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
+import { renderDescription } from "./description.js";
 import { tagChipStyles } from "./tag-styles.js";
 
 /** Font Awesome Free 6 «ellipsis» (CC BY 4.0), inline for the same reason
@@ -207,12 +207,9 @@ export class PlanuEventCard extends LitElement {
 			-webkit-line-clamp: 2;
 			overflow: hidden;
 			line-height: var(--wa-line-height-normal);
-		}
-
-		/* Above the title's stretched layer, like the footer, so it opens. */
-		.description a {
-			position: relative;
-			z-index: 1;
+			margin-block-end: var(--wa-space-s);
+			/* No gaps between blocks: they would take room from the two lines. */
+			--wa-content-spacing: 0;
 		}
 
 		/* Not a definition list: it's two lines of metadata. A <dl> with
@@ -508,13 +505,7 @@ export class PlanuEventCard extends LitElement {
 						? nothing
 						: html`${
 								event.description
-									? html`<p class="description">${linkify(
-											event.description,
-										).map(({ text, href }) =>
-											href
-												? html`<a href=${href} target="_blank" rel="noopener noreferrer">${text}</a>`
-												: text,
-										)}</p>`
+									? renderDescription(event.description)
 									: nothing
 							}
 							${this.#renderTags()} ${actions}`
