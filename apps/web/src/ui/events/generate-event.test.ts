@@ -600,3 +600,43 @@ test("el esquema y el prompt piden el enlace sólo si la fuente lo trae", () => 
 	expect(INFO_URL_RULE).toMatch(/never invent/i);
 	expect(extractionPrompt(new Date(2026, 0, 1))).toContain(INFO_URL_RULE);
 });
+
+test("las reglas de fecha: un periodo sin año cuyo fin no ha pasado está en curso: conserva el inicio pasado y no se lleva al año siguiente, aunque cruce el cambio de año", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	// Hoy es 14 de diciembre de 2026: "20 NOV - 06 ENE" está en curso porque
+	// el fin (6 de enero) aún no ha pasado; el inicio pasado se conserva en su
+	// año y no se lleva al siguiente, aunque el rango cruce el cambio de año.
+	expect(rules).toMatch(/period without a year/i);
+	expect(rules).toMatch(/end has not passed|not yet passed/i);
+	expect(rules).toMatch(/ongoing/i);
+	expect(rules).toMatch(/keep the start/i);
+	expect(rules).toMatch(/past year/i);
+	expect(rules).toMatch(
+		/do not carry it to the next year|not carried to the next year/i,
+	);
+	expect(rules).toMatch(/crosses New Year|crossing New Year/i);
+	expect(rules).toContain("20 NOV");
+	expect(rules).toContain("06 ENE");
+});
+
+test("las reglas de fecha: con varios turnos el inicio es la primera apertura del primer dia y el fin el cierre del ultimo turno del ultimo dia", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	expect(rules).toMatch(/several shifts|varios turnos/i);
+	expect(rules).toMatch(
+		/first opening of the first day|primera apertura del primer día/i,
+	);
+	expect(rules).toMatch(
+		/closing of the last shift of the last day|cierre del último turno del último día/i,
+	);
+	expect(rules).toMatch(
+		/each day keeps its own opening and closing|cada día conserva su apertura y su cierre/i,
+	);
+});
+
+test("las reglas de fecha: la descripcion conserva cada horario con sus dias y los dias cerrados", () => {
+	const rules = dateRules(new Date(2026, 11, 14), "Europe/Madrid");
+	expect(rules).toMatch(/each schedule|cada horario/i);
+	expect(rules).toMatch(/with its days|con sus días/i);
+	expect(rules).toMatch(/closed days|días cerrados/i);
+	expect(rules).toMatch(/not folded into startDate or endDate/i);
+});

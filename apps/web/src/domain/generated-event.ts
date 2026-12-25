@@ -55,19 +55,21 @@ export interface GeneratedEvent {
 export function dateRules(today: Date, timeZone = userTimeZone()): string {
 	return `- Today is ${toInputDate(today)}. The user's time zone is ${timeZone}.
 - Write times as the local clock time in that zone: never add "Z", "UTC" or an offset such as "+01:00". Resolve "next Friday", "in June" or any date without a year against it.
-- If the year is missing, use the current one; if that date has already passed, use the next year.
+- If the year is missing, use the current one; if that date has already passed, use the next year, except for a period that is still ongoing.
+- A period without a year whose end has not passed is ongoing: keep the start, even when it is a past date, and do not carry it to the next year. When the period crosses New Year ("20 NOV - 06 ENE") and today is in January, the start belongs to the past year.
 - Write dates in ISO 8601 and nothing else: YYYY-MM-DD, or YYYY-MM-DDTHH:mm when there is a time. Never in words, never in any other format.
 - Something that happens on a single day — a dinner, a meeting, a concert — starts and ends that day: the end is on the same day as the start.
 - A single date without a time is a one-day event: endDate equal to startDate. Copy the same value.
 - The one-hour rule applies only to a single date with a time and no end: such a date lasts one hour, so endDate is startDate plus one hour, never the same instant.
 - When the source gives several dates or sessions ("del 12 al 14 de marzo", "12, 13 y 14 de marzo") or date ranges for one event (a programme with several days), the earliest start is the first session's start and the latest end is the last day's closing, each with its own time when it has one. Do not stop at the first date you find.
+- With several shifts (morning and afternoon, or different hours on different days), the start is the first opening of the first day and the end is the closing of the last shift of the last day. Each day keeps its own opening and closing: do not apply one day's hours to another.
 - Two dates side by side on a poster are the start and the end of one period even with no dash, "al" or other separator between them (two boxes reading "20 NOV" and "06 ENE"): never keep only the first.
 - Leave the end empty ONLY when the source clearly says the event is open-ended, such as "starting", "from ... onwards", "empieza el" or "a partir del". A date or a time alone never means open-ended.
 - A deadline — "before June 30", "until Friday", "by the 15th" — is an end, not a start: fill the end and leave the start empty.
 - A range written without a year can cross New Year ("20 NOV - 06 ENE", "del 20 de noviembre al 6 de enero"). When the end is earlier in the calendar than the start, the end belongs to the year after the start's: the end year is always the start year plus one, never the same year.
 - Never write a date the source does not give. Copying the start into the end is allowed: it is not inventing a date.
 - If structured data brings startDate and endDate on different days, the end is never on the same day as the start.
-- The schedules, hours and closed days are included in the description, not folded into startDate or endDate.`;
+- The description keeps each schedule with its days, and the closed days; they are not folded into startDate or endDate.`;
 }
 
 /** The IANA zone of the browser, such as "Europe/Madrid". */
