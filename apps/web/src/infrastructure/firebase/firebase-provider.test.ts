@@ -24,6 +24,43 @@ vi.hoisted(() => {
 	}
 });
 
+// Pass-through mocks: they behave as the real modules until a test signs in by
+// hand, which only the last one does.
+const push = vi.hoisted(() => ({
+	authCallbacks: [] as Array<(user: unknown) => void>,
+	calls: [] as string[],
+	loadSettings: vi.fn(async () => ({ invitations: true })),
+}));
+vi.mock("firebase/auth", async (importOriginal) => {
+	const original = await importOriginal<typeof import("firebase/auth")>();
+	return {
+		...original,
+		onAuthStateChanged: (
+			...args: Parameters<typeof original.onAuthStateChanged>
+		) => {
+			push.authCallbacks.push(args[1] as (user: unknown) => void);
+			return original.onAuthStateChanged(...args);
+		},
+		signOut: async () => {},
+	};
+});
+vi.mock("./account-export-adapter.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./account-export-adapter.js")>()),
+	createNotificationSettingsAdapter: () => ({ load: push.loadSettings }),
+}));
+vi.mock("./sharing-adapter.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./sharing-adapter.js")>()),
+	createSharingAdapter: () => ({
+		publishDirectoryEntry: async () => {},
+		claimPendingOffers: async () => {},
+	}),
+}));
+vi.mock("../../application/push-registration.js", () => ({
+	syncPushRegistration: async (_port: unknown, state: { session: string }) => {
+		push.calls.push(state.session);
+	},
+}));
+
 import {
 	eventsContext,
 	eventsInterestContext,
@@ -87,6 +124,41 @@ function mount(): { provider: PlanuFirebaseProvider; probe: Probe } {
 
 afterEach(() => {
 	for (const provider of mounted.splice(0)) provider.remove();
+});
+
+// First on purpose: once a later test has closed Firestore, a sign in reloads
+// the page.
+test("a sign-in sync pending at sign out never re-registers after the unlink", async () => {
+	let answer!: () => void;
+	push.loadSettings.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				answer = () => resolve({ invitations: true });
+			}),
+	);
+	const { probe } = mount();
+	await vi.waitFor(() => expect(probe.user.value).toBeNull());
+	const { auth } = initializeFirebase();
+	const user = {
+		uid: "uid-test",
+		email: null,
+		emailVerified: true,
+		providerData: [],
+	};
+	Object.defineProperty(auth, "currentUser", {
+		configurable: true,
+		get: () => user,
+	});
+	push.authCallbacks.at(-1)?.(user);
+	await vi.waitFor(() => expect(push.loadSettings).toHaveBeenCalled());
+
+	const signedOut = probe.session.value?.signOut();
+	setTimeout(answer, 50);
+	await signedOut;
+
+	await vi.waitFor(() => expect(push.calls).toHaveLength(2));
+	expect(push.calls).toEqual(["active", "signed-out"]);
+	Reflect.deleteProperty(auth, "currentUser");
 });
 
 test("initializeFirebase builds the app once and hands back the same services", () => {
