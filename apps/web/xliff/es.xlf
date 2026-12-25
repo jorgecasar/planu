@@ -2002,6 +2002,14 @@
   <source>Clear end</source>
   <target>Borrar fin</target>
 </trans-unit>
+<trans-unit id="s6c5facc6f2c7cbee">
+  <source>Open to the public</source>
+  <target>Abierto al público</target>
+</trans-unit>
+<trans-unit id="s4acd856412e5b66a">
+  <source>For events anyone can attend, like a concert. It stays private: only people with access can see it.</source>
+  <target>Para eventos a los que puede ir cualquiera, como un concierto. Sigue siendo privado: solo lo ven las personas con acceso.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

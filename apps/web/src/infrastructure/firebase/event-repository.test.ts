@@ -228,6 +228,26 @@ describe("FirebaseEventRepository", () => {
 		expect(runTransactionMock).toHaveBeenCalledOnce();
 	});
 
+	test("create() de un evento privado no escribe la clave isPublic; uno público escribe isPublic: true", async () => {
+		await repository.create(BASE_VALUES, "owner-1");
+
+		const [, privateDoc] = tx.set.mock.calls[0] as [
+			unknown,
+			Record<string, unknown>,
+		];
+		expect(privateDoc).not.toHaveProperty("isPublic");
+		expect("isPublic" in privateDoc).toBe(false);
+
+		tx.set.mockClear();
+		await repository.create({ ...BASE_VALUES, isPublic: true }, "owner-1");
+
+		const [, publicDoc] = tx.set.mock.calls[0] as [
+			unknown,
+			Record<string, unknown>,
+		];
+		expect(publicDoc["isPublic"]).toBe(true);
+	});
+
 	test("update() no toca userId, memberIds ni roles: sólo contenido, con merge", async () => {
 		await repository.update("event-1", { ...BASE_VALUES, title: "Editado" });
 
@@ -240,6 +260,29 @@ describe("FirebaseEventRepository", () => {
 		expect(written).not.toHaveProperty("userId");
 		expect(written).not.toHaveProperty("memberIds");
 		expect(written).not.toHaveProperty("roles");
+	});
+
+	test("update() escribe isPublic: true cuando es público y deleteField() cuando es privado", async () => {
+		await repository.update("event-1", { ...BASE_VALUES, isPublic: true });
+
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ isPublic: true }),
+			{ merge: true },
+		);
+		expect(deleteFieldMock).not.toHaveBeenCalled();
+
+		setDocMock.mockClear();
+		deleteFieldMock.mockClear();
+
+		await repository.update("event-1", { ...BASE_VALUES, isPublic: false });
+
+		expect(deleteFieldMock).toHaveBeenCalledOnce();
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ isPublic: "DELETE_FIELD" }),
+			{ merge: true },
+		);
 	});
 
 	test("update() sin red no espera al servidor: el cambio ya está en el dispositivo", async () => {

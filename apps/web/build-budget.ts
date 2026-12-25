@@ -97,6 +97,9 @@ const KiB = 1024;
  *                            region; the count, its words and the look of the
  *                            mark stay in the lazy `inbox`; measured 12662 B)
  *
+ * Raised on 2026-12-25 (HU-863, the public flag in the event editor):
+ *   event-route  18.2 -> 18.6 (checkbox and its hint; measured 18818 B)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -110,7 +113,7 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.4 * KiB),
 		es: Math.round(15.6 * KiB),
-		"event-route": Math.round(18.2 * KiB),
+		"event-route": Math.round(18.6 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),
