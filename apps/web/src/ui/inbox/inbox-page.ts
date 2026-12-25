@@ -39,8 +39,14 @@ export class PlanuInboxPage extends LitElement {
 	/** The same list as above the events, created by hand: see above. */
 	readonly #list = document.createElement("planu-invitations-inbox");
 
+	/** Offers the invitation notice (HU-955); by hand too. */
+	readonly #pushAsk = document.createElement("planu-push-ask-card");
+
 	constructor() {
 		super();
+		this.#pushAsk.addEventListener("planu-push-ask-close", () =>
+			this.#heading()?.focus(),
+		);
 		const invite = new URLSearchParams(window.location.search).get("invite");
 		if (invite?.trim()) this.#list.setAttribute("highlight", invite);
 		this.#list.addEventListener("planu-invites-change", (event) => {
@@ -129,6 +135,7 @@ export class PlanuInboxPage extends LitElement {
 					${msg("Inbox")} ${this.#renderCount()}
 				</h2>
 				${this.#renderNotice()}
+				${this.#pushAsk}
 				${this.#list}
 				${
 					this.count === 0

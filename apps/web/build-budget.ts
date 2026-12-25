@@ -127,6 +127,11 @@ const KiB = 1024;
  *   event-route  18.8 -> 20.7 (each fit alone, together were 16 B over;
  *                             measured 19267 B, +10 %)
  *
+ * Raised on 2026-12-25 (HU-955, the card in the inbox that turns notices on):
+ *   app-shell  12.5 -> 12.6 (preload map entries for `push-registration` and
+ *                            `notification-settings`, which the inbox now
+ *                            imports; measured 12829 B, 29 B over)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -138,7 +143,7 @@ export const BUDGET: BudgetConfig = {
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
-		"app-shell": Math.round(12.5 * KiB),
+		"app-shell": Math.round(12.6 * KiB),
 		es: Math.round(16.1 * KiB),
 		"event-route": Math.round(20.7 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
