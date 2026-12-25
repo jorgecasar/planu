@@ -37,7 +37,7 @@ export interface RestoreCounts {
 	readonly skipped: number;
 }
 
-export interface DownContext {
+interface DownContext {
 	/** Puts back the backed-up fields of every document `up` changed. */
 	restoreBackups(): Promise<RestoreCounts>;
 }

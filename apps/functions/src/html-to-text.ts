@@ -71,7 +71,7 @@ Object.assign(NAMED, {
 	Ccedil: "Ç",
 });
 
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
 	return text.replace(
 		/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi,
 		(entity, body: string) => {

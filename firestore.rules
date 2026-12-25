@@ -24,8 +24,7 @@ service cloud.firestore {
     }
 
     // ADR 0020: the most events one account may hold at once. Provisional,
-    // and the only place the number lives on the rules side (the client keeps
-    // its own copy in infrastructure/firestore-schema/user-quota.ts).
+    // and the only place the number lives.
     function maxEvents() {
       return 500;
     }

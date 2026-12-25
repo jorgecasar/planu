@@ -7,10 +7,3 @@
  */
 
 export const USER_QUOTAS_COLLECTION = "userQuotas";
-
-/**
- * Provisional cap on the events one account may hold. The rules keep their own
- * copy (`maxEvents()` in firestore.rules): change both together. Only used to
- * tell the user why a save was refused; the rules are what enforce it.
- */
-export const MAX_EVENTS_PER_USER = 500;

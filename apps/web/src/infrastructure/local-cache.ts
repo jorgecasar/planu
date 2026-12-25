@@ -85,7 +85,7 @@ const STEP_TIMEOUT_MS = 2000;
  * starting up sit behind these steps, and a browser that never answers a
  * deletion, or a Firestore that never closes, must not freeze them.
  */
-export function within<T>(
+function within<T>(
 	work: Promise<T>,
 	fallback: T,
 	ms: number = STEP_TIMEOUT_MS,
