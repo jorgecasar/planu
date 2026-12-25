@@ -1,7 +1,9 @@
 /**
- * Push notice when an invitation is created (HU-895). The payload is generic
- * on purpose: no inviter, event or personal data leaves the server, because
- * a lock screen is not a private place.
+ * Push notice when an invitation is created (HU-895). The visible text is
+ * generic on purpose: no inviter, event or personal data, because a lock screen
+ * is not a private place. The only data is the invitation id, so a tap can
+ * point at it in the inbox (HU-958). No tag or collapse key: each invitation
+ * gets its own notice.
  */
 
 const INVITATION_NOTICE = {
@@ -12,6 +14,7 @@ const INVITATION_NOTICE = {
 interface InvitationMulticast {
 	tokens: string[];
 	notification: { title: string; body: string };
+	data?: { inviteId: string };
 }
 
 export interface NotifyInvitationDeps {
@@ -48,6 +51,7 @@ const allowsInvitationNotices = (
 export async function handleInvitationCreated(
 	invite: Record<string, unknown> | undefined,
 	deps: NotifyInvitationDeps,
+	inviteId?: string,
 ): Promise<NotifyOutcome> {
 	const uid = pendingInviteeUid(invite);
 	if (!uid) return "not-pending";
@@ -61,6 +65,7 @@ export async function handleInvitationCreated(
 	await deps.messaging.sendEachForMulticast({
 		tokens,
 		notification: { ...INVITATION_NOTICE },
+		...(inviteId?.trim() ? { data: { inviteId } } : {}),
 	});
 	return "sent";
 }

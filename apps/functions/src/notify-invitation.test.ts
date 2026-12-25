@@ -2,14 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { FUNCTIONS_REGION } from "./region.js";
 
 /**
- * Contract for HU-895: sending a generic push notification when an invitation
- * is created in `eventInvites/{inviteId}`.
+ * Contract for HU-895 and HU-958: sending a generic push notification when an
+ * invitation is created in `eventInvites/{inviteId}`.
  *
  * Public interface fixed by these tests:
- * - `./notify-invitation.js` exports `handleInvitationCreated(invite, deps)`
- *   where `invite` is the created document data (`Record<string, unknown> | undefined`)
- *   and `deps` injects `getSettings(uid)`, `listPushTokens(uid)` and
- *   `messaging.sendEachForMulticast(message)`.
+ * - `./notify-invitation.js` exports `handleInvitationCreated(invite, deps, inviteId?)`
+ *   where `invite` is the created document data (`Record<string, unknown> | undefined`),
+ *   `deps` injects `getSettings(uid)`, `listPushTokens(uid)` and
+ *   `messaging.sendEachForMulticast(message)`, and `inviteId` is the created
+ *   document id (`event.params.inviteId` in `onInvitationCreated`).
+ * - When `inviteId` is a non-empty string, `sendEachForMulticast` includes
+ *   `data: { inviteId }` with no other keys, while keeping the visible
+ *   `notification` generic and without a shared tag or collapse key across
+ *   invitations.
  * - `./index.js` exports `onInvitationCreated`, an `onDocumentCreated` trigger
  *   for `eventInvites/{inviteId}` on database `"planu"` in `FUNCTIONS_REGION`.
  */
@@ -21,7 +26,21 @@ interface MulticastPayload {
 		body?: string;
 	};
 	data?: Record<string, string>;
-	webpush?: unknown;
+	webpush?: {
+		headers?: Record<string, string>;
+		notification?: {
+			tag?: string;
+		};
+	};
+	android?: {
+		collapseKey?: string;
+		notification?: {
+			tag?: string;
+		};
+	};
+	apns?: {
+		headers?: Record<string, string>;
+	};
 }
 
 interface BatchSendResult {
@@ -42,6 +61,7 @@ interface NotifyInvitationModule {
 	handleInvitationCreated(
 		invite: Record<string, unknown> | undefined,
 		deps: NotifyInvitationDeps,
+		inviteId?: string,
 	): Promise<unknown>;
 }
 
@@ -72,6 +92,8 @@ const MARKER_EVENT_LOCATION = "MARKER_HOME_STREET_42";
 const MARKER_INVITEE_EMAIL = "marker.invitee@example.invalid";
 const MARKER_DEVICE_ALPHA = "MARKER_DEVICE_ALPHA";
 const MARKER_DEVICE_BETA = "MARKER_DEVICE_BETA";
+const MARKER_INVITE_ID_ALPHA = "MARKER_INVITE_ID_ALPHA";
+const MARKER_INVITE_ID_BETA = "MARKER_INVITE_ID_BETA";
 
 async function loadNotifyInvitation(): Promise<NotifyInvitationModule> {
 	return (await import(NOTIFY_MODULE_PATH)) as NotifyInvitationModule;
@@ -257,6 +279,96 @@ describe("handleInvitationCreated", () => {
 		await handleInvitationCreated(pendingInvite({ inviteeUid: "" }), deps);
 
 		expect(deps.messaging.sendEachForMulticast).not.toHaveBeenCalled();
+	});
+
+	it("includes only inviteId in data while keeping the visible notification generic (HU-958)", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deps = createDeps({ devices: [MARKER_DEVICE_ALPHA] });
+
+		await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+
+		expect(deps.messaging.sendEachForMulticast).toHaveBeenCalledTimes(1);
+		const sent = deps.messaging.sendEachForMulticast.mock.calls[0]?.[0];
+		expect(sent?.data).toEqual({ inviteId: MARKER_INVITE_ID_ALPHA });
+		expect(Object.keys(sent?.data ?? {})).toEqual(["inviteId"]);
+		expect(sent?.notification?.body).toMatch(GENERIC_BODY_PATTERN);
+		expect(sent?.notification?.title?.trim().length).toBeGreaterThan(0);
+
+		const visible = JSON.stringify(sent?.notification);
+		expect(visible).not.toContain(MARKER_INVITE_ID_ALPHA);
+		const serialised = JSON.stringify({
+			notification: sent?.notification,
+			data: sent?.data,
+			webpush: sent?.webpush,
+		});
+		expect(serialised).not.toContain(MARKER_EVENT_ID);
+		expect(serialised).not.toContain(MARKER_EVENT_TITLE);
+		expect(serialised).not.toContain(MARKER_EVENT_LOCATION);
+		expect(serialised).not.toContain(MARKER_INVITEE_UID);
+		expect(serialised).not.toContain(MARKER_INVITEE_EMAIL);
+		expect(serialised).not.toContain(MARKER_INVITER_UID);
+		expect(serialised).not.toContain(MARKER_INVITER_NAME);
+		expect(serialised).not.toContain("editor");
+	});
+
+	it("keeps separate invitations distinct without a shared collapse tag (HU-958)", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deps = createDeps({ devices: [MARKER_DEVICE_ALPHA] });
+
+		await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+		await handleInvitationCreated(pendingInvite(), deps, MARKER_INVITE_ID_BETA);
+
+		expect(deps.messaging.sendEachForMulticast).toHaveBeenCalledTimes(2);
+		const first = deps.messaging.sendEachForMulticast.mock.calls[0]?.[0];
+		const second = deps.messaging.sendEachForMulticast.mock.calls[1]?.[0];
+
+		expect(first?.data).toEqual({ inviteId: MARKER_INVITE_ID_ALPHA });
+		expect(second?.data).toEqual({ inviteId: MARKER_INVITE_ID_BETA });
+
+		const sharedWebTag =
+			typeof first?.webpush?.notification?.tag === "string" &&
+			first.webpush.notification.tag !== "" &&
+			first.webpush.notification.tag === second?.webpush?.notification?.tag;
+		const sharedTopic =
+			typeof first?.webpush?.headers?.["Topic"] === "string" &&
+			first.webpush.headers["Topic"] !== "" &&
+			first.webpush.headers["Topic"] === second?.webpush?.headers?.["Topic"];
+		const sharedCollapseKey =
+			typeof first?.android?.collapseKey === "string" &&
+			first.android.collapseKey !== "" &&
+			first.android.collapseKey === second?.android?.collapseKey;
+		const sharedApnsCollapse =
+			typeof first?.apns?.headers?.["apns-collapse-id"] === "string" &&
+			first.apns.headers["apns-collapse-id"] !== "" &&
+			first.apns.headers["apns-collapse-id"] ===
+				second?.apns?.headers?.["apns-collapse-id"];
+
+		expect(sharedWebTag).toBe(false);
+		expect(sharedTopic).toBe(false);
+		expect(sharedCollapseKey).toBe(false);
+		expect(sharedApnsCollapse).toBe(false);
+	});
+
+	it("omits inviteId from data when none is provided or it is blank (HU-958)", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deps = createDeps({ devices: [MARKER_DEVICE_ALPHA] });
+
+		await handleInvitationCreated(pendingInvite(), deps, "");
+		await handleInvitationCreated(pendingInvite(), deps, "   ");
+
+		expect(deps.messaging.sendEachForMulticast).toHaveBeenCalledTimes(2);
+		const first = deps.messaging.sendEachForMulticast.mock.calls[0]?.[0];
+		const second = deps.messaging.sendEachForMulticast.mock.calls[1]?.[0];
+		expect(first?.data).toBeUndefined();
+		expect(second?.data).toBeUndefined();
 	});
 });
 

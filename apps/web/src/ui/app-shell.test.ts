@@ -830,6 +830,46 @@ test("/app/inbox es una página privada: la bandeja", async () => {
 	el.remove();
 });
 
+test("/app/inbox?invite=<id> conserva el parámetro y enfoca esa invitación en la bandeja (HU-958)", async () => {
+	const invites = [
+		receivedInvite("MARKER_INV_OTHER"),
+		receivedInvite("MARKER_INV_SHELL"),
+	];
+	const watchReceivedInvites = vi.fn(
+		(_uid: string, next: (list: ReceivedInvite[]) => void) => {
+			next(invites);
+			return () => {};
+		},
+	);
+	const { host, el } = await mountWithSharing(
+		"/app/inbox?invite=MARKER_INV_SHELL",
+		plainUser,
+		{ watchReceivedInvites } as unknown as SharingPort,
+	);
+	try {
+		const page = await vi.waitFor(() => {
+			const found = el.shadowRoot?.querySelector("planu-inbox-page");
+			if (!found) throw new Error("no inbox page yet");
+			return found;
+		});
+
+		expect(window.location.pathname).toBe("/app/inbox");
+		expect(window.location.search).toBe("?invite=MARKER_INV_SHELL");
+		await vi.waitFor(() => {
+			const list = page.querySelector("planu-invitations-inbox");
+			const target = list?.shadowRoot?.querySelector(
+				'li[data-invite="MARKER_INV_SHELL"]',
+			);
+			const active = list?.shadowRoot?.activeElement;
+			expect(target).not.toBeNull();
+			expect(active).not.toBeNull();
+			expect(target?.contains(active as Node)).toBe(true);
+		});
+	} finally {
+		host.remove();
+	}
+});
+
 const receivedInvite = (id: string) =>
 	({
 		id,
