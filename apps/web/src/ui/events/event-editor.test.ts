@@ -6,6 +6,7 @@ import type {
 	ModelLike,
 } from "../../application/ports/ai-model.js";
 import { busyGuard } from "../../domain/busy-guard.js";
+import type { PageReadErrorReason } from "../../domain/page-read-error.js";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../../domain/tags.js";
 import "./event-editor.js";
 import type { PlanuEventEditor } from "./event-editor.js";
@@ -1233,6 +1234,137 @@ test("sin páginas fallidas o sin borrador, el editor no muestra aviso de lectur
 		).toBeNull();
 	} finally {
 		editingEl.remove();
+	}
+});
+
+test.each<[PageReadErrorReason, RegExp, string | null]>([
+	["invalid-url", /not valid|invalid/i, "invalid-url"],
+	[
+		"blocked-address",
+		/cannot be opened|not allowed|blocked/i,
+		"blocked-address",
+	],
+	["too-large", /too large|too big/i, "too-large"],
+	["unreadable", /could not be read|couldn't be read|unreadable/i, null],
+	["timeout", /took too long|timed out/i, null],
+	["signed-out", /session.*expired|sign in/i, "signed-out"],
+	["rate-limited", /too many/i, "rate-limited"],
+	[
+		"app-check",
+		/could not be verified|couldn't be verified|verify/i,
+		"app-check",
+	],
+	["offline", /offline|connection/i, null],
+	["service", /not responding|service.*unavailable/i, null],
+	["unknown", /went wrong|unexpected|unknown reason/i, null],
+])(
+	"el aviso del editor explica en lenguaje claro el motivo %s sin códigos internos",
+	async (reason, expectedPattern, rawCode) => {
+		type FailedPageRead = { url: string; reason: PageReadErrorReason };
+		type EditorWithReasons = PlanuEventEditor & {
+			failedUrls?: readonly string[];
+			failedPageReads?: readonly FailedPageRead[];
+		};
+		const url = "https://site.example/MARKER_REASON_PAGE";
+		const el = await mount((editor) => {
+			const target = editor as EditorWithReasons;
+			target.draft = { title: "Feria del libro" };
+			target.failedUrls = [url];
+			target.failedPageReads = [{ url, reason }];
+			target.open = true;
+		});
+
+		try {
+			const notice = el.shadowRoot?.querySelector("[data-failed-urls]");
+			expect(notice).not.toBeNull();
+			expect(notice?.getAttribute("variant")).toBe("warning");
+			expect(notice?.getAttribute("role")).toBe("status");
+			const text = notice?.textContent ?? "";
+			expect(text).toContain(url);
+			expect(text).toMatch(expectedPattern);
+			if (rawCode) expect(text).not.toContain(rawCode);
+		} finally {
+			el.remove();
+		}
+	},
+);
+
+test("el aviso del editor muestra cada enlace fallido con su propio motivo y sin detalles internos", async () => {
+	type FailedPageRead = {
+		url: string;
+		reason: PageReadErrorReason;
+		message?: string;
+		cause?: unknown;
+	};
+	type EditorWithReasons = PlanuEventEditor & {
+		failedUrls?: readonly string[];
+		failedPageReads?: readonly FailedPageRead[];
+	};
+	const slowUrl = "https://slow.example/MARKER_SLOW_LINK";
+	const largeUrl = "https://large.example/MARKER_LARGE_LINK";
+	const el = await mount((editor) => {
+		const target = editor as EditorWithReasons;
+		target.draft = { title: "Feria del libro" };
+		target.failedUrls = [slowUrl, largeUrl];
+		target.failedPageReads = [
+			{
+				url: slowUrl,
+				reason: "timeout",
+				message: "MARKER_EDITOR_INTERNAL",
+				cause: new Error("MARKER_EDITOR_STACK"),
+			},
+			{
+				url: largeUrl,
+				reason: "too-large",
+			},
+		];
+		target.open = true;
+	});
+
+	try {
+		const notice = el.shadowRoot?.querySelector("[data-failed-urls]");
+		expect(notice).not.toBeNull();
+		const text = notice?.textContent ?? "";
+		expect(text).toContain(slowUrl);
+		expect(text).toContain(largeUrl);
+		expect(text).toMatch(/took too long|timed out/i);
+		expect(text).toMatch(/too large|too big/i);
+		expect(text).not.toContain("too-large");
+		expect(text).not.toContain("MARKER_EDITOR_INTERNAL");
+		expect(text).not.toContain("MARKER_EDITOR_STACK");
+	} finally {
+		el.remove();
+	}
+});
+
+test("al editar un evento existente no muestra el aviso aunque failedPageReads tenga datos", async () => {
+	type FailedPageRead = { url: string; reason: PageReadErrorReason };
+	type EditorWithReasons = PlanuEventEditor & {
+		failedPageReads?: readonly FailedPageRead[];
+	};
+	const el = await mount((editor) => {
+		const target = editor as EditorWithReasons;
+		target.event = {
+			id: "ev-1",
+			title: "Feria del libro",
+			description: "",
+			location: "",
+			memberIds: ["u1"],
+			roles: {},
+			allDay: true,
+			isPublic: false,
+			tags: [],
+		};
+		target.failedPageReads = [
+			{ url: "https://slow.example/MARKER_HIDDEN", reason: "timeout" },
+		];
+		target.open = true;
+	});
+
+	try {
+		expect(el.shadowRoot?.querySelector("[data-failed-urls]")).toBeNull();
+	} finally {
+		el.remove();
 	}
 });
 

@@ -2,6 +2,8 @@
  * Why reading a web page (`readPageFromUrl`) failed, as a small closed set the
  * UI can explain. It reads the shape of the error and never imports the SDK.
  */
+
+import { msg } from "@lit/localize";
 import { isAppCheckFailure, isFetchFailure } from "./ai-failure.js";
 
 /** The reasons the server sends in `details.reason`. */
@@ -69,4 +71,54 @@ export function classifyPageReadError(
 	}
 	if (isAppCheckFailure(code, message)) return "app-check";
 	return isFetchFailure(error, message) ? "offline" : "unknown";
+}
+
+/** Why the page behind a link could not be read, in words the person understands. */
+export function explainPageReason(reason: PageReadErrorReason): string {
+	switch (reason) {
+		case "invalid-url":
+			return msg(
+				"That link is not valid. Check it, or create the event by hand.",
+			);
+		case "blocked-address":
+			return msg(
+				"That address cannot be opened. Use a public web page, or create the event by hand.",
+			);
+		case "too-large":
+			return msg(
+				"That page is too large to read. Paste its text instead, or create the event by hand.",
+			);
+		case "unreadable":
+			return msg(
+				"That page could not be read. Paste its text instead, or create the event by hand.",
+			);
+		case "timeout":
+			return msg(
+				"That page took too long to answer. Try again, or create the event by hand.",
+			);
+		case "signed-out":
+			return msg(
+				"Your session has expired. Sign in again to read links, or create the event by hand.",
+			);
+		case "rate-limited":
+			return msg(
+				"You have read too many links for now. Try again later or create the event by hand.",
+			);
+		case "app-check":
+			return msg(
+				"This app could not be verified. Reload the page and try again, or create the event by hand.",
+			);
+		case "offline":
+			return msg(
+				"You seem to be offline. Reading a link needs a connection. Try again later or create the event by hand.",
+			);
+		case "service":
+			return msg(
+				"The link reader is not responding right now. Try again in a few minutes or create the event by hand.",
+			);
+		case "unknown":
+			return msg(
+				"Something went wrong while reading that link. Try again or create the event by hand.",
+			);
+	}
 }

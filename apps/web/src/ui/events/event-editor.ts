@@ -55,7 +55,12 @@ import {
 	toDateFields,
 } from "../../domain/date-fields.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import type { FailedPageRead } from "../../domain/event-from-links.js";
 import { writableEventSchema } from "../../domain/event-period.js";
+import {
+	explainPageReason,
+	type PageReadErrorReason,
+} from "../../domain/page-read-error.js";
 import { normalizeTags } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
 import { ConnectivityController } from "../connectivity-controller.js";
@@ -152,6 +157,13 @@ export class PlanuEventEditor extends LitElement {
 
 	/** Links whose page the generator could not read. */
 	@property({ attribute: false }) failedUrls: readonly string[] = [];
+
+	/** Why each of them failed, in the same order as `failedUrls`. May carry more fields than shown here; the editor only reads `url` and `reason`. */
+	@property({ attribute: false })
+	failedPageReads: readonly (FailedPageRead & {
+		message?: string;
+		cause?: unknown;
+	})[] = [];
 
 	/**
 	 * Whether `draft` is T33's sample event and not something the AI
@@ -395,12 +407,19 @@ export class PlanuEventEditor extends LitElement {
 	}
 
 	#renderFailedUrls() {
-		if (!this.draft || this.failedUrls.length === 0) return nothing;
+		if (!this.draft) return nothing;
+		const failed: { url: string; reason?: PageReadErrorReason }[] =
+			this.failedPageReads.length > 0
+				? [...this.failedPageReads]
+				: this.failedUrls.map((url) => ({ url }));
+		if (failed.length === 0) return nothing;
 		return html`<wa-callout variant="warning" data-failed-urls role="status">
 			${msg("Couldn't read these pages:")}
-			${this.failedUrls.map(
-				(url) =>
-					html`<br /><a href=${url} target="_blank" rel="noreferrer">${url}</a>`,
+			${failed.map(
+				({ url, reason }) => html`
+					<br /><a href=${url} target="_blank" rel="noreferrer">${url}</a>
+					${reason ? html` – ${explainPageReason(reason)}` : nothing}
+				`,
 			)}
 		</wa-callout>`;
 	}

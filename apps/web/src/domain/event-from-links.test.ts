@@ -1,11 +1,17 @@
 import { describe, expect, test } from "vitest";
 import { MAX_URL_LENGTH } from "./linkify.js";
+import { PageReadError, type PageReadErrorReason } from "./page-read-error.js";
 import { utf8ByteLength } from "./utf8.js";
 
 type PageContent = {
 	url: string;
 	title: string;
 	text: string;
+};
+
+type FailedPageRead = {
+	url: string;
+	reason: PageReadErrorReason;
 };
 
 type ExtractedEvent = {
@@ -20,6 +26,8 @@ type ExtractedEvent = {
 	infoUrl?: string;
 	/** URL cuyas páginas no se pudieron leer, en el orden en que se intentaron. */
 	failedUrls: string[];
+	/** Motivo de fallo por cada URL no leída, en el mismo orden. */
+	failedPageReads?: FailedPageRead[];
 };
 
 type ReadPage = (url: string) => Promise<PageContent>;
@@ -236,5 +244,188 @@ describe("extractEventFromLinks", () => {
 		expect(utf8ByteLength(result.infoUrl ?? "")).toBeLessThanOrEqual(
 			MAX_URL_LENGTH,
 		);
+	});
+
+	test("si una lectura falla por timeout y el reintento funciona, se reintenta una vez y no figura como fallida", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		const url = "https://slow-then-ok.example/MARKER_RETRY_OK";
+		let calls = 0;
+		const readPage: ReadPage = async (target) => {
+			calls += 1;
+			if (calls === 1) {
+				throw new PageReadError("timeout", {
+					cause: new Error("MARKER_FIRST_TIMEOUT"),
+				});
+			}
+			return pageOf(target, "OK", "MARKER_RETRY_BODY");
+		};
+		let enviado = "";
+		const generate: GenerateContent = async (parts) => {
+			enviado = parts.map((p) => p.text).join("\n");
+			return eventAnswer();
+		};
+
+		const result = await extract({
+			text: "Texto del usuario.",
+			urls: [url],
+			today,
+			readPage,
+			generate,
+		});
+
+		expect(calls).toBe(2);
+		expect(enviado).toContain("MARKER_RETRY_BODY");
+		expect(result.failedUrls).toEqual([]);
+		expect(result.failedPageReads).toEqual([]);
+	});
+
+	test("si una lectura falla por timeout dos veces, se reintenta una sola vez y devuelve motivo timeout", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		const url = "https://always-slow.example/MARKER_RETRY_FAIL";
+		let calls = 0;
+		const readPage: ReadPage = async () => {
+			calls += 1;
+			throw new PageReadError("timeout", {
+				cause: new Error("MARKER_TIMEOUT_INTERNAL"),
+			});
+		};
+		const generate: GenerateContent = async () => eventAnswer();
+
+		const result = await extract({
+			text: "MARKER_USER_TEXT",
+			urls: [url],
+			today,
+			readPage,
+			generate,
+		});
+
+		expect(calls).toBe(2);
+		expect(result.failedUrls).toEqual([url]);
+		expect(result.failedPageReads).toEqual([{ url, reason: "timeout" }]);
+		expect(result.description).toContain("MARKER_USER_TEXT");
+	});
+
+	test.each<Exclude<PageReadErrorReason, "timeout">>([
+		"invalid-url",
+		"blocked-address",
+		"too-large",
+		"unreadable",
+		"signed-out",
+		"rate-limited",
+		"app-check",
+		"offline",
+		"service",
+		"unknown",
+	])(
+		"con motivo %s no se reintenta y se informa ese motivo",
+		async (reason) => {
+			const mod = await loadEventFromLinks();
+			const extract = mod.extractEventFromLinks;
+			expect(extract).toBeDefined();
+			if (!extract) return;
+
+			const url = `https://fail.example/MARKER_NO_RETRY_${reason}`;
+			let calls = 0;
+			const readPage: ReadPage = async () => {
+				calls += 1;
+				throw new PageReadError(reason, {
+					cause: new Error("MARKER_INTERNAL_CAUSE"),
+				});
+			};
+			const generate: GenerateContent = async () => eventAnswer();
+
+			const result = await extract({
+				text: "Texto del usuario.",
+				urls: [url],
+				today,
+				readPage,
+				generate,
+			});
+
+			expect(calls).toBe(1);
+			expect(result.failedUrls).toEqual([url]);
+			expect(result.failedPageReads).toEqual([{ url, reason }]);
+		},
+	);
+
+	test("un error genérico no se reintenta y se informa como unknown sin filtrar su mensaje", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		const url = "https://boom.example/MARKER_GENERIC";
+		let calls = 0;
+		const readPage: ReadPage = async () => {
+			calls += 1;
+			throw new Error("MARKER_INTERNAL_BOOM");
+		};
+		const generate: GenerateContent = async () => eventAnswer();
+
+		const result = await extract({
+			text: "Texto del usuario.",
+			urls: [url],
+			today,
+			readPage,
+			generate,
+		});
+
+		expect(calls).toBe(1);
+		expect(result.failedUrls).toEqual([url]);
+		expect(result.failedPageReads).toEqual([{ url, reason: "unknown" }]);
+		expect(JSON.stringify(result.failedPageReads)).not.toContain(
+			"MARKER_INTERNAL_BOOM",
+		);
+	});
+
+	test("con varios enlaces, sólo reintenta los timeout y conserva el orden y el motivo de cada fallo", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		const timeoutFail = "https://timeout-fail.example/MARKER_1";
+		const timeoutRecover = "https://timeout-ok.example/MARKER_2";
+		const blocked = "https://blocked.example/MARKER_3";
+		const ok = "https://ok.example/MARKER_4";
+		const counts = new Map<string, number>();
+
+		const readPage: ReadPage = async (url) => {
+			const attempt = (counts.get(url) ?? 0) + 1;
+			counts.set(url, attempt);
+			if (url === timeoutFail) throw new PageReadError("timeout");
+			if (url === timeoutRecover && attempt === 1) {
+				throw new PageReadError("timeout");
+			}
+			if (url === blocked) throw new PageReadError("blocked-address");
+			return pageOf(url, "OK", `MARKER_BODY_${url}`);
+		};
+		const generate: GenerateContent = async () => eventAnswer();
+
+		const result = await extract({
+			text: "Texto.",
+			urls: [timeoutFail, timeoutRecover, blocked, ok],
+			today,
+			readPage,
+			generate,
+		});
+
+		expect(counts.get(timeoutFail)).toBe(2);
+		expect(counts.get(timeoutRecover)).toBe(2);
+		expect(counts.get(blocked)).toBe(1);
+		expect(counts.get(ok)).toBe(1);
+		expect(result.failedUrls).toEqual([timeoutFail, blocked]);
+		expect(result.failedPageReads).toEqual([
+			{ url: timeoutFail, reason: "timeout" },
+			{ url: blocked, reason: "blocked-address" },
+		]);
 	});
 });

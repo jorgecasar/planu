@@ -29,6 +29,7 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
+import type { FailedPageRead } from "../../domain/event-from-links.js";
 import { isOnlyUrl } from "../../domain/linkify.js";
 import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
@@ -123,6 +124,7 @@ export class PlanuNewEventPage extends LitElement {
 	@state() private draftUsage: CloudAiUsage | undefined;
 	@state() private coverUploadFailed = false;
 	@state() private failedUrls: readonly string[] = [];
+	@state() private failedPageReads: readonly FailedPageRead[] = [];
 
 	/**
 	 * What was shared to the app (Web Share Target, #764), for the generator
@@ -168,6 +170,7 @@ export class PlanuNewEventPage extends LitElement {
 		this.draftUsage = undefined;
 		this.coverUploadFailed = false;
 		this.failedUrls = [];
+		this.failedPageReads = [];
 		this.sharedImage = undefined;
 		this.sharedText = undefined;
 	}
@@ -258,6 +261,7 @@ export class PlanuNewEventPage extends LitElement {
 				.draftUsage=${this.draftUsage}
 				?coverUploadFailed=${this.coverUploadFailed}
 				.failedUrls=${this.failedUrls}
+				.failedPageReads=${this.failedPageReads}
 				?isSample=${this.mode === "sample"}
 				?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
 				@planu-editor-close=${this.#onEditorClose}
@@ -307,14 +311,20 @@ export class PlanuNewEventPage extends LitElement {
 	}
 
 	#onGenerated(domEvent: Event): void {
-		const { event, source, usage, coverUploadFailed, failedUrls } = (
-			domEvent as CustomEvent<GeneratedDraft>
-		).detail;
+		const {
+			event,
+			source,
+			usage,
+			coverUploadFailed,
+			failedUrls,
+			failedPageReads,
+		} = (domEvent as CustomEvent<GeneratedDraft>).detail;
 		this.draft = event;
 		this.draftSource = source;
 		this.draftUsage = usage;
 		this.coverUploadFailed = coverUploadFailed === true;
 		this.failedUrls = failedUrls ?? [];
+		this.failedPageReads = failedPageReads ?? [];
 	}
 
 	/** Saved or cancelled, the page is done: back to the list, not to here. */
