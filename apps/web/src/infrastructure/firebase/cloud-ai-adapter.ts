@@ -8,11 +8,19 @@ import {
 	type ErrorReporterPort,
 	noopErrorReporter,
 } from "../../application/ports/error-reporter.js";
+import type {
+	PageContent,
+	PageReaderPort,
+} from "../../application/ports/page-reader.js";
 import type { SuggestedInfoPort } from "../../application/ports/suggested-info.js";
 import {
 	classifyAiFailure,
 	isUnexpectedAiFailure,
 } from "../../domain/ai-failure.js";
+import {
+	classifyPageReadError,
+	PageReadError,
+} from "../../domain/page-read-error.js";
 import {
 	infoUrlKey,
 	parseSuggestedInfo,
@@ -68,6 +76,36 @@ async function generateOnce(
 		...(responseSchema ? { responseSchema } : {}),
 	});
 	return result.data;
+}
+
+/**
+ * `PageReaderPort` over the callable `readPageFromUrl`: the server fetches the
+ * page and validates the URL. App Check first, SDK loaded on the first read.
+ */
+export function createPageReaderAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+): PageReaderPort {
+	return {
+		async read(url) {
+			try {
+				await startAppCheck(app, siteKey);
+				const { getFunctions, httpsCallable } = await import(
+					"firebase/functions"
+				);
+				const call = httpsCallable<{ url: string }, PageContent>(
+					getFunctions(app, FUNCTIONS_REGION),
+					"readPageFromUrl",
+				);
+				return (await call({ url })).data;
+			} catch (cause) {
+				const online = globalThis.navigator?.onLine ?? true;
+				throw new PageReadError(classifyPageReadError(cause, online), {
+					cause,
+				});
+			}
+		},
+	};
 }
 
 /**

@@ -208,3 +208,20 @@ test("the provider publishes the suggested-info port through suggestedInfoContex
 	expect(typeof consumer.value?.readCached).toBe("function");
 	expect(typeof consumer.value?.requestGeneration).toBe("function");
 });
+
+test("the provider publishes the page-reader port through pageReaderContext", async () => {
+	type Port = { read?: unknown };
+	const portPath = "../../application/ports/page-reader.ts";
+	const mod = (await import(/* @vite-ignore */ portPath).catch(
+		() => undefined,
+	)) as { pageReaderContext?: Context<unknown, Port | undefined> } | undefined;
+	expect(mod?.pageReaderContext).toBeDefined();
+	if (!mod?.pageReaderContext) return;
+	const { probe } = mount();
+	await probe.updateComplete;
+	const consumer = new ContextConsumer(probe, {
+		context: mod.pageReaderContext,
+		subscribe: true,
+	});
+	expect(typeof consumer.value?.read).toBe("function");
+});

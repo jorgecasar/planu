@@ -22,6 +22,16 @@ export type PageReadErrorReason =
 	| "service"
 	| "unknown";
 
+export class PageReadError extends Error {
+	readonly reason: PageReadErrorReason;
+
+	constructor(reason: PageReadErrorReason, options?: ErrorOptions) {
+		super(`Page read failed: ${reason}`, options);
+		this.name = "PageReadError";
+		this.reason = reason;
+	}
+}
+
 const BY_FUNCTIONS_CODE = new Map<string, PageReadErrorReason>([
 	["functions/unauthenticated", "signed-out"],
 	["functions/resource-exhausted", "rate-limited"],

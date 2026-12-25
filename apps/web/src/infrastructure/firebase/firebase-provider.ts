@@ -34,6 +34,7 @@ import {
 import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { errorReporterContext } from "../../application/ports/error-reporter.js";
 import { notificationSettingsContext } from "../../application/ports/notification-settings.js";
+import { pageReaderContext } from "../../application/ports/page-reader.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { suggestedInfoContext } from "../../application/ports/suggested-info.js";
 import { appConsent } from "../../domain/consent.js";
@@ -319,6 +320,10 @@ export class PlanuFirebaseProvider extends LitElement {
 				(await cloud())
 					.createCloudAiAdapter(this.#core.app, undefined, errorReporter)
 					.generate(input),
+		});
+		provide(this, pageReaderContext, {
+			read: async (url) =>
+				(await cloud()).createPageReaderAdapter(this.#core.app).read(url),
 		});
 		const suggestedInfo = async () =>
 			(await cloud()).createSuggestedInfoAdapter(
