@@ -72,6 +72,7 @@ export class PlanuSuggestedInfo extends LitElement {
 			// A generation that leaves nothing to read did not work.
 			this.failed = generate && !info;
 		} catch {
+			// The block shows the failure; the rest of the event page keeps working.
 			if (run === this.#run) this.failed = true;
 		}
 		if (run === this.#run) this.busy = false;
