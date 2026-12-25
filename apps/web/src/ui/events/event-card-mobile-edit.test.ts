@@ -4,9 +4,8 @@ import type { StoredEvent } from "../../domain/event.js";
 import "./event-card.js";
 import type { PlanuEventCard } from "./event-card.js";
 
-// HU-800: on a phone, the Edit action of the list's compact card has no
-// button of its own beside «⋯»: it goes in the «⋯» menu, or in the same
-// column as «⋯». On desktop nothing changes.
+// HU-800 moved Edit into the card menu on phones; HU-969 extends that to every
+// viewport width and to full cards as well, leaving no standalone Edit button.
 
 const { innerWidth, innerHeight } = window;
 
@@ -165,37 +164,41 @@ test("en un teléfono, un visor no ve «Editar» ni en el menú ni como botón",
 	el.remove();
 });
 
-// ── Desktop: nothing changes, and Edit stays keyboard and screen-reader ready ─
+// ── Desktop: Edit also lives in the «⋯» menu (HU-969), keyboard ready ────────
 
-test("en escritorio, «Editar» sigue siendo un botón propio junto a «⋯», fuera del menú", async () => {
+test("en escritorio, «Editar» va en el menú «⋯», sin botón propio", async () => {
 	await page.viewport(1280, 800);
 	const el = await mount(event(), "u1", true);
 
-	expect(placementOf(el)).toBe("beside");
-	expect(editInMenu(el)).toBeNull();
+	expect(placementOf(el)).toBe("menu");
+	expect(ownEditButton(el)).toBeNull();
+	expect(editInMenu(el)).not.toBeNull();
 	el.remove();
 });
 
-test("en escritorio, la tarjeta completa también mantiene su «Editar» junto a «⋯»", async () => {
+test("en escritorio, la tarjeta completa también lleva «Editar» en el menú «⋯»", async () => {
 	await page.viewport(1280, 800);
 	const el = await mount(event(), "u1", false);
 
-	expect(placementOf(el)).toBe("beside");
-	expect(editInMenu(el)).toBeNull();
+	expect(placementOf(el)).toBe("menu");
+	expect(ownEditButton(el)).toBeNull();
+	expect(editInMenu(el)).not.toBeNull();
 	el.remove();
 });
 
-test("en escritorio, «Editar» es enfocable por teclado y se llama como su evento", async () => {
+test("en escritorio, el menú con «Editar» es enfocable por teclado y se llama como su evento", async () => {
 	await page.viewport(1280, 800);
 	const el = await mount(event(), "u1", false);
-	const edit = ownEditButton(el);
+	const trigger = moreTrigger(el);
 
-	expect(edit).not.toBeNull();
-	expect(edit?.getAttribute("tabindex")).not.toBe("-1");
-	expect(text(edit)).toBe("Edit Concierto de verano");
-	await (edit as HTMLElement & { updateComplete: Promise<unknown> })
+	expect(ownEditButton(el)).toBeNull();
+	expect(editInMenu(el)).not.toBeNull();
+	expect(trigger).not.toBeNull();
+	expect(trigger?.getAttribute("tabindex")).not.toBe("-1");
+	expect(text(trigger)).toBe("More actions for “Concierto de verano”");
+	await (trigger as HTMLElement & { updateComplete: Promise<unknown> })
 		?.updateComplete;
-	const inner = (edit as HTMLElement).shadowRoot?.querySelector("button");
+	const inner = (trigger as HTMLElement).shadowRoot?.querySelector("button");
 	expect(inner).not.toBeNull();
 	expect(inner?.disabled).toBe(false);
 	el.remove();

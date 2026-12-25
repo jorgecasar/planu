@@ -93,7 +93,7 @@ test("editing an event opens its own page and Cancel returns to the event's page
 	await createVerifiedAccount(page, email);
 	await signIn(page, email);
 	await createEvent(page, "Edit probe");
-	await openEditorOfEvent(page, "Edit Edit probe");
+	await openEditorOfEvent(page, "Edit probe");
 	await expect(page.getByLabel("Title")).toBeFocused();
 	await page.getByRole("button", { name: "Cancel" }).click();
 	await expect(page).toHaveURL(/\/app\/events\/[^/]+$/);
@@ -209,7 +209,7 @@ test("deleting an event moves the focus to a neighbouring card, then to the sear
 
 	await expect(page.locator("planu-event-card")).toHaveCount(1);
 	await expect(
-		page.getByRole("button", { name: "Edit Focus two" }),
+		page.getByRole("button", { name: "More actions for “Focus two”" }),
 	).toBeFocused();
 
 	await confirmDelete(page, "Focus two");

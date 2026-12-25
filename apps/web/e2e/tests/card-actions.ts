@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
 /**
- * Since GH-188, every card action but «Edit» sits behind the card's «⋯»
- * menu, whose name carries the event's title. Without a title, the first
+ * Since HU-969, every card action —including «Edit»— sits behind the card's
+ * «⋯» menu, whose name carries the event's title. Without a title, the first
  * card's menu: most specs have a single event on screen.
  */
 export async function openCardMenu(page: Page, title?: string): Promise<void> {
@@ -15,7 +15,7 @@ export async function openCardMenu(page: Page, title?: string): Promise<void> {
 
 export async function cardAction(
 	page: Page,
-	action: "Share" | "Delete" | "Leave",
+	action: "Edit" | "Share" | "Delete" | "Leave",
 	title?: string,
 ): Promise<void> {
 	await openCardMenu(page, title);

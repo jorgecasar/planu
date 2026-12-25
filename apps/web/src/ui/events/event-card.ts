@@ -46,9 +46,6 @@ import { tagChipStyles } from "./tag-styles.js";
 const ELLIPSIS_PATH =
 	"M8 256a56 56 0 1 1 112 0A56 56 0 1 1 8 256zm160 0a56 56 0 1 1 112 0 56 56 0 1 1 -112 0zm216-56a56 56 0 1 1 0 112 56 56 0 1 1 0-112z";
 
-/** Matches the project's mobile breakpoint used in component stylesheets. */
-const NARROW_MEDIA = "(max-width: 40rem)";
-
 /** The card whose page was opened last, to take the focus back to it. */
 let returnFocusTo: string | undefined;
 
@@ -266,25 +263,6 @@ export class PlanuEventCard extends LitElement {
 	 * leave was completely silent.
 	 */
 	@state() private leaveError = "";
-	@state() private narrow = false;
-
-	#narrowQuery: MediaQueryList | undefined;
-	#onNarrowChange = (event: MediaQueryListEvent): void => {
-		this.narrow = event.matches;
-	};
-
-	override connectedCallback(): void {
-		super.connectedCallback();
-		this.#narrowQuery = window.matchMedia(NARROW_MEDIA);
-		this.narrow = this.#narrowQuery.matches;
-		this.#narrowQuery.addEventListener("change", this.#onNarrowChange);
-	}
-
-	override disconnectedCallback(): void {
-		this.#narrowQuery?.removeEventListener("change", this.#onNarrowChange);
-		this.#narrowQuery = undefined;
-		super.disconnectedCallback();
-	}
 
 	/** With no session there are no permissions; `roleFor` returns `null`. */
 	get #uid(): string {
@@ -330,9 +308,9 @@ export class PlanuEventCard extends LitElement {
 
 	#network = new ConnectivityController(this, () => this.connectivity);
 
-	/** All but «Edit» behind one «⋯» menu named after the event (GH-188):
-	 * seven cards used to read «Edit, Share, Delete» with nothing apart.
-	 * On mobile compact cards, «Edit» moves in here too (HU-800). */
+	/** Every action behind one «⋯» menu named after the event (GH-188,
+	 * HU-969): «Edit» is an item of it at every viewport width, in full and
+	 * compact cards alike. There is no standalone Edit button any more. */
 	#renderActions(editInMenu: boolean) {
 		const { event } = this;
 		const uid = this.#uid;
@@ -452,20 +430,12 @@ export class PlanuEventCard extends LitElement {
 	override render() {
 		const { event, compact } = this;
 		const editable = canEdit(event, this.#uid);
-		const editInMenu = compact && this.narrow && editable;
+		const editInMenu = editable;
 		const actions = html`<div
 			slot=${ifDefined(compact ? undefined : "footer")}
 			class="actions wa-cluster wa-gap-xs"
 		>
 			${this.#renderRoleBadge()}
-			${
-				editable && !editInMenu
-					? html`<wa-button appearance="plain" @click=${this.#onEdit}>
-							${msg("Edit")}
-							<span class="wa-visually-hidden">${event.title}</span>
-						</wa-button>`
-					: nothing
-			}
 			${
 				// A compact row keeps to one line: the link waits in the editor.
 				event.infoUrl && !compact

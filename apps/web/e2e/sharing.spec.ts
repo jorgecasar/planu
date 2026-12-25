@@ -190,9 +190,12 @@ test("a viewer guest sees the event but cannot touch it", async ({
 	await expect(eventCardHeading(guestPage, title_)).toBeVisible();
 	await expect(guestPage.getByText("Shared: view only")).toBeVisible();
 	await expect(guestPage.getByRole("button", { name: "Edit" })).toHaveCount(0);
-	// Since GH-188 the rest live in the card's menu: open it, or a missing
-	// item would pass just for being folded away.
+	// Every action lives in the card's menu: open it, or a missing item would
+	// pass just for being folded away.
 	await openCardMenu(guestPage, title_);
+	await expect(guestPage.getByRole("menuitem", { name: "Edit" })).toHaveCount(
+		0,
+	);
 	await expect(
 		guestPage.getByRole("menuitem", { name: "Leave", exact: true }),
 	).toBeVisible();
@@ -269,8 +272,11 @@ test("promoted to editor, can edit but still cannot delete", async ({
 
 	await guestPage.reload();
 	await expect(guestPage.getByText("Shared: you can edit")).toBeVisible();
-	await expect(guestPage.getByRole("button", { name: "Edit" })).toBeVisible();
+	await expect(guestPage.getByRole("button", { name: "Edit" })).toHaveCount(0);
 	await openCardMenu(guestPage, title_);
+	await expect(
+		guestPage.getByRole("menuitem", { name: "Edit", exact: true }),
+	).toBeVisible();
 	await expect(
 		guestPage.getByRole("menuitem", { name: "Leave", exact: true }),
 	).toBeVisible();
