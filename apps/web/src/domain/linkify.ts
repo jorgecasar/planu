@@ -10,6 +10,9 @@
 /** The longest link stored; the Firestore rules apply the same cap. */
 export const MAX_URL_LENGTH = 2048;
 
+/** How many links of one text are read. */
+const MAX_URLS_PER_TEXT = 3;
+
 /** A piece of text; with `href`, a link that reads `text`. */
 export interface TextSegment {
 	text: string;
@@ -58,4 +61,18 @@ export function linkify(text: string): TextSegment[] {
 	}
 	if (from < text.length) segments.push({ text: text.slice(from) });
 	return segments;
+}
+
+/** The distinct http(s) links of `text` that can be stored, in order, capped. */
+export function extractHttpUrls(text: string): string[] {
+	const urls = linkify(text).flatMap(({ href }) =>
+		href && href.length <= MAX_URL_LENGTH ? [href] : [],
+	);
+	return [...new Set(urls)].slice(0, MAX_URLS_PER_TEXT);
+}
+
+/** Whether `text` is one link and nothing else but surrounding whitespace. */
+export function isOnlyUrl(text: string): boolean {
+	const trimmed = text.trim();
+	return extractHttpUrls(trimmed)[0] === trimmed;
 }
