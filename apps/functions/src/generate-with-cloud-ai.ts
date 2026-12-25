@@ -1,7 +1,7 @@
 import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
 import { type LimitWindow, type Slot, slotsFor } from "./cloud-ai-limits.js";
-import type { PlannedModel } from "./cloud-ai-model.js";
+import type { ModelPlan, PlannedModel } from "./cloud-ai-model.js";
 import { asError } from "./log-error.js";
 import type { ModelSource } from "./remote-config-model.js";
 import { ImageError, type InlineImage } from "./shrink-image.js";
@@ -45,6 +45,7 @@ interface UsageRecord extends TokenUsage {
 	userId: string;
 	model: string;
 	durationMs: number;
+	estimatedCostUsd?: number;
 }
 
 export interface UsageStore {
@@ -99,6 +100,25 @@ function isModelNotFound(error: unknown): boolean {
 	);
 }
 
+/** One call, plus ONE retry with the fallback when the model is retired. */
+export async function generateWithFallback(
+	gemini: GeminiClient,
+	plan: ModelPlan,
+	input: { parts: CloudPart[]; responseSchema?: object },
+) {
+	const call = async (used: PlannedModel) => ({
+		answer: await gemini.generate({ model: used.model, ...input }),
+		used,
+	});
+	try {
+		return await call(plan);
+	} catch (cause) {
+		if (!plan.fallback || !isModelNotFound(cause)) throw cause;
+		logger.warn("configured cloud AI model not found; using the fallback");
+		return call(plan.fallback);
+	}
+}
+
 /** The model refused to answer (safety filter): retrying the same input is pointless. */
 export class ModelBlockedError extends Error {
 	constructor(readonly reason: string) {
@@ -111,7 +131,7 @@ const hasValue = (value: unknown, ...wanted: unknown[]): boolean =>
 	wanted.includes(value);
 
 /** The precise code for a model failure; `internal` when it is not a known one. */
-function modelFailureCode(
+export function modelFailureCode(
 	error: unknown,
 ): "resource-exhausted" | "unavailable" | "failed-precondition" | "internal" {
 	if (error instanceof ModelBlockedError) return "failed-precondition";
@@ -276,36 +296,23 @@ export async function handleCloudAiRequest(
 		throw error;
 	}
 
-	let used: PlannedModel = plan;
 	const startedAt = Date.now();
-	const call = (which: string) =>
-		deps.gemini.generate({
-			model: which,
-			parts,
-			...(input.responseSchema ? { responseSchema: input.responseSchema } : {}),
-		});
-	let answer: Awaited<ReturnType<GeminiClient["generate"]>>;
+	let generated: Awaited<ReturnType<typeof generateWithFallback>>;
 	try {
-		try {
-			answer = await call(plan.model);
-		} catch (cause) {
-			// A retired model: ONE retry with the configured fallback.
-			// Any other error, or the retry failing, is final.
-			if (!plan.fallback || !isModelNotFound(cause)) throw cause;
-			logger.warn("configured cloud AI model not found; using the fallback");
-			used = plan.fallback;
-			answer = await call(used.model);
-		}
+		generated = await generateWithFallback(deps.gemini, plan, {
+			...input,
+			parts,
+		});
 	} catch (cause) {
 		logger.error("cloud AI call failed", asError(cause));
-		// Nothing was spent: the slot goes back. A failure to give it back is
-		// only logged; the caller still gets the model's error.
+		// Nothing was spent: the slot goes back.
 		await deps.usage.release(auth.uid, slots).catch((error: unknown) => {
 			logger.error("could not release the AI slot", asError(error));
 		});
 		const failure = modelFailureCode(cause);
 		throw new HttpsError(failure, "The model could not answer");
 	}
+	const { answer, used } = generated;
 
 	// From here the slot stays taken, even if the record below cannot be written.
 	try {
