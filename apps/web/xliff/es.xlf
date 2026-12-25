@@ -390,14 +390,6 @@
   <source>Someone</source>
         <target>Alguien</target>
 </trans-unit>
-<trans-unit id="s475c0236e0967c5b">
-  <source><x id="0" equiv-text="${who}"/> invited you to edit “<x id="1" equiv-text="${invite.eventTitle}"/>”.</source>
-        <target><x id="0" equiv-text="${who}"/> te ha invitado a editar “<x id="1" equiv-text="${invite.eventTitle}"/>”.</target>
-</trans-unit>
-<trans-unit id="sd35c72fc5cba769e">
-  <source><x id="0" equiv-text="${who}"/> invited you to see “<x id="1" equiv-text="${invite.eventTitle}"/>”.</source>
-        <target><x id="0" equiv-text="${who}"/> te ha invitado a ver “<x id="1" equiv-text="${invite.eventTitle}"/>”.</target>
-</trans-unit>
 <trans-unit id="s13be1af9766661e9">
   <source>Accept</source>
         <target>Aceptar</target>
@@ -1790,10 +1782,6 @@
   <source>When</source>
   <target>Cuándo</target>
 </trans-unit>
-<trans-unit id="sf3f752ef031b25d8">
-  <source>Where</source>
-  <target>Dónde</target>
-</trans-unit>
 <trans-unit id="sf8474517192865cc">
   <source>No date yet</source>
   <target>Sin fecha todavía</target>
@@ -2113,6 +2101,22 @@
 <trans-unit id="se99fa6bfe0e1dccb">
   <source>From your notification</source>
   <target>La de tu aviso</target>
+</trans-unit>
+<trans-unit id="sb0a56bbfcdf697c6">
+  <source>1 pending invitation</source>
+  <target>1 invitación pendiente</target>
+</trans-unit>
+<trans-unit id="s40d1f3e9ca0ad162">
+  <source><x id="0" equiv-text="${count}"/> pending invitations</source>
+  <target><x id="0" equiv-text="${count}"/> invitaciones pendientes</target>
+</trans-unit>
+<trans-unit id="s5ea2944a8555e1b8">
+  <source><x id="0" equiv-text="${who}"/> invited you to edit this event.</source>
+  <target><x id="0" equiv-text="${who}"/> te ha invitado a editar este evento.</target>
+</trans-unit>
+<trans-unit id="sfe25c3026ad67d67">
+  <source><x id="0" equiv-text="${who}"/> invited you to see this event.</source>
+  <target><x id="0" equiv-text="${who}"/> te ha invitado a ver este evento.</target>
 </trans-unit>
 </body>
 </file>

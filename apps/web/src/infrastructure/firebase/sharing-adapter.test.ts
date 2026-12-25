@@ -771,6 +771,65 @@ describe("watchReceivedInvites()", () => {
 			},
 		]);
 	});
+
+	test("maps Firestore createdAt timestamps onto received invitations so the inbox can show the most recent first (HU-959)", () => {
+		onSnapshotMock.mockReset().mockReturnValue(() => {});
+		const onChange = vi.fn();
+		const adapter = createSharingAdapter(FAKE_FIRESTORE);
+
+		adapter.watchReceivedInvites("guest", onChange);
+		const onNext = onSnapshotMock.mock.calls[0]?.[1] as (s: unknown) => void;
+		const older = new Date(2027, 0, 1, 9, 0);
+		const newer = new Date(2027, 0, 3, 18, 30);
+		const ts = (date: Date) => ({ toDate: () => date });
+
+		onNext({
+			docs: [
+				{
+					id: "e1_guest",
+					data: () => ({
+						eventId: "e1",
+						eventTitle: "Older",
+						inviteeUid: "guest",
+						invitedByName: "Ana",
+						role: "viewer",
+						createdAt: ts(older),
+					}),
+				},
+				{
+					id: "e2_guest",
+					data: () => ({
+						eventId: "e2",
+						eventTitle: "Newer",
+						inviteeUid: "guest",
+						invitedByName: "Ana",
+						role: "editor",
+						createdAt: ts(newer),
+					}),
+				},
+				{
+					id: "e3_guest",
+					data: () => ({
+						eventId: "e3",
+						eventTitle: "PendingTimestamp",
+						inviteeUid: "guest",
+						invitedByName: "Ana",
+						role: "viewer",
+						createdAt: null,
+					}),
+				},
+			],
+		});
+
+		const received = (onChange.mock.calls[0]?.[0] ?? []) as {
+			id: string;
+			createdAt?: Date | null;
+		}[];
+		const byId = new Map(received.map((row) => [row.id, row]));
+		expect(byId.get("e1_guest")?.createdAt).toEqual(older);
+		expect(byId.get("e2_guest")?.createdAt).toEqual(newer);
+		expect(byId.get("e3_guest")?.createdAt).toBeNull();
+	});
 });
 
 describe("claimPendingOffers()", () => {
