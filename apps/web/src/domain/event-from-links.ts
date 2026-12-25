@@ -11,6 +11,7 @@ import {
 	TAG_RULE,
 } from "./generated-event.js";
 import { isHttpUrl, linkify, MAX_URL_LENGTH } from "./linkify.js";
+import { PageReadError, type PageReadErrorReason } from "./page-read-error.js";
 import { truncateUtf8, utf8ByteLength } from "./utf8.js";
 
 /** The longest description an extraction returns, in UTF-8 bytes. */
@@ -33,9 +34,17 @@ export interface EventFromLinksOptions {
 	generate: (parts: { text: string }[]) => Promise<string>;
 }
 
+/** Why one link's page could not be read: its address and the reason. */
+export type FailedPageRead = {
+	url: string;
+	reason: PageReadErrorReason;
+};
+
 export type EventFromLinks = GeneratedEvent & {
 	/** Links whose page could not be read, in the order given. */
 	failedUrls: string[];
+	/** Why each of them failed, in the same order. */
+	failedPageReads: FailedPageRead[];
 };
 
 /** A link the event may store as it is. */
@@ -43,19 +52,67 @@ function isStorable(url: string): boolean {
 	return isHttpUrl(url) && utf8ByteLength(url) <= MAX_URL_LENGTH;
 }
 
+/** Read one page, retrying once when it takes too long to answer. */
+export async function readPageWithRetry(
+	url: string,
+	readPage: (url: string) => Promise<ReadablePage>,
+): Promise<ReadablePage> {
+	let lastError: unknown;
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			return await readPage(url);
+		} catch (error) {
+			lastError = error;
+			if (error instanceof PageReadError && error.reason === "timeout") {
+				continue;
+			}
+			break;
+		}
+	}
+	throw toPageReadError(lastError);
+}
+
+function toPageReadError(error: unknown): PageReadError {
+	const reason = error instanceof PageReadError ? error.reason : "unknown";
+	return new PageReadError(reason);
+}
+
+/** Read every link, retrying once on timeout, and say why each failed. */
 async function readPages(
 	urls: string[],
 	readPage: EventFromLinksOptions["readPage"],
-): Promise<{ pages: ReadablePage[]; failedUrls: string[] }> {
-	const results = await Promise.allSettled(
+): Promise<{
+	pages: ReadablePage[];
+	failedUrls: string[];
+	failedPageReads: FailedPageRead[];
+}> {
+	const outcomes = await Promise.allSettled(
 		urls.map(async (url) => {
-			if (!isStorable(url)) throw new Error("Not a link that can be read.");
-			return readPage(url);
+			if (!isStorable(url)) throw new PageReadError("unknown");
+			return readPageWithRetry(url, readPage);
 		}),
 	);
+
+	const pages: ReadablePage[] = [];
+	const failedPageReads: FailedPageRead[] = [];
+	urls.forEach((url, index) => {
+		const outcome = outcomes[index];
+		if (outcome?.status === "fulfilled") {
+			pages.push(outcome.value);
+		} else if (outcome) {
+			failedPageReads.push({
+				url,
+				reason:
+					outcome.reason instanceof PageReadError
+						? outcome.reason.reason
+						: "unknown",
+			});
+		}
+	});
 	return {
-		pages: results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
-		failedUrls: urls.filter((_, i) => results[i]?.status === "rejected"),
+		pages,
+		failedUrls: failedPageReads.map(({ url }) => url),
+		failedPageReads,
 	};
 }
 
@@ -135,7 +192,10 @@ export async function extractEventFromLinks({
 }: EventFromLinksOptions): Promise<EventFromLinks> {
 	const links = [...new Set(urls)];
 	const source = text.trim();
-	const { pages, failedUrls } = await readPages(links, readPage);
+	const { pages, failedUrls, failedPageReads } = await readPages(
+		links,
+		readPage,
+	);
 	const answer = await generate([
 		{ text: prompt(today, links.filter(isStorable)) },
 		{ text: source },
@@ -152,5 +212,6 @@ export async function extractEventFromLinks({
 		description: withLinks(prose, others),
 		...(infoUrl ? { infoUrl } : {}),
 		failedUrls,
+		failedPageReads,
 	};
 }

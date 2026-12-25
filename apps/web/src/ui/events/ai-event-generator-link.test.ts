@@ -13,6 +13,7 @@ import {
 import type { SessionUser } from "../../application/ports/session.js";
 import type { ModelAvailability } from "../../domain/ai-availability.js";
 import type { Connectivity } from "../../domain/connectivity.js";
+import type { PageReadErrorReason } from "../../domain/page-read-error.js";
 import type {
 	GeneratedDraft,
 	PlanuAiEventGenerator,
@@ -242,4 +243,126 @@ test("si falla la lectura de la página, muestra alerta sin llamar a la IA y per
 	expect(manual?.hasAttribute("disabled")).toBe(false);
 	manual?.click();
 	expect(dismissals).toHaveLength(1);
+});
+
+test("en modo enlace un timeout se reintenta una vez y si responde genera el borrador sin alerta", async () => {
+	setAvailability("available");
+	const url = "https://example.com/MARKER_LINK_RETRY_OK";
+	let calls = 0;
+	const harness = createHarness(async (target) => {
+		calls += 1;
+		if (calls === 1) {
+			throw new PageReadError("timeout", {
+				cause: new Error("MARKER_FIRST_TIMEOUT"),
+			});
+		}
+		return {
+			url: target,
+			title: "Recovered page",
+			text: "MARKER_LINK_RETRY_BODY: Recovered festival.",
+		};
+	});
+	const { el, drafts } = await mountLinkGenerator(harness, {
+		initialText: url,
+	});
+
+	buttonOf(el, "Analyze")?.click();
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+
+	expect(harness.pageReader.read).toHaveBeenCalledTimes(2);
+	expect(harness.generateContent).toHaveBeenCalledOnce();
+	expect(JSON.stringify(harness.generateContent.mock.calls[0])).toContain(
+		"MARKER_LINK_RETRY_BODY",
+	);
+	expect(drafts[0]?.event.infoUrl).toBe(url);
+	expect(el.shadowRoot?.querySelector('[role="alert"]')).toBeNull();
+});
+
+test("en modo enlace un timeout persistente se reintenta una sola vez, no llama a la IA y explica que tardó demasiado", async () => {
+	setAvailability("available");
+	const url = "https://example.com/MARKER_LINK_RETRY_FAIL";
+	const harness = createHarness(async () => {
+		throw new PageReadError("timeout", {
+			cause: new Error("MARKER_TIMEOUT_INTERNAL"),
+		});
+	});
+	const { el, drafts } = await mountLinkGenerator(harness, {
+		initialText: url,
+	});
+
+	buttonOf(el, "Analyze")?.click();
+	await vi.waitFor(() =>
+		expect(
+			el.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim(),
+		).toBeTruthy(),
+	);
+
+	expect(harness.pageReader.read).toHaveBeenCalledTimes(2);
+	expect(harness.generateContent).not.toHaveBeenCalled();
+	expect(drafts).toHaveLength(0);
+	const alertText =
+		el.shadowRoot?.querySelector('[role="alert"]')?.textContent ?? "";
+	expect(alertText).toMatch(/took too long|timed out/i);
+	expect(alertText).not.toContain("MARKER_TIMEOUT_INTERNAL");
+});
+
+test.each<Exclude<PageReadErrorReason, "timeout">>([
+	"invalid-url",
+	"blocked-address",
+	"too-large",
+	"unreadable",
+	"signed-out",
+	"rate-limited",
+	"app-check",
+	"offline",
+	"service",
+	"unknown",
+])("en modo enlace con motivo %s no se reintenta", async (reason) => {
+	setAvailability("available");
+	const harness = createHarness(async () => {
+		throw new PageReadError(reason, {
+			cause: new Error("MARKER_INTERNAL_CAUSE"),
+		});
+	});
+	const { el, drafts } = await mountLinkGenerator(harness, {
+		initialText: `https://example.com/MARKER_NO_RETRY_${reason}`,
+	});
+
+	buttonOf(el, "Analyze")?.click();
+	await vi.waitFor(() =>
+		expect(
+			el.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim(),
+		).toBeTruthy(),
+	);
+
+	expect(harness.pageReader.read).toHaveBeenCalledTimes(1);
+	expect(harness.generateContent).not.toHaveBeenCalled();
+	expect(drafts).toHaveLength(0);
+	expect(
+		el.shadowRoot?.querySelector('[role="alert"]')?.textContent,
+	).not.toContain("MARKER_INTERNAL_CAUSE");
+});
+
+test("en modo enlace un error genérico no se reintenta ni filtra detalles internos", async () => {
+	setAvailability("available");
+	const harness = createHarness(async () => {
+		throw new Error("MARKER_PLAIN_ERROR");
+	});
+	const { el, drafts } = await mountLinkGenerator(harness, {
+		initialText: "https://example.com/MARKER_PLAIN",
+	});
+
+	buttonOf(el, "Analyze")?.click();
+	await vi.waitFor(() =>
+		expect(
+			el.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim(),
+		).toBeTruthy(),
+	);
+
+	expect(harness.pageReader.read).toHaveBeenCalledTimes(1);
+	expect(harness.generateContent).not.toHaveBeenCalled();
+	expect(drafts).toHaveLength(0);
+	expect(
+		el.shadowRoot?.querySelector('[role="alert"]')?.textContent,
+	).not.toContain("MARKER_PLAIN_ERROR");
 });

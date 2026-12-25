@@ -13,13 +13,22 @@ import {
 import type { SessionUser } from "../../application/ports/session.js";
 import type { ModelAvailability } from "../../domain/ai-availability.js";
 import type { Connectivity } from "../../domain/connectivity.js";
+import type { PageReadErrorReason } from "../../domain/page-read-error.js";
 import type {
 	GeneratedDraft,
 	PlanuAiEventGenerator,
 } from "./ai-event-generator.js";
 import type { ModelLike } from "./ai-model-session.js";
 
-type DraftWithFailures = GeneratedDraft & { failedUrls?: string[] };
+type FailedPageRead = {
+	url: string;
+	reason: PageReadErrorReason;
+};
+
+type DraftWithFailures = GeneratedDraft & {
+	failedUrls?: string[];
+	failedPageReads?: FailedPageRead[];
+};
 
 const DEFAULT_USER: SessionUser = {
 	uid: "test-user-text-links",
@@ -215,7 +224,7 @@ test("en modo texto si una página falla, genera el borrador con el resto y avis
 	analyzeButtonOf(el)?.click();
 	await vi.waitFor(() => expect(drafts).toHaveLength(1));
 
-	expect(harness.pageReader.read).toHaveBeenCalledTimes(2);
+	expect(harness.pageReader.read).toHaveBeenCalledTimes(3);
 	expect(harness.generateContent).toHaveBeenCalledOnce();
 	const promptPayload = JSON.stringify(harness.generateContent.mock.calls[0]);
 	expect(promptPayload).toContain("MARKER_OK_BODY");
@@ -257,4 +266,102 @@ test("en modo texto si todas las páginas fallan, genera igualmente y lista toda
 	expect(drafts[0]?.event.title).toBe("MARKER_ALL_FAILED_TITLE");
 	expect(drafts[0]?.event.description).toContain("MARKER_ONLY_TEXT");
 	expect(drafts[0]?.failedUrls).toEqual([firstBad, secondBad]);
+});
+
+test("en modo texto un timeout que se recupera al reintentar usa la página y no informa fallo", async () => {
+	setAvailability("available");
+	const url = "https://flaky.example/MARKER_TEXT_RETRY_OK";
+	let calls = 0;
+	const harness = createHarness(
+		async (target) => {
+			calls += 1;
+			if (calls === 1) {
+				throw new PageReadError("timeout", {
+					cause: new Error("MARKER_FIRST_ATTEMPT"),
+				});
+			}
+			return {
+				url: target,
+				title: "Recovered",
+				text: "MARKER_RECOVERED_BODY: Acoustic night.",
+			};
+		},
+		{
+			title: "MARKER_RECOVERED_TITLE",
+			description: "Noche acústica",
+			location: "Sala Sur",
+			startDate: "2027-10-01",
+			endDate: "2027-10-01",
+			infoUrl: url,
+		},
+	);
+	const { el, drafts } = await mountTextGenerator(
+		harness,
+		`Detalles en ${url}`,
+	);
+
+	analyzeButtonOf(el)?.click();
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+
+	expect(harness.pageReader.read).toHaveBeenCalledTimes(2);
+	expect(JSON.stringify(harness.generateContent.mock.calls[0])).toContain(
+		"MARKER_RECOVERED_BODY",
+	);
+	expect(drafts[0]?.failedUrls ?? []).toEqual([]);
+	expect(drafts[0]?.failedPageReads ?? []).toEqual([]);
+});
+
+test("en modo texto reporta el motivo de cada enlace fallido y sólo reintenta los timeout", async () => {
+	setAvailability("available");
+	const slowUrl = "https://slow.example/MARKER_TEXT_TIMEOUT";
+	const blockedUrl = "https://blocked.example/MARKER_TEXT_BLOCKED";
+	const largeUrl = "https://large.example/MARKER_TEXT_LARGE";
+	const counts = new Map<string, number>();
+
+	const harness = createHarness(
+		async (url) => {
+			counts.set(url, (counts.get(url) ?? 0) + 1);
+			if (url === slowUrl) {
+				throw new PageReadError("timeout", {
+					cause: new Error("MARKER_SLOW_CAUSE"),
+				});
+			}
+			if (url === blockedUrl) {
+				throw new PageReadError("blocked-address", {
+					cause: new Error("MARKER_BLOCKED_CAUSE"),
+				});
+			}
+			throw new PageReadError("too-large", {
+				cause: new Error("MARKER_LARGE_CAUSE"),
+			});
+		},
+		{
+			title: "MARKER_REASONS_TITLE",
+			description: "Evento con varios enlaces",
+			location: "",
+			startDate: "2027-11-02",
+			endDate: "2027-11-02",
+		},
+	);
+	const { el, drafts } = await mountTextGenerator(
+		harness,
+		`Info: ${slowUrl} ${blockedUrl} ${largeUrl}`,
+	);
+
+	analyzeButtonOf(el)?.click();
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+
+	expect(counts.get(slowUrl)).toBe(2);
+	expect(counts.get(blockedUrl)).toBe(1);
+	expect(counts.get(largeUrl)).toBe(1);
+	expect(drafts[0]?.failedUrls).toEqual([slowUrl, blockedUrl, largeUrl]);
+	expect(drafts[0]?.failedPageReads).toEqual([
+		{ url: slowUrl, reason: "timeout" },
+		{ url: blockedUrl, reason: "blocked-address" },
+		{ url: largeUrl, reason: "too-large" },
+	]);
+	const serialized = JSON.stringify(drafts[0]?.failedPageReads);
+	expect(serialized).not.toContain("MARKER_SLOW_CAUSE");
+	expect(serialized).not.toContain("MARKER_BLOCKED_CAUSE");
+	expect(serialized).not.toContain("MARKER_LARGE_CAUSE");
 });

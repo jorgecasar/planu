@@ -55,7 +55,11 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
-import { extractEventFromLinks } from "../../domain/event-from-links.js";
+import {
+	extractEventFromLinks,
+	type FailedPageRead,
+	readPageWithRetry,
+} from "../../domain/event-from-links.js";
 import {
 	extractHttpUrls,
 	isHttpUrl,
@@ -108,10 +112,15 @@ export interface GeneratedDraft {
 	coverUploadFailed?: true;
 	/** Links in the text whose page could not be read: the editor lists them. */
 	failedUrls?: string[];
+	/** Why each of them failed, in the same order as `failedUrls`. */
+	failedPageReads?: FailedPageRead[];
 }
 
 /** What an input extracts: the event, plus the links it could not read. */
-type Extracted = GeneratedEvent & { failedUrls?: string[] };
+type Extracted = GeneratedEvent & {
+	failedUrls?: string[];
+	failedPageReads?: FailedPageRead[];
+};
 
 /**
  * Generates an event from the photo of a poster, pasted text or a link.
@@ -633,16 +642,20 @@ export class PlanuAiEventGenerator extends LitElement {
 		});
 	}
 
-	/** Reads first: if the page cannot be read, the model is never called. */
+	/** Reads first, retrying once on timeout: if the page cannot be read, the model is never called. */
 	async #fromLink(
 		pageReader: PageReaderPort,
 		generate: GenerateContent,
 		url: string,
 	): Promise<GeneratedEvent> {
-		const page = await pageReader.read(url);
+		const page = await readPageWithRetry(url, (u) => pageReader.read(u));
 		// Left meanwhile: `#generate` drops this quietly, and nothing is spent.
 		if (this.#disposed) throw new Error("Generator removed.");
-		const { failedUrls: _, ...event } = await extractEventFromLinks({
+		const {
+			failedUrls: _,
+			failedPageReads: __,
+			...event
+		} = await extractEventFromLinks({
 			text: url,
 			urls: [url],
 			today: new Date(),
@@ -721,13 +734,15 @@ export class PlanuAiEventGenerator extends LitElement {
 
 			let source: InferenceSourceName | undefined;
 			let usage: CloudAiUsage | undefined;
-			const { failedUrls, ...generated } = await extract(async (parts) => {
-				const response = await session.generate(parts);
-				source = response.source;
-				// Every call that reached the cloud was paid for: they add up.
-				if (response.usage) usage = addUsage(usage, response.usage);
-				return response.text;
-			});
+			const { failedUrls, failedPageReads, ...generated } = await extract(
+				async (parts) => {
+					const response = await session.generate(parts);
+					source = response.source;
+					// Every call that reached the cloud was paid for: they add up.
+					if (response.usage) usage = addUsage(usage, response.usage);
+					return response.text;
+				},
+			);
 
 			// If this element was removed while the model was thinking, stop
 			// here: the image doesn't get uploaded and nothing reaches a parent
@@ -751,6 +766,7 @@ export class PlanuAiEventGenerator extends LitElement {
 				...(usage ? { usage } : {}),
 				...(coverUploadFailed ? { coverUploadFailed: true as const } : {}),
 				...(failedUrls?.length ? { failedUrls } : {}),
+				...(failedPageReads?.length ? { failedPageReads } : {}),
 			});
 			this.analytics.trackAiUsed({ fromImage: on === "image" });
 		} catch (cause) {

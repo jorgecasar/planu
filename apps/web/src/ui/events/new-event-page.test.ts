@@ -12,6 +12,7 @@ import {
 import type { ModelAvailability } from "../../domain/ai-availability.js";
 import { busyGuard } from "../../domain/busy-guard.js";
 import type { Connectivity } from "../../domain/connectivity.js";
+import type { PageReadErrorReason } from "../../domain/page-read-error.js";
 import { claimShared, expectSharedImage } from "../shared-image-inbox.js";
 import type { GeneratedDraft } from "./ai-event-generator.js";
 import type { ModelLike } from "./ai-model-session.js";
@@ -656,4 +657,78 @@ test("tras un fallo de lectura en modo enlace, se explica y permite pasar a escr
 
 	expect(window.location.search).toBe("?mode=manual");
 	expect(el.shadowRoot?.querySelector("planu-event-editor")?.open).toBe(true);
+});
+
+test("reenvía failedPageReads del borrador al editor y los limpia en el siguiente borrador o al cambiar a manual", async () => {
+	setAvailability("available");
+	type FailedPageRead = { url: string; reason: PageReadErrorReason };
+	type DraftWithReasons = GeneratedDraft & {
+		failedUrls?: string[];
+		failedPageReads?: FailedPageRead[];
+	};
+	type EditorWithReasons = HTMLElement & {
+		open: boolean;
+		failedUrls?: readonly string[];
+		failedPageReads?: readonly FailedPageRead[];
+	};
+
+	const reasons: FailedPageRead[] = [
+		{ url: "https://slow.example/MARKER_1", reason: "timeout" },
+		{ url: "https://big.example/MARKER_2", reason: "too-large" },
+	];
+	const el = await mount("?mode=text");
+	const generator = el.shadowRoot?.querySelector("planu-ai-event-generator");
+
+	generator?.dispatchEvent(
+		new CustomEvent<DraftWithReasons>("planu-event-generated", {
+			detail: {
+				event: { title: "MARKER_WITH_REASONS" },
+				source: "on_device",
+				failedUrls: reasons.map((item) => item.url),
+				failedPageReads: reasons,
+			},
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+
+	const editor = el.shadowRoot?.querySelector(
+		"planu-event-editor",
+	) as EditorWithReasons | null;
+	expect(editor?.open).toBe(true);
+	expect(editor?.failedPageReads).toEqual(reasons);
+
+	generator?.dispatchEvent(
+		new CustomEvent<DraftWithReasons>("planu-event-generated", {
+			detail: {
+				event: { title: "MARKER_CLEAN" },
+				source: "on_device",
+			},
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+	expect(editor?.failedPageReads ?? []).toEqual([]);
+
+	generator?.dispatchEvent(
+		new CustomEvent<DraftWithReasons>("planu-event-generated", {
+			detail: {
+				event: { title: "MARKER_WITH_REASONS_AGAIN" },
+				source: "on_device",
+				failedUrls: reasons.map((item) => item.url),
+				failedPageReads: reasons,
+			},
+			bubbles: true,
+			composed: true,
+		}),
+	);
+	await el.updateComplete;
+	expect(editor?.failedPageReads).toEqual(reasons);
+
+	window.history.pushState(null, "", "/app/events/new?mode=manual");
+	window.dispatchEvent(new PopStateEvent("popstate"));
+	await el.updateComplete;
+	expect(editor?.failedPageReads ?? []).toEqual([]);
 });

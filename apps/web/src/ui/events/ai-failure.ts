@@ -2,7 +2,7 @@ import { msg } from "@lit/localize";
 import { CloudAiError } from "../../application/ports/cloud-ai.js";
 import { PageReadError } from "../../application/ports/page-reader.js";
 import type { AiFailureReason } from "../../domain/ai-failure.js";
-import type { PageReadErrorReason } from "../../domain/page-read-error.js";
+import { explainPageReason } from "../../domain/page-read-error.js";
 import { GenerationError } from "./generate-event.js";
 import { TextInputError } from "./generate-from-text.js";
 
@@ -56,56 +56,6 @@ function explainCloudReason(reason: AiFailureReason): string | undefined {
 			);
 		case "unknown":
 			return undefined;
-	}
-}
-
-/** Why the page behind a link could not be read; manual entry stays open. */
-function explainPageReason(reason: PageReadErrorReason): string {
-	switch (reason) {
-		case "invalid-url":
-			return msg(
-				"That link is not valid. Check it, or create the event by hand.",
-			);
-		case "blocked-address":
-			return msg(
-				"That address cannot be opened. Use a public web page, or create the event by hand.",
-			);
-		case "too-large":
-			return msg(
-				"That page is too large to read. Paste its text instead, or create the event by hand.",
-			);
-		case "unreadable":
-			return msg(
-				"That page could not be read. Paste its text instead, or create the event by hand.",
-			);
-		case "timeout":
-			return msg(
-				"That page took too long to answer. Try again, or create the event by hand.",
-			);
-		case "signed-out":
-			return msg(
-				"Your session has expired. Sign in again to read links, or create the event by hand.",
-			);
-		case "rate-limited":
-			return msg(
-				"You have read too many links for now. Try again later or create the event by hand.",
-			);
-		case "app-check":
-			return msg(
-				"This app could not be verified. Reload the page and try again, or create the event by hand.",
-			);
-		case "offline":
-			return msg(
-				"You seem to be offline. Reading a link needs a connection. Try again later or create the event by hand.",
-			);
-		case "service":
-			return msg(
-				"The link reader is not responding right now. Try again in a few minutes or create the event by hand.",
-			);
-		case "unknown":
-			return msg(
-				"Something went wrong while reading that link. Try again or create the event by hand.",
-			);
 	}
 }
 
