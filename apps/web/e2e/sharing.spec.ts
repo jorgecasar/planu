@@ -127,6 +127,15 @@ async function acceptInvitation(guestPage: Page): Promise<void> {
 }
 
 /**
+ * Heading of an event card in the listing, excluding pending invitations whose
+ * own card also shows the event title as an `<h3>` (HU-959).
+ */
+const eventCardHeading = (page: Page, title: string) =>
+	page
+		.locator("planu-event-card")
+		.getByRole("heading", { name: title, exact: true });
+
+/**
  * Picks Editor in the open access menu and waits for the menu to close: the
  * item fades out, and the next click on the trigger must not land mid-animation.
  */
@@ -172,16 +181,13 @@ test("a viewer guest sees the event but cannot touch it", async ({
 	// Nothing reaches the guest until they accept: that is the whole point of
 	// the consent gate.
 	await guestPage.reload();
-	await expect(
-		guestPage.getByRole("heading", { name: title_, exact: true }),
-	).toHaveCount(0);
+	await expect(guestPage.getByRole("button", { name: "Accept" })).toBeVisible();
+	await expect(eventCardHeading(guestPage, title_)).toHaveCount(0);
 	await guestPage.getByRole("button", { name: "Accept" }).click();
 
 	// The guest sees it, knows it is not theirs, and is not offered a way to
 	// destroy it.
-	await expect(
-		guestPage.getByRole("heading", { name: title_, exact: true }),
-	).toBeVisible();
+	await expect(eventCardHeading(guestPage, title_)).toBeVisible();
 	await expect(guestPage.getByText("Shared: view only")).toBeVisible();
 	await expect(guestPage.getByRole("button", { name: "Edit" })).toHaveCount(0);
 	// Since GH-188 the rest live in the card's menu: open it, or a missing
@@ -229,9 +235,7 @@ test("someone invited before they had an account finds the invitation on arrival
 
 	await expect(guestPage.getByRole("button", { name: "Accept" })).toBeVisible();
 	await guestPage.getByRole("button", { name: "Accept" }).click();
-	await expect(
-		guestPage.getByRole("heading", { name: title_, exact: true }),
-	).toBeVisible();
+	await expect(eventCardHeading(guestPage, title_)).toBeVisible();
 
 	await guestPage.context().close();
 });
@@ -293,9 +297,7 @@ test("a guest can leave the event", async ({ page, browser }) => {
 	await expect(page.getByText("Invitation sent.")).toBeVisible();
 
 	await acceptInvitation(guestPage);
-	await expect(
-		guestPage.getByRole("heading", { name: title_, exact: true }),
-	).toBeVisible();
+	await expect(eventCardHeading(guestPage, title_)).toBeVisible();
 
 	// Leaving now asks for confirmation, like deleting does. The dialog is
 	// located by its body text: both it and the card's menu offer "Leave".
@@ -449,9 +451,7 @@ test("an invitation changes nothing until it is accepted or declined", async ({
 	// arbitrary content in your listing, and you could not even delete it.
 	await guestPage.reload();
 	await expect(guestPage.getByText("invited you to see")).toBeVisible();
-	await expect(
-		guestPage.getByRole("heading", { name: title_, exact: true }),
-	).toHaveCount(0);
+	await expect(eventCardHeading(guestPage, title_)).toHaveCount(0);
 
 	// Declining leaves no trace, and the event stays with its owner.
 	await guestPage.getByRole("button", { name: "Decline" }).click();
@@ -588,13 +588,9 @@ test("removing a guest and inviting them again gives the same role back once the
 	await page.getByRole("button", { name: "Invite again" }).click();
 	await expect(page.getByText("Invitation sent again.")).toBeVisible();
 	await expectNoViolations(page);
-	await expect(
-		guestPage.getByRole("heading", { name: title_, exact: true }),
-	).toHaveCount(0);
+	await expect(eventCardHeading(guestPage, title_)).toHaveCount(0);
 	await acceptInvitation(guestPage);
-	await expect(
-		guestPage.getByRole("heading", { name: title_, exact: true }),
-	).toBeVisible();
+	await expect(eventCardHeading(guestPage, title_)).toBeVisible();
 	await expect(guestPage.getByText("Shared: you can edit")).toBeVisible();
 
 	await guestPage.context().close();
