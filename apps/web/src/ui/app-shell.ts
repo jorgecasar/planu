@@ -599,6 +599,11 @@ export class PlanuApp extends LitElement {
 					}
 					<wa-dropdown-item value="profile">${msg("My account")}</wa-dropdown-item>
 					${
+						isVerified(user)
+							? html`<wa-dropdown-item value="notifications">${msg("Notifications")}</wa-dropdown-item>`
+							: nothing
+					}
+					${
 						this.isAdmin
 							? html`<wa-dropdown-item value="admin">${msg("Admin")}</wa-dropdown-item>`
 							: nothing
@@ -629,6 +634,9 @@ export class PlanuApp extends LitElement {
 		// unhandledrejection handler.
 		if (item.value === "inbox") void this.#navigate(INBOX_PATH);
 		if (item.value === "profile") void this.#navigate(PROFILE_PATH);
+		if (item.value === "notifications") {
+			void this.#navigate(NOTIFICATIONS_PATH);
+		}
 		if (item.value === "admin") void this.#navigate(ADMIN_PATH);
 		if (item.value === "signout") this.#onSignOut();
 	}

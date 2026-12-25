@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import "./app-shell.js";
 import { ContextEvent, ContextProvider } from "@lit/context";
 import axe from "axe-core";
@@ -415,7 +416,7 @@ test("the open menu passes axe: its button has a name and the avatar inside is h
 	el.remove();
 });
 
-test("menu order: identity, Inbox, My account, Admin, separator, Sign out, Privacy", async () => {
+test("menu order: identity, Inbox, My account, Notifications, Admin, separator, Sign out, Privacy", async () => {
 	const el = await mountSignedIn("/app/profile", adminUser);
 	const menu = await menuOf(el);
 	await vi.waitFor(() =>
@@ -429,6 +430,7 @@ test("menu order: identity, Inbox, My account, Admin, separator, Sign out, Priva
 		"div",
 		"inbox",
 		"profile",
+		"notifications",
 		"admin",
 		"hr",
 		"signout",
@@ -438,6 +440,9 @@ test("menu order: identity, Inbox, My account, Admin, separator, Sign out, Priva
 	expect(menu.querySelector('[value="profile"]')?.textContent).toBe(
 		"My account",
 	);
+	expect(
+		menu.querySelector('[value="notifications"]')?.textContent?.trim(),
+	).toBe("Notifications");
 	const privacy = menu.querySelector('[value="privacy"]');
 	expect(privacy?.getAttribute("href")).toBe("/privacy.html");
 	// A new tab: nothing unsaved is lost, so the leave guard has nothing to ask.
@@ -1109,5 +1114,69 @@ test("al cambiar de cuenta no queda rastro de las invitaciones de la anterior", 
 		expect(triggerMarks(trigger)).toHaveLength(0);
 	} finally {
 		host.remove();
+	}
+});
+
+// ── HU-953: Notifications link in the header menu ───────────────────────────
+
+test("choosing Notifications in the header menu opens /app/settings/notifications", async () => {
+	const el = await mountSignedIn("/app/profile", plainUser);
+	try {
+		const menu = await menuOf(el);
+		const item = menu.querySelector('wa-dropdown-item[value="notifications"]');
+		expect(item).not.toBeNull();
+		expect(item?.textContent?.trim()).toBe("Notifications");
+
+		menu.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
+
+		await vi.waitFor(() => {
+			expect(window.location.pathname).toBe("/app/settings/notifications");
+			expect(
+				el.shadowRoot?.querySelector("planu-notification-settings-view"),
+			).not.toBeNull();
+		});
+	} finally {
+		el.remove();
+	}
+});
+
+test("the Notifications option in the header menu is reachable and activatable with the keyboard", async () => {
+	const el = await mountSignedIn("/app/profile", plainUser);
+	try {
+		const menu = await menuOf(el);
+		const trigger = menuTrigger(el) as HTMLElement;
+		await (trigger as HTMLElement & { updateComplete?: Promise<unknown> })
+			.updateComplete;
+
+		const shown = new Promise((resolve) =>
+			menu.addEventListener("wa-after-show", resolve, { once: true }),
+		);
+		trigger.focus();
+		await userEvent.keyboard("{Enter}");
+		await shown;
+		expect(menu.open).toBe(true);
+
+		const item = menu.querySelector<HTMLElement>(
+			'wa-dropdown-item[value="notifications"]',
+		);
+		expect(item).not.toBeNull();
+		expect(item?.getAttribute("role")).toBe("menuitem");
+
+		const maxSteps = menu.querySelectorAll("wa-dropdown-item").length + 1;
+		for (let step = 0; step < maxSteps; step++) {
+			if (el.shadowRoot?.activeElement === item) break;
+			await userEvent.keyboard("{ArrowDown}");
+		}
+		expect(el.shadowRoot?.activeElement).toBe(item);
+
+		await userEvent.keyboard("{Enter}");
+		await vi.waitFor(() => {
+			expect(window.location.pathname).toBe("/app/settings/notifications");
+			expect(
+				el.shadowRoot?.querySelector("planu-notification-settings-view"),
+			).not.toBeNull();
+		});
+	} finally {
+		el.remove();
 	}
 });
