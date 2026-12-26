@@ -14,21 +14,28 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
 	eventReminderContext,
+	notificationPermissionContext,
 	notificationSettingsContext,
 	userContext,
 } from "../../application/context.js";
 import type { EventReminderPort } from "../../application/ports/event-reminder.js";
+import type {
+	NotificationPermissionPort,
+	NotificationPermissionState,
+} from "../../application/ports/notification-permission.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
 import type { EventReminder } from "../../domain/event-reminder.js";
 import {
+	CURRENT_CONSENT_VERSION,
 	LEAD_TIMES_MIN,
 	leadLabel,
 	type NotificationSettings,
 } from "../../domain/notification-settings.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import "./push-ask-card.js";
 
 /** The viewer's own notification for one event: on or off, and how early. */
 @localized()
@@ -54,6 +61,16 @@ export class PlanuEventReminder extends LitElement {
 	@consume({ context: notificationSettingsContext, subscribe: true })
 	private settingsPort: NotificationSettingsPort | undefined;
 
+	@consume({ context: notificationPermissionContext })
+	private loadPermission:
+		| (() => Promise<NotificationPermissionPort>)
+		| undefined;
+
+	/** `undefined` until the port loads. */
+	@state() private permission: NotificationPermissionState | undefined;
+	/** The alert was switched on here: time to offer the notifications. */
+	@state() private switchedOn = false;
+
 	/** Last value known to be stored; `undefined` until it loads. */
 	@state() private stored: EventReminder | undefined;
 	/** Shown instead of `stored` while it is being saved. */
@@ -61,6 +78,8 @@ export class PlanuEventReminder extends LitElement {
 	@state() private settings: NotificationSettings | undefined;
 	@state() private failed: "load" | "save" | undefined;
 
+	#permissionPort: NotificationPermissionPort | undefined;
+	#permissionRequested = false;
 	/** Event and account of the latest load. */
 	#loaded = "";
 	/** Numbers loads and saves, to tell a late answer from the latest one. */
@@ -78,12 +97,49 @@ export class PlanuEventReminder extends LitElement {
 	}
 
 	override willUpdate(): void {
+		this.#loadPermissionPort();
 		const uid = this.user?.uid;
 		const ready = uid && this.port && this.settingsPort && !this.#blocker();
 		const key = ready ? JSON.stringify([this.event.id, uid]) : "";
 		if (key === this.#loaded) return;
 		this.#loaded = key;
 		void this.#load();
+	}
+
+	#loadPermissionPort(): void {
+		if (this.#permissionRequested || !this.loadPermission) return;
+		this.#permissionRequested = true;
+		this.loadPermission().then((port) => {
+			this.#permissionPort = port;
+			this.permission = port.state();
+		}, reportError);
+	}
+
+	/** The card may have changed both the permission and the account. */
+	async #refresh(): Promise<void> {
+		// The card is leaving: keep the focus inside the element.
+		this.shadowRoot?.querySelector<HTMLElement>("wa-switch")?.focus();
+		this.permission = this.#permissionPort?.state();
+		const uid = this.user?.uid;
+		const loaded = this.#loaded;
+		if (!uid || !this.settingsPort) return;
+		try {
+			const settings = await this.settingsPort.load(uid);
+			if (loaded === this.#loaded) this.settings = settings;
+		} catch (error) {
+			// The explanation stays, as before the card.
+			reportError(error);
+		}
+	}
+
+	/** Whether an alert for this event would reach this device. */
+	#reaches(settings: NotificationSettings): boolean {
+		const notice = this.event.startDate ? "starting" : "expiring";
+		return (
+			this.permission === "granted" &&
+			settings.consentVersion >= CURRENT_CONSENT_VERSION &&
+			settings[notice]
+		);
 	}
 
 	async #load(): Promise<void> {
@@ -94,6 +150,7 @@ export class PlanuEventReminder extends LitElement {
 		this.draft = undefined;
 		this.settings = undefined;
 		this.failed = undefined;
+		this.switchedOn = false;
 		if (!this.#loaded || !port || !settingsPort || !uid) return;
 		try {
 			const [stored, settings] = await Promise.all([
@@ -138,6 +195,7 @@ export class PlanuEventReminder extends LitElement {
 		const { checked } = change.target as HTMLInputElement;
 		const { settings } = this;
 		if (!settings) return;
+		this.switchedOn = checked;
 		void this.#save({
 			notify: checked,
 			notifyLeadMin: this.#lead(settings),
@@ -158,6 +216,17 @@ export class PlanuEventReminder extends LitElement {
 		>
 			${LEAD_TIMES_MIN.map((min) => html`<wa-option value=${String(min)}>${leadLabel(min, getLocale())}</wa-option>`)}
 		</wa-select>`;
+	}
+
+	/** Says so when the alert cannot reach this device, and offers to fix it. */
+	#renderReach(settings: NotificationSettings) {
+		if (!this.permission || this.#reaches(settings)) return nothing;
+		const card = html`<planu-push-ask-card
+			.eventAlerts=${true}
+			@planu-push-ask-close=${this.#refresh}
+		></planu-push-ask-card>`;
+		return html`<p role="status">${msg("This device will not receive it.", { id: "nr" })}</p>
+			${this.switchedOn ? card : nothing}`;
 	}
 
 	#renderFailure() {
@@ -184,6 +253,7 @@ export class PlanuEventReminder extends LitElement {
 				@change=${this.#onToggle}
 			>${msg("Notify me")}</wa-switch>
 			${reminder?.notify && settings ? this.#renderLead(settings) : nothing}
+			${reminder?.notify && settings ? this.#renderReach(settings) : nothing}
 			${this.#renderFailure()}
 		</div>`;
 	}

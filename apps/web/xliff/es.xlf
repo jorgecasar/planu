@@ -620,7 +620,7 @@
 </trans-unit>
 <trans-unit id="sbef378e79a14ec72">
   <source>It runs on your device: nothing you wrote leaves it.</source>
-        <target>Se ejecuta en tu dispositivo: nada de lo que has escrito sale de él.</target>
+        <target>Se ejecuta en tu dispositivo: lo que escribes no sale de él.</target>
 </trans-unit>
 <trans-unit id="sef915eef9f7824d8">
   <source>This can take a few seconds.</source>
@@ -976,7 +976,7 @@
 </trans-unit>
 <trans-unit id="s9c52d6caf6aac187">
   <source>Confirm your email to start using planu. We sent a link to <x id="0" equiv-text="${user.email}"/>.</source>
-        <target>Confirma tu correo para empezar a usar planu. Hemos enviado un enlace a <x id="0" equiv-text="${user.email}"/>.</target>
+        <target>Confirma tu correo para usar planu. Te enviamos un enlace a <x id="0" equiv-text="${user.email}"/>.</target>
 </trans-unit>
 <trans-unit id="s035aa4db63f6908a">
   <source>Email sent. Resend in <x id="0" equiv-text="${this.cooldown}"/> s</source>
@@ -1064,7 +1064,7 @@
 </trans-unit>
 <trans-unit id="s0c9e35f751f21889">
   <source>Upload a photo of a poster or paste an announcement and planu fills in the event for you. You review it before saving. It works in browsers with built-in AI, like desktop Chrome, and the reading happens on your device.</source>
-        <target>Sube la foto de un cartel o pega un anuncio y planu rellena el evento por ti. Lo revisas antes de guardarlo. Funciona en navegadores con IA integrada, como Chrome de escritorio, y la lectura se hace en tu dispositivo.</target>
+        <target>Sube un cartel o pega un anuncio y planu rellena el evento. Revísalo antes de guardar. Funciona en navegadores con IA integrada, como Chrome de escritorio, y se lee en tu dispositivo.</target>
 </trans-unit>
 <trans-unit id="sbe63aa873406877f">
   <source>To your calendar</source>
@@ -1316,7 +1316,7 @@
 </trans-unit>
 <trans-unit id="sb79ce4073c1856ac">
   <source>Nobody has tested planu with screen readers: no person has used it with one, so we cannot say how it sounds.</source>
-  <target>Nadie ha probado planu con lectores de pantalla: ninguna persona lo ha usado con uno, así que no podemos decir cómo suena.</target>
+  <target>Nadie ha probado planu con lectores de pantalla, así que no podemos decir cómo suena.</target>
 </trans-unit>
 <trans-unit id="s88922f3a9439ecc1">
   <source>Known gaps</source>
@@ -1656,7 +1656,7 @@
 </trans-unit>
 <trans-unit id="sa60786902b0d805c">
   <source>You are working offline. Your changes are saved on this device.</source>
-  <target>Estás trabajando sin conexión. Tus cambios se guardan en este dispositivo.</target>
+  <target>Sin conexión. Tus cambios se guardan en este dispositivo.</target>
 </trans-unit>
 <trans-unit id="se26fe21a01a6761b">
   <source>Back online. Sending your changes.</source>
@@ -1668,7 +1668,7 @@
 </trans-unit>
 <trans-unit id="sa2979402969b17ac">
   <source>You are offline. Suggesting tags needs a connection unless the AI model is already on your device.</source>
-  <target>Sin conexión. Sugerir etiquetas necesita conexión, salvo que el modelo de IA ya esté en tu dispositivo.</target>
+  <target>Sin conexión. Las etiquetas solo se sugieren si el modelo de IA ya está en tu dispositivo.</target>
 </trans-unit>
 <trans-unit id="sa3a042445be96633">
   <source>Analyze</source>
@@ -1824,7 +1824,7 @@
 </trans-unit>
 <trans-unit id="s15167f4cdc22bdd6">
   <source>You are offline. The AI needs a connection to download its model or to run in the cloud. You can still create the event by hand.</source>
-  <target>Estás sin conexión. La IA necesita conexión para descargar su modelo o funcionar en la nube. Puedes crear el evento a mano.</target>
+  <target>Sin conexión. La IA la necesita para descargar su modelo o funcionar en la nube. Puedes crear el evento a mano.</target>
 </trans-unit>
 <trans-unit id="sf3c9b70b9b78d04a">
   <source>Choose a photo or screenshot of the poster or flyer</source>
@@ -1932,7 +1932,7 @@
 </trans-unit>
 <trans-unit id="sa621cc63bc1f0abd">
   <source>Notifications are blocked on this device. To enable them, allow notifications for this site in your browser or system settings, then reload this page.</source>
-  <target>Las notificaciones están bloqueadas en este dispositivo. Para activarlas, permite las notificaciones de este sitio en los ajustes del navegador o del sistema y recarga esta página.</target>
+  <target>Las notificaciones están bloqueadas en este dispositivo. Actívalas para este sitio en los ajustes del navegador o del sistema y recarga la página.</target>
 </trans-unit>
 <trans-unit id="sae2a7cff0c2af231">
   <source>This browser cannot show notifications.</source>
@@ -1940,7 +1940,7 @@
 </trans-unit>
 <trans-unit id="sc6484050a20822a6">
   <source>On iPhone and iPad, first add planu to your Home Screen (Share, then Add to Home Screen) and open it from there.</source>
-  <target>En iPhone y iPad, añade primero planu a tu pantalla de inicio (Compartir y luego Añadir a pantalla de inicio) y ábrela desde allí.</target>
+  <target>En iPhone o iPad, añade primero planu a tu pantalla de inicio: pulsa Compartir, luego Añadir a pantalla de inicio, y ábrela desde allí.</target>
 </trans-unit>
 <trans-unit id="s3bfa63c1b2dfd186">
   <source>On this device</source>
@@ -2128,7 +2128,7 @@
 </trans-unit>
 <trans-unit id="sf302414530390491">
   <source>With your permission, this device could show the notifications you turn on above: invitations, and plans about to end or start.</source>
-  <target>Con tu permiso, este dispositivo podría mostrar las notificaciones que actives arriba: invitaciones y planes a punto de terminar o de empezar.</target>
+  <target>Con tu permiso, este dispositivo puede mostrar los avisos que actives arriba: invitaciones y planes por empezar o terminar.</target>
 </trans-unit>
 <trans-unit id="sa1c16049c58dc8af">
   <source>Go to your inbox</source>
@@ -2157,6 +2157,14 @@
 <trans-unit id="v">
   <source>Verify your email to get notifications.</source>
   <target>Confirma tu correo</target>
+</trans-unit>
+<trans-unit id="nr">
+  <source>This device will not receive it.</source>
+  <target>Aquí no llegará.</target>
+</trans-unit>
+<trans-unit id="ed">
+  <source>planu can remind you about your plans. You can turn it off in the notification settings.</source>
+  <target>planu puede avisarte de tus planes. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
 </body>
 </file>
