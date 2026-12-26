@@ -4,7 +4,7 @@ import { createContext } from "@lit/context";
 export interface PushRegistrationPort {
 	/** Gets this device's token with the public VAPID key and stores it. */
 	register(uid: string, vapidKey: string): Promise<void>;
-	/** Deletes this device's token, if any. */
+	/** Deletes this device's token, if any, and the browser's push subscription. */
 	unregister(uid: string): Promise<void>;
 }
 
