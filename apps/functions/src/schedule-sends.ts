@@ -1,7 +1,8 @@
 /**
  * Keeps `scheduledSends/{eventId}_{uid}` up to date (HU-1048): the next alert
  * of one person for one event. Contract in `docs/backend.json`. Nothing is
- * sent here, and a deleted event is left alone (HU-1049).
+ * sent here. An event write also removes what is left of a deleted event or a
+ * removed member (HU-1049).
  */
 
 import {
@@ -40,6 +41,8 @@ export interface ScheduleDeps {
 	getSend(sendId: string): Promise<Data | undefined>;
 	saveSend(sendId: string, send: ScheduledSend): Promise<void>;
 	deleteSend(sendId: string): Promise<void>;
+	/** Deletes reminders and sends of anyone who is no longer in the event. */
+	removeStale?(eventId: string): Promise<void>;
 	now(): Date;
 }
 
@@ -123,7 +126,7 @@ const readSent = (value: unknown): ReminderMilestone[] => {
 };
 
 /** Only members of the event get alerts about it. */
-const isMember = (event: Data, userId: string): boolean => {
+export const isMember = (event: Data, userId: string): boolean => {
 	const members = event["memberIds"];
 	return Array.isArray(members) && members.includes(userId);
 };
@@ -156,12 +159,13 @@ export async function handleReminderWritten(
 	else if (stored) await deps.deleteSend(sendId);
 }
 
-/** Recalculates everyone with a reminder on the event. */
+/** Cleans up after who left, then recalculates everyone with a reminder. */
 export async function handleEventWritten(
 	eventId: string,
 	deps: ScheduleDeps,
 	inScope: PersonScope = (run) => run(deps),
 ): Promise<void> {
+	await deps.removeStale?.(eventId);
 	for (const reminder of await deps.listReminders(eventId)) {
 		const userId = reminder["userId"];
 		if (typeof userId !== "string" || userId === "") continue;
