@@ -29,6 +29,13 @@ export function copyrightNotice(): string {
 	);
 }
 
+/** Minimum age (LOPDGDD art. 7), stated in privacy and terms (ADR 0036). */
+function minimumAgeNotice(): string {
+	return msg(
+		"You must be 14 or older to use planu. We do not ask your birth date.",
+	);
+}
+
 function legalHeader(title: string): TemplateResult {
 	// Built outside the template, not `href="${LOCALE_PREFIX}/"`: lit-analyzer's
 	// `no-unintended-mixed-binding` flags a binding directly followed by a
@@ -123,6 +130,7 @@ export function privacyPage(): TemplateResult {
 					"Signing up with email and password, or with Google, is handled by Firebase Authentication. We store your email, and — if you sign in with Google — the name and photo your Google account already shares with sites you sign into. We never see or store your password: Firebase does that.",
 				)}
 			</p>
+			<p>${minimumAgeNotice()}</p>
 
 			<h2>${msg("Your events")}</h2>
 			<p>
@@ -160,12 +168,7 @@ export function privacyPage(): TemplateResult {
 			<h2>${msg("Notifications")}</h2>
 			<p>
 				${msg(
-					"You can choose which notifications you would like (invitations, plans about to end and plans about to start) and how long before. These preferences are saved with your account, all turned off until you turn them on; they are part of the data you can download and they are removed when you delete your account. Only invitation notifications are sent for now.",
-				)}
-			</p>
-			<p>
-				${msg(
-					"Permission to show notifications belongs to each device, not to your account. planu only asks your browser for it when you press the button for that. Your browser keeps the answer and planu does not store it; you can withdraw it at any time in your browser or system settings.",
+					"Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. Only invitation notifications are sent for now. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.",
 				)}
 			</p>
 
@@ -247,6 +250,7 @@ export function termsPage(): TemplateResult {
 					"You are responsible for the accuracy of what you enter and for keeping your account credentials to yourself. Sharing an event hands the person you invite the role you chose — viewer or editor — and nothing more; you can change or remove that access at any time from the event's share dialog.",
 				)}
 			</p>
+			<p>${minimumAgeNotice()}</p>
 
 			<h2>${msg("Acceptable use")}</h2>
 			<p>
