@@ -2,7 +2,7 @@ import "@awesome.me/webawesome/dist/components/badge/badge.js";
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/details/details.js";
 import { msg, str } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import type { StoredEvent } from "../../domain/event.js";
@@ -16,6 +16,7 @@ import {
 import type { SortPreference } from "../../domain/sort-events.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import styles from "./calendar-view.css?inline";
 import {
 	buildMonthGrid,
 	dayKey,
@@ -44,181 +45,7 @@ import {
  */
 @customElement("planu-calendar-view")
 export class PlanuCalendarView extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-		:host {
-			display: block;
-		}
-
-		/*
-		 * Title first, navigation after it. On a phone the three buttons don't
-		 * fit beside the month name —"Next month" used to spill past the
-		 * margin— so the row wraps and the navigation takes a line of its own.
-		 */
-		.toolbar {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: center;
-			justify-content: space-between;
-			gap: var(--wa-space-2xs) var(--wa-space-s);
-			margin-block-end: var(--wa-space-s);
-		}
-
-		.nav {
-			display: flex;
-			align-items: center;
-			gap: var(--wa-space-2xs);
-		}
-
-		@media (max-width: 40rem) {
-			.nav {
-				flex: 1 1 100%;
-				justify-content: space-between;
-				/* The theme token buttons pad with, narrowed so the three fit. */
-				--wa-form-control-padding-inline: var(--wa-space-xs);
-			}
-		}
-
-		/*
-		 * The title is deliberately not a heading: the level it would deserve
-		 * depends on where the view switcher mounts it, and fixing it here
-		 * would break the page's heading order. The grid is named with
-		 * aria-labelledby, which is what someone navigating with a screen
-		 * reader needs.
-		 */
-		.title {
-			margin: 0;
-			font-size: var(--wa-font-size-l);
-			font-weight: var(--wa-font-weight-heading);
-		}
-
-		.grid {
-			display: grid;
-			grid-template-columns: repeat(7, minmax(0, 1fr));
-			gap: var(--wa-border-width-s);
-			border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
-			background-color: var(--wa-color-surface-border);
-		}
-
-		/*
-		 * The rows exist for the accessibility tree —role="grid" requires
-		 * role="row"— but must not generate a box: with display: contents the
-		 * cells become children of the CSS grid and the seven columns line up.
-		 */
-		.row {
-			display: contents;
-		}
-
-		[role="columnheader"] {
-			padding: var(--wa-space-2xs);
-			background-color: var(--wa-color-surface-default);
-			font-size: var(--wa-font-size-s);
-			font-weight: var(--wa-font-weight-semibold);
-			text-align: center;
-		}
-
-		[role="gridcell"] {
-			display: flex;
-			flex-direction: column;
-			gap: var(--wa-space-2xs);
-			min-height: 5rem;
-			padding: var(--wa-space-2xs);
-			background-color: var(--wa-color-surface-default);
-		}
-
-		[role="gridcell"]:focus-visible {
-			outline: var(--wa-border-width-s) solid currentColor;
-			outline-offset: calc(-1 * var(--wa-border-width-s));
-		}
-
-		.day {
-			font-size: var(--wa-font-size-s);
-			font-weight: var(--wa-font-weight-semibold);
-		}
-
-		.outside .day {
-			color: var(--wa-color-text-quiet);
-		}
-
-		/*
-		 * Today's number is a brand pill badge. Every day number gets the same
-		 * line box —the plain number's own height— so the badge's padding
-		 * doesn't push today's events lower than the rest of the week.
-		 */
-		.day {
-			box-sizing: border-box;
-			block-size: calc(var(--wa-font-size-s) * var(--wa-line-height-normal));
-		}
-
-		wa-badge.day {
-			align-self: start;
-		}
-
-		ul {
-			display: flex;
-			flex-direction: column;
-			gap: var(--wa-space-2xs);
-			margin: 0;
-			padding: 0;
-			list-style: none;
-		}
-
-		/* A card doesn't fit in a month cell: one-line entries. */
-		li {
-			overflow: hidden;
-			border-radius: var(--wa-border-radius-m);
-			padding-inline: var(--wa-space-2xs);
-			background-color: var(--wa-color-surface-border);
-			font-size: var(--wa-font-size-s);
-			white-space: nowrap;
-			text-overflow: ellipsis;
-		}
-
-		/* On a phone a one-line title is cut to nothing: wrap it, up to three lines. */
-		@media (max-width: 40rem) {
-			li {
-				display: -webkit-box;
-				-webkit-box-orient: vertical;
-				-webkit-line-clamp: 3;
-				line-clamp: 3;
-				white-space: normal;
-				overflow-wrap: anywhere;
-			}
-		}
-
-		/*
-		 * A multi-day event runs into the cell edge on the side it continues,
-		 * flat instead of rounded, so consecutive days read as one bar.
-		 */
-		li.from-before {
-			margin-inline-start: calc(-1 * var(--wa-space-2xs));
-			border-start-start-radius: 0;
-			border-end-start-radius: 0;
-		}
-
-		li.to-after {
-			margin-inline-end: calc(-1 * var(--wa-space-2xs));
-			border-start-end-radius: 0;
-			border-end-end-radius: 0;
-		}
-
-		.undated {
-			margin-block: var(--wa-space-s) 0;
-			color: var(--wa-color-text-quiet);
-			font-size: var(--wa-font-size-s);
-		}
-
-		.undated ul {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--wa-space-2xs);
-			margin: 0;
-			padding: 0;
-			list-style: none;
-		}
-	`,
-	];
+	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
 	/** The events to spread across cells, already filtered by whoever mounts the view. */
 	@property({ attribute: false }) events: readonly StoredEvent[] = [];
