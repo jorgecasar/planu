@@ -115,6 +115,90 @@ describe("eventos de la cuenta", () => {
 		await adapter.leaveEvent("e2", "ana");
 		expect(batch.commit).not.toHaveBeenCalled();
 	});
+
+	// HU-1029: firestore.rules only allow deleting eventReminders/{eventId}_{uid}
+	// while the account is still a member, so the delete must finish before the
+	// event itself is deleted or left. No reminder is seeded in `current` so
+	// deleting a missing document is exercised too.
+	test("borra el aviso propio antes de borrar el evento propio", async () => {
+		const order: string[] = [];
+		current.set("events/e1", { userId: "ana", memberIds: ["ana"] });
+		deleteDoc.mockImplementation(async (ref) => {
+			order.push(`start:${ref.path}`);
+			await Promise.resolve();
+			order.push(`end:${ref.path}`);
+		});
+
+		await adapter.deleteOwnEvent("e1");
+
+		expect(order).toEqual([
+			"start:eventReminders/e1_ana",
+			"end:eventReminders/e1_ana",
+			"start:events/e1",
+			"end:events/e1",
+		]);
+	});
+
+	test("si falla el borrado del aviso, no borra el evento propio", async () => {
+		current.set("events/e1", { userId: "ana", memberIds: ["ana"] });
+		deleteDoc.mockImplementation(async (ref) => {
+			if (ref.path === "eventReminders/e1_ana") {
+				throw new FirebaseError("unavailable", "offline");
+			}
+		});
+
+		await expect(adapter.deleteOwnEvent("e1")).rejects.toThrow("offline");
+		expect(deleteDoc).not.toHaveBeenCalledWith({ path: "events/e1" });
+	});
+
+	test("al salir de un evento ajeno borra el aviso propio antes de confirmar la salida", async () => {
+		const order: string[] = [];
+		answers.set(MEMBER_OF, [
+			snap("events/e2", {
+				userId: "luis",
+				memberIds: ["luis", "ana"],
+				roles: { ana: "viewer" },
+			}),
+		]);
+		deleteDoc.mockImplementation(async (ref) => {
+			order.push(`start:${ref.path}`);
+			await Promise.resolve();
+			order.push(`end:${ref.path}`);
+		});
+		const previousCommit = batch.commit.getMockImplementation();
+		batch.commit.mockImplementation(async () => {
+			order.push("commit");
+		});
+		try {
+			await adapter.leaveEvent("e2", "ana");
+		} finally {
+			batch.commit.mockImplementation(previousCommit ?? (async () => {}));
+		}
+
+		expect(order).toEqual([
+			"start:eventReminders/e2_ana",
+			"end:eventReminders/e2_ana",
+			"commit",
+		]);
+	});
+
+	test("si falla el borrado del aviso, no abandona el evento ajeno", async () => {
+		answers.set(MEMBER_OF, [
+			snap("events/e2", {
+				userId: "luis",
+				memberIds: ["luis", "ana"],
+				roles: { ana: "viewer" },
+			}),
+		]);
+		deleteDoc.mockImplementation(async (ref) => {
+			if (ref.path === "eventReminders/e2_ana") {
+				throw new FirebaseError("unavailable", "offline");
+			}
+		});
+
+		await expect(adapter.leaveEvent("e2", "ana")).rejects.toThrow("offline");
+		expect(batch.commit).not.toHaveBeenCalled();
+	});
 });
 
 // deleteEventImage (which images it may delete, and which errors it ignores)
