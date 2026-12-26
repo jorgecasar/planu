@@ -1,7 +1,36 @@
 /** Firestore side of `schedule-sends.ts`. */
 
 import type { Firestore, Transaction } from "firebase-admin/firestore";
-import type { PersonScope, ScheduleDeps } from "./schedule-sends.js";
+import {
+	isMember,
+	type PersonScope,
+	type ScheduleDeps,
+} from "./schedule-sends.js";
+
+/**
+ * In one transaction, so someone added back meanwhile keeps their documents.
+ * A deleted event has no members, so everything of it goes.
+ */
+const removeStaleDocs = (firestore: Firestore, eventId: string) =>
+	firestore.runTransaction(async (transaction) => {
+		const event = (
+			await transaction.get(firestore.collection("events").doc(eventId))
+		).data();
+		const found = await Promise.all(
+			["eventReminders", "scheduledSends"].map((name) =>
+				transaction.get(
+					firestore.collection(name).where("eventId", "==", eventId),
+				),
+			),
+		);
+		for (const snapshot of found.flatMap((query) => query.docs)) {
+			const userId: unknown = snapshot.data()["userId"];
+			if (event && typeof userId === "string" && isMember(event, userId)) {
+				continue;
+			}
+			transaction.delete(snapshot.ref);
+		}
+	});
 
 /** With a transaction, reads and the write of one person are atomic. */
 export function createFirestoreScheduleDeps(
@@ -38,6 +67,7 @@ export function createFirestoreScheduleDeps(
 			if (transaction) transaction.delete(ref);
 			else await ref.delete();
 		},
+		removeStale: (eventId) => removeStaleDocs(firestore, eventId),
 		now: () => new Date(),
 	};
 }
