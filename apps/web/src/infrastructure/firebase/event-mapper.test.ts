@@ -102,4 +102,59 @@ describe("toStoredEvent", () => {
 
 		expect(event?.isPublic).toBe(false);
 	});
+
+	test.each(["multiDay", "window"] as const)(
+		"lee kind %j del documento",
+		(kind) => {
+			const event = toStoredEvent({ ...BASE_DOCUMENT, kind });
+
+			expect(event).not.toBeNull();
+			expect(event?.kind).toBe(kind);
+		},
+	);
+
+	test("no inventa kind cuando falta en el documento, aunque abarque varios días", () => {
+		const event = toStoredEvent({
+			...BASE_DOCUMENT,
+			startDate: fakeTimestamp(new Date(2026, 6, 7)),
+			endDate: fakeTimestamp(new Date(2026, 6, 10)),
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.kind).toBeUndefined();
+	});
+
+	test("convierte Timestamp a Date en plannedAt y lee plannedDurationMin", () => {
+		const planned = new Date(2026, 6, 8, 18, 30);
+		const event = toStoredEvent({
+			...BASE_DOCUMENT,
+			startDate: fakeTimestamp(new Date(2026, 6, 7)),
+			endDate: fakeTimestamp(new Date(2026, 6, 10)),
+			kind: "window",
+			plannedAt: fakeTimestamp(planned),
+			plannedDurationMin: 90,
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.plannedAt).toEqual(planned);
+		expect(event?.plannedDurationMin).toBe(90);
+	});
+
+	test("un plannedAt que no es Timestamp no lanza ni inventa una fecha, y plannedDurationMin ausente queda undefined", () => {
+		const event = toStoredEvent({
+			...BASE_DOCUMENT,
+			plannedAt: "2026-07-08",
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.plannedAt ?? null).toBeNull();
+		expect(event?.plannedDurationMin).toBeUndefined();
+	});
+
+	test("un kind o plannedDurationMin inválido descarta el documento devolviendo null", () => {
+		expect(toStoredEvent({ ...BASE_DOCUMENT, kind: "single" })).toBeNull();
+		expect(
+			toStoredEvent({ ...BASE_DOCUMENT, plannedDurationMin: 5 }),
+		).toBeNull();
+	});
 });

@@ -51,6 +51,30 @@ export function toContent(values: PlanuEvent) {
 		// Only written when set: absent means private (ADR 0035).
 		...(values.isPublic ? { isPublic: true } : {}),
 		tags: values.tags,
+		...planContent(values),
+	};
+}
+
+/** The plan fields (ADR 0032), each one written only when it has a value. */
+function planContent({ kind, plannedAt, plannedDurationMin }: PlanuEvent) {
+	return {
+		...(kind ? { kind } : {}),
+		...(plannedAt ? { plannedAt: Timestamp.fromDate(plannedAt) } : {}),
+		...(plannedDurationMin ? { plannedDurationMin } : {}),
+	};
+}
+
+/**
+ * With `merge`, leaving a key out would not clear it: an update deletes every
+ * optional field the event no longer has.
+ */
+function updateContent(values: PlanuEvent) {
+	return {
+		kind: deleteField(),
+		plannedAt: deleteField(),
+		plannedDurationMin: deleteField(),
+		...toContent(values),
+		isPublic: values.isPublic ? true : deleteField(),
 	};
 }
 
@@ -123,11 +147,7 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// is what the share dialog is for.
 		const write = setDoc(
 			doc(this.#firestore, "events", id),
-			// With `merge`, leaving the key out would not clear it.
-			{
-				...toContent(values),
-				isPublic: values.isPublic ? true : deleteField(),
-			},
+			updateContent(values),
 			{
 				merge: true,
 			},

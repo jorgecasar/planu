@@ -40,6 +40,9 @@ export function toStoredEvent(
 		// `undefined` for them, and the same `default(true)` decides all-day.
 		allDay: document["allDay"],
 		isPublic: document["isPublic"],
+		kind: document["kind"],
+		plannedAt: asDate(document["plannedAt"]),
+		plannedDurationMin: document["plannedDurationMin"],
 	});
 
 	if (!parsed.success) {

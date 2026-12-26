@@ -162,6 +162,48 @@ describe("toContent", () => {
 		expect(content).not.toHaveProperty("isPublic");
 		expect("isPublic" in content).toBe(false);
 	});
+
+	test("kind, plannedAt y plannedDurationMin sólo se escriben cuando están definidos", () => {
+		fromDateMock.mockClear();
+		const emptyContent = toContent(BASE_VALUES);
+		expect(emptyContent).not.toHaveProperty("kind");
+		expect(emptyContent).not.toHaveProperty("plannedAt");
+		expect(emptyContent).not.toHaveProperty("plannedDurationMin");
+
+		const nullPlanContent = toContent({ ...BASE_VALUES, plannedAt: null });
+		expect(nullPlanContent).not.toHaveProperty("plannedAt");
+		expect(fromDateMock).not.toHaveBeenCalled();
+
+		const plannedAt = new Date(2026, 6, 8, 18, 30);
+		const plannedContent = toContent({
+			...BASE_VALUES,
+			startDate: new Date(2026, 6, 7),
+			endDate: new Date(2026, 6, 10),
+			kind: "window",
+			plannedAt,
+			plannedDurationMin: 90,
+		});
+		expect(fromDateMock).toHaveBeenCalledWith(plannedAt);
+		expect(plannedContent).toMatchObject({
+			kind: "window",
+			plannedAt: { toDate: expect.any(Function) },
+			plannedDurationMin: 90,
+		});
+	});
+
+	test("en multiDay sin plan toContent escribe kind y omite plannedAt y plannedDurationMin", () => {
+		fromDateMock.mockClear();
+		const content = toContent({
+			...BASE_VALUES,
+			startDate: new Date(2026, 6, 7),
+			endDate: new Date(2026, 6, 10),
+			kind: "multiDay",
+		});
+
+		expect(content).toMatchObject({ kind: "multiDay" });
+		expect(content).not.toHaveProperty("plannedAt");
+		expect(content).not.toHaveProperty("plannedDurationMin");
+	});
 });
 
 describe("FirebaseEventRepository", () => {
@@ -248,6 +290,45 @@ describe("FirebaseEventRepository", () => {
 		expect(publicDoc["isPublic"]).toBe(true);
 	});
 
+	test("create() omite kind y plan cuando faltan y los escribe cuando están definidos", async () => {
+		fromDateMock.mockClear();
+		await repository.create(BASE_VALUES, "owner-1");
+
+		const [, withoutPlan] = tx.set.mock.calls[0] as [
+			unknown,
+			Record<string, unknown>,
+		];
+		expect(withoutPlan).not.toHaveProperty("kind");
+		expect(withoutPlan).not.toHaveProperty("plannedAt");
+		expect(withoutPlan).not.toHaveProperty("plannedDurationMin");
+
+		tx.set.mockClear();
+		fromDateMock.mockClear();
+		const plannedAt = new Date(2026, 6, 8, 18, 30);
+		await repository.create(
+			{
+				...BASE_VALUES,
+				startDate: new Date(2026, 6, 7),
+				endDate: new Date(2026, 6, 10),
+				kind: "window",
+				plannedAt,
+				plannedDurationMin: 90,
+			},
+			"owner-1",
+		);
+
+		const [, withPlan] = tx.set.mock.calls[0] as [
+			unknown,
+			Record<string, unknown>,
+		];
+		expect(fromDateMock).toHaveBeenCalledWith(plannedAt);
+		expect(withPlan).toMatchObject({
+			kind: "window",
+			plannedAt: { toDate: expect.any(Function) },
+			plannedDurationMin: 90,
+		});
+	});
+
 	test("update() no toca userId, memberIds ni roles: sólo contenido, con merge", async () => {
 		await repository.update("event-1", { ...BASE_VALUES, title: "Editado" });
 
@@ -270,17 +351,82 @@ describe("FirebaseEventRepository", () => {
 			expect.objectContaining({ isPublic: true }),
 			{ merge: true },
 		);
-		expect(deleteFieldMock).not.toHaveBeenCalled();
 
 		setDocMock.mockClear();
 		deleteFieldMock.mockClear();
 
 		await repository.update("event-1", { ...BASE_VALUES, isPublic: false });
 
-		expect(deleteFieldMock).toHaveBeenCalledOnce();
+		expect(deleteFieldMock).toHaveBeenCalled();
 		expect(setDocMock).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({ isPublic: "DELETE_FIELD" }),
+			{ merge: true },
+		);
+	});
+
+	test("update() escribe kind y plan cuando están definidos y usa deleteField() al borrarlos", async () => {
+		fromDateMock.mockClear();
+		const plannedAt = new Date(2026, 6, 8, 18, 30);
+		await repository.update("event-1", {
+			...BASE_VALUES,
+			startDate: new Date(2026, 6, 7),
+			endDate: new Date(2026, 6, 10),
+			kind: "window",
+			plannedAt,
+			plannedDurationMin: 90,
+		});
+
+		expect(fromDateMock).toHaveBeenCalledWith(plannedAt);
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				kind: "window",
+				plannedAt: { toDate: expect.any(Function) },
+				plannedDurationMin: 90,
+			}),
+			{ merge: true },
+		);
+
+		setDocMock.mockClear();
+		deleteFieldMock.mockClear();
+
+		await repository.update("event-1", {
+			...BASE_VALUES,
+			startDate: new Date(2026, 6, 7),
+			endDate: new Date(2026, 6, 10),
+			kind: "multiDay",
+			plannedAt: null,
+		});
+
+		expect(deleteFieldMock).toHaveBeenCalled();
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				kind: "multiDay",
+				plannedAt: "DELETE_FIELD",
+				plannedDurationMin: "DELETE_FIELD",
+			}),
+			{ merge: true },
+		);
+
+		setDocMock.mockClear();
+		deleteFieldMock.mockClear();
+
+		await repository.update("event-1", {
+			...BASE_VALUES,
+			startDate: new Date(2026, 6, 7),
+			endDate: new Date(2026, 6, 7),
+		});
+
+		expect(deleteFieldMock).toHaveBeenCalled();
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				kind: "DELETE_FIELD",
+				plannedAt: "DELETE_FIELD",
+				plannedDurationMin: "DELETE_FIELD",
+			}),
 			{ merge: true },
 		);
 	});

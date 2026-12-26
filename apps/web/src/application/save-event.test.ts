@@ -126,3 +126,146 @@ test("un evento de día completo se guarda a medianoche local, al crear y al edi
 		expect.objectContaining({ startDate: new Date(2026, 6, 4) }),
 	);
 });
+
+// ── kind, plannedAt, plannedDurationMin (HU-922) ─────────────────────────────
+
+test("en un evento multiDay de varios días se conserva kind y se limpia el plan al crear y al editar", async () => {
+	const repository = fakeRepository();
+	const analytics = fakeAnalytics();
+	const multiDayWithPlan: PlanuEvent = {
+		...timed,
+		startDate: new Date(2026, 6, 7),
+		endDate: new Date(2026, 6, 10),
+		allDay: true,
+		kind: "multiDay",
+		plannedAt: new Date(2026, 6, 8, 18, 0),
+		plannedDurationMin: 90,
+	};
+
+	await saveEvent(repository, analytics, request({ values: multiDayWithPlan }));
+	const created = repository.create.mock.calls[0]?.[0] as PlanuEvent;
+	expect(created.kind).toBe("multiDay");
+	expect(created.plannedAt).toBeUndefined();
+	expect(created.plannedDurationMin).toBeUndefined();
+
+	await saveEvent(
+		repository,
+		analytics,
+		request({ values: multiDayWithPlan, editingId: "e1" }),
+	);
+	const updated = repository.update.mock.calls[0]?.[1] as PlanuEvent;
+	expect(updated.kind).toBe("multiDay");
+	expect(updated.plannedAt).toBeUndefined();
+	expect(updated.plannedDurationMin).toBeUndefined();
+});
+
+test("en un evento window de varios días se conservan kind, plannedAt y plannedDurationMin sin recortar la hora del plan", async () => {
+	const repository = fakeRepository();
+	const analytics = fakeAnalytics();
+	const plannedAt = new Date(2026, 6, 8, 18, 30);
+	const windowWithPlan: PlanuEvent = {
+		...timed,
+		startDate: new Date(2026, 6, 7, 10, 0),
+		endDate: new Date(2026, 6, 10, 22, 0),
+		allDay: true,
+		kind: "window",
+		plannedAt,
+		plannedDurationMin: 90,
+	};
+
+	await saveEvent(repository, analytics, request({ values: windowWithPlan }));
+	const created = repository.create.mock.calls[0]?.[0] as PlanuEvent;
+	expect(created.startDate).toEqual(new Date(2026, 6, 7));
+	expect(created.endDate).toEqual(new Date(2026, 6, 10));
+	expect(created.kind).toBe("window");
+	expect(created.plannedAt).toEqual(plannedAt);
+	expect(created.plannedDurationMin).toBe(90);
+
+	await saveEvent(
+		repository,
+		analytics,
+		request({ values: windowWithPlan, editingId: "e1" }),
+	);
+	const updated = repository.update.mock.calls[0]?.[1] as PlanuEvent;
+	expect(updated.kind).toBe("window");
+	expect(updated.plannedAt).toEqual(plannedAt);
+	expect(updated.plannedDurationMin).toBe(90);
+});
+
+test("en un evento de varios días sin kind se conserva el plan y no se inventa kind", async () => {
+	const repository = fakeRepository();
+	const analytics = fakeAnalytics();
+	const plannedAt = new Date(2026, 6, 8, 18, 0);
+	const legacyWindow: PlanuEvent = {
+		...timed,
+		startDate: new Date(2026, 6, 7),
+		endDate: new Date(2026, 6, 10),
+		allDay: true,
+		plannedAt,
+		plannedDurationMin: 60,
+	};
+
+	await saveEvent(repository, analytics, request({ values: legacyWindow }));
+	const created = repository.create.mock.calls[0]?.[0] as PlanuEvent;
+	expect(created.kind).toBeUndefined();
+	expect(created.plannedAt).toEqual(plannedAt);
+	expect(created.plannedDurationMin).toBe(60);
+});
+
+test.each([
+	{
+		label: "un solo día con hora",
+		startDate: new Date(2026, 6, 7, 9, 0),
+		endDate: new Date(2026, 6, 7, 12, 0),
+		allDay: false,
+	},
+	{
+		label: "un solo día completo",
+		startDate: new Date(2026, 6, 7),
+		endDate: new Date(2026, 6, 7),
+		allDay: true,
+	},
+	{
+		label: "sin fechas",
+		startDate: null,
+		endDate: null,
+		allDay: true,
+	},
+	{
+		label: "solo endDate",
+		startDate: null,
+		endDate: new Date(2026, 6, 10),
+		allDay: true,
+	},
+])(
+	"si el evento no abarca varios días ($label) se limpian kind y plan al crear y al editar",
+	async ({ startDate, endDate, allDay }) => {
+		const repository = fakeRepository();
+		const analytics = fakeAnalytics();
+		const values: PlanuEvent = {
+			...timed,
+			startDate,
+			endDate,
+			allDay,
+			kind: "window",
+			plannedAt: new Date(2026, 6, 7, 18, 0),
+			plannedDurationMin: 120,
+		};
+
+		await saveEvent(repository, analytics, request({ values }));
+		const created = repository.create.mock.calls[0]?.[0] as PlanuEvent;
+		expect(created.kind).toBeUndefined();
+		expect(created.plannedAt).toBeUndefined();
+		expect(created.plannedDurationMin).toBeUndefined();
+
+		await saveEvent(
+			repository,
+			analytics,
+			request({ values: { ...values, kind: "multiDay" }, editingId: "e1" }),
+		);
+		const updated = repository.update.mock.calls[0]?.[1] as PlanuEvent;
+		expect(updated.kind).toBeUndefined();
+		expect(updated.plannedAt).toBeUndefined();
+		expect(updated.plannedDurationMin).toBeUndefined();
+	},
+);
