@@ -1,18 +1,19 @@
 import { INBOX_PATH } from "../../domain/inbox-path.js";
 import { browserLocales, pickLocale } from "../../domain/pick-locale.js";
 
-/**
- * Invitation pushes (HU-896): what the worker shows, and where a tap leads.
- * The text is fixed and the destination is always the inbox. The only thing
- * taken from the push is the invitation id (HU-958): never shown, and only ever
- * an encoded query value of the inbox path.
- */
+import {
+	type Notice,
+	noticeOf,
+	type Target,
+	TEXTS,
+	targetOf,
+} from "./push-alerts.js";
 
-/** `msg()` needs the page's locale setup, which the worker does not have. */
-const BODIES: Readonly<Record<string, string>> = {
-	en: "You have a new invitation",
-	es: "Tienes una invitación nueva",
-};
+/**
+ * Invitation pushes (HU-896) and event alerts (HU-1017): what the worker shows,
+ * and where a tap leads. The text is fixed; ids taken from the push are never
+ * shown, and only ever an encoded part of an app path.
+ */
 
 interface AppWindow {
 	url: string;
@@ -51,73 +52,72 @@ interface NotificationClickEventLike extends PushEventLike {
 
 export function handlePush(scope: PushScope): void {
 	scope.addEventListener("push", (event: PushMessageEventLike) => {
-		event.waitUntil(showInvitation(scope, pushedInviteId(event)));
+		event.waitUntil(showNotice(scope, noticeOf(pushedData(event))));
 	});
 	scope.addEventListener(
 		"notificationclick",
 		(event: NotificationClickEventLike) => {
 			event.notification.close();
-			const inviteId = inviteIdOf(event.notification.data);
-			event.waitUntil(openInbox(scope, inviteId));
+			const target = targetOf(event.notification.data);
+			event.waitUntil(openPage(scope, pageOf(target)));
 		},
 	);
 }
 
-/** The `inviteId` of a `{ inviteId }` object, if it is a non-blank string. */
-function inviteIdOf(data: unknown): string | undefined {
-	const id = (data as { inviteId?: unknown } | null | undefined)?.inviteId;
-	return typeof id === "string" && id.trim() !== "" ? id : undefined;
-}
-
 /** A push with no body, or one that is not JSON, still gets its notice. */
-function pushedInviteId(event: PushMessageEventLike): string | undefined {
+function pushedData(event: PushMessageEventLike): unknown {
 	try {
 		const payload = event.data?.json() as { data?: unknown } | null | undefined;
-		return inviteIdOf(payload?.data);
+		return payload?.data;
 	} catch {
 		return undefined;
 	}
 }
 
-function showInvitation(
-	scope: PushScope,
-	inviteId: string | undefined,
-): Promise<void> {
+function showNotice(scope: PushScope, notice: Notice): Promise<void> {
 	const preferred = scope.navigator ? browserLocales(scope.navigator) : [];
-	const locale = pickLocale(preferred, Object.keys(BODIES), "en");
+	const locale = pickLocale(preferred, Object.keys(TEXTS), "en");
+	const texts = TEXTS[locale];
 	return scope.registration.showNotification("planu", {
-		body: BODIES[locale] ?? "",
+		body: texts ? notice.body(texts) : "",
 		icon: "/icons/icon-192.png",
 		badge: "/icons/badge-96.png",
-		...(inviteId ? { data: { inviteId } } : {}),
+		...(notice.target ? { data: notice.target } : {}),
 	});
 }
 
-const inboxTarget = (inviteId: string | undefined): string =>
-	inviteId
-		? `${INBOX_PATH}?${new URLSearchParams({ invite: inviteId })}`
-		: INBOX_PATH;
+interface Page {
+	path: string;
+	query?: string;
+}
+
+function pageOf(target: Target | undefined): Page {
+	if (!target) return { path: INBOX_PATH };
+	if ("home" in target) return { path: "/app" };
+	if ("eventId" in target) {
+		return { path: `/app/events/${encodeURIComponent(target.eventId)}` };
+	}
+	const query = new URLSearchParams({ invite: target.inviteId });
+	return { path: INBOX_PATH, query: `?${query}` };
+}
 
 /**
- * A window already on the inbox, else any app window, else a new one. The inbox
- * window is only reloaded when there is an invitation to point at.
+ * A window already on the page, else any app window, else a new one. A window
+ * on the page is only reloaded when there is a query to point it at.
  */
-async function openInbox(
-	scope: PushScope,
-	inviteId: string | undefined,
-): Promise<void> {
+async function openPage(scope: PushScope, page: Page): Promise<void> {
 	const windows = await scope.clients.matchAll({
 		type: "window",
 		includeUncontrolled: true,
 	});
 	const app = windows.filter((client) => isAppPath(pathOf(client)));
-	const inbox = app.find((client) => pathOf(client) === INBOX_PATH);
-	if (inbox && !inviteId) {
-		await inbox.focus();
+	const onPage = app.find((client) => pathOf(client) === page.path);
+	if (onPage && !page.query) {
+		await onPage.focus();
 		return;
 	}
-	const target = inboxTarget(inviteId);
-	const open = inbox ?? app[0];
+	const target = `${page.path}${page.query ?? ""}`;
+	const open = onPage ?? app[0];
 	if (open && (await moveTo(open, target))) return;
 	await scope.clients.openWindow(`${scope.location.origin}${target}`);
 }
