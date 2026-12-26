@@ -1,4 +1,5 @@
 import type { PlanuEvent } from "../domain/event.js";
+import { isMultiDaySpan } from "../domain/event-plan.js";
 import type { AnalyticsPort } from "./ports/analytics.js";
 import type { EventRepositoryPort } from "./ports/event-repository.js";
 
@@ -36,6 +37,17 @@ function normalize(values: PlanuEvent): PlanuEvent {
 }
 
 /**
+ * ADR 0032: `kind` and the plan only make sense over a period of several days,
+ * and a `multiDay` event has no planned day: all of its days are the plan.
+ */
+function prunePlan(values: PlanuEvent): PlanuEvent {
+	const { kind, plannedAt, plannedDurationMin, ...rest } = values;
+	const hasPlan = Boolean(plannedAt) || plannedDurationMin !== undefined;
+	if (!isMultiDaySpan(values)) return kind || hasPlan ? rest : values;
+	return kind === "multiDay" && hasPlan ? { ...rest, kind } : values;
+}
+
+/**
  * Creates or updates an event. Resolves with the id of the event created,
  * or `undefined` after an update; rejects with whatever the repository threw.
  */
@@ -44,7 +56,7 @@ export async function saveEvent(
 	analytics: AnalyticsPort,
 	request: SaveEventRequest,
 ): Promise<string | undefined> {
-	const normalized = normalize(request.values);
+	const normalized = prunePlan(normalize(request.values));
 
 	// Editing sends content only. Resending the editor's uid would cost an
 	// invited editor their permission, because to the rules that is
