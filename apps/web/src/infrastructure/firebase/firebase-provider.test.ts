@@ -55,6 +55,7 @@ vi.mock("firebase/auth", async (importOriginal) => {
 vi.mock("./account-export-adapter.js", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./account-export-adapter.js")>()),
 	createNotificationSettingsAdapter: () => ({ load: push.loadSettings }),
+	createEventReminderAdapter: () => ({ marker: "MARKER_HU1016_REMINDERS" }),
 }));
 vi.mock("./sharing-adapter.js", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./sharing-adapter.js")>()),
@@ -79,6 +80,7 @@ import {
 	analyticsContext,
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
+import { eventReminderContext } from "../../application/ports/event-reminder.js";
 import { firebaseConfig } from "../config.js";
 import {
 	initializeFirebase,
@@ -135,7 +137,7 @@ afterEach(() => {
 });
 
 // First on purpose: once a later test has closed Firestore, a sign in reloads
-// the page.
+// the page. It also checks what a sign in publishes: no other test can.
 test("a sign-in sync pending at sign out never re-registers after the unlink", async () => {
 	let answer!: () => void;
 	push.loadSettings.mockImplementationOnce(
@@ -169,6 +171,11 @@ test("a sign-in sync pending at sign out never re-registers after the unlink", a
 	try {
 		push.authCallbacks.at(-1)?.(user);
 		await vi.waitFor(() => expect(push.loadSettings).toHaveBeenCalled());
+		const reminders = new ContextConsumer(probe, {
+			context: eventReminderContext,
+			subscribe: true,
+		});
+		const published = reminders.value;
 
 		const signedOut = probe.session.value?.signOut();
 		setTimeout(answer, 50);
@@ -177,6 +184,7 @@ test("a sign-in sync pending at sign out never re-registers after the unlink", a
 		await vi.waitFor(() => expect(push.calls).toContain("signed-out"));
 		await new Promise((r) => setTimeout(r, 30));
 		expect(push.calls).toEqual(["signed-out"]);
+		expect(published).toEqual({ marker: "MARKER_HU1016_REMINDERS" });
 	} finally {
 		Reflect.deleteProperty(auth, "currentUser");
 	}

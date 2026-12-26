@@ -56,6 +56,9 @@ let returnFocusTo: string | undefined;
 
 /** The share dialog's chunk loads when someone first opens it. */
 const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
+const loadReminder = loadDialog(
+	() => import("../notifications/event-reminder.js"),
+);
 
 /** Card for an event, with edit and delete actions. */
 @customElement("planu-event-card")
@@ -149,6 +152,7 @@ export class PlanuEventCard extends LitElement {
 	@state() private confirming = false;
 	@state() private deleting = false;
 	@state() private sharing = false;
+	@state() private reminding = false;
 	@state() private leaving = false;
 	@state() private confirmingLeave = false;
 	@state() private error = "";
@@ -268,6 +272,12 @@ export class PlanuEventCard extends LitElement {
 						</wa-dropdown-item>`,
 					]
 				: []),
+			// Every member, readers included.
+			roleFor(event, uid)
+				? html`<wa-dropdown-item value="remind">
+						${msg("Notify me")}
+					</wa-dropdown-item>`
+				: nothing,
 			canManageMembers(event, uid)
 				? html`<wa-dropdown-item value="share" ?disabled=${!online}>
 						${msg("Share")}
@@ -315,9 +325,31 @@ export class PlanuEventCard extends LitElement {
 		if (value === "edit") this.#onEdit();
 		else if (value === "ics") downloadEventFile(this.event);
 		else if (value === "google") openInGoogleCalendar(this.event);
+		else if (value === "remind") this.#openReminder();
 		else if (value === "share") this.#openShare();
 		else if (value === "leave") this.#askLeave();
 		else if (value === "delete") this.#askDelete();
+	}
+
+	#renderReminderDialog() {
+		if (!roleFor(this.event, this.#uid)) return nothing;
+		return html`<wa-dialog
+			label=${msg("Notify me")}
+			.open=${this.reminding}
+			@wa-hide=${this.#closeReminder}
+		>
+			${this.reminding ? html`<planu-event-reminder .event=${this.event}></planu-event-reminder>` : nothing}
+		</wa-dialog>`;
+	}
+
+	#openReminder(): void {
+		void loadReminder();
+		this.reminding = true;
+	}
+
+	/** The lead time list inside fires `wa-hide` too: only the dialog's counts. */
+	#closeReminder(event: Event): void {
+		if (event.target === event.currentTarget) this.reminding = false;
 	}
 
 	/** Why the hash only decides the hue, in `tag-styles.ts`. */
@@ -426,6 +458,8 @@ export class PlanuEventCard extends LitElement {
 						: nothing
 				}
 			</wa-card>
+
+			${this.#renderReminderDialog()}
 
 			<wa-dialog
 				label=${msg("Leave event")}

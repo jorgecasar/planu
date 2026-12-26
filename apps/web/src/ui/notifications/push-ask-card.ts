@@ -4,16 +4,14 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
 	notificationPermissionContext,
+	notificationSettingsContext,
 	userContext,
 } from "../../application/context.js";
 import type {
 	NotificationPermissionPort,
 	NotificationPermissionState,
 } from "../../application/ports/notification-permission.js";
-import {
-	type NotificationSettingsPort,
-	notificationSettingsContext,
-} from "../../application/ports/notification-settings.js";
+import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import {
 	type PushRegistrationPort,
 	pushRegistrationContext,

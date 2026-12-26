@@ -1,4 +1,3 @@
-import { createContext } from "@lit/context";
 import type { NotificationSettings } from "../../domain/notification-settings.js";
 
 /** Notification preferences, stored per account. */
@@ -8,6 +7,4 @@ export interface NotificationSettingsPort {
 	save(uid: string, settings: NotificationSettings): Promise<void>;
 }
 
-export const notificationSettingsContext = createContext<
-	NotificationSettingsPort | undefined
->("notification-settings");
+export { notificationSettingsContext } from "../context.js";

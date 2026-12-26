@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	defaultNotificationSettings,
 	LEAD_TIMES_MIN,
+	leadLabel,
 	notificationSettingsSchema,
 	parseNotificationSettings,
 } from "./notification-settings.js";
@@ -61,6 +62,18 @@ describe("notification settings", () => {
 			expect(result.success).toBe(false);
 		},
 	);
+});
+
+describe("leadLabel", () => {
+	it.each([
+		[60, "en", "1 hour"],
+		[180, "en", "3 hours"],
+		[1440, "en", "1 day"],
+		[10080, "en", "7 days"],
+		[2880, "es", "2 días"],
+	])("labels %s minutes in %s as %s", (min, locale, label) => {
+		expect(leadLabel(min, locale)).toBe(label);
+	});
 });
 
 type NotificationSettingsPredicate = (

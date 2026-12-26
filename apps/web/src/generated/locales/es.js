@@ -436,7 +436,7 @@ export const templates = {
 	sc523d81f4663bf60: `Ese enlace no es válido. Revísalo o crea el evento a mano.`,
 	sc5888acbbb7b710b: `Revisa los datos antes de guardar.`,
 	sc58fb106cdb19dd3: str`Se quitó el acceso a ${0}. No se le avisa.`,
-	sc6484050a20822a6: `En iPhone y iPad, añade primero planu a la pantalla de inicio (Compartir y luego Añadir a pantalla de inicio) y ábrela desde ahí.`,
+	sc6484050a20822a6: `En iPhone y iPad, añade primero planu a tu pantalla de inicio (Compartir y luego Añadir a pantalla de inicio) y ábrela desde allí.`,
 	sc683c10250a1b719: `Cuándo`,
 	sc6c1423bd424fff6: `No se ha encontrado el informe de uso.`,
 	sc6dbf293ac8a863d: `Antes de que empiece un plan.`,
@@ -545,4 +545,5 @@ export const templates = {
 	sfe25c3026ad67d67: str`${0} te ha invitado a ver este evento.`,
 	sfed429a964ba3f98: `A quién contactar`,
 	sff0d722ab790f408: `Salir del evento`,
+	v: `Confirma tu correo`,
 };

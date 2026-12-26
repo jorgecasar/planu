@@ -14,16 +14,14 @@ import { customElement, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
 	notificationPermissionContext,
+	notificationSettingsContext,
 	userContext,
 } from "../../application/context.js";
 import type {
 	NotificationPermissionPort,
 	NotificationPermissionState,
 } from "../../application/ports/notification-permission.js";
-import {
-	type NotificationSettingsPort,
-	notificationSettingsContext,
-} from "../../application/ports/notification-settings.js";
+import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import {
 	type PushRegistrationPort,
 	pushRegistrationContext,
@@ -34,6 +32,7 @@ import {
 	CURRENT_CONSENT_VERSION,
 	hasNoticeOn,
 	LEAD_TIMES_MIN,
+	leadLabel,
 	type NotificationSettings,
 	wantsPushToken,
 } from "../../domain/notification-settings.js";
@@ -41,14 +40,6 @@ import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
 type LeadName = "expiringLeadMin" | "startingLeadMin";
-
-/** "3 hours", "1 day": `Intl` knows the plurals of each language. */
-const leadLabel = (min: number): string =>
-	new Intl.NumberFormat(getLocale(), {
-		style: "unit",
-		unit: min < 1440 ? "hour" : "day",
-		unitDisplay: "long",
-	}).format(min < 1440 ? min / 60 : min / 1440);
 
 const permissionText = (state: NotificationPermissionState): string => {
 	const texts: Record<NotificationPermissionState, string> = {
@@ -302,7 +293,7 @@ export class PlanuNotificationSettingsView extends LitElement {
 				if (lead) void this.#save(name, lead);
 			}}
 		>
-			${LEAD_TIMES_MIN.map((min) => html`<wa-option value=${String(min)}>${leadLabel(min)}</wa-option>`)}
+			${LEAD_TIMES_MIN.map((min) => html`<wa-option value=${String(min)}>${leadLabel(min, getLocale())}</wa-option>`)}
 		</wa-select>`;
 	}
 }

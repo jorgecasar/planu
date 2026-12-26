@@ -1,4 +1,3 @@
-import { createContext } from "@lit/context";
 import type { EventReminder } from "../../domain/event-reminder.js";
 
 /** One person's own alert for one event, kept off the event document. */
@@ -9,6 +8,4 @@ export interface EventReminderPort {
 	delete(eventId: string, uid: string): Promise<void>;
 }
 
-export const eventReminderContext = createContext<
-	EventReminderPort | undefined
->("event-reminder");
+export { eventReminderContext } from "../context.js";

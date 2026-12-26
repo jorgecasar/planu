@@ -13,18 +13,20 @@ import type { FirebaseStorage } from "firebase/storage";
 import { css, html, LitElement, type ReactiveElement } from "lit";
 import { customElement } from "lit/decorators.js";
 import {
+	accountExportContext,
 	type EventsSnapshot,
+	eventReminderContext,
 	eventRepositoryContext,
 	eventsContext,
 	eventsInterestContext,
 	imageStoreContext,
 	installContext,
 	notificationPermissionContext,
+	notificationSettingsContext,
 	sessionContext,
 	userContext,
 } from "../../application/context.js";
 import { accountDataContext } from "../../application/ports/account-data.js";
-import { accountExportContext } from "../../application/ports/account-export.js";
 import { adminApiContext } from "../../application/ports/admin-api.js";
 import { aiModelContext } from "../../application/ports/ai-model.js";
 import {
@@ -33,10 +35,7 @@ import {
 } from "../../application/ports/analytics.js";
 import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { errorReporterContext } from "../../application/ports/error-reporter.js";
-import {
-	type NotificationSettingsPort,
-	notificationSettingsContext,
-} from "../../application/ports/notification-settings.js";
+import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import { pageReaderContext } from "../../application/ports/page-reader.js";
 import {
 	type PushRegistrationPort,
@@ -272,6 +271,10 @@ export class PlanuFirebaseProvider extends LitElement {
 
 	readonly #notificationSettings = new ContextProvider(this, {
 		context: notificationSettingsContext,
+	});
+
+	readonly #eventReminder = new ContextProvider(this, {
+		context: eventReminderContext,
 	});
 
 	readonly #pushRegistration = new ContextProvider(this, {
@@ -522,6 +525,9 @@ export class PlanuFirebaseProvider extends LitElement {
 			const settings =
 				exportModule.createNotificationSettingsAdapter(firestore);
 			this.#notificationSettings.setValue(settings);
+			this.#eventReminder.setValue(
+				exportModule.createEventReminderAdapter(firestore),
+			);
 			const push = exportModule.createPushRegistrationAdapter(
 				this.#core.app,
 				firestore,

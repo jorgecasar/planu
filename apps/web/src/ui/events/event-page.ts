@@ -47,6 +47,9 @@ import { tagChipStyles } from "./tag-styles.js";
 
 /** The share dialog's chunk loads when someone first opens it, as on the card. */
 const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
+const loadReminder = loadDialog(
+	() => import("../notifications/event-reminder.js"),
+);
 
 /** Which confirmation is open: none, deleting or leaving. */
 type Confirm = "" | "delete" | "leave";
@@ -111,6 +114,10 @@ export class PlanuEventPage extends LitElement {
 				margin: var(--wa-space-s) 0 0;
 			}
 
+			planu-event-reminder {
+				margin-block-start: var(--wa-space-m);
+			}
+
 			.actions {
 				margin-block-start: var(--wa-space-l);
 			}
@@ -143,6 +150,11 @@ export class PlanuEventPage extends LitElement {
 	/** With no session there are no permissions; `roleFor` returns `null`. */
 	get #uid(): string {
 		return this.user?.uid ?? "";
+	}
+
+	override connectedCallback(): void {
+		super.connectedCallback();
+		void loadReminder();
 	}
 
 	/** Arriving here, the keyboard and screen reader start at the title. */
@@ -192,6 +204,7 @@ export class PlanuEventPage extends LitElement {
 				(tag) =>
 					html`<wa-tag size="s" style=${`--hue: ${tagHue(tag)}`}>${tag}</wa-tag>`,
 			)}
+			${role ? html`<planu-event-reminder .event=${event}></planu-event-reminder>` : nothing}
 			<div class="actions wa-cluster wa-gap-xs">
 				${
 					canEdit(event, uid)
