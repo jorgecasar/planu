@@ -214,6 +214,18 @@ function accessibleName(el: Element): string {
 		.join(" ");
 }
 
+function findSearch(view: ViewProbe): InputHost | null {
+	const inView = view.shadowRoot?.querySelector<InputHost>(
+		'wa-input[type="search"]',
+	);
+	if (inView) return inView;
+	return (
+		getFilters(view)?.shadowRoot?.querySelector<InputHost>(
+			'wa-input[type="search"]',
+		) ?? null
+	);
+}
+
 function findFilterRail(view: ViewProbe): HTMLElement | null {
 	const roots = [view.shadowRoot, getFilters(view)?.shadowRoot].filter(
 		(root): root is ShadowRoot => root !== null && root !== undefined,
@@ -225,19 +237,13 @@ function findFilterRail(view: ViewProbe): HTMLElement | null {
 		for (const region of regions) {
 			if (region.querySelector("wa-drawer")) continue;
 			const filters = getFilters(view);
-			const hasSearch =
-				filters?.shadowRoot?.querySelector('wa-input[type="search"]') != null &&
-				composedContains(
-					region,
-					filters.shadowRoot.querySelector('wa-input[type="search"]'),
-				);
 			const hasOwnership =
 				filters?.shadowRoot?.querySelector("wa-radio-group") != null &&
 				composedContains(
 					region,
 					filters.shadowRoot.querySelector("wa-radio-group"),
 				);
-			if (hasSearch || hasOwnership) return region;
+			if (hasOwnership) return region;
 		}
 	}
 	return null;
@@ -270,8 +276,11 @@ function insideHorizontalBounds(
 function controlCounts(view: ViewProbe): Record<string, number> {
 	const filterRoot = getFilters(view)?.shadowRoot;
 	const viewRoot = view.shadowRoot;
+	const countAcrossRoots = (selector: string): number =>
+		(viewRoot?.querySelectorAll(selector).length ?? 0) +
+		(filterRoot?.querySelectorAll(selector).length ?? 0);
 	return {
-		search: filterRoot?.querySelectorAll('wa-input[type="search"]').length ?? 0,
+		search: countAcrossRoots('wa-input[type="search"]'),
 		ownership: filterRoot?.querySelectorAll("wa-radio-group").length ?? 0,
 		from: filterRoot?.querySelectorAll('wa-input[name="from"]').length ?? 0,
 		fromTime:
@@ -281,11 +290,9 @@ function controlCounts(view: ViewProbe): Record<string, number> {
 		tagGroup: filterRoot?.querySelectorAll("wa-checkbox-group").length ?? 0,
 		musicTag:
 			filterRoot?.querySelectorAll('wa-checkbox[value="music"]').length ?? 0,
-		views: viewRoot?.querySelectorAll("wa-radio-group.views").length ?? 0,
-		sort: viewRoot?.querySelectorAll('wa-select[name="sort"]').length ?? 0,
-		exporter:
-			viewRoot?.querySelectorAll('planu-calendar-export[mode="agenda"]')
-				.length ?? 0,
+		views: countAcrossRoots("wa-radio-group.views"),
+		sort: countAcrossRoots('wa-select[name="sort"]'),
+		exporter: countAcrossRoots('planu-calendar-export[mode="agenda"]'),
 	};
 }
 
@@ -298,9 +305,7 @@ async function setSearch(view: ViewProbe, value: string): Promise<void> {
 	const filters = getFilters(view) as
 		| (HTMLElement & { updateComplete: Promise<unknown> })
 		| null;
-	const host = filters?.shadowRoot?.querySelector<InputHost>(
-		'wa-input[type="search"]',
-	);
+	const host = findSearch(view);
 	if (!host) throw new Error("Search input not found");
 	await host.updateComplete;
 	const native = host.shadowRoot?.querySelector("input");
@@ -314,6 +319,16 @@ async function setSearch(view: ViewProbe, value: string): Promise<void> {
 	await host.updateComplete;
 	await filters?.updateComplete;
 	await view.updateComplete;
+}
+
+function findClearButton(view: ViewProbe): HTMLElement | null {
+	return (
+		view.shadowRoot?.querySelector<HTMLElement>("wa-button.clear") ??
+		getFilters(view)?.shadowRoot?.querySelector<HTMLElement>(
+			"wa-button.clear",
+		) ??
+		null
+	);
 }
 
 async function setDateInput(
@@ -405,7 +420,7 @@ afterEach(async () => {
 	await page.viewport(INITIAL_WIDTH, INITIAL_HEIGHT);
 });
 
-test("at 1024px the left rail is a labelled region with all filters and list options inline, and no drawer or Filters button", async () => {
+test("at 1024px the left rail is a labelled region with filters and export inline, while view, search and sort sit outside it", async () => {
 	await setViewport(1024, 768);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
@@ -423,26 +438,34 @@ test("at 1024px the left rail is a labelled region with all filters and list opt
 	expect(getDrawer(view)).toBeNull();
 	expect(getFiltersToggle(view)).toBeNull();
 
-	const filterControls = [
-		filters?.shadowRoot?.querySelector('wa-input[type="search"]'),
+	const railControls = [
 		filters?.shadowRoot?.querySelector("wa-radio-group"),
 		filters?.shadowRoot?.querySelector('wa-input[name="from"]'),
 		filters?.shadowRoot?.querySelector('wa-input[name="fromTime"]'),
 		filters?.shadowRoot?.querySelector('wa-input[name="to"]'),
 		filters?.shadowRoot?.querySelector('wa-input[name="toTime"]'),
 		filters?.shadowRoot?.querySelector("wa-checkbox-group"),
-		view.shadowRoot?.querySelector("wa-radio-group.views"),
-		view.shadowRoot?.querySelector('wa-select[name="sort"]'),
 		view.shadowRoot?.querySelector('planu-calendar-export[mode="agenda"]'),
 	];
 
-	for (const control of filterControls) {
+	for (const control of railControls) {
 		expect(control).not.toBeNull();
 		expect(composedContains(rail as Element, control)).toBe(true);
 		expect(control?.checkVisibility()).toBe(true);
 		expect(
 			insideHorizontalBounds(railRect, control?.getBoundingClientRect()),
 		).toBe(true);
+	}
+
+	const outsideControls = [
+		findSearch(view),
+		view.shadowRoot?.querySelector("wa-radio-group.views"),
+		view.shadowRoot?.querySelector('wa-select[name="sort"]'),
+	];
+	for (const control of outsideControls) {
+		expect(control).not.toBeNull();
+		expect(control?.checkVisibility()).toBe(true);
+		expect(composedContains(rail as Element, control)).toBe(false);
 	}
 });
 
@@ -473,7 +496,6 @@ test("at 1024px inline filters update the list and exported calendar, and Clear 
 	await setViewport(1024, 768);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
-	const rail = findFilterRail(view);
 	const exporter = view.shadowRoot?.querySelector<ExportHost>(
 		'planu-calendar-export[mode="agenda"]',
 	);
@@ -485,10 +507,8 @@ test("at 1024px inline filters update the list and exported calendar, and Clear 
 	expect(listCardsCount(view)).toBe(1);
 	expect(exporter?.events).toHaveLength(1);
 
-	const clearBtn =
-		getFilters(view)?.shadowRoot?.querySelector<HTMLElement>("wa-button.clear");
+	const clearBtn = findClearButton(view);
 	expect(clearBtn).not.toBeNull();
-	expect(composedContains(rail as Element, clearBtn)).toBe(true);
 	expect(clearBtn?.checkVisibility()).toBe(true);
 
 	clearBtn?.click();
@@ -497,9 +517,7 @@ test("at 1024px inline filters update the list and exported calendar, and Clear 
 
 	expect(listCardsCount(view)).toBe(4);
 	expect(exporter?.events).toHaveLength(4);
-	expect(
-		getFilters(view)?.shadowRoot?.querySelector<HTMLElement>("wa-button.clear"),
-	).toBeNull();
+	expect(findClearButton(view)).toBeNull();
 });
 
 test("at 1024px the rail stays sticky while scrolling and scrolls independently when taller than the viewport", async () => {
@@ -563,8 +581,11 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 		const filters = getFilters(view);
 		const drawer = getDrawer(view);
 		const toggle = getFiltersToggle(view);
-		const search = filters?.shadowRoot?.querySelector(
-			'wa-input[type="search"]',
+		const search = findSearch(view);
+		const views = view.shadowRoot?.querySelector("wa-radio-group.views");
+		const sort = view.shadowRoot?.querySelector('wa-select[name="sort"]');
+		const exporter = view.shadowRoot?.querySelector(
+			'planu-calendar-export[mode="agenda"]',
 		);
 
 		expect(findFilterRail(view)).toBeNull();
@@ -573,7 +594,11 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 		expect(toggle).not.toBeNull();
 		expect(toggle?.checkVisibility()).toBe(true);
 		expect(search?.checkVisibility()).toBe(true);
-		expect(drawer?.contains(search ?? null)).toBe(false);
+		expect(views?.checkVisibility()).toBe(true);
+		expect(sort?.checkVisibility()).toBe(true);
+		expect(composedContains(drawer as Element, search)).toBe(false);
+		expect(composedContains(drawer as Element, views)).toBe(false);
+		expect(composedContains(drawer as Element, sort)).toBe(false);
 
 		expect(
 			drawer?.contains(
@@ -590,7 +615,7 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 				filters?.shadowRoot?.querySelector("wa-checkbox-group") ?? null,
 			),
 		).toBe(true);
-		expect(drawer?.querySelector('slot[name="list-options"]')).not.toBeNull();
+		expect(composedContains(drawer as Element, exporter)).toBe(true);
 
 		await openDrawer(view);
 		expect(drawer?.open).toBe(true);
@@ -634,10 +659,7 @@ test("crossing from 1023px to 1024px preserves filter values, closes an open dra
 	});
 
 	const filters = getFilters(view);
-	expect(
-		filters?.shadowRoot?.querySelector<InputHost>('wa-input[type="search"]')
-			?.value,
-	).toBe("MARKER_CROSS_HU978");
+	expect(findSearch(view)?.value).toBe("MARKER_CROSS_HU978");
 	expect(
 		filters?.shadowRoot?.querySelector<InputHost>("wa-radio-group")?.value,
 	).toBe("mine");
@@ -698,10 +720,7 @@ test("crossing from 1024px to 1023px preserves filter values, renders a closed d
 	});
 
 	const filters = getFilters(view);
-	expect(
-		filters?.shadowRoot?.querySelector<InputHost>('wa-input[type="search"]')
-			?.value,
-	).toBe("MARKER_BACK_HU978");
+	expect(findSearch(view)?.value).toBe("MARKER_BACK_HU978");
 	expect(
 		filters?.shadowRoot?.querySelector<InputHost>("wa-radio-group")?.value,
 	).toBe("shared");

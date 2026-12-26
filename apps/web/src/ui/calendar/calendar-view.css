@@ -26,6 +26,8 @@
 	.nav {
 		flex: 1 1 100%;
 		justify-content: space-between;
+		/* At 320 px even the narrowed buttons may not fit on one line. */
+		flex-wrap: wrap;
 		/* The theme token buttons pad with, narrowed so the three fit. */
 		--wa-form-control-padding-inline: var(--wa-space-xs);
 	}
