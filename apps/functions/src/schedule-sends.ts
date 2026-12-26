@@ -1,0 +1,170 @@
+/**
+ * Keeps `scheduledSends/{eventId}_{uid}` up to date (HU-1048): the next alert
+ * of one person for one event. Contract in `docs/backend.json`. Nothing is
+ * sent here, and a deleted event is left alone (HU-1049).
+ */
+
+import {
+	LEAD_TIMES_MIN,
+	type ReminderEventDates,
+	type ReminderMilestone,
+	reminderMilestones,
+} from "./reminder-milestones.js";
+
+type Data = Record<string, unknown>;
+type LeadTime = (typeof LEAD_TIMES_MIN)[number];
+
+export interface ScheduledSend {
+	eventId: string;
+	userId: string;
+	kind: ReminderMilestone["kind"] | null;
+	nextSendAt: Date | null;
+	sent: ReminderMilestone[];
+}
+
+export interface NextSendInput {
+	eventId: string;
+	userId: string;
+	reminder: Data | undefined;
+	event: ReminderEventDates;
+	settings: Data | undefined;
+	sent: ReminderMilestone[];
+	now: Date;
+}
+
+export interface ScheduleDeps {
+	getEvent(eventId: string): Promise<Data | undefined>;
+	getReminder(eventId: string, userId: string): Promise<Data | undefined>;
+	listReminders(eventId: string): Promise<readonly Data[]>;
+	getSettings(userId: string): Promise<Data | undefined>;
+	getSend(sendId: string): Promise<Data | undefined>;
+	saveSend(sendId: string, send: ScheduledSend): Promise<void>;
+	deleteSend(sendId: string): Promise<void>;
+	now(): Date;
+}
+
+/** Runs one person's recalculation, e.g. inside its own transaction. */
+export type PersonScope = (
+	run: (deps: ScheduleDeps) => Promise<void>,
+) => Promise<void>;
+
+const isLeadTime = (value: unknown): value is LeadTime =>
+	LEAD_TIMES_MIN.some((lead) => lead === value);
+
+const isTimeZone = (value: unknown): value is string => {
+	if (typeof value !== "string" || !/^[A-Za-z]/.test(value)) return false;
+	try {
+		new Intl.DateTimeFormat("en-US", { timeZone: value });
+		return true;
+	} catch {
+		// `Intl` throws a RangeError for unknown zones: that means invalid input.
+		return false;
+	}
+};
+
+/** Alerts this person asked for. Anything incomplete or invalid means none. */
+function wantedMilestones(input: NextSendInput): ReminderMilestone[] {
+	const { reminder, event, settings } = input;
+	if (reminder?.["notify"] !== true || !settings) return [];
+	const version = settings["consentVersion"];
+	if (typeof version !== "number" || version <= 0) return [];
+	const own = reminder["notifyLeadMin"];
+	const startingLeadMin = own ?? settings["startingLeadMin"];
+	const expiringLeadMin = own ?? settings["expiringLeadMin"];
+	const timeZone = settings["timeZone"];
+	if (!isLeadTime(startingLeadMin) || !isLeadTime(expiringLeadMin)) return [];
+	if (!isTimeZone(timeZone)) return [];
+	const leads = { startingLeadMin, expiringLeadMin };
+	return reminderMilestones(event, leads, timeZone).filter(
+		({ kind }) => settings[kind] === true,
+	);
+}
+
+/**
+ * The document to store, or null when there is nothing pending nor sent. A sent
+ * milestone is the same kind at the same instant: moving the event makes a new one.
+ */
+export function nextSend(input: NextSendInput): ScheduledSend | null {
+	const { eventId, userId, sent, now } = input;
+	const wasSent = ({ kind, at }: ReminderMilestone) =>
+		sent.some((s) => s.kind === kind && s.at.getTime() === at.getTime());
+	const next = wantedMilestones(input).find(
+		(milestone) => milestone.at > now && !wasSent(milestone),
+	);
+	if (!next && sent.length === 0) return null;
+	return {
+		eventId,
+		userId,
+		kind: next?.kind ?? null,
+		nextSendAt: next?.at ?? null,
+		sent,
+	};
+}
+
+/** A Firestore Timestamp (or anything with `toDate`) as a Date. */
+const toDate = (value: unknown): Date | undefined => {
+	if (value instanceof Date) return value;
+	const stamp = value as { toDate?: () => Date } | null | undefined;
+	return typeof stamp?.toDate === "function" ? stamp.toDate() : undefined;
+};
+
+/** History must never be dropped silently: a bad entry fails the run. */
+const readSent = (value: unknown): ReminderMilestone[] => {
+	if (value === undefined) return [];
+	if (!Array.isArray(value)) throw new Error("Invalid scheduledSends.sent");
+	return value.map((entry: Data) => {
+		const kind = entry["kind"];
+		const at = toDate(entry["at"]);
+		if ((kind !== "starting" && kind !== "expiring") || !at) {
+			throw new Error("Invalid scheduledSends.sent entry");
+		}
+		return { kind, at };
+	});
+};
+
+/** Only members of the event get alerts about it. */
+const isMember = (event: Data, userId: string): boolean => {
+	const members = event["memberIds"];
+	return Array.isArray(members) && members.includes(userId);
+};
+
+export async function handleReminderWritten(
+	eventId: string,
+	userId: string,
+	deps: ScheduleDeps,
+): Promise<void> {
+	const event = await deps.getEvent(eventId);
+	if (!event) return;
+	const sendId = `${eventId}_${userId}`;
+	const reminder = await deps.getReminder(eventId, userId);
+	const settings = await deps.getSettings(userId);
+	const stored = await deps.getSend(sendId);
+	const send = nextSend({
+		eventId,
+		userId,
+		reminder: isMember(event, userId) ? reminder : undefined,
+		event: {
+			startDate: toDate(event["startDate"]),
+			endDate: toDate(event["endDate"]),
+			allDay: event["allDay"] !== false,
+		},
+		settings,
+		sent: readSent(stored?.["sent"]),
+		now: deps.now(),
+	});
+	if (send) await deps.saveSend(sendId, send);
+	else if (stored) await deps.deleteSend(sendId);
+}
+
+/** Recalculates everyone with a reminder on the event. */
+export async function handleEventWritten(
+	eventId: string,
+	deps: ScheduleDeps,
+	inScope: PersonScope = (run) => run(deps),
+): Promise<void> {
+	for (const reminder of await deps.listReminders(eventId)) {
+		const userId = reminder["userId"];
+		if (typeof userId !== "string" || userId === "") continue;
+		await inScope((scoped) => handleReminderWritten(eventId, userId, scoped));
+	}
+}

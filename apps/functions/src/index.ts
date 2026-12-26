@@ -5,7 +5,10 @@ import { getMessaging } from "firebase-admin/messaging";
 import { getRemoteConfig } from "firebase-admin/remote-config";
 import { getStorage } from "firebase-admin/storage";
 import { logger } from "firebase-functions";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import {
+	onDocumentCreated,
+	onDocumentWritten,
+} from "firebase-functions/v2/firestore";
 import { onCall } from "firebase-functions/v2/https";
 import { onUserDeleted } from "firebase-functions/v2/identity";
 import { handleAdminAiUsage } from "./admin-ai-usage.js";
@@ -15,6 +18,10 @@ import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
 } from "./firestore-admin-stores.js";
+import {
+	createFirestoreScheduleDeps,
+	transactionScope,
+} from "./firestore-schedule-store.js";
 import { createFirestoreShareLinkStore } from "./firestore-share-link-store.js";
 import { createFirestoreSuggestedInfoStore } from "./firestore-suggested-info-store.js";
 import { createFirestoreUsageStore } from "./firestore-usage-store.js";
@@ -29,6 +36,7 @@ import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
+import { handleEventWritten, handleReminderWritten } from "./schedule-sends.js";
 import {
 	handleCreateShareLink,
 	handleGetShareLinkStatus,
@@ -110,6 +118,45 @@ export const onInvitationCreated = onDocumentCreated(
 			event.params.inviteId,
 		);
 		logger.info("Invitation notice", { outcome });
+	},
+);
+
+/** Recalculates a person's next alert when their reminder changes (HU-1048). */
+export const onEventReminderWritten = onDocumentWritten(
+	{
+		region: FUNCTIONS_REGION,
+		database: "planu",
+		document: "eventReminders/{reminderId}",
+		retry: true,
+	},
+	async (event) => {
+		const data = event.data?.after.data() ?? event.data?.before.data();
+		const eventId: unknown = data?.["eventId"];
+		const userId: unknown = data?.["userId"];
+		if (typeof eventId !== "string" || typeof userId !== "string") return;
+		// The document id is what the rules tie to the signed-in person.
+		if (event.params.reminderId !== `${eventId}_${userId}`) return;
+		await transactionScope(getFirestore(app, "planu"))((deps) =>
+			handleReminderWritten(eventId, userId, deps),
+		);
+	},
+);
+
+/** Recalculates everyone's next alert when an event is written (HU-1048). */
+export const onEventWritten = onDocumentWritten(
+	{
+		region: FUNCTIONS_REGION,
+		database: "planu",
+		document: "events/{eventId}",
+		retry: true,
+	},
+	async (event) => {
+		const firestore = getFirestore(app, "planu");
+		await handleEventWritten(
+			event.params.eventId,
+			createFirestoreScheduleDeps(firestore),
+			transactionScope(firestore),
+		);
 	},
 );
 
