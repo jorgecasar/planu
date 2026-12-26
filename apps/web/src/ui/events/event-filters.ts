@@ -407,6 +407,27 @@ export class PlanuEventFilters extends LitElement {
 			?.focus();
 	}
 
+	/**
+	 * An empty time means the whole day. A single date without a time also
+	 * supplies the other end, so that day is covered in full; with a time, the
+	 * range stays open. A time without its date is ignored.
+	 *
+	 * "to" rounds to the end of its minute: a "to" of 20:00 still catches
+	 * something that happened at 20:00:30.
+	 */
+	#dateRange(): DateRange {
+		const { from, fromTime, to, toTime } = this;
+		const start = from || (!toTime && to);
+		const end = to || (!fromTime && from);
+		return {
+			// An empty date input is "", which as a Date would be invalid.
+			from: start
+				? new Date(`${start}T${(from && fromTime) || "00:00"}`)
+				: null,
+			to: end ? new Date(`${end}T${(to && toTime) || "23:59"}:59`) : null,
+		};
+	}
+
 	#emit(): void {
 		if (this.ownerId) {
 			remembered = {
@@ -425,20 +446,7 @@ export class PlanuEventFilters extends LitElement {
 				detail: {
 					searchTerm: this.searchTerm,
 					ownership: this.ownership,
-					// An empty date input is "", which as a Date would be invalid.
-					// An empty time means the whole day, same as before this field
-					// existed: "00:00:00" for the start of the range and "23:59:59"
-					// for its end — exactly today's default, so no regression for
-					// anyone who never touches these two fields. A time that is
-					// present rounds to the start of that minute for "from" and the
-					// end of it for "to": a "to" of 20:00 still catches something
-					// that happened at 20:00:30.
-					from: this.from
-						? new Date(`${this.from}T${this.fromTime || "00:00"}:00`)
-						: null,
-					to: this.to
-						? new Date(`${this.to}T${this.toTime || "23:59"}:59`)
-						: null,
+					...this.#dateRange(),
 					tags: [...this.tags],
 				},
 				bubbles: true,

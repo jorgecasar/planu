@@ -503,3 +503,103 @@ test("los filtros se recuperan al volver (crear o editar), y no pasan a otra cue
 	expect(isChecked(other, "arte")).toBe(false);
 	other.remove();
 });
+
+// ── Un solo extremo (HU-1001) ────────────────────────────────────────────────
+
+test("con sólo «desde» sin hora el rango cubre el día entero y con hora explícita deja «hasta» vacío", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+
+	await setField(el, "from", "2026-06-15");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-15T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-15T23:59:59").toISOString(),
+	);
+
+	// Explicit time keeps the single-end instant, including 00:00.
+	await setField(el, "fromTime", "19:00");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-15T19:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to).toBeNull();
+
+	await setField(el, "fromTime", "00:00");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-15T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to).toBeNull();
+
+	await setField(el, "fromTime", "");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-15T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-15T23:59:59").toISOString(),
+	);
+
+	el.remove();
+});
+
+test("con sólo «hasta» sin hora el rango cubre el día entero y con hora explícita deja «desde» vacío", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+
+	await setField(el, "to", "2026-06-15");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-15T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-15T23:59:59").toISOString(),
+	);
+
+	// Explicit time keeps the single-end instant, including 23:59.
+	await setField(el, "toTime", "14:00");
+	expect(emitted.at(-1)?.from).toBeNull();
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-15T14:00:59").toISOString(),
+	);
+
+	await setField(el, "toTime", "23:59");
+	expect(emitted.at(-1)?.from).toBeNull();
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-15T23:59:59").toISOString(),
+	);
+
+	await setField(el, "toTime", "");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-15T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-15T23:59:59").toISOString(),
+	);
+
+	el.remove();
+});
+
+test("vaciar uno de los dos extremos sin hora deja el día entero del extremo restante", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+
+	await setField(el, "from", "2026-06-15");
+	await setField(el, "to", "2026-06-18");
+	await setField(el, "to", "");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-15T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-15T23:59:59").toISOString(),
+	);
+
+	await setField(el, "to", "2026-06-18");
+	await setField(el, "from", "");
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-18T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-18T23:59:59").toISOString(),
+	);
+
+	el.remove();
+});
