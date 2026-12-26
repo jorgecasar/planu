@@ -277,6 +277,34 @@
       "required": ["eventId", "userId", "notify"],
       "$comment": "Document id is {eventId}_{uid}. Source: firestore.rules and apps/web/src/domain/event-reminder.ts."
     },
+    "ScheduledSend": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "ScheduledSend",
+      "description": "Next alert to send to one person about one event, plus what was already sent.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "userId": { "type": "string", "description": "uid of the person to alert." },
+        "kind": { "type": ["string", "null"], "enum": ["starting", "expiring", null], "description": "Next milestone; null when nothing is pending." },
+        "nextSendAt": { "type": ["string", "null"], "format": "date-time", "description": "Firestore timestamp of the next send; null together with kind." },
+        "sent": {
+          "type": "array",
+          "description": "Milestones already sent. Only the sender appends; recalculation preserves them and never schedules the same kind and instant again.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": { "type": "string", "enum": ["starting", "expiring"] },
+              "at": { "type": "string", "format": "date-time" }
+            },
+            "additionalProperties": false,
+            "required": ["kind", "at"]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["eventId", "userId", "kind", "nextSendAt", "sent"],
+      "$comment": "Document id is {eventId}_{uid}. No document while there is nothing pending nor sent. The sender must update it in a transaction, as recalculation does. Source: apps/functions/src/schedule-sends.ts."
+    },
     "PushToken": {
       "$schema": "http://json-schema.org/draft-07/schema",
       "title": "PushToken",
@@ -405,9 +433,11 @@
         }
       },
       {
-        "path": "/scheduledSends/{sendId}",
+        "path": "/scheduledSends/{eventId}_{uid}",
         "definition": {
-          "description": "Pending scheduled notification sends. Server only, through the admin SDK: closed to every client. Its fields are not defined yet."
+          "description": "Next pending alert of one person for one event. Server only, through the admin SDK: closed to every client. Written by onEventReminderWritten and onEventWritten (apps/functions/src/schedule-sends.ts).",
+          "entityName": "ScheduledSend",
+          "schema": { "$ref": "#/entities/ScheduledSend" }
         }
       },
       {
