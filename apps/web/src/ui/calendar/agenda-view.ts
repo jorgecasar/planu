@@ -2,12 +2,13 @@ import "@awesome.me/webawesome/dist/components/details/details.js";
 import "../events/event-card.js";
 
 import { msg, str } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { shouldRevealPast } from "../../domain/sort-events.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { type Agenda, type AgendaDay, countEvents } from "./agenda-days.js";
+import styles from "./agenda-view.css?inline";
 
 /**
  * Empty agenda, as a **factory** and not as a module-level constant.
@@ -40,35 +41,7 @@ const emptyAgenda = (): Agenda<StoredEvent> => ({
  */
 @customElement("planu-agenda-view")
 export class PlanuAgendaView extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-		:host {
-			display: block;
-		}
-
-		.day-title {
-			margin-block: var(--wa-space-xl) 0;
-			font-size: var(--wa-font-size-l);
-		}
-
-		/* The first one doesn't separate from the switcher any more than the list already does. */
-		.day-title:first-of-type {
-			margin-block-start: var(--wa-space-l);
-		}
-
-		.day-events {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-			gap: var(--wa-space-l);
-			margin-block-start: var(--wa-space-m);
-		}
-
-		wa-details {
-			margin-block-start: var(--wa-space-xl);
-		}
-	`,
-	];
+	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
 	/** The agenda to paint, already sorted and spread across days. */
 	@property({ attribute: false }) agenda: Agenda<StoredEvent> = emptyAgenda();
