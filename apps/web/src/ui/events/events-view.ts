@@ -59,6 +59,7 @@ import "./event-card.js";
 import "./event-filters.js";
 import "./event-groups.js";
 import "../inbox/inbox.js";
+// Not used here: the inbox page creates it, and its route loads this chunk.
 import "../sharing/invitations-inbox.js";
 
 import {
@@ -66,8 +67,14 @@ import {
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
+import {
+	type SharingPort,
+	sharingContext,
+} from "../../application/ports/sharing.js";
+import { INBOX_PATH } from "../../domain/inbox-path.js";
+import { editEventPath, isVerified, NEW_EVENT_PATH } from "../auth/guard.js";
 import type { NavigateRequest } from "../navigation.js";
+import { ReceivedInvitesController } from "../sharing/received-invites-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import styles from "./events-view.css?inline";
@@ -108,12 +115,15 @@ export class PlanuEventsView extends LitElement {
 	@consume({ context: cloudAiContext, subscribe: true })
 	private cloudAi: CloudAiPort | undefined;
 
+	@consume({ context: sharingContext, subscribe: true })
+	private sharing: SharingPort | undefined;
+
 	@state() private searchTerm = "";
 	@state() private range: DateRange = {};
 	@state() private ownership: OwnershipFilter = "all";
 	@state() private tags: string[] = [];
 	@state() private aiAvailable = false;
-	/** Invitations waiting above the list, as the inbox reports (GH-791). */
+	/** Invitations waiting in the inbox: the empty state points there. */
 	@state() private pendingInvites = 0;
 
 	/**
@@ -194,6 +204,17 @@ export class PlanuEventsView extends LitElement {
 
 	constructor() {
 		super();
+		// An unverified account cannot read invitations (`firestore.rules`).
+		new ReceivedInvitesController(
+			this,
+			() => [
+				this.sharing,
+				this.user && isVerified(this.user) ? this.user : null,
+			],
+			(invites) => {
+				this.pendingInvites = invites?.length ?? 0;
+			},
+		);
 		// The card doesn't know where editing happens: it emits and this view
 		// sends it to the event's own page (`/app/events/:id/edit`).
 		// The monthly grid emits `planu-event-picked` when the user picks one
@@ -232,12 +253,6 @@ export class PlanuEventsView extends LitElement {
 		// and nothing would catch it: the unit tests use their own data and the
 		// e2e only checks that a filter reduces things down to one VEVENT.
 		return html`
-      <planu-invitations-inbox
-        @planu-invites-change=${(e: CustomEvent<{ count: number }>) => {
-					this.pendingInvites = e.detail.count;
-				}}
-      ></planu-invitations-inbox>
-
       <div class="layout">
         <wa-radio-group
           class="views"
@@ -403,7 +418,7 @@ export class PlanuEventsView extends LitElement {
 				state !== "no-events"
 					? html`<p>${this.#emptyFilteredMessage(state)}</p>`
 					: this.pendingInvites > 0
-						? html`<p>${msg("Accept the invitation to see its event here.")}</p>`
+						? this.#renderPendingInvites()
 						: html`<planu-empty-state
             ?aiAvailable=${this.aiAvailable}
             @planu-create-event=${() => this.#navigateTo(`${NEW_EVENT_PATH}?mode=manual`)}
@@ -412,6 +427,23 @@ export class PlanuEventsView extends LitElement {
           ></planu-empty-state>`
 			}
     </div>`;
+	}
+
+	#renderPendingInvites() {
+		return html`<p>${msg("Accept the invitation to see its event here.")}</p>
+      <p>
+        <a href=${INBOX_PATH} @click=${this.#onInboxLink}>
+          ${msg("Go to your inbox")}
+        </a>
+      </p>`;
+	}
+
+	/** Client-side navigation unless the click asks for a new tab or window. */
+	#onInboxLink(event: MouseEvent): void {
+		const { button, metaKey, ctrlKey, shiftKey, altKey } = event;
+		if (button !== 0 || metaKey || ctrlKey || shiftKey || altKey) return;
+		event.preventDefault();
+		this.#navigateTo(INBOX_PATH);
 	}
 
 	/** "No results", explained by the filter that caused it: see `listingState`. */

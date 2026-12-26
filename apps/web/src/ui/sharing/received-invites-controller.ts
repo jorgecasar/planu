@@ -11,10 +11,39 @@ export type ReceivedInvitesSource = () => readonly [
 	SessionUser | null | undefined,
 ];
 
+type Answer = { watchers: number; last?: ReceivedInvite[] };
+
+/** The last answer per port and account, kept only while someone watches. */
+const answers = new WeakMap<SharingPort, Map<string, Answer>>();
+
+/** A watch that tells a latecomer at once what the others already know. */
+function watchInvites(
+	sharing: SharingPort,
+	uid: string,
+	next: (invites: ReceivedInvite[]) => void,
+): () => void {
+	const byUid = answers.get(sharing) ?? new Map<string, Answer>();
+	answers.set(sharing, byUid);
+	const answer = byUid.get(uid) ?? { watchers: 0 };
+	byUid.set(uid, answer);
+	answer.watchers += 1;
+	if (answer.last) next(answer.last);
+	const stop = sharing.watchReceivedInvites(uid, (invites) => {
+		answer.last = invites;
+		next(invites);
+	});
+	return () => {
+		stop();
+		answer.watchers -= 1;
+		if (!answer.watchers) byUid.delete(uid);
+	};
+}
+
 /**
- * One live watch of the invitations waiting on the signed-in person, shared by
- * the inbox list (`invitations-inbox.ts`) and the count in the header
- * (`inbox/inbox-link.ts`, GH-804) so both listen the same way.
+ * A live watch of the invitations waiting on the signed-in person, one per
+ * host: the inbox list (`invitations-inbox.ts`), the count in the header
+ * (`inbox/inbox-link.ts`, GH-804) and the empty home (`events-view.ts`) all
+ * listen the same way.
  *
  * It listens again only when the account changes: resubscribing on every
  * update would loop. `onChange` gets `undefined` while there is nothing to
@@ -55,6 +84,6 @@ export class ReceivedInvitesController implements ReactiveController {
 		this.#stop = undefined;
 		this.onChange(undefined);
 		if (!sharing || !user) return;
-		this.#stop = sharing.watchReceivedInvites(user.uid, this.onChange);
+		this.#stop = watchInvites(sharing, user.uid, this.onChange);
 	}
 }

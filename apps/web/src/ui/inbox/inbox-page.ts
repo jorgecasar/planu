@@ -4,8 +4,7 @@ import { customElement, state } from "lit/decorators.js";
 
 /**
  * The inbox (GH-804): the invitations waiting on this person, each answered
- * from here with the same list, and the same accept and decline, as above the
- * events (`<planu-invitations-inbox>`).
+ * from here with `<planu-invitations-inbox>`.
  *
  * Pending only, with no read or unread state: an invitation has no field to
  * hold one, and `firestore.rules` lets the invitee write nothing to it but the
@@ -36,7 +35,7 @@ export class PlanuInboxPage extends LitElement {
 	/** The invitation the notice pointed at (HU-958), as the list reports it. */
 	@state() private target: "found" | "gone" | "" = "";
 
-	/** The same list as above the events, created by hand: see above. */
+	/** The invitation list, created by hand: see above. */
 	readonly #list = document.createElement("planu-invitations-inbox");
 
 	/** Offers the invitation notice (HU-955); by hand too. */

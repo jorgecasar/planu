@@ -2138,6 +2138,10 @@
   <source>With your permission, this device could show the notifications you turn on above: invitations, and plans about to end or start.</source>
   <target>Con tu permiso, este dispositivo podría mostrar las notificaciones que actives arriba: invitaciones y planes a punto de terminar o de empezar.</target>
 </trans-unit>
+<trans-unit id="sa1c16049c58dc8af">
+  <source>Go to your inbox</source>
+  <target>Ir a la bandeja de entrada</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
