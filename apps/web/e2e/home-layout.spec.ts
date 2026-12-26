@@ -87,7 +87,7 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 		page.getByRole("heading", { name: "Not planned yet (1)" }),
 	).toBeVisible();
 
-	// Search and «Filters» share one row: view, order and export wait in it.
+	// Search and «Filters» share one row, with the view above it.
 	const search = await page
 		.getByRole("searchbox", { name: "Search" })
 		.boundingBox();
@@ -101,7 +101,7 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 				((filters?.y ?? 0) + (filters?.height ?? 0)),
 		),
 	).toBeLessThan(8);
-	await expect(page.getByRole("radiogroup", { name: "View" })).toBeHidden();
+	await expect(page.getByRole("radiogroup", { name: "View" })).toBeVisible();
 
 	// GH-848: in the header, icon only, never fixed over the list.
 	const newPlan = page.getByRole("link", { name: "New plan" });
@@ -127,15 +127,15 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	expect(results.violations).toEqual([]);
 });
 
-test("vista, orden y exportar se abren en el cajón de «Filters»", async ({
+test("vista y orden quedan fuera; exportar, en el cajón de «Filters»", async ({
 	page,
 }) => {
 	await page.setViewportSize(PHONE);
 	await signUpVerified(page);
 
-	await openFilters(page);
 	await expect(page.getByRole("radiogroup", { name: "View" })).toBeVisible();
 	await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
+	await openFilters(page);
 	await expect(
 		page.getByRole("button", { name: "Export calendar" }),
 	).toBeVisible();

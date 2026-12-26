@@ -24,6 +24,11 @@ wa-drawer::part(title) {
 /* Desktop rail (HU-978): everything inline, with its own scroll when
    taller than the window. */
 aside {
+	grid-area: rail;
+	align-self: start;
+	display: flex;
+	flex-direction: column;
+	gap: var(--wa-space-l);
 	position: sticky;
 	inset-block-start: var(--wa-space-l);
 	max-block-size: calc(100dvh - 2 * var(--wa-space-l));
@@ -47,15 +52,10 @@ aside .date-time-group wa-input {
 	flex-shrink: 1;
 }
 
-aside form {
-	flex-direction: column;
-	flex-wrap: nowrap;
-	align-items: stretch;
-	gap: var(--wa-space-l);
-}
-
-aside wa-input[type="search"] {
-	flex: none;
+/* Only placed when the listing lays this host out as `contents`. */
+aside + form {
+	grid-area: search;
+	min-inline-size: 0;
 }
 
 .drawer-body {

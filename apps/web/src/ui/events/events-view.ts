@@ -67,7 +67,6 @@ import {
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
-import { MediaQueryController, RAIL_QUERY } from "../media-query.js";
 import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
@@ -89,8 +88,6 @@ export const loadEventRoute = () => import("./event-route.js");
 @customElement("planu-events-view")
 export class PlanuEventsView extends LitElement {
 	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
-
-	readonly #rail = new MediaQueryController(this, RAIL_QUERY);
 
 	@consume({ context: eventsContext, subscribe: true })
 	@state()
@@ -242,42 +239,27 @@ export class PlanuEventsView extends LitElement {
       ></planu-invitations-inbox>
 
       <div class="layout">
-      <div class="toolbar">
+        <wa-radio-group
+          class="views"
+          label=${msg("View")}
+          orientation="horizontal"
+          .value=${this.view}
+          @change=${this.#onView}
+        >
+          ${viewOptions().map(
+						(option) =>
+							html`<wa-radio appearance="button" value=${option.value}>
+                ${option.label}
+              </wa-radio>`,
+					)}
+        </wa-radio-group>
+
         <planu-event-filters
           .ownerId=${this.user?.uid}
           .availableTags=${knownTags}
           @planu-filters-change=${this.#onFilters}
         >
           <div slot="list-options" class="list-options">
-            <wa-radio-group
-              class="views"
-              label=${msg("View")}
-              orientation=${this.#rail.matches ? "vertical" : "horizontal"}
-              .value=${this.view}
-              @change=${this.#onView}
-            >
-              ${viewOptions().map(
-								(option) =>
-									html`<wa-radio appearance="button" value=${option.value}>
-                    ${option.label}
-                  </wa-radio>`,
-							)}
-            </wa-radio-group>
-
-            <wa-select
-              name="sort"
-              label=${msg("Sort by")}
-              .value=${serializeSortPreference(this.sort)}
-              @change=${this.#onSort}
-            >
-              ${sorts.map(
-								(option) =>
-									html`<wa-option value=${option.value}
-                    >${option.label}</wa-option
-                  >`,
-							)}
-            </wa-select>
-
             <planu-calendar-export
               mode="agenda"
               appearance="outlined"
@@ -285,9 +267,22 @@ export class PlanuEventsView extends LitElement {
             ></planu-calendar-export>
           </div>
         </planu-event-filters>
-      </div>
 
-      <div>${this.#renderList(visible, all)}</div>
+        <wa-select
+          name="sort"
+          label=${msg("Sort by")}
+          .value=${serializeSortPreference(this.sort)}
+          @change=${this.#onSort}
+        >
+          ${sorts.map(
+						(option) =>
+							html`<wa-option value=${option.value}
+                >${option.label}</wa-option
+              >`,
+					)}
+        </wa-select>
+
+        <div class="listing">${this.#renderList(visible, all)}</div>
       </div>
     `;
 	}

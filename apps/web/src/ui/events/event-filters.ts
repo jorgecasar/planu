@@ -113,13 +113,16 @@ export class PlanuEventFilters extends LitElement {
 	}
 
 	#renderRail() {
+		// The search sits apart, over the list (HU-1000); DOM order follows the
+		// columns: rail first.
 		return html`
 			<aside aria-label=${msg("Filters")}>
-				<form role="search" @submit=${this.#onSubmit}>
-					${this.#renderSearch()} ${this.#renderPanel("vertical")}
-					${this.#filtered ? this.#renderClear() : nothing}
-				</form>
+				${this.#renderPanel("vertical")}
+				${this.#filtered ? this.#renderClear() : nothing}
 			</aside>
+			<form role="search" @submit=${this.#onSubmit}>
+				${this.#renderSearch()}
+			</form>
 		`;
 	}
 

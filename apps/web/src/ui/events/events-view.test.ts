@@ -29,15 +29,43 @@ afterAll(() => {
 	vi.restoreAllMocks();
 });
 
+/** Finds the search field whether it sits in events-view or event-filters. */
+function findSearch(view: Element): HTMLElement | null {
+	const inView = view.shadowRoot?.querySelector<HTMLElement>(
+		'wa-input[type="search"]',
+	);
+	if (inView) return inView;
+	const filters = view.shadowRoot?.querySelector("planu-event-filters");
+	return (
+		filters?.shadowRoot?.querySelector<HTMLElement>(
+			'wa-input[type="search"]',
+		) ?? null
+	);
+}
+
+/** Walks shadow roots from `view` to collect the focused host chain. */
+function activeChain(view: Element): Element[] {
+	const chain: Element[] = [];
+	let current = view.shadowRoot?.activeElement ?? null;
+	while (current) {
+		chain.push(current);
+		current = current.shadowRoot?.activeElement ?? null;
+	}
+	return chain;
+}
+
 test("el selector de orden no corta su propio valor", async () => {
-	// It lives in the «Filters» drawer (#777): measured with the drawer open.
+	// It sits above the list (HU-1000), visible without opening the drawer.
 	const filters = el.shadowRoot?.querySelector("planu-event-filters");
-	filters?.shadowRoot?.querySelector<HTMLElement>(".filters-toggle")?.click();
 	const drawer = filters?.shadowRoot?.querySelector("wa-drawer");
-	await vi.waitFor(() => expect(drawer?.checkVisibility()).toBe(true));
-	const select = el.shadowRoot?.querySelector("wa-select") as HTMLElement & {
+	const select = el.shadowRoot?.querySelector(
+		'wa-select[name="sort"]',
+	) as HTMLElement & {
 		updateComplete: Promise<unknown>;
 	};
+	expect(select).not.toBeNull();
+	expect(select.checkVisibility()).toBe(true);
+	expect(drawer?.contains(select) ?? false).toBe(false);
 	await select.updateComplete;
 	const input = select.shadowRoot?.querySelector(
 		"input.display-input",
@@ -47,23 +75,30 @@ test("el selector de orden no corta su propio valor", async () => {
 	);
 	expect(input.clientWidth).toBeGreaterThan(0);
 	expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
-	(drawer as unknown as { open: boolean }).open = false;
 });
 
-test("vista, orden y exportar van en el cajón de «Filtros», no en la barra", () => {
-	const options = el.shadowRoot?.querySelector('[slot="list-options"]');
-	expect(options?.parentElement?.localName).toBe("planu-event-filters");
-	for (const control of [
-		"wa-radio-group.views",
-		"wa-select",
-		"planu-calendar-export",
-	]) {
-		expect(options?.querySelector(control), control).not.toBeNull();
-	}
-	const slot = el.shadowRoot
-		?.querySelector("planu-event-filters")
-		?.shadowRoot?.querySelector('wa-drawer slot[name="list-options"]');
-	expect(slot).not.toBeNull();
+test("vista en la cabecera, orden sobre el listado y exportar en «Filtros»", () => {
+	const filters = el.shadowRoot?.querySelector("planu-event-filters");
+	const drawer = filters?.shadowRoot?.querySelector("wa-drawer");
+	const views = el.shadowRoot?.querySelector("wa-radio-group.views");
+	const sort = el.shadowRoot?.querySelector('wa-select[name="sort"]');
+	const exporter = el.shadowRoot?.querySelector("planu-calendar-export");
+
+	expect(views).not.toBeNull();
+	expect(sort).not.toBeNull();
+	expect(exporter).not.toBeNull();
+
+	// View and sort stay outside the filters drawer and host.
+	expect(drawer?.contains(views ?? null) ?? false).toBe(false);
+	expect(drawer?.contains(sort ?? null) ?? false).toBe(false);
+	expect(filters?.contains(views ?? null) ?? false).toBe(false);
+	expect(filters?.contains(sort ?? null) ?? false).toBe(false);
+
+	// Export remains inside the «Filters» drawer.
+	expect(exporter?.closest("planu-event-filters")).toBe(filters);
+	expect(
+		filters?.shadowRoot?.querySelector('wa-drawer slot[name="list-options"]'),
+	).not.toBeNull();
 });
 
 test("«Exportar el calendario» tiene borde, no parece deshabilitado", () => {
@@ -364,8 +399,7 @@ test("aiAvailable is not written once the element is disconnected", async () => 
 // ── Keyboard focus when an event card goes away (HU-698) ─────────────────────
 
 test("with no card left to take the focus, a removal sends it to the search field", async () => {
-	const filters = el.shadowRoot?.querySelector("planu-event-filters");
-	const search = filters?.shadowRoot?.querySelector('wa-input[type="search"]');
+	const search = findSearch(el);
 	expect(search).not.toBeNull();
 
 	el.dispatchEvent(
@@ -376,9 +410,7 @@ test("with no card left to take the focus, a removal sends it to the search fiel
 		}),
 	);
 
-	await vi.waitFor(() =>
-		expect(filters?.shadowRoot?.activeElement).toBe(search),
-	);
+	await vi.waitFor(() => expect(activeChain(el)).toContain(search));
 });
 
 test("el aviso de error enseña el código técnico para poder diagnosticarlo", async () => {
