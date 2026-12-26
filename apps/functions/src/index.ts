@@ -15,6 +15,7 @@ import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
 } from "./firestore-admin-stores.js";
+import { createFirestoreShareLinkStore } from "./firestore-share-link-store.js";
 import { createFirestoreSuggestedInfoStore } from "./firestore-suggested-info-store.js";
 import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
@@ -28,6 +29,11 @@ import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
+import {
+	handleCreateShareLink,
+	handleGetShareLinkStatus,
+	type ShareLinkDeps,
+} from "./share-link.js";
 import { shrinkInlineImage } from "./shrink-image.js";
 import { handleSuggestEventInfo } from "./suggest-event-info.js";
 import { generateSuggestedInfo } from "./suggest-info-ai.js";
@@ -177,6 +183,26 @@ export const suggestEventInfo = onCall(
 				}),
 		});
 	},
+);
+
+const shareLinkDeps = (): ShareLinkDeps => ({
+	store: createFirestoreShareLinkStore(getFirestore(app, "planu")),
+	now: () => new Date(),
+});
+
+/**
+ * Activates or regenerates the share link of an event. App Check enforced;
+ * ownership and the daily limit are checked in `handleCreateShareLink`.
+ */
+export const createShareLink = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) => handleCreateShareLink(request, shareLinkDeps()),
+);
+
+/** Tells the owner whether the event has an active link, never its hash. */
+export const getShareLinkStatus = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) => handleGetShareLinkStatus(request, shareLinkDeps()),
 );
 
 /** Claims of an account as they are NOW, not as the token says (ADR 0025). */
