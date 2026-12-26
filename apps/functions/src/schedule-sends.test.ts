@@ -390,6 +390,18 @@ describe("triggers", () => {
 		expect(eventTrigger.eventFilters.database).toBe("planu");
 		expect(eventTrigger.eventFilterPathPatterns.document).toMatch(path);
 	});
+
+	// A failure policy makes `firebase deploy` demand --force (HU-1052).
+	it.each(["onEventReminderWritten", "onEventWritten"])(
+		"does not declare retry on %s",
+		async (name) => {
+			// biome-ignore lint/suspicious/noExplicitAny: untyped __endpoint.
+			const functions: any = await import("./index.js");
+			const { eventTrigger } = functions[name].__endpoint;
+
+			expect(eventTrigger.retry).not.toBe(true);
+		},
+	);
 });
 
 describe("docs/backend.json", () => {

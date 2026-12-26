@@ -127,7 +127,6 @@ export const onEventReminderWritten = onDocumentWritten(
 		region: FUNCTIONS_REGION,
 		database: "planu",
 		document: "eventReminders/{reminderId}",
-		retry: true,
 	},
 	async (event) => {
 		const data = event.data?.after.data() ?? event.data?.before.data();
@@ -148,7 +147,6 @@ export const onEventWritten = onDocumentWritten(
 		region: FUNCTIONS_REGION,
 		database: "planu",
 		document: "events/{eventId}",
-		retry: true,
 	},
 	async (event) => {
 		const firestore = getFirestore(app, "planu");
