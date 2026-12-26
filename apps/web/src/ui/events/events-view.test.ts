@@ -1,7 +1,20 @@
 import "@awesome.me/webawesome/dist/styles/webawesome.css";
 import "../styles/theme-planu.css";
 import "../styles/fonts.css";
+import { ContextProvider } from "@lit/context";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import {
+	eventsContext,
+	eventsInterestContext,
+	userContext,
+} from "../../application/context.js";
+import type { SessionUser } from "../../application/ports/session.js";
+import {
+	type ReceivedInvite,
+	type SharingPort,
+	sharingContext,
+} from "../../application/ports/sharing.js";
+import { INBOX_PATH } from "../../domain/inbox-path.js";
 import { sortOptions } from "../../domain/sort-events.js";
 import { initLocale } from "../../i18n/localization.js";
 import "./events-view.js";
@@ -272,28 +285,82 @@ test("sin ningún evento se ofrece crear uno, y «probar un ejemplo» lleva a la
 });
 
 test("con invitaciones pendientes no dice «no tienes eventos» ni ofrece crear el primero (GH-791)", async () => {
-	const view = await mountView("ready");
-	const inbox = view.shadowRoot?.querySelector("planu-invitations-inbox");
-	const announce = (count: number) =>
-		inbox?.dispatchEvent(
-			new CustomEvent("planu-invites-change", {
-				detail: { count },
-				bubbles: true,
-				composed: true,
-			}),
+	let announce: (invites: ReceivedInvite[]) => void = () => undefined;
+	const watchReceivedInvites = vi.fn((_uid: string, next: typeof announce) => {
+		announce = next;
+		return () => undefined;
+	});
+	const host = document.createElement("div");
+	new ContextProvider(host, {
+		context: userContext,
+		initialValue: {
+			uid: "u1",
+			email: "u1@example.com",
+			displayName: "U1",
+			photoURL: null,
+			emailVerified: true,
+			provider: "password",
+		} as SessionUser,
+	});
+	new ContextProvider(host, {
+		context: eventsContext,
+		initialValue: { status: "ready", events: [] },
+	});
+	new ContextProvider(host, {
+		context: eventsInterestContext,
+		initialValue: () => undefined,
+	});
+	new ContextProvider(host, {
+		context: sharingContext,
+		initialValue: { watchReceivedInvites } as unknown as SharingPort,
+	});
+	document.body.append(host);
+
+	const view = document.createElement(
+		"planu-events-view",
+	) as unknown as ViewProbe;
+	try {
+		host.append(view);
+		await view.updateComplete;
+
+		expect(watchReceivedInvites).toHaveBeenCalledWith(
+			"u1",
+			expect.any(Function),
 		);
+		expect(
+			view.shadowRoot?.querySelector("planu-invitations-inbox"),
+		).toBeNull();
 
-	announce(1);
-	await view.updateComplete;
-	expect(view.shadowRoot?.querySelector("planu-empty-state")).toBeNull();
-	expect(emptyMessage(view)).toBe(
-		"Acepta la invitación para ver su evento aquí.",
-	);
+		announce([
+			{
+				id: "inv-1",
+				eventId: "event-inv-1",
+				eventTitle: "Evento invitado",
+				inviteeUid: "u1",
+				invitedByName: "Ana",
+				role: "viewer",
+			},
+		]);
+		await view.updateComplete;
+		expect(view.shadowRoot?.querySelector("planu-empty-state")).toBeNull();
+		expect(emptyMessage(view)).toBe(
+			"Acepta la invitación para ver su evento aquí.",
+		);
+		const link = view.shadowRoot?.querySelector<HTMLAnchorElement>(
+			`.empty a[href="${INBOX_PATH}"]`,
+		);
+		expect(link).not.toBeNull();
+		expect(link?.textContent?.trim()).toBe("Ir a la bandeja de entrada");
 
-	announce(0);
-	await view.updateComplete;
-	expect(view.shadowRoot?.querySelector("planu-empty-state")).not.toBeNull();
-	view.remove();
+		announce([]);
+		await view.updateComplete;
+		expect(view.shadowRoot?.querySelector("planu-empty-state")).not.toBeNull();
+		expect(
+			view.shadowRoot?.querySelector(`.empty a[href="${INBOX_PATH}"]`),
+		).toBeNull();
+	} finally {
+		host.remove();
+	}
 });
 
 /** Collects what the view asks the shell to navigate to. */

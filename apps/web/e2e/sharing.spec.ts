@@ -122,8 +122,21 @@ async function promoteToEditor(page: Page, title: string): Promise<void> {
  * changes nothing for the recipient until they act on it.
  */
 async function acceptInvitation(guestPage: Page): Promise<void> {
-	await guestPage.reload();
+	await guestPage.goto("/app/inbox");
 	await guestPage.getByRole("button", { name: "Accept" }).click();
+	await backToPlans(guestPage);
+}
+
+/** Client-side, so the answer just written is not cut off by a page load. */
+async function backToPlans(page: Page): Promise<void> {
+	// Scoped to `main`: the header announces the same words.
+	await expect(
+		page.getByRole("main").getByText("No pending invitations"),
+	).toBeVisible();
+	await page.getByRole("link", { name: "Back to my plans" }).click();
+	// "New plan" stays in the shared header on /app/inbox, so wait for a
+	// control that only the home listing renders.
+	await expect(page.getByRole("radiogroup", { name: "View" })).toBeVisible();
 }
 
 /**
@@ -181,9 +194,12 @@ test("a viewer guest sees the event but cannot touch it", async ({
 	// Nothing reaches the guest until they accept: that is the whole point of
 	// the consent gate.
 	await guestPage.reload();
-	await expect(guestPage.getByRole("button", { name: "Accept" })).toBeVisible();
+	const toInbox = guestPage.getByRole("link", { name: "Go to your inbox" });
+	await expect(toInbox).toBeVisible();
 	await expect(eventCardHeading(guestPage, title_)).toHaveCount(0);
+	await toInbox.click();
 	await guestPage.getByRole("button", { name: "Accept" }).click();
+	await backToPlans(guestPage);
 
 	// The guest sees it, knows it is not theirs, and is not offered a way to
 	// destroy it.
@@ -236,8 +252,9 @@ test("someone invited before they had an account finds the invitation on arrival
 	await createVerifiedAccount(page, guest);
 	const guestPage = await openSecondSession(browser, guest);
 
-	await expect(guestPage.getByRole("button", { name: "Accept" })).toBeVisible();
+	await guestPage.getByRole("link", { name: "Go to your inbox" }).click();
 	await guestPage.getByRole("button", { name: "Accept" }).click();
+	await backToPlans(guestPage);
 	await expect(eventCardHeading(guestPage, title_)).toBeVisible();
 
 	await guestPage.context().close();
@@ -456,12 +473,16 @@ test("an invitation changes nothing until it is accepted or declined", async ({
 	// model exists to fix: before it, anyone knowing your email could put
 	// arbitrary content in your listing, and you could not even delete it.
 	await guestPage.reload();
-	await expect(guestPage.getByText("invited you to see")).toBeVisible();
+	const toInbox = guestPage.getByRole("link", { name: "Go to your inbox" });
+	await expect(toInbox).toBeVisible();
 	await expect(eventCardHeading(guestPage, title_)).toHaveCount(0);
+	await toInbox.click();
+	await expect(guestPage.getByText("invited you to see")).toBeVisible();
 
 	// Declining leaves no trace, and the event stays with its owner.
 	await guestPage.getByRole("button", { name: "Decline" }).click();
 	await expect(guestPage.getByText("invited you to see")).toHaveCount(0);
+	await backToPlans(guestPage);
 	await expect(
 		guestPage.getByRole("heading", { name: title_, exact: true }),
 	).toHaveCount(0);
@@ -634,9 +655,11 @@ test("cancelling an invitation can be undone, and the guest still has to accept 
 	).toBeVisible();
 	await expect(page.getByText("Pending", { exact: true })).toHaveCount(0);
 	await expectNoViolations(page);
-	await guestPage.reload();
-	// Absence only means something once the page has rendered.
-	await expect(guestPage.getByRole("link", { name: "New plan" })).toBeVisible();
+	await guestPage.goto("/app/inbox");
+	// Absence only means something once the list has answered.
+	await expect(
+		guestPage.getByRole("main").getByText("No pending invitations"),
+	).toBeVisible();
 	await expect(guestPage.getByRole("button", { name: "Accept" })).toHaveCount(
 		0,
 	);

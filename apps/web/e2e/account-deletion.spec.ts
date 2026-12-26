@@ -249,7 +249,7 @@ test("borrar la cuenta no deja nada suyo: eventos propios, imágenes, directorio
 	await page.keyboard.press("Escape");
 
 	// B acepta la invitación.
-	await guestPage.reload();
+	await guestPage.goto("/app/inbox");
 	await guestPage.getByRole("button", { name: "Accept" }).click();
 
 	// El evento de A ya tiene a B como miembro: de ahí se leen ambos uids, sin
