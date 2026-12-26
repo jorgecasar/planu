@@ -1,0 +1,56 @@
+:host {
+	display: block;
+	padding: var(--wa-space-l);
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+	gap: var(--wa-space-l);
+	margin-block-start: var(--wa-space-l);
+}
+
+/* One row (#777): search and «Filters», whose drawer also holds the
+   view, the order and the export. */
+.toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: var(--wa-space-s) var(--wa-space-m);
+}
+
+planu-event-filters {
+	flex: 1 1 10rem;
+}
+
+.list-options {
+	display: grid;
+	gap: var(--wa-space-l);
+}
+
+/* Desktop (HU-978): the filters are a rail with the list beside it. Both
+   columns stretch, which is the room the sticky rail travels in. */
+@media (min-width: 1024px) {
+	.layout {
+		display: grid;
+		grid-template-columns: 15rem minmax(0, 1fr);
+		gap: var(--wa-space-l);
+	}
+
+	.toolbar {
+		display: grid;
+		align-items: stretch;
+	}
+}
+
+/* A placeholder for a card, so it takes the card's corners, not the
+   pill the indicator defaults to. */
+wa-skeleton::part(indicator) {
+	border-radius: var(--wa-panel-border-radius);
+}
+
+.empty {
+	margin-block-start: var(--wa-space-2xl);
+	text-align: center;
+	color: var(--wa-color-text-quiet);
+}
