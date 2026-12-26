@@ -16,8 +16,8 @@ export const DEFAULT_TIMED_DURATION_MS = 60 * 60 * 1000;
 
 type Period = Pick<PlanuEvent, "startDate" | "endDate">;
 
-/** Día local de una fecha, en hora local, para comparar sin zona horaria. */
-function localDay(date: Date): number {
+/** A date's local day, to compare dates regardless of their time. */
+export function localDay(date: Date): number {
 	return (
 		date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate()
 	);
