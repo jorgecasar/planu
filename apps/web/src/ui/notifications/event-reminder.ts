@@ -1,0 +1,196 @@
+// Unused here, both: the first keeps `button` reachable from the same places as
+// `spinner` (one preload stub, not two); the second keeps Web Awesome's popup
+// code in the `dropdown` chunk instead of splitting it into an unbudgeted one.
+import "@awesome.me/webawesome/dist/components/button/button.js";
+import "@awesome.me/webawesome/dist/components/callout/callout.js";
+import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
+import "@awesome.me/webawesome/dist/components/option/option.js";
+import "@awesome.me/webawesome/dist/components/select/select.js";
+import "@awesome.me/webawesome/dist/components/switch/switch.js";
+import { consume } from "@lit/context";
+import { localized, msg } from "@lit/localize";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
+import {
+	eventReminderContext,
+	notificationSettingsContext,
+	userContext,
+} from "../../application/context.js";
+import type { EventReminderPort } from "../../application/ports/event-reminder.js";
+import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
+import type { SessionUser } from "../../application/ports/session.js";
+import type { StoredEvent } from "../../domain/event.js";
+import type { EventReminder } from "../../domain/event-reminder.js";
+import {
+	LEAD_TIMES_MIN,
+	leadLabel,
+	type NotificationSettings,
+} from "../../domain/notification-settings.js";
+import { getLocale } from "../../i18n/localization.js";
+import { webAwesomeStyles } from "../styles/web-awesome.js";
+
+/** The viewer's own notification for one event: on or off, and how early. */
+@localized()
+@customElement("planu-event-reminder")
+export class PlanuEventReminder extends LitElement {
+	static override styles = [
+		webAwesomeStyles,
+		css`
+			:host {
+				display: block;
+			}
+		`,
+	];
+
+	@property({ attribute: false }) event!: StoredEvent;
+
+	@consume({ context: userContext, subscribe: true })
+	private user: SessionUser | null | undefined;
+
+	@consume({ context: eventReminderContext, subscribe: true })
+	private port: EventReminderPort | undefined;
+
+	@consume({ context: notificationSettingsContext, subscribe: true })
+	private settingsPort: NotificationSettingsPort | undefined;
+
+	/** Last value known to be stored; `undefined` until it loads. */
+	@state() private stored: EventReminder | undefined;
+	/** Shown instead of `stored` while it is being saved. */
+	@state() private draft: EventReminder | undefined;
+	@state() private settings: NotificationSettings | undefined;
+	@state() private failed: "load" | "save" | undefined;
+
+	/** Event and account of the latest load. */
+	#loaded = "";
+	/** Numbers loads and saves, to tell a late answer from the latest one. */
+	#turn = 0;
+
+	/** Why there can be no notification; empty when there can. */
+	#blocker(): string {
+		// The rules deny an unverified account both the read and the write.
+		if (this.user && !this.user.emailVerified) {
+			// Short id: the generated 17-character key alone broke the `es` budget.
+			return msg("Verify your email to get notifications.", { id: "v" });
+		}
+		const { startDate, endDate } = this.event;
+		return startDate || endDate ? "" : msg("No date yet");
+	}
+
+	override willUpdate(): void {
+		const uid = this.user?.uid;
+		const ready = uid && this.port && this.settingsPort && !this.#blocker();
+		const key = ready ? JSON.stringify([this.event.id, uid]) : "";
+		if (key === this.#loaded) return;
+		this.#loaded = key;
+		void this.#load();
+	}
+
+	async #load(): Promise<void> {
+		const { port, settingsPort, event } = this;
+		const uid = this.user?.uid;
+		const turn = ++this.#turn;
+		this.stored = undefined;
+		this.draft = undefined;
+		this.settings = undefined;
+		this.failed = undefined;
+		if (!this.#loaded || !port || !settingsPort || !uid) return;
+		try {
+			const [stored, settings] = await Promise.all([
+				port.load(event.id, uid),
+				settingsPort.load(uid),
+			]);
+			if (turn !== this.#turn) return;
+			this.stored = stored;
+			this.settings = settings;
+		} catch {
+			// The element shows the failure and keeps the switch disabled.
+			if (turn === this.#turn) this.failed = "load";
+		}
+	}
+
+	async #save(next: EventReminder): Promise<void> {
+		const { port, event } = this;
+		const uid = this.user?.uid;
+		if (!port || !uid) return;
+		const turn = ++this.#turn;
+		this.draft = next;
+		this.failed = undefined;
+		const [{ status }] = await Promise.allSettled([
+			port.save(event.id, uid, next),
+		]);
+		if (turn !== this.#turn) return;
+		// Dropping the draft puts the controls back to what is stored.
+		this.draft = undefined;
+		if (status === "fulfilled") this.stored = next;
+		else this.failed = "save";
+	}
+
+	/** The lead time chosen for this event, or the account's one. */
+	#lead(settings: NotificationSettings): (typeof LEAD_TIMES_MIN)[number] {
+		const fallback = this.event.startDate
+			? settings.startingLeadMin
+			: settings.expiringLeadMin;
+		return (this.draft ?? this.stored)?.notifyLeadMin ?? fallback;
+	}
+
+	#onToggle(change: Event): void {
+		const { checked } = change.target as HTMLInputElement;
+		const { settings } = this;
+		if (!settings) return;
+		void this.#save({
+			notify: checked,
+			notifyLeadMin: this.#lead(settings),
+		});
+	}
+
+	#onLead(change: Event): void {
+		const { value } = change.target as HTMLInputElement;
+		const notifyLeadMin = LEAD_TIMES_MIN.find((min) => String(min) === value);
+		if (notifyLeadMin) void this.#save({ notify: true, notifyLeadMin });
+	}
+
+	#renderLead(settings: NotificationSettings) {
+		return html`<wa-select
+			label=${msg("How long before")}
+			.value=${live(String(this.#lead(settings)))}
+			@change=${this.#onLead}
+		>
+			${LEAD_TIMES_MIN.map((min) => html`<wa-option value=${String(min)}>${leadLabel(min, getLocale())}</wa-option>`)}
+		</wa-select>`;
+	}
+
+	#renderFailure() {
+		if (!this.failed) return nothing;
+		return html`<wa-callout variant="danger" role="alert">
+			${
+				this.failed === "load"
+					? msg("Your settings could not be loaded.")
+					: msg("The change could not be saved. Please try again.")
+			}
+		</wa-callout>`;
+	}
+
+	/** `live()`: after a failed save the control is not as Lit last painted it. */
+	override render() {
+		const blocker = this.#blocker();
+		const reminder = blocker ? undefined : (this.draft ?? this.stored);
+		const { settings } = this;
+		return html`<div class="wa-stack">
+			<wa-switch
+				hint=${blocker}
+				?disabled=${!reminder}
+				.checked=${live(reminder?.notify ?? false)}
+				@change=${this.#onToggle}
+			>${msg("Notify me")}</wa-switch>
+			${reminder?.notify && settings ? this.#renderLead(settings) : nothing}
+			${this.#renderFailure()}
+		</div>`;
+	}
+}
+
+declare global {
+	interface HTMLElementTagNameMap {
+		"planu-event-reminder": PlanuEventReminder;
+	}
+}

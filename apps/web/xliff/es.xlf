@@ -1940,7 +1940,7 @@
 </trans-unit>
 <trans-unit id="sc6484050a20822a6">
   <source>On iPhone and iPad, first add planu to your Home Screen (Share, then Add to Home Screen) and open it from there.</source>
-  <target>En iPhone y iPad, añade primero planu a la pantalla de inicio (Compartir y luego Añadir a pantalla de inicio) y ábrela desde ahí.</target>
+  <target>En iPhone y iPad, añade primero planu a tu pantalla de inicio (Compartir y luego Añadir a pantalla de inicio) y ábrela desde allí.</target>
 </trans-unit>
 <trans-unit id="s3bfa63c1b2dfd186">
   <source>On this device</source>
@@ -2153,6 +2153,10 @@
 <trans-unit id="s62e8f0fab750154e">
   <source>Any day in the period</source>
   <target>Cualquier día</target>
+</trans-unit>
+<trans-unit id="v">
+  <source>Verify your email to get notifications.</source>
+  <target>Confirma tu correo</target>
 </trans-unit>
 </body>
 </file>

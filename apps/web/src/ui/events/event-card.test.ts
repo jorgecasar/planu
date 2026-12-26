@@ -216,9 +216,9 @@ test("sólo un plan con día y hora ofrece añadirlo al calendario", async () =>
 	expect(menuItems(undated)).not.toContain("ics");
 	expect(menuItems(undated)).not.toContain("google");
 	expect(menuItems(undated)).toEqual(
-		expect.arrayContaining(["edit", "share", "delete"]),
+		expect.arrayContaining(["edit", "remind", "share", "delete"]),
 	);
-	expect(menuItems(undated)).toHaveLength(3);
+	expect(menuItems(undated)).toHaveLength(4);
 	undated.remove();
 
 	// A day with no time has no hour to write (ADR 0032).
@@ -226,16 +226,15 @@ test("sólo un plan con día y hora ofrece añadirlo al calendario", async () =>
 	expect(menuItems(allDay)).not.toContain("ics");
 	expect(menuItems(allDay)).not.toContain("google");
 	expect(menuItems(allDay)).toEqual(
-		expect.arrayContaining(["edit", "share", "delete"]),
+		expect.arrayContaining(["edit", "remind", "share", "delete"]),
 	);
-	expect(menuItems(allDay)).toHaveLength(3);
+	expect(menuItems(allDay)).toHaveLength(4);
 	allDay.remove();
 
 	const plan = await mount(planned());
-	expect(menuItems(plan)).toEqual(
-		expect.arrayContaining(["edit", "ics", "google", "share", "delete"]),
-	);
-	expect(menuItems(plan)).toHaveLength(5);
+	const all = ["edit", "ics", "google", "remind", "share", "delete"];
+	expect(menuItems(plan)).toEqual(expect.arrayContaining(all));
+	expect(menuItems(plan)).toHaveLength(6);
 	plan.remove();
 });
 
@@ -300,20 +299,19 @@ test("«Google Calendar» abre la plantilla en otra pestaña sin opener", async 
 	el.remove();
 });
 
-test("un invitado lector sólo puede salir y un editor puede editar y salir", async () => {
+test("un invitado lector puede avisarse y salir, y un editor además editar", async () => {
 	const viewer = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
 		"u2",
 	);
-	expect(menuItems(viewer)).toEqual(["leave"]);
+	expect(menuItems(viewer).sort()).toEqual(["leave", "remind"]);
 	viewer.remove();
 
 	const editor = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "editor" } }),
 		"u2",
 	);
-	expect(menuItems(editor)).toEqual(expect.arrayContaining(["edit", "leave"]));
-	expect(menuItems(editor)).toHaveLength(2);
+	expect(menuItems(editor).sort()).toEqual(["edit", "leave", "remind"]);
 	editor.remove();
 });
 

@@ -3,6 +3,14 @@ import { z } from "zod";
 /** Allowed lead times, in minutes: 1h, 3h, 1, 2, 3 and 7 days. */
 export const LEAD_TIMES_MIN = [60, 180, 1440, 2880, 4320, 10080] as const;
 
+/** "3 hours", "1 day": `Intl` knows the plurals of each language. */
+export const leadLabel = (min: number, locale: string): string =>
+	new Intl.NumberFormat(locale, {
+		style: "unit",
+		unit: min < 1440 ? "hour" : "day",
+		unitDisplay: "long",
+	}).format(min < 1440 ? min / 60 : min / 1440);
+
 /** Version of the notification consent text currently in effect (ADR 0034, point 6). */
 export const CURRENT_CONSENT_VERSION = 1;
 

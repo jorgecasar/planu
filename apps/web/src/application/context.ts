@@ -1,9 +1,12 @@
 import { createContext } from "@lit/context";
 import type { StoredEvent } from "../domain/event.js";
 import type { InstallPort } from "../domain/install-state.js";
+import type { AccountExportPort } from "./ports/account-export.js";
+import type { EventReminderPort } from "./ports/event-reminder.js";
 import type { EventRepositoryPort } from "./ports/event-repository.js";
 import type { ImageStorePort } from "./ports/image-store.js";
 import type { NotificationPermissionPort } from "./ports/notification-permission.js";
+import type { NotificationSettingsPort } from "./ports/notification-settings.js";
 import type { SessionPort, SessionUser } from "./ports/session.js";
 
 // What the UI consumes and the composition root
@@ -112,6 +115,24 @@ export const eventsInterestContext = createContext<
 export const userContext = createContext<SessionUser | null | undefined>(
 	Symbol("planu-user"),
 );
+
+/**
+ * The viewer's own alert per event. Defined here, not in its port file, so the
+ * provider and the lazy element share this chunk instead of adding one.
+ */
+export const eventReminderContext = createContext<
+	EventReminderPort | undefined
+>("event-reminder");
+
+/** Here to save a preload entry: its port file alone was a chunk. */
+export const accountExportContext = createContext<
+	AccountExportPort | undefined
+>("account-export");
+
+/** Same reason as `eventReminderContext`. */
+export const notificationSettingsContext = createContext<
+	NotificationSettingsPort | undefined
+>("notification-settings");
 
 /**
  * Loads the install port on demand (#781): the composition root provides it,

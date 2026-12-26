@@ -78,6 +78,7 @@ const expMod = {
 	createAccountExportAdapter: () => ({ read: ok }),
 	createNotificationSettingsAdapter: () => ns,
 	createPushRegistrationAdapter: () => pushPort,
+	createEventReminderAdapter: () => ({}),
 };
 vi.mock("./sharing-adapter.js", () => ({ createSharingAdapter: () => sh }));
 vi.mock("./account-export-adapter.js", () => expMod);
