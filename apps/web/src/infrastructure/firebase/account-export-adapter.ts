@@ -154,7 +154,8 @@ type WorkerSource = () => Promise<ServiceWorkerRegistration | undefined>;
 
 /** The app's own worker (ADR 0030). Only deployed builds register one. */
 const appWorker: WorkerSource = async () => {
-	if (!import.meta.env.PROD) return undefined;
+	if (!import.meta.env.PROD || !("serviceWorker" in navigator))
+		return undefined;
 	// `ready` never settles if the registration failed: do not wait for ever.
 	return Promise.race([
 		navigator.serviceWorker.ready,
@@ -176,6 +177,18 @@ async function deviceToken(
 	const serviceWorkerRegistration = await worker();
 	if (!serviceWorkerRegistration) return undefined;
 	return getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration });
+}
+
+/** Local to the browser: needs neither the network nor the stored document. */
+async function dropSubscription(worker: WorkerSource): Promise<void> {
+	try {
+		const registration = await worker();
+		const subscription = await registration?.pushManager?.getSubscription();
+		await subscription?.unsubscribe();
+	} catch (error) {
+		// Reported, never thrown: sign out must go on.
+		reportError(error);
+	}
 }
 
 /** One `pushTokens` document per device and account. */
@@ -224,6 +237,15 @@ export function createPushRegistrationAdapter(
 
 	return {
 		register: (uid, vapidKey) => inOrder(() => store(uid, vapidKey)),
-		unregister: (uid) => inOrder(() => remove(uid)),
+		// Side by side: a slow or refused delete must not keep the subscription.
+		unregister: (uid) =>
+			inOrder(async () => {
+				// Wait for both: a late unsubscribe would cancel the next register.
+				const [, removal] = await Promise.allSettled([
+					dropSubscription(worker),
+					remove(uid),
+				]);
+				if (removal.status === "rejected") throw removal.reason;
+			}),
 	};
 }

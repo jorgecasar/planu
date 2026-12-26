@@ -32,6 +32,9 @@ const setDoc = vi.fn(async (r: Ref, d: Rec) => {
 	if (r.path.startsWith(P) && documents.has(r.path)) throw new Error("denied");
 	documents.set(r.path, d);
 });
+const deleteDoc = vi.fn(async (r: Ref): Promise<void> => {
+	documents.delete(r.path);
+});
 vi.mock("firebase/firestore", () => ({
 	collection: (_db: unknown, path: string) => path,
 	where: (field: string, op: string, value: string) =>
@@ -48,7 +51,7 @@ vi.mock("firebase/firestore", () => ({
 		documents.set(r.path, d);
 		return r;
 	}),
-	deleteDoc: vi.fn(async (r: Ref) => void documents.delete(r.path)),
+	deleteDoc,
 	serverTimestamp: () => "server-time",
 }));
 let msgLoaded = false;
@@ -230,4 +233,172 @@ test("push adapter (HU-901): dynamic messaging, SW, 1 doc/device, unregister", a
 	isSupported.mockResolvedValueOnce(false);
 	await push.register("ana", V);
 	expect(getToken).not.toHaveBeenCalled();
+});
+
+describe("push subscription unsubscribe (HU-1021)", () => {
+	const pushDocs = () => [...documents].filter(([p]) => p.startsWith(P));
+	const pushWorker = (unsubscribe = vi.fn(async () => true)) => {
+		const getSubscription = vi.fn(async () => ({ unsubscribe }));
+		const registration = {
+			scope: "/app",
+			pushManager: { getSubscription },
+		} as unknown as ServiceWorkerRegistration;
+		const worker = vi.fn<Sw>(async () => registration);
+		return { worker, getSubscription, unsubscribe };
+	};
+	const createAdapter = (worker: Sw) =>
+		pushFn?.({} as FirebaseApp, {} as Firestore, worker);
+
+	test("unregister deletes the token document and unsubscribes the browser subscription", async () => {
+		const { worker, getSubscription, unsubscribe } = pushWorker();
+		const push = createAdapter(worker);
+		expect(push).toBeDefined();
+		if (!push) return;
+
+		await push.register("ana", "MARKER_HU1021_VAPID");
+		expect(pushDocs()).toHaveLength(1);
+
+		await push.unregister("ana");
+
+		expect(worker).toHaveBeenCalled();
+		expect(getSubscription).toHaveBeenCalledOnce();
+		expect(unsubscribe).toHaveBeenCalledOnce();
+		expect(pushDocs()).toEqual([]);
+		expect(localStorage.getItem("planu:push-doc:ana")).toBeNull();
+	});
+
+	test("unregister still unsubscribes when no stored document id exists", async () => {
+		const { worker, getSubscription, unsubscribe } = pushWorker();
+		const push = createAdapter(worker);
+		expect(push).toBeDefined();
+		if (!push) return;
+
+		await push.unregister("ana");
+
+		expect(deleteDoc).not.toHaveBeenCalled();
+		expect(getSubscription).toHaveBeenCalledOnce();
+		expect(unsubscribe).toHaveBeenCalledOnce();
+	});
+
+	test("unregister still unsubscribes when offline", async () => {
+		const { worker, getSubscription, unsubscribe } = pushWorker();
+		const push = createAdapter(worker);
+		expect(push).toBeDefined();
+		if (!push) return;
+
+		const docId = "MARKER_HU1021_OFFLINE";
+		localStorage.setItem("planu:push-doc:ana", docId);
+		documents.set(`${P}${docId}`, { userId: "ana" });
+		const onLineSpy = vi
+			.spyOn(navigator, "onLine", "get")
+			.mockReturnValue(false);
+		deleteDoc.mockReturnValueOnce(new Promise<void>(() => {}));
+		try {
+			await push.unregister("ana");
+		} finally {
+			onLineSpy.mockRestore();
+		}
+
+		expect(getSubscription).toHaveBeenCalledOnce();
+		expect(unsubscribe).toHaveBeenCalledOnce();
+		expect(localStorage.getItem("planu:push-doc:ana")).toBeNull();
+	});
+
+	test("unregister still unsubscribes when deleting the Firestore document rejects", async () => {
+		const { worker, getSubscription, unsubscribe } = pushWorker();
+		const push = createAdapter(worker);
+		expect(push).toBeDefined();
+		if (!push) return;
+
+		const docId = "MARKER_HU1021_REJECT";
+		localStorage.setItem("planu:push-doc:ana", docId);
+		documents.set(`${P}${docId}`, { userId: "ana" });
+		deleteDoc.mockRejectedValueOnce(new Error("permission-denied"));
+
+		await push.unregister("ana").catch(() => {});
+
+		expect(getSubscription).toHaveBeenCalledOnce();
+		expect(unsubscribe).toHaveBeenCalledOnce();
+	});
+
+	test("unregister reports a failing unsubscribe and still deletes the token document", async () => {
+		const failure = new Error("MARKER_HU1021_UNSUB_FAILED");
+		const unsubscribe = vi.fn(async () => {
+			throw failure;
+		});
+		const { worker, getSubscription } = pushWorker(unsubscribe);
+		const push = createAdapter(worker);
+		expect(push).toBeDefined();
+		if (!push) return;
+
+		const docId = "MARKER_HU1021_FAIL";
+		localStorage.setItem("planu:push-doc:ana", docId);
+		documents.set(`${P}${docId}`, { userId: "ana" });
+		const reportErrorSpy = vi
+			.spyOn(globalThis, "reportError")
+			.mockImplementation(() => {});
+		try {
+			await expect(push.unregister("ana")).resolves.toBeUndefined();
+			expect(reportErrorSpy).toHaveBeenCalledWith(failure);
+		} finally {
+			reportErrorSpy.mockRestore();
+		}
+
+		expect(getSubscription).toHaveBeenCalledOnce();
+		expect(unsubscribe).toHaveBeenCalledOnce();
+		expect(pushDocs()).toEqual([]);
+	});
+
+	test("register replaces its document without unsubscribing; unregister unsubscribes and re-register stores a new document", async () => {
+		const { worker, unsubscribe } = pushWorker();
+		const push = createAdapter(worker);
+		expect(push).toBeDefined();
+		if (!push) return;
+
+		await push.register("ana", "MARKER_HU1021_VAPID");
+		await push.register("ana", "MARKER_HU1021_VAPID");
+
+		expect(unsubscribe).not.toHaveBeenCalled();
+		expect(pushDocs()).toHaveLength(1);
+
+		await push.unregister("ana");
+
+		expect(unsubscribe).toHaveBeenCalledOnce();
+		expect(pushDocs()).toEqual([]);
+
+		await push.register("ana", "MARKER_HU1021_VAPID");
+
+		expect(unsubscribe).toHaveBeenCalledOnce();
+		expect(pushDocs()).toHaveLength(1);
+	});
+
+	test("unregister is a no-op when there is no service worker, no pushManager, or no subscription", async () => {
+		const noWorker = vi.fn<Sw>(async () => undefined);
+		const noPushWorker = vi.fn<Sw>(
+			async () => ({ scope: "/app" }) as ServiceWorkerRegistration,
+		);
+		const getSubscription = vi.fn(async () => null);
+		const nullSubWorker = vi.fn<Sw>(
+			async () =>
+				({
+					scope: "/app",
+					pushManager: { getSubscription },
+				}) as unknown as ServiceWorkerRegistration,
+		);
+
+		await expect(
+			createAdapter(noWorker)?.unregister("ana"),
+		).resolves.toBeUndefined();
+		await expect(
+			createAdapter(noPushWorker)?.unregister("ana"),
+		).resolves.toBeUndefined();
+		await expect(
+			createAdapter(nullSubWorker)?.unregister("ana"),
+		).resolves.toBeUndefined();
+
+		expect(noWorker).toHaveBeenCalledOnce();
+		expect(noPushWorker).toHaveBeenCalledOnce();
+		expect(nullSubWorker).toHaveBeenCalledOnce();
+		expect(getSubscription).toHaveBeenCalledOnce();
+	});
 });
