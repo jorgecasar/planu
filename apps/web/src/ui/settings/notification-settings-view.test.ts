@@ -113,7 +113,13 @@ test.each(["invitations", "expiring", "starting"] as const)(
 );
 
 test("granting the device permission saves consent version 1", async () => {
-	const given = port();
+	const given = port({
+		load: vi.fn(async () => ({
+			...defaultNotificationSettings(),
+			expiring: true,
+			consentVersion: 0,
+		})),
+	});
 	const permission = {
 		state: vi.fn(() => "default" as const),
 		request: vi.fn(async () => "granted" as const),
@@ -221,15 +227,21 @@ test.each([
 	["unsupported", "cannot show notifications"],
 	["needs-install", "Home Screen"],
 ] as const)("%s is explained and offers no button", async (state, text) => {
-	const { el } = await mountDevice(state);
+	const { el } = await mountDevice(state, {
+		load: async () => ({
+			...defaultNotificationSettings(),
+			starting: true,
+			consentVersion: 0,
+		}),
+	});
 	expect(device(el)).toContain(text);
 	expect(one(el, "#allow")).toBeNull();
 });
 
-test("the device section says that nothing is sent yet", async () => {
+test("the device section does not say that nothing is sent yet", async () => {
 	const { el } = await mountDevice("default");
-	expect(el.shadowRoot?.textContent).toContain(
-		"does not send any notifications yet",
+	expect(el.shadowRoot?.textContent).not.toMatch(
+		/does not send (?:any )?notifications/i,
 	);
 });
 
@@ -240,14 +252,14 @@ test("HU-901: toggle, save rollback, permission grant, serialized syncs", async 
 	if (!ctx) return;
 	const wait = vi.waitFor;
 	const A = { session: "active", uid: "ana", permission: "granted" };
-	const st = (i: boolean) => ({ ...A, invitations: i, vapidKey: VAPID });
+	const st = (k: boolean) => ({ ...A, keepToken: k, vapidKey: VAPID });
 	const seq: string[] = [];
 	let done = () => {};
 	const hold = new Promise<void>((r) => {
 		done = r;
 	});
 	sync.mockImplementation(async (_p, s) => {
-		const x = (s as { invitations?: boolean }).invitations;
+		const x = (s as { keepToken?: boolean }).keepToken;
 		seq.push(x ? "on>" : "off>");
 		if (x) await hold;
 		seq.push(x ? "on<" : "off<");
@@ -273,3 +285,269 @@ test("HU-901: toggle, save rollback, permission grant, serialized syncs", async 
 	one(c.el, "#allow").click();
 	await wait(() => expect(sync.mock.lastCall).toEqual([c.push, st(true)]));
 });
+
+async function getPushCtx(): Promise<Ctx> {
+	const m = await import("../../application/ports/push-registration.js");
+	return (m as { pushRegistrationContext: Ctx }).pushRegistrationContext;
+}
+
+const activeState = (keepToken: boolean) => ({
+	session: "active",
+	uid: "ana",
+	keepToken,
+	permission: "granted",
+	vapidKey: VAPID,
+});
+
+test.each(["expiring", "starting"] as const)(
+	"turning %s on with granted permission registers with keepToken true",
+	async (name) => {
+		const ctx = await getPushCtx();
+		const { el, push } = await mountDevice("granted", {}, ctx);
+
+		toggle(el, name);
+
+		await vi.waitFor(() =>
+			expect(sync).toHaveBeenCalledWith(push, activeState(true)),
+		);
+	},
+);
+
+test("turning off one type keeps the token and consentVersion, and turning off the last one unregisters it", async () => {
+	const ctx = await getPushCtx();
+	const stored = {
+		...defaultNotificationSettings(),
+		invitations: true,
+		expiring: true,
+		consentVersion: 1,
+	};
+	const save = vi.fn(async () => {});
+	const { el, push } = await mountDevice(
+		"granted",
+		{ load: async () => stored, save },
+		ctx,
+	);
+
+	toggle(el, "invitations");
+	await vi.waitFor(() =>
+		expect(save).toHaveBeenCalledWith(
+			"ana",
+			expect.objectContaining({
+				invitations: false,
+				expiring: true,
+				consentVersion: 1,
+			}),
+		),
+	);
+	expect(
+		sync.mock.calls.every(
+			([, s]) => (s as { keepToken?: boolean }).keepToken === true,
+		),
+	).toBe(true);
+
+	toggle(el, "expiring");
+	await vi.waitFor(() =>
+		expect(save).toHaveBeenCalledWith(
+			"ana",
+			expect.objectContaining({
+				invitations: false,
+				expiring: false,
+				consentVersion: 1,
+			}),
+		),
+	);
+	await vi.waitFor(() =>
+		expect(sync).toHaveBeenCalledWith(push, activeState(false)),
+	);
+});
+
+test("save rollback keeps the token when another consented type is still stored", async () => {
+	const ctx = await getPushCtx();
+	const stored = {
+		...defaultNotificationSettings(),
+		starting: true,
+		consentVersion: 1,
+	};
+	const { el, push } = await mountDevice(
+		"granted",
+		{
+			load: async () => stored,
+			save: () => Promise.reject(new Error("offline")),
+		},
+		ctx,
+	);
+
+	toggle(el, "invitations");
+
+	await vi.waitFor(() => expect(one(el, "[role=alert]")).not.toBeNull());
+	await vi.waitFor(() =>
+		expect(sync.mock.lastCall).toEqual([push, activeState(true)]),
+	);
+});
+
+test.each(["expiring", "starting"] as const)(
+	"clicking Allow with %s on and consentVersion 0 saves consent and syncs keepToken true",
+	async (name) => {
+		const ctx = await getPushCtx();
+		const stored = {
+			...defaultNotificationSettings(),
+			[name]: true,
+			consentVersion: 0,
+		};
+		const save = vi.fn(async () => {});
+		const { el, push } = await mountDevice(
+			"default",
+			{ load: async () => stored, save },
+			ctx,
+		);
+
+		one(el, "#allow").click();
+
+		await vi.waitFor(() =>
+			expect(save).toHaveBeenCalledWith(
+				"ana",
+				expect.objectContaining({ [name]: true, consentVersion: 1 }),
+			),
+		);
+		await vi.waitFor(() =>
+			expect(sync).toHaveBeenCalledWith(push, activeState(true)),
+		);
+	},
+);
+
+test("when Allow fails to save consentVersion 1, the device does not stay registered", async () => {
+	const ctx = await getPushCtx();
+	const stored = {
+		...defaultNotificationSettings(),
+		invitations: true,
+		consentVersion: 0,
+	};
+	const save = vi.fn(async () => {
+		throw new Error("permission-denied");
+	});
+	const { el, push } = await mountDevice(
+		"default",
+		{ load: async () => stored, save },
+		ctx,
+	);
+
+	one(el, "#allow").click();
+
+	await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+	await new Promise((r) => setTimeout(r, 30));
+	const calls = sync.mock.calls;
+	const kept =
+		calls.length > 0 &&
+		((calls.at(-1)?.[1] as { keepToken?: boolean; invitations?: boolean })
+			?.keepToken === true ||
+			(calls.at(-1)?.[1] as { invitations?: boolean })?.invitations === true);
+	expect(kept).toBe(false);
+	expect(calls.every(([p]) => p === push)).toBe(true);
+});
+
+test("legacy settings with consentVersion 0 never get consentVersion 1 from opening, lead time change, or turning off a type", async () => {
+	const ctx = await getPushCtx();
+	const stored = {
+		...defaultNotificationSettings(),
+		invitations: true,
+		expiring: true,
+		consentVersion: 0,
+	};
+	const save = vi.fn(async () => {});
+	const { el } = await mountDevice(
+		"granted",
+		{ load: async () => stored, save },
+		ctx,
+	);
+
+	expect(save).not.toHaveBeenCalled();
+	expect(sync).not.toHaveBeenCalled();
+
+	const lead = one<{ value: string }>(el, "wa-select[name=expiringLeadMin]");
+	lead.value = "60";
+	lead.dispatchEvent(new Event("change"));
+	await vi.waitFor(() =>
+		expect(save).toHaveBeenCalledWith(
+			"ana",
+			expect.objectContaining({ expiringLeadMin: 60, consentVersion: 0 }),
+		),
+	);
+
+	toggle(el, "invitations");
+	await vi.waitFor(() =>
+		expect(save).toHaveBeenCalledWith(
+			"ana",
+			expect.objectContaining({
+				invitations: false,
+				expiring: true,
+				consentVersion: 0,
+			}),
+		),
+	);
+	expect(
+		sync.mock.calls.some(
+			([, s]) => (s as { keepToken?: boolean }).keepToken === true,
+		),
+	).toBe(false);
+});
+
+async function mountPendingPermission() {
+	const ctx = await getPushCtx();
+	let resolvePermission!: () => void;
+	const permissionPort = {
+		state: vi.fn(() => "granted" as const),
+		request: vi.fn(async () => "granted" as const),
+	};
+	const push = { register: vi.fn(), unregister: vi.fn() };
+	const el = document.createElement(
+		"planu-notification-settings-view",
+	) as PlanuNotificationSettingsView;
+	Object.assign(el, {
+		user: USER,
+		port: port(),
+		loadPermission: () =>
+			new Promise<typeof permissionPort>((resolve) => {
+				resolvePermission = () => resolve(permissionPort);
+			}),
+	});
+	const host = document.body.appendChild(document.createElement("div"));
+	new ContextProvider(host, { context: ctx, initialValue: push });
+	host.append(el);
+	await loaded(el);
+	return { el, push, resolvePermission };
+}
+
+test("toggling a type before permission finishes loading waits and syncs with the loaded permission", async () => {
+	const { el, push, resolvePermission } = await mountPendingPermission();
+
+	toggle(el, "expiring");
+	await new Promise((r) => setTimeout(r, 20));
+	expect(sync).not.toHaveBeenCalled();
+
+	resolvePermission();
+	await vi.waitFor(() =>
+		expect(sync).toHaveBeenCalledWith(push, activeState(true)),
+	);
+});
+
+test.each(["disconnect", "sign-out", "account-change"] as const)(
+	"a pending sync waiting for permission load is dropped after %s",
+	async (reason) => {
+		const { el, resolvePermission } = await mountPendingPermission();
+
+		toggle(el, "invitations");
+		if (reason === "disconnect") {
+			el.remove();
+		} else if (reason === "sign-out") {
+			Object.assign(el, { user: null });
+			await el.updateComplete;
+		} else {
+			Object.assign(el, { user: { uid: "other" } as SessionUser });
+			await el.updateComplete;
+		}
+		resolvePermission();
+		await new Promise((r) => setTimeout(r, 40));
+
+		expect(sync).not.toHaveBeenCalled();
+	},
+);

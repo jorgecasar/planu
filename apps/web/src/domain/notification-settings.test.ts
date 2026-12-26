@@ -62,3 +62,143 @@ describe("notification settings", () => {
 		},
 	);
 });
+
+type NotificationSettingsPredicate = (
+	settings: ReturnType<typeof defaultNotificationSettings>,
+) => boolean;
+
+async function loadNotificationSettingsExports(): Promise<{
+	hasNoticeOn?: NotificationSettingsPredicate;
+	wantsPushToken?: NotificationSettingsPredicate;
+}> {
+	const modulePath = "./notification-settings.js";
+	return (await import(/* @vite-ignore */ modulePath)) as {
+		hasNoticeOn?: NotificationSettingsPredicate;
+		wantsPushToken?: NotificationSettingsPredicate;
+	};
+}
+
+describe("hasNoticeOn", () => {
+	it.each([0, 1])(
+		"returns false when every notice is off (consentVersion %s)",
+		async (consentVersion) => {
+			const { hasNoticeOn } = await loadNotificationSettingsExports();
+			expect(hasNoticeOn).toBeDefined();
+			if (!hasNoticeOn) return;
+
+			expect(
+				hasNoticeOn({ ...defaultNotificationSettings(), consentVersion }),
+			).toBe(false);
+		},
+	);
+
+	it.each(["invitations", "expiring", "starting"] as const)(
+		"returns true when only %s is active, regardless of consent",
+		async (field) => {
+			const { hasNoticeOn } = await loadNotificationSettingsExports();
+			expect(hasNoticeOn).toBeDefined();
+			if (!hasNoticeOn) return;
+
+			expect(
+				hasNoticeOn({
+					...defaultNotificationSettings(),
+					[field]: true,
+					consentVersion: 0,
+				}),
+			).toBe(true);
+		},
+	);
+
+	it("returns true when all notices are active", async () => {
+		const { hasNoticeOn } = await loadNotificationSettingsExports();
+		expect(hasNoticeOn).toBeDefined();
+		if (!hasNoticeOn) return;
+
+		expect(
+			hasNoticeOn({
+				...defaultNotificationSettings(),
+				invitations: true,
+				expiring: true,
+				starting: true,
+				consentVersion: 0,
+			}),
+		).toBe(true);
+	});
+});
+
+describe("wantsPushToken", () => {
+	it("returns false when every notice is off even with consent", async () => {
+		const { wantsPushToken } = await loadNotificationSettingsExports();
+		expect(wantsPushToken).toBeDefined();
+		if (!wantsPushToken) return;
+
+		expect(
+			wantsPushToken({ ...defaultNotificationSettings(), consentVersion: 1 }),
+		).toBe(false);
+	});
+
+	it.each(["invitations", "expiring", "starting"] as const)(
+		"returns true when consent is given and only %s is active",
+		async (field) => {
+			const { wantsPushToken } = await loadNotificationSettingsExports();
+			expect(wantsPushToken).toBeDefined();
+			if (!wantsPushToken) return;
+
+			expect(
+				wantsPushToken({
+					...defaultNotificationSettings(),
+					[field]: true,
+					consentVersion: 1,
+				}),
+			).toBe(true);
+		},
+	);
+
+	it("returns true when consent is higher than 1 and multiple notices are active", async () => {
+		const { wantsPushToken } = await loadNotificationSettingsExports();
+		expect(wantsPushToken).toBeDefined();
+		if (!wantsPushToken) return;
+
+		expect(
+			wantsPushToken({
+				...defaultNotificationSettings(),
+				expiring: true,
+				starting: true,
+				consentVersion: 2,
+			}),
+		).toBe(true);
+	});
+
+	it.each(["invitations", "expiring", "starting"] as const)(
+		"returns false when %s is active without consent (consentVersion 0)",
+		async (field) => {
+			const { wantsPushToken } = await loadNotificationSettingsExports();
+			expect(wantsPushToken).toBeDefined();
+			if (!wantsPushToken) return;
+
+			expect(
+				wantsPushToken({
+					...defaultNotificationSettings(),
+					[field]: true,
+					consentVersion: 0,
+				}),
+			).toBe(false);
+		},
+	);
+
+	it("returns false when all notices are active without consent", async () => {
+		const { wantsPushToken } = await loadNotificationSettingsExports();
+		expect(wantsPushToken).toBeDefined();
+		if (!wantsPushToken) return;
+
+		expect(
+			wantsPushToken({
+				...defaultNotificationSettings(),
+				invitations: true,
+				expiring: true,
+				starting: true,
+				consentVersion: 0,
+			}),
+		).toBe(false);
+	});
+});

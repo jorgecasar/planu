@@ -5,7 +5,7 @@ export type PushRegistrationState =
 	| {
 			session: "active";
 			uid: string;
-			invitations: boolean;
+			keepToken: boolean;
 			permission: NotificationPermissionState;
 			vapidKey?: string | undefined;
 	  }
@@ -15,8 +15,8 @@ export type PushRegistrationState =
 	  };
 
 /**
- * Keeps this device's push token in step with the invitation notice.
- * Turning the notice off or signing out deletes it; an expired session
+ * Keeps this device's push token in step with the account's notices.
+ * Turning them all off or signing out deletes it; an expired session
  * leaves it alone, since the account still wants its notices.
  */
 export async function syncPushRegistration(
@@ -27,7 +27,7 @@ export async function syncPushRegistration(
 		if (state.session === "signed-out") await port.unregister(state.uid);
 		return;
 	}
-	if (!state.invitations) {
+	if (!state.keepToken) {
 		await port.unregister(state.uid);
 		return;
 	}

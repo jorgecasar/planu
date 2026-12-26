@@ -649,3 +649,46 @@ test("on iPhone without the app installed (needs-install), offers installing ins
 	expect(visibleText(cardRoot(second.el))).toBe("");
 	expect(buttons(second.el)).toHaveLength(0);
 });
+
+test("when saving invitations fails while another consented notice is active, the device token is kept", async () => {
+	const defined = await loadCard();
+	expect(defined).toBe(true);
+	if (!defined) return;
+
+	const error = new Error("offline");
+	const reportErrorSpy = vi
+		.spyOn(globalThis, "reportError")
+		.mockImplementation(() => {});
+	try {
+		const stored: NotificationSettings = {
+			...defaultNotificationSettings(),
+			expiring: true,
+			consentVersion: CURRENT_CONSENT_VERSION,
+		};
+		const save = vi.fn(async () => {
+			await Promise.resolve();
+			throw error;
+		});
+		const { el, settings, push, onClose } = await mountCard({
+			permission: "granted",
+			requestResult: "granted",
+			settings: stored,
+			save,
+		});
+		await waitForVisible(el);
+
+		findButton(el, TURN_ON_LABEL)?.click();
+
+		await vi.waitFor(() => {
+			expect(settings.save).toHaveBeenCalledTimes(1);
+		});
+		await settle();
+		await el.updateComplete;
+
+		expect(reportErrorSpy).toHaveBeenCalledWith(error);
+		expect(push.unregister).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
+	} finally {
+		reportErrorSpy.mockRestore();
+	}
+});

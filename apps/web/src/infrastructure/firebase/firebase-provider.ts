@@ -281,6 +281,8 @@ export class PlanuFirebaseProvider extends LitElement {
 	#push: PushRegistrationPort | undefined;
 	/** Tail of the push syncs: they run one at a time, in the order asked. */
 	#pushSync: Promise<void> = Promise.resolve();
+	/** Sign-outs started, so an older sync can tell it must not run. */
+	#signOuts = 0;
 
 	// `SharingPort`, built once both Firestore is ready — see
 	// `#provideDataServices()`. This is the one place allowed to import
@@ -367,6 +369,7 @@ export class PlanuFirebaseProvider extends LitElement {
 			new FirebaseSessionAdapter(this.#core.auth, {
 				clearLocalData,
 				beforeSignOut: async (uid) => {
+					this.#signOuts += 1;
 					const push = this.#push;
 					if (!push) return;
 					await this.#queuePushSync(() =>
@@ -527,9 +530,9 @@ export class PlanuFirebaseProvider extends LitElement {
 			this.#pushRegistration.setValue(push);
 			// The rules refuse an unverified account. Not awaited: nothing needs it.
 			if (user.emailVerified) {
-				void this.#queuePushSync(() =>
-					this.#syncPushOnSignIn(push, settings, user.uid),
-				).catch(reportError);
+				void this.#syncPushOnSignIn(push, settings, user.uid).catch(
+					reportError,
+				);
 			}
 			const sharing = createSharingAdapter(firestore, (...write) => {
 				// Lazy, like `main.ts`: a static import adds a chunk to sign-in.
@@ -584,18 +587,29 @@ export class PlanuFirebaseProvider extends LitElement {
 		settings: NotificationSettingsPort,
 		uid: string,
 	): Promise<void> {
-		const [{ invitations }, { createBrowserPermission }] = await Promise.all([
-			settings.load(uid),
-			import("../notifications/browser-permission.js"),
-		]);
-		// The session may have ended or changed hands while waiting.
-		if (this.#core.auth.currentUser?.uid !== uid) return;
-		await syncPushRegistration(push, {
-			session: "active",
-			uid,
-			invitations,
-			permission: createBrowserPermission(window).state(),
-			vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
+		const signOuts = this.#signOuts;
+		// Loaded outside the queue, so signing out never waits on it.
+		// Lazy: a static import of the domain module adds `zod` to sign-in.
+		const [loaded, { createBrowserPermission }, { wantsPushToken }] =
+			await Promise.all([
+				settings.load(uid),
+				import("../notifications/browser-permission.js"),
+				import("../../domain/notification-settings.js"),
+			]);
+		await this.#queuePushSync(async () => {
+			// The session may have ended or changed hands while waiting.
+			const stale =
+				!this.isConnected ||
+				signOuts !== this.#signOuts ||
+				this.#core.auth.currentUser?.uid !== uid;
+			if (stale) return;
+			await syncPushRegistration(push, {
+				session: "active",
+				uid,
+				keepToken: wantsPushToken(loaded),
+				permission: createBrowserPermission(window).state(),
+				vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
+			});
 		});
 	}
 

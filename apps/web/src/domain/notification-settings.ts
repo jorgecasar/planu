@@ -29,6 +29,13 @@ export const defaultNotificationSettings = (): NotificationSettings => ({
 	updatedAt: null,
 });
 
+export const hasNoticeOn = (settings: NotificationSettings): boolean =>
+	settings.invitations || settings.expiring || settings.starting;
+
+/** Whether this account's devices should keep a push token. */
+export const wantsPushToken = (settings: NotificationSettings): boolean =>
+	settings.consentVersion > 0 && hasNoticeOn(settings);
+
 /**
  * Reads stored settings. Anything short of a complete, valid document turns
  * every alert off: an alert is never sent on a guess.
