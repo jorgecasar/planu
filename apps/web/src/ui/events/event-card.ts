@@ -121,107 +121,9 @@ export class PlanuEventCard extends LitElement {
 			min-inline-size: 0;
 		}
 
-		/* The whole card opens the event's page without nesting controls: the
-		   title is the one link, and its ::after stretches over the card. The
-		   footer's own controls sit above that layer and keep their clicks. */
-		wa-card {
-			position: relative;
-			flex: 1;
-		}
-
-		.open {
-			color: inherit;
-			text-decoration: none;
-		}
-
-		.open:focus-visible {
-			outline: none;
-		}
-
-		.open::after {
-			content: "";
-			position: absolute;
-			inset: 0;
-			border-radius: var(--wa-panel-border-radius);
-		}
-
-		.open:focus-visible::after {
-			outline: var(--wa-focus-ring);
-			outline-offset: var(--wa-focus-ring-offset);
-		}
-
-		/* Lifts the controls above the title's stretched link. */
-		.actions,
-		.extras {
-			position: relative;
-			z-index: 1;
-		}
-
-		/* The dots sit at the card's edge and leave the title the width. */
-		.actions {
-			flex: none;
-			margin-inline-end: calc(-1 * var(--wa-space-xs));
-		}
-
-		.actions wa-button::part(base) {
-			min-inline-size: 2.5rem;
-			padding-inline: var(--wa-space-xs);
-		}
-
-		.extras {
-			justify-content: flex-end;
-			margin-block-start: var(--wa-space-s);
-		}
-
-		.extras:not(:has(*)) {
-			display: none;
-		}
-
 		.note {
 			color: var(--wa-color-warning-on-quiet);
 			font-weight: var(--wa-font-weight-semibold);
-		}
-
-		/* Two lines are a preview; the editor holds the rest. */
-		.description {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			overflow: hidden;
-			line-height: var(--wa-line-height-normal);
-			margin-block-start: var(--wa-space-s);
-			/* No gaps between blocks: they would take room from the two lines. */
-			--wa-content-spacing: 0;
-		}
-
-		/* Not a definition list: it's two lines of metadata. A <dl> with
-		   <div> that don't contain dt/dd is invalid and axe flags it. */
-		.meta {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--wa-space-2xs);
-			margin-block-start: var(--wa-space-s);
-			color: var(--wa-color-text-quiet);
-			font-size: var(--wa-font-size-s);
-		}
-
-		.location {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			overflow: hidden;
-			overflow-wrap: break-word;
-		}
-
-		/* An actual list, not a handful of <span>: a screen reader announces
-		   how many there are. */
-		.tags {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--wa-space-2xs);
-			margin: var(--wa-space-s) 0 0;
-			padding: 0;
-			list-style: none;
 		}
 
 		`,
@@ -475,6 +377,15 @@ export class PlanuEventCard extends LitElement {
 		</wa-button>`;
 	}
 
+	/** Emphasis for «Next up» only. Hidden from assistive technology: the
+	 * section heading already announces it. */
+	#renderFeaturedMark() {
+		if (this.compact) return nothing;
+		return html`<span class="featured-mark" aria-hidden="true">
+			${msg("Next up")}
+		</span>`;
+	}
+
 	override render() {
 		const { event, compact } = this;
 		return html`
@@ -484,6 +395,7 @@ export class PlanuEventCard extends LitElement {
 				<div class="heading">
 					${this.#renderDateBlock()}
 					<div class="title-block">
+						${this.#renderFeaturedMark()}
 						<h3><a class="open" href=${eventPath(event.id)} @click=${this.#onOpen}>${event.title}</a></h3>
 					</div>
 					<div class="actions">
