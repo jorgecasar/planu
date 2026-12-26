@@ -202,3 +202,30 @@ describe("wantsPushToken", () => {
 		).toBe(false);
 	});
 });
+
+describe("timeZone", () => {
+	it.each([
+		"UTC",
+		"Europe/Madrid",
+		"America/Argentina/Buenos_Aires",
+		"America/Santiago",
+		"Etc/GMT+2",
+	])("keeps valid IANA timeZone %s when parsing", (timeZone) => {
+		const data = { ...enabled, timeZone };
+		expect(parseNotificationSettings(data)).toEqual(data);
+	});
+
+	it.each([
+		["empty string", ""],
+		["unknown IANA zone", "Not/A_Zone"],
+		["nonexistent zone", "Mars/Olympus"],
+		["zone with whitespace", "Europe/ Madrid"],
+		["oversized string", `Europe/${"a".repeat(200)}`],
+		["number", 123],
+		["null", null],
+	])("rejects %s as timeZone", (_, timeZone) => {
+		const data = { ...enabled, timeZone };
+		expect(notificationSettingsSchema.safeParse(data).success).toBe(false);
+		expect(parseNotificationSettings(data)).toEqual(allOff);
+	});
+});

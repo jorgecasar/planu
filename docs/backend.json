@@ -239,11 +239,27 @@
         "expiringLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
         "startingLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
         "consentVersion": { "type": "integer", "minimum": 0 },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "Server time." }
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server time." },
+        "timeZone": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Optional IANA time zone name. Rules check the length only; apps/web/src/domain/notification-settings.ts checks the name." }
       },
       "additionalProperties": false,
       "required": ["invitations", "expiring", "starting", "expiringLeadMin", "startingLeadMin", "consentVersion", "updatedAt"],
       "$comment": "Document id is the user's own uid. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
+    },
+    "EventReminder": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "EventReminder",
+      "description": "One person's alert for one event. Kept off the event document.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "userId": { "type": "string", "description": "uid of the person the alert belongs to." },
+        "notify": { "type": "boolean" },
+        "notifyLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080], "description": "Optional lead time in minutes." }
+      },
+      "additionalProperties": false,
+      "required": ["eventId", "userId", "notify"],
+      "$comment": "Document id is {eventId}_{uid}. Source: firestore.rules and apps/web/src/domain/event-reminder.ts."
     },
     "PushToken": {
       "$schema": "http://json-schema.org/draft-07/schema",
@@ -362,6 +378,20 @@
           "description": "Notification preferences. Read, created and updated only by its own verified uid, deletable by its own uid, never listable.",
           "entityName": "NotificationSettings",
           "schema": { "$ref": "#/entities/NotificationSettings" }
+        }
+      },
+      {
+        "path": "/eventReminders/{eventId}_{uid}",
+        "definition": {
+          "description": "One person's alert for one event. Read, created and updated only by that verified person while a member of the event, deletable by them while a member, never listable.",
+          "entityName": "EventReminder",
+          "schema": { "$ref": "#/entities/EventReminder" }
+        }
+      },
+      {
+        "path": "/scheduledSends/{sendId}",
+        "definition": {
+          "description": "Pending scheduled notification sends. Server only, through the admin SDK: closed to every client. Its fields are not defined yet."
         }
       },
       {

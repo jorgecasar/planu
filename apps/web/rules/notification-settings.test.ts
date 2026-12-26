@@ -8,6 +8,7 @@ import {
 import {
 	collection,
 	deleteDoc,
+	deleteField,
 	doc,
 	getDoc,
 	getDocs,
@@ -16,7 +17,14 @@ import {
 	Timestamp,
 	updateDoc,
 } from "firebase/firestore";
-import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "vitest";
 
 // HU-824: a user's notification preferences, private to that user.
 
@@ -146,5 +154,76 @@ describe("notificationSettings: shape", () => {
 		const data: Record<string, unknown> = settings();
 		delete data[field];
 		await assertFails(create(data));
+	});
+});
+
+describe("notificationSettings: timeZone", () => {
+	test.each([
+		"UTC",
+		"Europe/Madrid",
+		"America/Argentina/Buenos_Aires",
+		"Etc/GMT+2",
+	])("accepts valid IANA timeZone %s", async (timeZone) => {
+		await expect(
+			assertSucceeds(create(settings({ timeZone }))),
+		).resolves.toBeUndefined();
+	});
+
+	test("allows adding, changing and removing timeZone on update", async () => {
+		await seed();
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(db(), MINE), {
+					timeZone: "Europe/Madrid",
+					updatedAt: serverTimestamp(),
+				}),
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(db(), MINE), {
+					timeZone: "America/Santiago",
+					updatedAt: serverTimestamp(),
+				}),
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			assertSucceeds(
+				updateDoc(doc(db(), MINE), {
+					timeZone: deleteField(),
+					updatedAt: serverTimestamp(),
+				}),
+			),
+		).resolves.toBeUndefined();
+	});
+
+	test.each([
+		["empty string", ""],
+		["number", 123],
+		["null", null],
+		["boolean", true],
+		["oversized string", `Europe/${"a".repeat(200)}`],
+	])("create rejects %s as timeZone", async (_, timeZone) => {
+		await expect(
+			assertFails(create(settings({ timeZone }))),
+		).resolves.toBeDefined();
+	});
+
+	test.each([
+		["empty string", ""],
+		["number", 123],
+		["null", null],
+		["boolean", true],
+		["oversized string", `Europe/${"a".repeat(200)}`],
+	])("update rejects %s as timeZone", async (_, timeZone) => {
+		await seed();
+		await expect(
+			assertFails(
+				updateDoc(doc(db(), MINE), {
+					timeZone,
+					updatedAt: serverTimestamp(),
+				}),
+			),
+		).resolves.toBeDefined();
 	});
 });

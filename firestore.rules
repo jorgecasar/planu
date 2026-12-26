@@ -804,6 +804,12 @@ service cloud.firestore {
       allow delete: if isSelf() && resource.data.events == 0;
     }
 
+    // Minutes of notice: 1h, 3h, 1d, 2d, 3d, 1w.
+    function isLeadTime(minutes) {
+      return minutes is int
+          && minutes in [60, 180, 1440, 2880, 4320, 10080];
+    }
+
     // HU-824: what a user wants to be notified about. Theirs alone.
     match /notificationSettings/{settingsUid} {
 
@@ -811,18 +817,17 @@ service cloud.firestore {
         return request.auth != null && request.auth.uid == settingsUid;
       }
 
-      // Minutes of notice: 1h, 3h, 1d, 2d, 3d, 1w.
-      function isLeadTime(minutes) {
-        return minutes is int
-            && minutes in [60, 180, 1440, 2880, 4320, 10080];
-      }
-
       function hasValidSettings() {
         let d = request.resource.data;
-        let fields = ['invitations', 'expiring', 'starting', 'expiringLeadMin',
-                      'startingLeadMin', 'consentVersion', 'updatedAt'];
-        return d.keys().hasOnly(fields)
-            && d.keys().hasAll(fields)
+        let required = ['invitations', 'expiring', 'starting', 'expiringLeadMin',
+                        'startingLeadMin', 'consentVersion', 'updatedAt'];
+        return d.keys().hasOnly(required.concat(['timeZone']))
+            && d.keys().hasAll(required)
+            // IANA name; rules cannot check the zone list, only the length.
+            && (!('timeZone' in d)
+                || (d.timeZone is string
+                    && d.timeZone.size() > 0
+                    && d.timeZone.size() <= 64))
             && d.invitations is bool
             && d.expiring is bool
             && d.starting is bool
@@ -838,6 +843,45 @@ service cloud.firestore {
       allow create, update: if isSelf() && isVerified() && hasValidSettings();
       // Open to unverified accounts: erasing your own preferences is always safe.
       allow delete: if isSelf();
+    }
+
+    // HU-1014: one person's alert for one event, kept off the event document.
+    // Theirs alone, and only while they are a member of the event.
+    match /eventReminders/{reminderId} {
+
+      // The event id is what precedes `_{uid}`, so a missing reminder can be
+      // read too: there is no `resource` to take it from.
+      function eventId() {
+        return reminderId[0:reminderId.size() - request.auth.uid.size() - 1];
+      }
+
+      function isMyReminder() {
+        return request.auth != null
+            && reminderId == eventId() + '_' + request.auth.uid
+            && request.auth.uid in get(
+                 /databases/$(database)/documents/events/$(eventId())).data.memberIds;
+      }
+
+      function hasValidReminder() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['eventId', 'userId', 'notify', 'notifyLeadMin'])
+            && d.keys().hasAll(['eventId', 'userId', 'notify'])
+            && d.eventId == eventId()
+            && d.userId == request.auth.uid
+            && d.notify is bool
+            && (!('notifyLeadMin' in d) || isLeadTime(d.notifyLeadMin));
+      }
+
+      allow get: if isMyReminder() && isVerified();
+      allow list: if false;
+      allow create, update: if isMyReminder() && isVerified() && hasValidReminder();
+      // Open to unverified accounts: dropping your own alert is always safe.
+      allow delete: if isMyReminder();
+    }
+
+    // Pending scheduled sends: server only, written with the admin SDK.
+    match /scheduledSends/{sendId} {
+      allow read, write: if false;
     }
 
     // HU-893: one document per device that accepted push notifications.
