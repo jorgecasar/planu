@@ -1,0 +1,124 @@
+import { render, type TemplateResult } from "lit";
+import { describe, expect, it } from "vitest";
+import { privacyPage, termsPage } from "./legal.js";
+
+function mount(template: TemplateResult): HTMLElement {
+	const host = document.createElement("div");
+	render(template, host);
+	return host;
+}
+
+/**
+ * Extracts the text from an h2 heading up to (but excluding) the next h2
+ * within the legal page prose container.
+ */
+function sectionText(host: HTMLElement, heading: string): string {
+	const prose = host.querySelector(".wa-prose");
+	if (!prose) return "";
+
+	const children = Array.from(prose.children);
+	const start = children.findIndex(
+		(el) => el.tagName === "H2" && el.textContent?.trim() === heading,
+	);
+	if (start === -1) return "";
+
+	const parts: string[] = [];
+	for (let i = start + 1; i < children.length; i++) {
+		const el = children[i];
+		if (!el || el.tagName === "H2") break;
+		parts.push(el.textContent ?? "");
+	}
+	return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+function mainText(host: HTMLElement): string {
+	return (host.querySelector("main")?.textContent ?? "")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+describe("privacy policy (HU-1034)", () => {
+	it("shows the 26 December 2026 last-updated date", () => {
+		const text = mainText(mount(privacyPage()));
+
+		expect(text).toContain("Last updated: 26 December 2026");
+	});
+
+	it("declares the device push token in the Notifications section", () => {
+		const text = sectionText(mount(privacyPage()), "Notifications");
+
+		expect(text).toMatch(/\btoken\b/i);
+	});
+
+	it("declares per-event alert settings in the Notifications section", () => {
+		const text = sectionText(mount(privacyPage()), "Notifications");
+
+		expect(text).toMatch(
+			/per[- ]event|\breminders?\b|\bevent\s+(?:alerts?|reminders?)\b|\b(?:alerts?|reminders?|notifications?)\b[^.]{0,40}\b(?:each|individual)\s+event\b/i,
+		);
+	});
+
+	it("declares the time zone in the Notifications section", () => {
+		const text = sectionText(mount(privacyPage()), "Notifications");
+
+		expect(text).toMatch(/time\s*zone/i);
+	});
+
+	it("names Google (Firebase Cloud Messaging) as delivering notifications", () => {
+		const text = sectionText(mount(privacyPage()), "Notifications");
+
+		expect(text).toMatch(/\bgoogle\b|firebase cloud messaging|\bfcm\b/i);
+	});
+
+	it("states that the new notification data is removed when the account is deleted", () => {
+		const host = mount(privacyPage());
+		const notifications = sectionText(host, "Notifications");
+		const deleting = sectionText(host, "Deleting your data");
+
+		const removedInNotifications =
+			/(?:token|time\s*zone|per[- ]event|reminder)[\s\S]{0,300}(?:removed|deleted|erased)[\s\S]{0,80}(?:account|it\b)|(?:delete(?:d|ing)? (?:your )?account|account deletion)[\s\S]{0,200}(?:token|time\s*zone|per[- ]event|reminder)/i.test(
+				notifications,
+			);
+		const removedInDeletionSection =
+			/(?:device|push|fcm)\s+tokens?|time\s*zone|per[- ]event|\breminders?\b|\bnotifications?\b/i.test(
+				deleting,
+			);
+
+		expect(removedInNotifications || removedInDeletionSection).toBe(true);
+	});
+
+	it("states the minimum age of 14", () => {
+		const text = mainText(mount(privacyPage()));
+
+		expect(text).toMatch(
+			/\b(?:at least|minimum(?:\s+age)?(?:\s*(?:is|of|:))?|aged?|from|under|over)\s+14\b|\b14\s*(?:years?(?:\s+old|\s+of\s+age)?|or older)\b/i,
+		);
+	});
+
+	it("does not claim that event alerts are already sent", () => {
+		const text = sectionText(mount(privacyPage()), "Notifications");
+
+		expect(text).not.toMatch(
+			/\bevent (?:alerts?|reminders?|notifications?) are (?:already |now |being )?sent\b/i,
+		);
+		expect(text).toMatch(
+			/only invitation notifications are sent|\bevent\b[^.]*\bnot sent\b|\bnot sent yet\b|\bnot currently sent\b|\bdoes not send\b[^.]*\bevent\b/i,
+		);
+	});
+});
+
+describe("terms of service (HU-1034)", () => {
+	it("shows the 26 December 2026 last-updated date", () => {
+		const text = mainText(mount(termsPage()));
+
+		expect(text).toContain("Last updated: 26 December 2026");
+	});
+
+	it("states the minimum age of 14", () => {
+		const text = mainText(mount(termsPage()));
+
+		expect(text).toMatch(
+			/\b(?:at least|minimum(?:\s+age)?(?:\s*(?:is|of|:))?|aged?|from|under|over)\s+14\b|\b14\s*(?:years?(?:\s+old|\s+of\s+age)?|or older)\b/i,
+		);
+	});
+});
