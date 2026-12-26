@@ -25,6 +25,7 @@ planu-event-filters {
 
 .list-options {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--wa-space-l);
 }
 
@@ -37,9 +38,17 @@ planu-event-filters {
 		gap: var(--wa-space-l);
 	}
 
+	/* Never wider than its column, whatever the fonts: content shrinks or
+	   wraps instead. */
 	.toolbar {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-inline-size: 0;
 		align-items: stretch;
+	}
+
+	planu-event-filters {
+		min-inline-size: 0;
 	}
 }
 
