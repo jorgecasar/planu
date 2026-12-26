@@ -156,7 +156,10 @@ export class PlanuAgendaView extends LitElement {
 	#renderEvents(events: readonly StoredEvent[]) {
 		return html`<div class="day-events">
 			${events.map(
-				(event) => html`<planu-event-card .event=${event}></planu-event-card>`,
+				(event) => html`<planu-event-card
+					compact
+					.event=${event}
+				></planu-event-card>`,
 			)}
 		</div>`;
 	}

@@ -629,26 +629,35 @@ test("sin red, compartir, salir y borrar se desactivan y el menú lo explica", a
 
 // ── Compact card (#777) ──────────────────────────────────────────────────────
 
-test("la tarjeta compacta deja la portada, la descripción y las etiquetas para el detalle", async () => {
-	const { innerWidth, innerHeight } = window;
-	await page.viewport(1280, 800);
+test("la tarjeta compacta muestra la portada y las etiquetas y deja la descripción para el detalle", async () => {
+	const coverUrl = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+	const container = document.createElement("div");
+	container.style.inlineSize = "1280px";
+	document.body.append(container);
 	const el = document.createElement("planu-event-card") as PlanuEventCard;
 	el.compact = true;
-	const compact = await mount(
-		event({
-			description: "Al aire libre",
-			imageUrl: "https://example.com/cartel.jpg",
-			tags: ["música"],
-			startDate: new Date(2026, 5, 12),
-		}),
-		"u1",
-		el,
-	);
+	el.event = event({
+		description: "Al aire libre",
+		imageUrl: coverUrl,
+		tags: ["música"],
+		startDate: new Date(2026, 5, 12),
+	});
+	(el as unknown as { user: unknown }).user = { uid: "u1" };
+	container.append(el);
+	await el.updateComplete;
 	try {
-		const root = compact.shadowRoot;
+		const root = el.shadowRoot;
 
-		expect(compact.hasAttribute("compact")).toBe(true);
-		expect(root?.querySelector("img, .description, .tags")).toBeNull();
+		expect(el.hasAttribute("compact")).toBe(true);
+		const img = root?.querySelector("img");
+		expect(img).not.toBeNull();
+		expect(img?.getAttribute("src")).toBe(coverUrl);
+		expect(img && getComputedStyle(img).display).not.toBe("none");
+		expect(root?.querySelector(".description")).toBeNull();
+		const tags = [...(root?.querySelectorAll(".tags li") ?? [])].map((li) =>
+			li.textContent?.trim(),
+		);
+		expect(tags).toEqual(["música"]);
 		expect(root?.querySelector("h3")?.textContent?.trim()).toBe(
 			"Concierto de verano",
 		);
@@ -662,16 +671,15 @@ test("la tarjeta compacta deja la portada, la descripción y las etiquetas para 
 				?.querySelector('wa-dropdown-item[value="edit"]')
 				?.textContent?.trim(),
 		).toBe("Edit");
-		// And no empty padded body left under the row.
+		// No empty padded extras band left under the card.
 		const card = root?.querySelector("wa-card") as HTMLElement & {
 			updateComplete: Promise<unknown>;
 		};
 		await card.updateComplete;
-		const body = card.shadowRoot?.querySelector('[part~="body"]');
-		expect(body && getComputedStyle(body).display).toBe("none");
+		const extras = root?.querySelector(".extras");
+		expect(extras && getComputedStyle(extras).display).toBe("none");
 	} finally {
-		compact.remove();
-		await page.viewport(innerWidth, innerHeight);
+		container.remove();
 	}
 });
 

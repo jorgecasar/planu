@@ -27,7 +27,7 @@ function daysLeftNote(days: number): string {
 
 /**
  * Paints the home screen's sections (#777): the next plan in full, then what
- * is ending, what is coming and what has no day yet, in compact cards.
+ * is ending, what is coming and what has no day yet, without descriptions.
  *
  * Lives apart from `events-view` on purpose: that one consumes `Firestore`
  * and `User` through context, so it can't be mounted in a test without
@@ -50,12 +50,6 @@ export class PlanuEventGroups extends LitElement {
 			grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
 			gap: var(--wa-space-l);
 			margin-block-start: var(--wa-space-l);
-		}
-
-		/* Several to a phone screen (#777): rows, not posters. */
-		.grid.compact {
-			gap: var(--wa-space-s);
-			margin-block-start: var(--wa-space-s);
 		}
 
 		.group-title {
@@ -212,7 +206,7 @@ export class PlanuEventGroups extends LitElement {
 	}
 
 	#renderGrid(events: readonly StoredEvent[], notes: readonly string[] = []) {
-		return html`<div class="grid compact">
+		return html`<div class="grid">
 			${events.map(
 				(event, index) => html`<planu-event-card
 					compact
