@@ -22,7 +22,11 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { StoredEvent } from "../../domain/event.js";
-import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
+import {
+	dateBlockParts,
+	formatEventDates,
+	toInputDate,
+} from "../../domain/format-dates.js";
 import { tagHue } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
 import { eventPath } from "../auth/guard.js";
@@ -38,6 +42,7 @@ import {
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
 import { renderDescription } from "./description.js";
+import dateBlockStyles from "./event-card-date-block.css?inline";
 import layoutStyles from "./event-card-layout.css?inline";
 import { tagChipStyles } from "./tag-styles.js";
 
@@ -55,9 +60,16 @@ const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
 /** Card for an event, with edit and delete actions. */
 @customElement("planu-event-card")
 export class PlanuEventCard extends LitElement {
+	// The title is an h3, not an h2: since T19 the card always lives inside a
+	// group, and that group has an h2 with its own name. With h2 here, the event
+	// would end up as a *sibling* of its group (h1 → h2 Upcoming → h2 Concert),
+	// and navigating by headings gave no structure at all. Headings cross the
+	// shadow DOM boundary, so the level is counted across components, not within
+	// each one. (Out here, so the comment does not ship in the bundle.)
 	static override styles = [
 		webAwesomeStyles,
 		tagChipStyles,
+		unsafeCSS(dateBlockStyles),
 		css`
 		/* A column, so the card fills the height its grid row gives the host. */
 		:host {
@@ -65,12 +77,6 @@ export class PlanuEventCard extends LitElement {
 			flex-direction: column;
 		}
 
-		/* h3, not h2: since T19 the card always lives inside a group, and that
-		   group has an h2 with its own name. With h2 here, the event would end
-		   up as a *sibling* of its group (h1 → h2 Upcoming → h2 Concert), and
-		   navigating by headings gave no structure at all. Headings cross the
-		   shadow DOM boundary, so the level is counted across components, not
-		   within each one. */
 		h3 {
 			margin: 0;
 			font-size: var(--wa-font-size-l);
@@ -113,38 +119,6 @@ export class PlanuEventCard extends LitElement {
 		.title-block {
 			flex: 1;
 			min-inline-size: 0;
-		}
-
-		.date-block {
-			flex: none;
-			display: grid;
-			place-content: center;
-			justify-items: center;
-			inline-size: 3.5rem;
-			min-block-size: 3.5rem;
-			text-align: center;
-			border-radius: var(--wa-border-radius-m);
-			background: var(--wa-color-brand-fill-quiet);
-			color: var(--wa-color-brand-on-quiet);
-			line-height: var(--wa-line-height-condensed);
-		}
-
-		.date-block .day {
-			font-size: var(--wa-font-size-xl);
-			font-weight: var(--wa-font-weight-bold);
-			font-variant-numeric: tabular-nums;
-		}
-
-		.date-block .month {
-			font-size: var(--wa-font-size-xs);
-			text-transform: uppercase;
-		}
-
-		.date-block.undated {
-			padding-inline: var(--wa-space-xs);
-			background: var(--wa-color-neutral-fill-quiet);
-			color: var(--wa-color-neutral-on-quiet);
-			font-size: var(--wa-font-size-xs);
 		}
 
 		/* The whole card opens the event's page without nesting controls: the
@@ -312,16 +286,51 @@ export class PlanuEventCard extends LitElement {
 	 * from assistive technology: the full period is read after the title.
 	 */
 	#renderDateBlock() {
-		const date = this.event.startDate ?? this.event.endDate;
-		if (!date) {
-			return html`<span class="date-block undated" aria-hidden="true">
-				${msg("No date")}
-			</span>`;
+		const { startDate, endDate } = this.event;
+		if (!startDate) return this.#renderNoStartBlock(endDate);
+
+		// Local YYYY-MM-DD, so days are compared in the viewer's time zone.
+		if (endDate && toInputDate(startDate) !== toInputDate(endDate)) {
+			return this.#renderRangeBlock(startDate, endDate);
 		}
-		const { day, month } = dateBlockParts(date, getLocale());
+		const { day, month } = dateBlockParts(startDate, getLocale());
 		return html`<span class="date-block" aria-hidden="true">
 			<span class="day">${day}</span>
 			<span class="month">${month}</span>
+		</span>`;
+	}
+
+	#renderNoStartBlock(endDate: Date | null | undefined) {
+		if (!endDate) {
+			return html`<span class="date-block is-undated" aria-hidden="true">
+				${msg("No date")}
+			</span>`;
+		}
+		const { day, month } = dateBlockParts(endDate, getLocale());
+		return html`<span class="date-block is-end-only" aria-hidden="true">
+			<span class="until">${msg("Until")}</span>
+			<span class="day">${day}</span>
+			<span class="month">${month}</span>
+		</span>`;
+	}
+
+	/** «12–15 Jun» within a month; otherwise each end with its own month. */
+	#renderRangeBlock(startDate: Date, endDate: Date) {
+		const start = dateBlockParts(startDate, getLocale());
+		const end = dateBlockParts(endDate, getLocale());
+		const sameMonth =
+			toInputDate(startDate).slice(0, 7) === toInputDate(endDate).slice(0, 7);
+		const content = sameMonth
+			? html`<span class="day">${start.day}–${end.day}</span>
+				<span class="month">${start.month}</span>`
+			: [start, end].map(
+					({ day, month }) => html`<span class="end">
+						<span class="day">${day}</span>
+						<span class="month">${month}</span>
+					</span> `,
+				);
+		return html`<span class="date-block is-range" aria-hidden="true">
+			${content}
 		</span>`;
 	}
 

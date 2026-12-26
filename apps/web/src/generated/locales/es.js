@@ -486,6 +486,7 @@ export const templates = {
 	sdec2ce217a49ab34: `¿Cómo quieres crearlo?`,
 	sdf307a83f805c045: str`Filtros (${0})`,
 	sdf7833b1c3634948: `Error de red. Revisa tu conexión.`,
+	sdf8c72b4f410fe8f: `Hasta`,
 	sdf8dbf248f74a4fb: `Tus eventos, tus reglas`,
 	se18c9f83ecd43653: `Invitado`,
 	se1e94b46cb3aad40: `Guardar evento`,

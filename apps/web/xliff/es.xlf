@@ -2138,6 +2138,10 @@
   <source>Invitation notifications</source>
   <target>Avisos de invitaciones</target>
 </trans-unit>
+<trans-unit id="sdf8c72b4f410fe8f">
+  <source>Until</source>
+  <target>Hasta</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
