@@ -2,6 +2,7 @@ import type { FirebaseApp } from "firebase/app";
 import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
+import type { EventReminder } from "../../domain/event-reminder.js";
 import { defaultNotificationSettings } from "../../domain/notification-settings.js";
 import { emailHash } from "../firestore-schema/user-directory.js";
 
@@ -65,10 +66,42 @@ vi.mock("firebase/messaging", () => {
 });
 type Sw = () => Promise<ServiceWorkerRegistration | undefined>;
 type PushFn = (a: FirebaseApp, d: Firestore, s?: Sw) => PushRegistrationPort;
+type EventReminderPortShape = {
+	load: (eventId: string, uid: string) => Promise<EventReminder>;
+	save: (
+		eventId: string,
+		uid: string,
+		reminder: EventReminder,
+	) => Promise<void>;
+	delete: (eventId: string, uid: string) => Promise<void>;
+};
+type ReminderAdapterFn = (
+	firestore: Firestore,
+	online?: () => boolean,
+	graceMs?: number,
+) => EventReminderPortShape;
+type ExportWithReminders = {
+	eventReminders?: Array<{ id: string; data: Record<string, unknown> }>;
+};
 const mod = await import("./account-export-adapter.js");
 const { createAccountExportAdapter, createNotificationSettingsAdapter } = mod;
 const pushFn = (mod as { createPushRegistrationAdapter?: PushFn })
 	.createPushRegistrationAdapter;
+const reminderFn = (mod as { createEventReminderAdapter?: ReminderAdapterFn })
+	.createEventReminderAdapter;
+
+const EVENT_REMINDER_PORT_PATH = "../../application/ports/event-reminder.js";
+async function loadEventReminderPort(): Promise<{
+	eventReminderContext?: unknown;
+}> {
+	try {
+		return (await import(/* @vite-ignore */ EVENT_REMINDER_PORT_PATH)) as {
+			eventReminderContext?: unknown;
+		};
+	} catch {
+		return {};
+	}
+}
 
 const HASH = await emailHash("ana@example.com");
 const adapterFor = (email: string | null) =>
@@ -137,6 +170,67 @@ describe("what the person can read about themselves", () => {
 		// The profile and the notification settings.
 		expect(getDoc).toHaveBeenCalledTimes(2);
 	});
+
+	test("reads the person's reminder once per member event (owned and shared), never lists, and skips missing ones", async () => {
+		answers.set("events|memberIds array-contains ana", [
+			snap("events/e1", { userId: "ana", title: "Mine" }),
+			snap("events/e2", { userId: "luis", title: "Luis's" }),
+			snap("events/e3", { userId: "ana", title: "Without reminder" }),
+		]);
+		const r1 = {
+			eventId: "e1",
+			userId: "ana",
+			notify: true,
+			notifyLeadMin: 1440,
+		};
+		const r2 = { eventId: "e2", userId: "ana", notify: false };
+		const other = { eventId: "e2", userId: "luis", notify: true };
+		documents.set("eventReminders/e1_ana", r1);
+		documents.set("eventReminders/e2_ana", r2);
+		documents.set("eventReminders/e2_luis", other);
+
+		const out = (await adapterFor(null).read("ana")) as ExportWithReminders & {
+			events: Array<{
+				id: string;
+				isOwner: boolean;
+				fields: Record<string, unknown>;
+			}>;
+		};
+
+		expect(out.eventReminders).toEqual([
+			{ id: "e1_ana", data: r1 },
+			{ id: "e2_ana", data: r2 },
+		]);
+		expect(out.events).toEqual([
+			{ id: "e1", isOwner: true, fields: { userId: "ana", title: "Mine" } },
+			{ id: "e2", isOwner: false, fields: {} },
+			{
+				id: "e3",
+				isOwner: true,
+				fields: { userId: "ana", title: "Without reminder" },
+			},
+		]);
+		const listed = getDocs.mock.calls.map(([key]) => String(key));
+		expect(listed.some((key) => key.includes("eventReminders"))).toBe(false);
+		const fetched = getDoc.mock.calls
+			.map(([ref]) => ref.path)
+			.filter((path) => path.startsWith("eventReminders/"));
+		expect(fetched).toEqual([
+			"eventReminders/e1_ana",
+			"eventReminders/e2_ana",
+			"eventReminders/e3_ana",
+		]);
+	});
+
+	test("returns an empty eventReminders list when the person belongs to no events", async () => {
+		const out = (await adapterFor(null).read("ana")) as ExportWithReminders;
+
+		expect(out.eventReminders).toEqual([]);
+		const fetched = getDoc.mock.calls
+			.map(([ref]) => ref.path)
+			.filter((path) => path.startsWith("eventReminders/"));
+		expect(fetched).toEqual([]);
+	});
 });
 
 describe("notification settings (HU-825)", () => {
@@ -168,11 +262,53 @@ describe("notification settings (HU-825)", () => {
 	});
 
 	test("saves the whole document, stamped by the server", async () => {
+		const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		await settings().save("ana", stored);
 
 		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
 			{ path: "notificationSettings/ana" },
-			{ ...stored, updatedAt: "server-time" },
+			{ ...stored, timeZone, updatedAt: "server-time" },
+		);
+	});
+
+	test("saving stores the browser's IANA time zone", async () => {
+		const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+		const spy = vi
+			.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+			.mockImplementation(function (this: Intl.DateTimeFormat) {
+				return { ...original.call(this), timeZone: "Europe/Madrid" };
+			});
+		try {
+			await settings().save("ana", stored);
+		} finally {
+			spy.mockRestore();
+		}
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "notificationSettings/ana" },
+			{ ...stored, timeZone: "Europe/Madrid", updatedAt: "server-time" },
+		);
+	});
+
+	test("saving replaces a stale time zone with the browser's current IANA time zone", async () => {
+		const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+		const spy = vi
+			.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+			.mockImplementation(function (this: Intl.DateTimeFormat) {
+				return { ...original.call(this), timeZone: "Europe/Madrid" };
+			});
+		try {
+			await settings().save("ana", {
+				...stored,
+				timeZone: "America/New_York",
+			});
+		} finally {
+			spy.mockRestore();
+		}
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "notificationSettings/ana" },
+			{ ...stored, timeZone: "Europe/Madrid", updatedAt: "server-time" },
 		);
 	});
 
@@ -401,4 +537,224 @@ describe("push subscription unsubscribe (HU-1021)", () => {
 		expect(nullSubWorker).toHaveBeenCalledOnce();
 		expect(getSubscription).toHaveBeenCalledOnce();
 	});
+});
+
+describe("event reminder port and adapter (HU-1015)", () => {
+	const reminderAdapter = (online = true, graceMs = 4000) =>
+		reminderFn?.({} as Firestore, () => online, graceMs);
+
+	test("the port module exports eventReminderContext", async () => {
+		const portMod = await loadEventReminderPort();
+
+		expect(portMod.eventReminderContext).toBeDefined();
+	});
+
+	test("loads eventReminders/{eventId}_{uid} without storage keys", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		documents.set("eventReminders/e1_ana", {
+			eventId: "e1",
+			userId: "ana",
+			notify: true,
+			notifyLeadMin: 1440,
+		});
+		documents.set("eventReminders/e1_luis", {
+			eventId: "e1",
+			userId: "luis",
+			notify: false,
+		});
+
+		await expect(adapter.load("e1", "ana")).resolves.toEqual({
+			notify: true,
+			notifyLeadMin: 1440,
+		});
+		expect(getDoc).toHaveBeenCalledExactlyOnceWith({
+			path: "eventReminders/e1_ana",
+		});
+		expect(getDocs).not.toHaveBeenCalled();
+	});
+
+	test("loads a reminder saved without notifyLeadMin", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		documents.set("eventReminders/e1_ana", {
+			eventId: "e1",
+			userId: "ana",
+			notify: true,
+		});
+
+		await expect(adapter.load("e1", "ana")).resolves.toEqual({ notify: true });
+	});
+
+	test("returns notify off when the reminder is missing or invalid", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		await expect(adapter.load("e1", "ana")).resolves.toEqual({
+			notify: false,
+		});
+
+		documents.set("eventReminders/e1_ana", {
+			eventId: "e1",
+			userId: "ana",
+			notify: true,
+			notifyLeadMin: 999,
+		});
+
+		await expect(adapter.load("e1", "ana")).resolves.toEqual({
+			notify: false,
+		});
+	});
+
+	test("surfaces a refusal when loading a reminder", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		getDoc.mockRejectedValueOnce(new Error("permission-denied"));
+
+		await expect(adapter.load("e1", "ana")).rejects.toThrow(
+			"permission-denied",
+		);
+	});
+
+	test("saves eventId, userId, notify and notifyLeadMin to eventReminders/{eventId}_{uid}", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		await adapter.save("e1", "ana", { notify: true, notifyLeadMin: 1440 });
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "eventReminders/e1_ana" },
+			{ eventId: "e1", userId: "ana", notify: true, notifyLeadMin: 1440 },
+		);
+	});
+
+	test("omits notifyLeadMin when saving a reminder without it", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		await adapter.save("e1", "ana", { notify: false });
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "eventReminders/e1_ana" },
+			{ eventId: "e1", userId: "ana", notify: false },
+		);
+		const payload = setDoc.mock.calls[0]?.[1];
+		expect("notifyLeadMin" in (payload ?? {})).toBe(false);
+	});
+
+	test("omits notifyLeadMin when it is explicitly undefined", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		await adapter.save("e1", "ana", {
+			notify: true,
+			notifyLeadMin: undefined,
+		});
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "eventReminders/e1_ana" },
+			{ eventId: "e1", userId: "ana", notify: true },
+		);
+		const payload = setDoc.mock.calls[0]?.[1];
+		expect("notifyLeadMin" in (payload ?? {})).toBe(false);
+	});
+
+	test("rejects an invalid lead time without writing to Firestore", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		await expect(
+			adapter.save("e1", "ana", {
+				notify: true,
+				notifyLeadMin: 999 as EventReminder["notifyLeadMin"],
+			}),
+		).rejects.toThrow();
+		expect(setDoc).not.toHaveBeenCalled();
+	});
+
+	test("surfaces a refusal when saving a reminder", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		setDoc.mockRejectedValueOnce(new Error("permission-denied"));
+
+		await expect(adapter.save("e1", "ana", { notify: true })).rejects.toThrow(
+			"permission-denied",
+		);
+	});
+
+	test.each([
+		["offline", false, 4000],
+		["a server that never answers", true, 1],
+	])(
+		"saving a reminder does not wait for %s",
+		async (_case, online, graceMs) => {
+			const adapter = reminderAdapter(online, graceMs);
+			expect(adapter).toBeDefined();
+			if (!adapter) return;
+			setDoc.mockReturnValueOnce(new Promise<void>(() => {}));
+
+			await expect(
+				adapter.save("e1", "ana", { notify: true }),
+			).resolves.toBeUndefined();
+		},
+	);
+
+	test("deletes eventReminders/{eventId}_{uid} and leaves other users' reminders alone", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		documents.set("eventReminders/e1_ana", {
+			eventId: "e1",
+			userId: "ana",
+			notify: true,
+		});
+		documents.set("eventReminders/e1_luis", {
+			eventId: "e1",
+			userId: "luis",
+			notify: true,
+		});
+
+		await adapter.delete("e1", "ana");
+
+		expect(deleteDoc).toHaveBeenCalledExactlyOnceWith({
+			path: "eventReminders/e1_ana",
+		});
+		expect(documents.has("eventReminders/e1_ana")).toBe(false);
+		expect(documents.has("eventReminders/e1_luis")).toBe(true);
+	});
+
+	test("surfaces a refusal when deleting a reminder", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		deleteDoc.mockRejectedValueOnce(new Error("permission-denied"));
+
+		await expect(adapter.delete("e1", "ana")).rejects.toThrow(
+			"permission-denied",
+		);
+	});
+
+	test.each([
+		["offline", false, 4000],
+		["a server that never answers", true, 1],
+	])(
+		"deleting a reminder does not wait for %s",
+		async (_case, online, graceMs) => {
+			const adapter = reminderAdapter(online, graceMs);
+			expect(adapter).toBeDefined();
+			if (!adapter) return;
+			deleteDoc.mockReturnValueOnce(new Promise<void>(() => {}));
+
+			await expect(adapter.delete("e1", "ana")).resolves.toBeUndefined();
+		},
+	);
 });

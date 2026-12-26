@@ -4,7 +4,8 @@
  *
  * `NotificationSettingsPort` (HU-825) lives here too: the export reads the same
  * document, and the cap on files coupled to Firebase leaves no room for one more.
- * The same cap puts `PushRegistrationPort` (HU-901) here.
+ * The same cap puts `PushRegistrationPort` (HU-901) and `EventReminderPort`
+ * (HU-1015) here.
  */
 
 import type { FirebaseApp } from "firebase/app";
@@ -21,13 +22,19 @@ import {
 	where,
 } from "firebase/firestore";
 import type { AccountExportPort } from "../../application/ports/account-export.js";
+import type { EventReminderPort } from "../../application/ports/event-reminder.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
 import type {
 	ExportInviteSource,
+	ExportReminder,
 	PublicCard,
 } from "../../domain/account-export.js";
 import { appConnectivity } from "../../domain/connectivity.js";
+import {
+	eventReminderSchema,
+	parseEventReminder,
+} from "../../domain/event-reminder.js";
 import {
 	notificationSettingsSchema,
 	parseNotificationSettings,
@@ -58,13 +65,62 @@ export function createNotificationSettingsAdapter(
 			);
 		},
 		async save(uid, settings) {
+			// The server computes alert hours in this zone (HU-1015).
+			const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 			const write = setDoc(settingsRef(firestore, uid), {
-				...notificationSettingsSchema.parse(settings),
+				...notificationSettingsSchema.parse({ ...settings, timeZone }),
 				updatedAt: serverTimestamp(),
 			});
 			await boundedWrite(write, online, graceMs);
 		},
 	};
+}
+
+const reminderRef = (firestore: Firestore, eventId: string, uid: string) =>
+	doc(firestore, "eventReminders", `${eventId}_${uid}`);
+
+export function createEventReminderAdapter(
+	firestore: Firestore,
+	online: () => boolean = () => appConnectivity().online(),
+	graceMs = 4000,
+): EventReminderPort {
+	return {
+		async load(eventId, uid) {
+			const ref = reminderRef(firestore, eventId, uid);
+			return parseEventReminder((await getDoc(ref)).data());
+		},
+		async save(eventId, uid, reminder) {
+			const { notify, notifyLeadMin } = eventReminderSchema.parse(reminder);
+			const write = setDoc(reminderRef(firestore, eventId, uid), {
+				eventId,
+				userId: uid,
+				notify,
+				// Firestore rejects `undefined` values.
+				...(notifyLeadMin === undefined ? {} : { notifyLeadMin }),
+			});
+			await boundedWrite(write, online, graceMs);
+		},
+		async delete(eventId, uid) {
+			const write = deleteDoc(reminderRef(firestore, eventId, uid));
+			await boundedWrite(write, online, graceMs);
+		},
+	};
+}
+
+/** The rules deny `list`: one `get` per event, missing ones skipped. */
+async function readReminders(
+	firestore: Firestore,
+	eventIds: string[],
+	uid: string,
+): Promise<ExportReminder[]> {
+	const found = await Promise.all(
+		eventIds.map(async (eventId) => {
+			const ref = reminderRef(firestore, eventId, uid);
+			const data = (await getDoc(ref)).data();
+			return data ? { id: `${eventId}_${uid}`, data } : null;
+		}),
+	);
+	return found.filter((reminder) => reminder !== null);
 }
 
 const card = (data: Data): PublicCard | null =>
@@ -122,6 +178,7 @@ export function createAccountExportAdapter(
 				getDoc(settingsRef(firestore, uid)),
 			]);
 			const profileCard = card(profile.data());
+			const eventIds = events.docs.map((d) => d.id);
 
 			return {
 				uid,
@@ -142,6 +199,7 @@ export function createAccountExportAdapter(
 					invite(d.id, d.data()),
 				),
 				notificationSettings: settings.data() ?? null,
+				eventReminders: await readReminders(firestore, eventIds, uid),
 			};
 		},
 	};
