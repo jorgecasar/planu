@@ -42,6 +42,22 @@
           "default": true,
           "description": "Whether the event spans whole days rather than a specific time. Optional: an event written before this field existed has none, and the client's Zod schema reads that as true (default(true)). NOT required by the rule's hasAll, precisely so those older events stay editable; when present, the rule only checks it is a bool."
         },
+        "kind": {
+          "type": "string",
+          "enum": ["multiDay", "window"],
+          "description": "ADR 0032: `multiDay` lasts every day of the period; `window` allows going on any of them. Optional; a missing value reads as window."
+        },
+        "plannedAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Stored as a Firestore Timestamp: when the person plans to go. Optional and nullable. The rule denies it on a multiDay event and without both startDate and endDate. It must fall between them: exactly when allDay is false, otherwise from startDate minus 1 day to endDate plus 2 days (a missing allDay counts as true)."
+        },
+        "plannedDurationMin": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 1440,
+          "description": "Planned duration in minutes. Optional; the client applies 120 when there is a plannedAt and no duration."
+        },
         "isPublic": {
           "type": "boolean",
           "default": false,

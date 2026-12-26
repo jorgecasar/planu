@@ -212,7 +212,8 @@ service cloud.firestore {
         return d.keys().hasOnly(
                  ['title', 'description', 'location', 'userId',
                   'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
-                  'memberIds', 'roles', 'createdAt', 'tags', 'isPublic'])
+                  'memberIds', 'roles', 'createdAt', 'tags', 'isPublic',
+                  'kind', 'plannedAt', 'plannedDurationMin'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
             && isValidMembership(d)
@@ -253,7 +254,37 @@ service cloud.firestore {
             && (!('allDay' in d) || d.allDay is bool)
             // Optional for the same reason. It does not open reading.
             && (!('isPublic' in d) || d.isPublic is bool)
-            && isValidTags(d);
+            && isValidTags(d)
+            && isValidPlan(d);
+      }
+
+      // ADR 0032: the plan. All three fields are optional and NOT in hasAll,
+      // so events written before them stay editable.
+      function isValidPlan(d) {
+        return (!('kind' in d) || d.kind in ['multiDay', 'window'])
+            && (!('plannedDurationMin' in d)
+                || (d.plannedDurationMin is int
+                    && d.plannedDurationMin >= 15
+                    && d.plannedDurationMin <= 1440))
+            && (!('plannedAt' in d)
+                || d.plannedAt == null
+                || (d.plannedAt is timestamp && isPlannedWithinPeriod(d)));
+      }
+
+      // A `multiDay` event has no single planned instant, and without a full
+      // period there is nothing to plan within. All-day dates are midnight in
+      // the writer's zone and the client compares them by local day, which the
+      // rules cannot know, hence the margin. A missing allDay reads as true, as
+      // in the client's schema.
+      function isPlannedWithinPeriod(d) {
+        let start = d.get('startDate', null);
+        let end = d.get('endDate', null);
+        let allDay = d.get('allDay', true);
+        return d.get('kind', 'window') != 'multiDay'
+            && start is timestamp
+            && end is timestamp
+            && d.plannedAt >= (allDay ? start - duration.value(1, 'd') : start)
+            && d.plannedAt <= (allDay ? end + duration.value(2, 'd') : end);
       }
 
       // HU-786: an event never has only a start. No dates, only an end (a
