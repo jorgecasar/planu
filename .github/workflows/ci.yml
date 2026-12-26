@@ -119,6 +119,11 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 30
+    # Repartido en particiones, cada runner con sus emuladores, para acortar el job.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
 
     env:
       VITE_FIREBASE_API_KEY: demo-api-key
@@ -148,13 +153,13 @@ jobs:
         run: |
           npx firebase emulators:exec --project planu-app \
             --only auth,firestore,storage \
-            "npm run test:e2e --workspace @planu/web -- --trace retain-on-failure"
+            "npm run test:e2e --workspace @planu/web -- --trace retain-on-failure --shard=${{ matrix.shard }}/3"
 
       - name: Trazas de Playwright si algo falla
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: apps/web/test-results/
           retention-days: 7
 
