@@ -2,12 +2,15 @@ import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/divider/divider.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
+import "@awesome.me/webawesome/dist/components/radio/radio.js";
+import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { cache } from "lit/directives/cache.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
 	eventRepositoryContext,
@@ -57,6 +60,7 @@ import {
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import type { FailedPageRead } from "../../domain/event-from-links.js";
 import { writableEventSchema } from "../../domain/event-period.js";
+import { isMultiDaySpan } from "../../domain/event-plan.js";
 import {
 	explainPageReason,
 	type PageReadErrorReason,
@@ -468,6 +472,7 @@ export class PlanuEventEditor extends LitElement {
 					></wa-input>
 
 					${this.#renderWhen(dates, live, sameDay)}
+					${this.#renderKind(initial, live)}
 
 					<wa-input
 						name="location"
@@ -605,6 +610,25 @@ export class PlanuEventEditor extends LitElement {
 				${this.#renderClear("end", msg("Clear end"), live)}
 			</fieldset>
 		</fieldset>`;
+	}
+
+	/**
+	 * ADR 0032: asked only over several days. `cache` keeps the answer while a
+	 * change of dates takes the question away.
+	 */
+	#renderKind(initial: Partial<PlanuEvent>, live: DateFields) {
+		return cache(
+			isMultiDaySpan(fromDateFields(live))
+				? html`<wa-radio-group
+						name="kind"
+						label=${msg("Does it last all those days, or can you go any day?")}
+						.value=${initial.kind ?? null}
+					>
+						<wa-radio value="multiDay">${msg("Lasts all those days")}</wa-radio>
+						<wa-radio value="window">${msg("Any day in the period")}</wa-radio>
+					</wa-radio-group>`
+				: nothing,
+		);
 	}
 
 	/**
@@ -801,6 +825,7 @@ export class PlanuEventEditor extends LitElement {
 			startDate,
 			endDate,
 			allDay,
+			kind: text("kind") || undefined,
 			imageUrl: this.coverField.imageUrl,
 			infoUrl: text("infoUrl"),
 			userId: user.uid,
