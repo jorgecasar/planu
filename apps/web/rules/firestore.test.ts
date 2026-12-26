@@ -1410,6 +1410,9 @@ describe("the set an editor may write is pinned", () => {
 		["infoUrl", "https://tickets.example/concierto"],
 		["tags", ["concierto"]],
 		["allDay", false],
+		["kind", "window"],
+		["plannedAt", Timestamp.fromDate(new Date("2026-09-01T12:00:00Z"))],
+		["plannedDurationMin", 120],
 	];
 
 	/**
