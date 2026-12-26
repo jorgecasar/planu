@@ -93,6 +93,7 @@ export class PlanuEventsView extends LitElement {
 	readonly #rail = new MediaQueryController(this, RAIL_QUERY);
 
 	@consume({ context: eventsContext, subscribe: true })
+	@state()
 	private eventsSnapshot: EventsSnapshot | undefined;
 
 	/**
