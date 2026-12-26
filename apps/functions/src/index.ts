@@ -90,6 +90,13 @@ export const onInvitationCreated = onDocumentCreated(
 					.map((doc) => doc.get("token"))
 					.filter((value): value is string => typeof value === "string"),
 			messaging: getMessaging(app),
+			deletePushToken: async (token) => {
+				const stale = await firestore
+					.collection("pushTokens")
+					.where("token", "==", token)
+					.get();
+				await Promise.all(stale.docs.map((doc) => doc.ref.delete()));
+			},
 		};
 		const outcome = await handleInvitationCreated(
 			event.data?.data(),

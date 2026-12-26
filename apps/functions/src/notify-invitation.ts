@@ -6,23 +6,16 @@
  * gets its own notice.
  */
 
+import { type SendPushDeps, sendPushWithCleanup } from "./send-push.js";
+
 const INVITATION_NOTICE = {
 	title: "Planu",
 	body: "Tienes una invitación nueva",
 } as const;
 
-interface InvitationMulticast {
-	tokens: string[];
-	notification: { title: string; body: string };
-	data?: { inviteId: string };
-}
-
-export interface NotifyInvitationDeps {
+export interface NotifyInvitationDeps extends SendPushDeps {
 	getSettings(uid: string): Promise<Record<string, unknown> | undefined>;
 	listPushTokens(uid: string): Promise<readonly string[]>;
-	messaging: {
-		sendEachForMulticast(message: InvitationMulticast): Promise<unknown>;
-	};
 }
 
 export type NotifyOutcome = "sent" | "not-pending" | "no-consent" | "no-tokens";
@@ -62,10 +55,13 @@ export async function handleInvitationCreated(
 		(token) => token.trim() !== "",
 	);
 	if (tokens.length === 0) return "no-tokens";
-	await deps.messaging.sendEachForMulticast({
-		tokens,
-		notification: { ...INVITATION_NOTICE },
-		...(inviteId?.trim() ? { data: { inviteId } } : {}),
-	});
+	await sendPushWithCleanup(
+		{
+			tokens,
+			notification: { ...INVITATION_NOTICE },
+			...(inviteId?.trim() ? { data: { inviteId } } : {}),
+		},
+		deps,
+	);
 	return "sent";
 }
