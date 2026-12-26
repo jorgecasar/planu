@@ -167,10 +167,10 @@ export class PlanuShareDialog extends LitElement {
 
 	/**
 	 * What the owner can send to the person just invited. planu mails nobody
-	 * (ADR 0012): this is the owner's own mail client, clipboard or share sheet.
+	 * (ADR 0012): this is the owner's own share sheet or clipboard.
 	 */
 	@state() private handoff:
-		| { subject: string; mailto: string; link: string }
+		| { subject: string; link: string; canShare: boolean }
 		| undefined;
 
 	@state() private copied = false;
@@ -395,22 +395,16 @@ export class PlanuShareDialog extends LitElement {
 		const { handoff } = this;
 		if (!handoff) return nothing;
 
+		// One element for both roles, so keyboard focus survives the fallback.
+		const { canShare } = handoff;
 		return html`
 			<div class="actions wa-cluster">
-				<wa-button data-action="email" href=${handoff.mailto}>
-					${msg("Send by email")}
+				<wa-button
+					data-action=${canShare ? "share" : "copy"}
+					@click=${canShare ? this.#shareLink : this.#copyLink}
+				>
+					${canShare ? msg("Share") : msg("Copy link")}
 				</wa-button>
-				<wa-button data-action="copy" @click=${this.#copyLink}>
-					${msg("Copy link")}
-				</wa-button>
-				${
-					// Share only where the browser can; everywhere else Copy covers it.
-					typeof navigator.share === "function"
-						? html`<wa-button data-action="share" @click=${this.#shareLink}>
-								${msg("Share")}
-							</wa-button>`
-						: nothing
-				}
 				<span role="status">${this.copied ? msg("Link copied.") : nothing}</span>
 			</div>
 		`;
@@ -445,6 +439,9 @@ export class PlanuShareDialog extends LitElement {
 		} catch (error) {
 			// Closing the sheet is a choice, not a failure.
 			if (error instanceof DOMException && error.name === "AbortError") return;
+			// A newer handoff, or a closed one, must not be overwritten.
+			if (this.handoff !== handoff) return;
+			this.handoff = { ...handoff, canShare: false };
 			await this.#copyLink();
 		}
 	};
@@ -556,8 +553,8 @@ export class PlanuShareDialog extends LitElement {
 		});
 		this.handoff = {
 			subject: message.subject,
-			mailto: message.mailto,
 			link,
+			canShare: typeof navigator.share === "function",
 		};
 		this.analytics.trackShare({ editable: role === "editor" });
 		form.reset();

@@ -126,7 +126,6 @@ export const templates = {
 	s330fba8c48b8e294: `Actividad que medimos`,
 	s34022f765b0a05c7: `1 evento sin fecha no aparece en el calendario`,
 	s34552ee40848f3d6: `Desde un enlace`,
-	s35426f8487387d4c: `Enviar por correo`,
 	s355face2241ed083: `Reinstala planu para tener las últimas novedades.`,
 	s35c301d9bb7c187e: `Sugiriendo etiquetas…`,
 	s35d8703b75eb5d32: `Solo ocurre una vez. Puedes dejar esto abierto.`,
