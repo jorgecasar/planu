@@ -55,6 +55,8 @@ interface NotifyInvitationDeps {
 	messaging: {
 		sendEachForMulticast(message: MulticastPayload): Promise<BatchSendResult>;
 	};
+	deletePushToken?: (token: string) => Promise<void>;
+	logError?: (message: string, error: Error) => void;
 }
 
 interface NotifyInvitationModule {
@@ -390,5 +392,248 @@ describe("onInvitationCreated trigger", () => {
 		expect(endpoint?.eventTrigger?.eventFilterPathPatterns?.document).toMatch(
 			/^eventInvites\/\{[^/]+\}$/,
 		);
+	});
+});
+
+describe("handleInvitationCreated — invalid token cleanup (HU-1019)", () => {
+	it("deletes unregistered, invalid-registration and per-batch invalid-argument tokens while keeping healthy and transient-error ones", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deviceOk = "MARKER_DEVICE_OK";
+		const deviceUnreg = "MARKER_DEVICE_UNREG";
+		const deviceInvalid = "MARKER_DEVICE_INVALID";
+		const deviceBadArg = "MARKER_DEVICE_BAD_ARG";
+		const deviceTempErr = "MARKER_DEVICE_TEMP_ERR";
+		const deletePushToken = vi.fn(async (_device: string) => {});
+		const logError = vi.fn((_message: string, _error: Error) => {});
+		const deps: NotifyInvitationDeps = {
+			getSettings: vi.fn(async () => consentedSettings()),
+			listPushTokens: vi.fn(async () => [
+				deviceOk,
+				deviceUnreg,
+				deviceInvalid,
+				deviceBadArg,
+				deviceTempErr,
+			]),
+			messaging: {
+				sendEachForMulticast: vi.fn(
+					async (): Promise<BatchSendResult> => ({
+						responses: [
+							{ success: true },
+							{
+								success: false,
+								error: { code: "messaging/registration-token-not-registered" },
+							},
+							{
+								success: false,
+								error: { code: "messaging/invalid-registration-token" },
+							},
+							{
+								success: false,
+								error: { code: "messaging/invalid-argument" },
+							},
+							{
+								success: false,
+								error: { code: "messaging/internal-error" },
+							},
+						],
+						successCount: 1,
+						failureCount: 4,
+					}),
+				),
+			},
+			deletePushToken,
+			logError,
+		};
+
+		const outcome = await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+
+		expect(outcome).toBe("sent");
+		expect(deletePushToken).toHaveBeenCalledTimes(3);
+		expect(deletePushToken).toHaveBeenCalledWith(deviceUnreg);
+		expect(deletePushToken).toHaveBeenCalledWith(deviceInvalid);
+		expect(deletePushToken).toHaveBeenCalledWith(deviceBadArg);
+		expect(deletePushToken).not.toHaveBeenCalledWith(deviceOk);
+		expect(deletePushToken).not.toHaveBeenCalledWith(deviceTempErr);
+	});
+
+	it("keeps invalid-argument tokens when no token in the batch succeeded, while still deleting unregistered ones", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deviceBadArg = "MARKER_DEVICE_BAD_ARG";
+		const deviceUnreg = "MARKER_DEVICE_UNREG";
+		const deletePushToken = vi.fn(async (_device: string) => {});
+		const deps: NotifyInvitationDeps = {
+			getSettings: vi.fn(async () => consentedSettings()),
+			listPushTokens: vi.fn(async () => [deviceBadArg, deviceUnreg]),
+			messaging: {
+				sendEachForMulticast: vi.fn(
+					async (): Promise<BatchSendResult> => ({
+						responses: [
+							{
+								success: false,
+								error: { code: "messaging/invalid-argument" },
+							},
+							{
+								success: false,
+								error: { code: "messaging/registration-token-not-registered" },
+							},
+						],
+						successCount: 0,
+						failureCount: 2,
+					}),
+				),
+			},
+			deletePushToken,
+		};
+
+		const outcome = await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+
+		expect(outcome).toBe("sent");
+		expect(deletePushToken).toHaveBeenCalledTimes(1);
+		expect(deletePushToken).toHaveBeenCalledWith(deviceUnreg);
+		expect(deletePushToken).not.toHaveBeenCalledWith(deviceBadArg);
+	});
+
+	it("logs a failing delete without token values and still returns sent", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deviceUnreg = "MARKER_DEVICE_UNREG";
+		const deviceInvalid = "MARKER_DEVICE_INVALID";
+		const deletePushToken = vi.fn(async (device: string) => {
+			if (device === deviceUnreg) {
+				throw new Error(`cannot delete ${deviceUnreg}`);
+			}
+		});
+		const logError = vi.fn((_message: string, _error: Error) => {});
+		const deps: NotifyInvitationDeps = {
+			getSettings: vi.fn(async () => consentedSettings()),
+			listPushTokens: vi.fn(async () => [deviceUnreg, deviceInvalid]),
+			messaging: {
+				sendEachForMulticast: vi.fn(
+					async (): Promise<BatchSendResult> => ({
+						responses: [
+							{
+								success: false,
+								error: { code: "messaging/registration-token-not-registered" },
+							},
+							{
+								success: false,
+								error: { code: "messaging/invalid-registration-token" },
+							},
+						],
+						successCount: 0,
+						failureCount: 2,
+					}),
+				),
+			},
+			deletePushToken,
+			logError,
+		};
+
+		const outcome = await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+
+		expect(outcome).toBe("sent");
+		expect(deletePushToken).toHaveBeenCalledTimes(2);
+		expect(deletePushToken).toHaveBeenCalledWith(deviceInvalid);
+		expect(logError).toHaveBeenCalledTimes(1);
+		const logged = JSON.stringify(
+			logError.mock.calls.map(([msg, err]) => [
+				msg,
+				err instanceof Error ? [err.message, err.stack] : err,
+			]),
+		);
+		expect(logged).not.toContain(deviceUnreg);
+		expect(logged).not.toContain(deviceInvalid);
+	});
+
+	it("sends more than 500 invitation tokens in batches and cleans up invalid ones in later batches", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const devices = Array.from(
+			{ length: 502 },
+			(_, index) => `MARKER_DEVICE_${index}`,
+		);
+		const staleDevice = devices[501] as string;
+		const deletePushToken = vi.fn(async (_device: string) => {});
+		const sendEachForMulticast = vi.fn(
+			async (message: MulticastPayload): Promise<BatchSendResult> => {
+				const responses = message.tokens.map((device) =>
+					device === staleDevice
+						? {
+								success: false,
+								error: { code: "messaging/registration-token-not-registered" },
+							}
+						: { success: true },
+				);
+				const successCount = responses.filter((item) => item.success).length;
+				return {
+					responses,
+					successCount,
+					failureCount: responses.length - successCount,
+				};
+			},
+		);
+		const deps: NotifyInvitationDeps = {
+			getSettings: vi.fn(async () => consentedSettings()),
+			listPushTokens: vi.fn(async () => devices),
+			messaging: { sendEachForMulticast },
+			deletePushToken,
+		};
+
+		const outcome = await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+
+		expect(outcome).toBe("sent");
+		expect(sendEachForMulticast).toHaveBeenCalledTimes(2);
+		expect(sendEachForMulticast.mock.calls[0]?.[0].tokens).toHaveLength(500);
+		expect(sendEachForMulticast.mock.calls[1]?.[0].tokens).toHaveLength(2);
+		expect(deletePushToken).toHaveBeenCalledTimes(1);
+		expect(deletePushToken).toHaveBeenCalledWith(staleDevice);
+	});
+
+	it("delegates sending and token cleanup to sendPushWithCleanup from ./send-push.js", async () => {
+		const sendPushWithCleanup = vi.fn(
+			async (_message: MulticastPayload, _deps: unknown) => undefined,
+		);
+		vi.resetModules();
+		vi.doMock("./send-push.js", () => ({ sendPushWithCleanup }));
+		try {
+			const { handleInvitationCreated } = await loadNotifyInvitation();
+			const deletePushToken = vi.fn(async (_device: string) => {});
+			const logError = vi.fn((_message: string, _error: Error) => {});
+			const deps: NotifyInvitationDeps = {
+				...createDeps({ devices: [MARKER_DEVICE_ALPHA, MARKER_DEVICE_BETA] }),
+				deletePushToken,
+				logError,
+			};
+
+			const outcome = await handleInvitationCreated(
+				pendingInvite(),
+				deps,
+				MARKER_INVITE_ID_ALPHA,
+			);
+
+			expect(outcome).toBe("sent");
+			expect(sendPushWithCleanup).toHaveBeenCalledTimes(1);
+			const sent = sendPushWithCleanup.mock.calls[0]?.[0];
+			expect(sent?.tokens).toEqual([MARKER_DEVICE_ALPHA, MARKER_DEVICE_BETA]);
+			expect(sent?.notification?.body).toMatch(GENERIC_BODY_PATTERN);
+			expect(sent?.data).toEqual({ inviteId: MARKER_INVITE_ID_ALPHA });
+		} finally {
+			vi.doUnmock("./send-push.js");
+			vi.resetModules();
+		}
 	});
 });
