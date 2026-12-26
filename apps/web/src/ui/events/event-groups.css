@@ -1,0 +1,82 @@
+:host {
+	display: block;
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+	gap: var(--wa-space-l);
+	margin-block-start: var(--wa-space-l);
+}
+
+.group-title {
+	margin-block: var(--wa-space-xl) 0;
+	font-size: var(--wa-font-size-l);
+}
+
+/* The first one doesn't separate from the filter any more than the grid already does. */
+section:first-child .group-title {
+	margin-block-start: var(--wa-space-l);
+}
+
+/* One line on a phone (#801): the title keeps the whole text. */
+.group-help {
+	margin: var(--wa-space-2xs) 0 0;
+	color: var(--wa-color-text-quiet);
+	font-size: var(--wa-font-size-s);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+wa-details {
+	margin-block-start: var(--wa-space-m);
+}
+
+/* Tablet and small desktop (HU-979): one column, no wider than a card reads. */
+@media (768px <= width < 1280px) {
+	:host {
+		max-inline-size: 600px;
+		margin-inline: auto;
+	}
+
+	.grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Wide (HU-979): two columns. «Next up» and «Ending soon» pair at the top
+   when both exist; every other section spans both and shares the columns. */
+@media (width >= 1280px) {
+	:host {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 600px));
+		justify-content: center;
+		align-items: start;
+		column-gap: var(--wa-space-l);
+	}
+
+	section {
+		grid-column: 1 / -1;
+		min-inline-size: 0;
+	}
+
+	.grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+	}
+
+	.next:has(+ .ending),
+	.next + .ending {
+		grid-column: auto;
+
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	/* Level with «Next up», which is the first section. */
+	.next + .ending .group-title {
+		margin-block-start: var(--wa-space-l);
+	}
+}

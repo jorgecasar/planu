@@ -149,7 +149,10 @@ wa-card {
 @container card (inline-size >= 460px) {
 	wa-card.has-cover {
 		display: grid;
-		grid-template-columns: var(--cover-inline-size, 11.25rem) minmax(0, 1fr);
+		/* The cover gives way first: the text keeps 15rem plus its padding. */
+		grid-template-columns:
+			min(var(--cover-inline-size, 11.25rem), 100cqi - 19rem)
+			minmax(0, 1fr);
 	}
 
 	:host(:not([compact])) wa-card.has-cover {

@@ -2,7 +2,7 @@ import "@awesome.me/webawesome/dist/components/details/details.js";
 import "./event-card.js";
 
 import { msg, str } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { StoredEvent } from "../../domain/event.js";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../../domain/home-sections.js";
 import { shouldRevealPast } from "../../domain/sort-events.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import styles from "./event-groups.css?inline";
 
 const EMPTY: HomeSections<StoredEvent> = {
 	endingSoon: [],
@@ -38,45 +39,7 @@ function daysLeftNote(days: number): string {
  */
 @customElement("planu-event-groups")
 export class PlanuEventGroups extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-		:host {
-			display: block;
-		}
-
-		.grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-			gap: var(--wa-space-l);
-			margin-block-start: var(--wa-space-l);
-		}
-
-		.group-title {
-			margin-block: var(--wa-space-xl) 0;
-			font-size: var(--wa-font-size-l);
-		}
-
-		/* The first one doesn't separate from the filter any more than the grid already does. */
-		.group-title:first-of-type {
-			margin-block-start: var(--wa-space-l);
-		}
-
-		/* One line on a phone (#801): the title keeps the whole text. */
-		.group-help {
-			margin: var(--wa-space-2xs) 0 0;
-			color: var(--wa-color-text-quiet);
-			font-size: var(--wa-font-size-s);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-		}
-
-		wa-details {
-			margin-block-start: var(--wa-space-m);
-		}
-	`,
-	];
+	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
 	@property({ attribute: false }) sections: HomeSections<StoredEvent> = EMPTY;
 
@@ -108,14 +71,16 @@ export class PlanuEventGroups extends LitElement {
 		return html`
 			${
 				next
-					? html`${this.#renderHeading(
-							"next",
-							msg("Next up"),
-							msg("The soonest plan from today on."),
-						)}
-						<div class="grid">
-							<planu-event-card .event=${next}></planu-event-card>
-						</div>`
+					? html`<section class="next">
+							${this.#renderHeading(
+								"next",
+								msg("Next up"),
+								msg("The soonest plan from today on."),
+							)}
+							<div class="grid">
+								<planu-event-card .event=${next}></planu-event-card>
+							</div>
+						</section>`
 					: nothing
 			}
 			${this.#renderGroup(
@@ -162,10 +127,10 @@ export class PlanuEventGroups extends LitElement {
 	) {
 		if (events.length === 0) return nothing;
 
-		return html`
+		return html`<section class=${id}>
 			${this.#renderHeading(id, title, help)}
 			${this.#renderGrid(events, notes)}
-		`;
+		</section>`;
 	}
 
 	/**
@@ -190,7 +155,7 @@ export class PlanuEventGroups extends LitElement {
 			narrowed: this.narrowed,
 		});
 
-		return html`
+		return html`<section class="past">
 			${this.#renderHeading(
 				"past",
 				msg("Past"),
@@ -202,7 +167,7 @@ export class PlanuEventGroups extends LitElement {
 			>
 				${this.#renderGrid(past)}
 			</wa-details>
-		`;
+		</section>`;
 	}
 
 	#renderGrid(events: readonly StoredEvent[], notes: readonly string[] = []) {
