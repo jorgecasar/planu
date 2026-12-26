@@ -6,6 +6,21 @@ export const LEAD_TIMES_MIN = [60, 180, 1440, 2880, 4320, 10080] as const;
 /** Version of the notification consent text currently in effect (ADR 0034, point 6). */
 export const CURRENT_CONSENT_VERSION = 1;
 
+/** Same bound as `firestore.rules`. */
+const TIME_ZONE_MAX_LENGTH = 64;
+
+/** A zone name `Intl` knows. Raw offsets (`+01:00`) are not IANA names. */
+const isIanaTimeZone = (timeZone: string): boolean => {
+	if (!/^[A-Za-z]/.test(timeZone)) return false;
+	try {
+		new Intl.DateTimeFormat("en-US", { timeZone });
+		return true;
+	} catch {
+		// `Intl` throws a RangeError for unknown zones: that means invalid input.
+		return false;
+	}
+};
+
 export const notificationSettingsSchema = z.object({
 	invitations: z.boolean(),
 	expiring: z.boolean(),
@@ -15,6 +30,11 @@ export const notificationSettingsSchema = z.object({
 	/** Version of the consent text accepted; 0 means none. */
 	consentVersion: z.int().nonnegative(),
 	updatedAt: z.date().nullable(),
+	timeZone: z
+		.string()
+		.max(TIME_ZONE_MAX_LENGTH)
+		.refine(isIanaTimeZone)
+		.optional(),
 });
 
 export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
