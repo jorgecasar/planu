@@ -32,6 +32,15 @@ const removeStaleDocs = (firestore: Firestore, eventId: string) =>
 		}
 	});
 
+/** The alerts whose moment has come; `null` moments never match. */
+export async function listDueSends(firestore: Firestore, now: Date) {
+	const found = await firestore
+		.collection("scheduledSends")
+		.where("nextSendAt", "<=", now)
+		.get();
+	return found.docs.map((snapshot) => snapshot.data());
+}
+
 /** With a transaction, reads and the write of one person are atomic. */
 export function createFirestoreScheduleDeps(
 	firestore: Firestore,

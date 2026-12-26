@@ -1,8 +1,8 @@
 /**
  * Keeps `scheduledSends/{eventId}_{uid}` up to date (HU-1048): the next alert
  * of one person for one event. Contract in `docs/backend.json`. Nothing is
- * sent here. An event write also removes what is left of a deleted event or a
- * removed member (HU-1049).
+ * sent here (`send-alerts.ts` does). An event write also removes what is left of
+ * a deleted event or a removed member (HU-1049).
  */
 
 import {
@@ -105,7 +105,7 @@ export function nextSend(input: NextSendInput): ScheduledSend | null {
 }
 
 /** A Firestore Timestamp (or anything with `toDate`) as a Date. */
-const toDate = (value: unknown): Date | undefined => {
+export const toDate = (value: unknown): Date | undefined => {
 	if (value instanceof Date) return value;
 	const stamp = value as { toDate?: () => Date } | null | undefined;
 	return typeof stamp?.toDate === "function" ? stamp.toDate() : undefined;
@@ -131,18 +131,23 @@ export const isMember = (event: Data, userId: string): boolean => {
 	return Array.isArray(members) && members.includes(userId);
 };
 
-export async function handleReminderWritten(
+export interface SendState {
+	input: NextSendInput;
+	stored: Data | undefined;
+}
+
+/** What `nextSend` needs for one person, or undefined if the event is gone. */
+export async function readSendState(
 	eventId: string,
 	userId: string,
 	deps: ScheduleDeps,
-): Promise<void> {
+): Promise<SendState | undefined> {
 	const event = await deps.getEvent(eventId);
-	if (!event) return;
-	const sendId = `${eventId}_${userId}`;
+	if (!event) return undefined;
 	const reminder = await deps.getReminder(eventId, userId);
 	const settings = await deps.getSettings(userId);
-	const stored = await deps.getSend(sendId);
-	const send = nextSend({
+	const stored = await deps.getSend(`${eventId}_${userId}`);
+	const input = {
 		eventId,
 		userId,
 		reminder: isMember(event, userId) ? reminder : undefined,
@@ -154,9 +159,21 @@ export async function handleReminderWritten(
 		settings,
 		sent: readSent(stored?.["sent"]),
 		now: deps.now(),
-	});
+	};
+	return { input, stored };
+}
+
+export async function handleReminderWritten(
+	eventId: string,
+	userId: string,
+	deps: ScheduleDeps,
+): Promise<void> {
+	const state = await readSendState(eventId, userId, deps);
+	if (!state) return;
+	const sendId = `${eventId}_${userId}`;
+	const send = nextSend(state.input);
 	if (send) await deps.saveSend(sendId, send);
-	else if (stored) await deps.deleteSend(sendId);
+	else if (state.stored) await deps.deleteSend(sendId);
 }
 
 /** Cleans up after who left, then recalculates everyone with a reminder. */

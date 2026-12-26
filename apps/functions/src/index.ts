@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { type Firestore, getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { getRemoteConfig } from "firebase-admin/remote-config";
 import { getStorage } from "firebase-admin/storage";
@@ -11,6 +11,7 @@ import {
 } from "firebase-functions/v2/firestore";
 import { onCall } from "firebase-functions/v2/https";
 import { onUserDeleted } from "firebase-functions/v2/identity";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { handleAdminAiUsage } from "./admin-ai-usage.js";
 import { handleAdminListPremium } from "./admin-list-premium.js";
 import { handleAdminSetPremium } from "./admin-set-premium.js";
@@ -20,6 +21,7 @@ import {
 } from "./firestore-admin-stores.js";
 import {
 	createFirestoreScheduleDeps,
+	listDueSends,
 	transactionScope,
 } from "./firestore-schedule-store.js";
 import { createFirestoreShareLinkStore } from "./firestore-share-link-store.js";
@@ -37,6 +39,7 @@ import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
 import { handleEventWritten, handleReminderWritten } from "./schedule-sends.js";
+import { handleSendAlerts } from "./send-alerts.js";
 import {
 	handleCreateShareLink,
 	handleGetShareLinkStatus,
@@ -76,6 +79,24 @@ export const onAccountDeleted = onUserDeleted(
 	},
 );
 
+/** A person's devices, and how to reach and forget them. */
+const pushDeps = (firestore: Firestore) => ({
+	listPushTokens: async (uid: string) =>
+		(
+			await firestore.collection("pushTokens").where("userId", "==", uid).get()
+		).docs
+			.map((doc) => doc.get("token"))
+			.filter((value): value is string => typeof value === "string"),
+	messaging: getMessaging(app),
+	deletePushToken: async (token: string) => {
+		const stale = await firestore
+			.collection("pushTokens")
+			.where("token", "==", token)
+			.get();
+		await Promise.all(stale.docs.map((doc) => doc.ref.delete()));
+	},
+});
+
 /**
  * Sends a generic push to the invitee when an invitation is created (HU-895),
  * only if they opted in and have a registered device. Email-only offers
@@ -94,23 +115,7 @@ export const onInvitationCreated = onDocumentCreated(
 				(
 					await firestore.collection("notificationSettings").doc(uid).get()
 				).data(),
-			listPushTokens: async (uid) =>
-				(
-					await firestore
-						.collection("pushTokens")
-						.where("userId", "==", uid)
-						.get()
-				).docs
-					.map((doc) => doc.get("token"))
-					.filter((value): value is string => typeof value === "string"),
-			messaging: getMessaging(app),
-			deletePushToken: async (token) => {
-				const stale = await firestore
-					.collection("pushTokens")
-					.where("token", "==", token)
-					.get();
-				await Promise.all(stale.docs.map((doc) => doc.ref.delete()));
-			},
+			...pushDeps(firestore),
 		};
 		const outcome = await handleInvitationCreated(
 			event.data?.data(),
@@ -155,6 +160,24 @@ export const onEventWritten = onDocumentWritten(
 			createFirestoreScheduleDeps(firestore),
 			transactionScope(firestore),
 		);
+	},
+);
+
+/**
+ * Sends the due alerts (HU-1020). No `retry`: it breaks the deploy, and what was
+ * claimed is never sent again anyway.
+ */
+export const sendDueAlerts = onSchedule(
+	{ region: FUNCTIONS_REGION, schedule: "every 15 minutes" },
+	async () => {
+		const firestore = getFirestore(app, "planu");
+		await handleSendAlerts({
+			...pushDeps(firestore),
+			listDueSends: (now) => listDueSends(firestore, now),
+			inScope: transactionScope(firestore),
+			logError: (message, error) => logger.error(message, error),
+			now: () => new Date(),
+		});
 	},
 );
 

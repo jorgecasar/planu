@@ -303,7 +303,7 @@
       },
       "additionalProperties": false,
       "required": ["eventId", "userId", "kind", "nextSendAt", "sent"],
-      "$comment": "Document id is {eventId}_{uid}. No document while there is nothing pending nor sent. The sender must update it in a transaction, as recalculation does. Source: apps/functions/src/schedule-sends.ts."
+      "$comment": "Document id is {eventId}_{uid}. No document while there is nothing pending nor sent. The sender must update it in a transaction, as recalculation does. Sent every 15 minutes by sendDueAlerts (apps/functions/src/send-alerts.ts). Source: apps/functions/src/schedule-sends.ts."
     },
     "PushToken": {
       "$schema": "http://json-schema.org/draft-07/schema",
