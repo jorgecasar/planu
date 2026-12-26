@@ -8,7 +8,7 @@ import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
@@ -67,9 +67,11 @@ import {
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
+import { MediaQueryController, RAIL_QUERY } from "../media-query.js";
 import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
+import styles from "./events-view.css?inline";
 import {
 	captureNeighbours,
 	focusNeighbour,
@@ -86,51 +88,9 @@ export const loadEventRoute = () => import("./event-route.js");
 /** Listing of the user's events, with search and date filtering. */
 @customElement("planu-events-view")
 export class PlanuEventsView extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-    :host {
-      display: block;
-      padding: var(--wa-space-l);
-    }
+	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-      gap: var(--wa-space-l);
-      margin-block-start: var(--wa-space-l);
-    }
-
-    /* One row (#777): search and «Filters», whose drawer also holds the
-       view, the order and the export. */
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      gap: var(--wa-space-s) var(--wa-space-m);
-    }
-
-    planu-event-filters {
-      flex: 1 1 10rem;
-    }
-
-    .list-options {
-      display: grid;
-      gap: var(--wa-space-l);
-    }
-
-    /* A placeholder for a card, so it takes the card's corners, not the
-       pill the indicator defaults to. */
-    wa-skeleton::part(indicator) {
-      border-radius: var(--wa-panel-border-radius);
-    }
-
-    .empty {
-      margin-block-start: var(--wa-space-2xl);
-      text-align: center;
-      color: var(--wa-color-text-quiet);
-    }  `,
-	];
+	readonly #rail = new MediaQueryController(this, RAIL_QUERY);
 
 	@consume({ context: eventsContext, subscribe: true })
 	private eventsSnapshot: EventsSnapshot | undefined;
@@ -268,6 +228,11 @@ export class PlanuEventsView extends LitElement {
 		const knownTags = collectTags(all);
 		const sorts = sortOptions();
 
+		// The agenda that gets exported is the one being viewed: `visible`, the
+		// events that already went through the filters, **before** grouping.
+		// Passing the groups instead would leave the .ics with a single group,
+		// and nothing would catch it: the unit tests use their own data and the
+		// e2e only checks that a filter reduces things down to one VEVENT.
 		return html`
       <planu-invitations-inbox
         @planu-invites-change=${(e: CustomEvent<{ count: number }>) => {
@@ -275,6 +240,7 @@ export class PlanuEventsView extends LitElement {
 				}}
       ></planu-invitations-inbox>
 
+      <div class="layout">
       <div class="toolbar">
         <planu-event-filters
           .ownerId=${this.user?.uid}
@@ -285,7 +251,7 @@ export class PlanuEventsView extends LitElement {
             <wa-radio-group
               class="views"
               label=${msg("View")}
-              orientation="horizontal"
+              orientation=${this.#rail.matches ? "vertical" : "horizontal"}
               .value=${this.view}
               @change=${this.#onView}
             >
@@ -311,13 +277,6 @@ export class PlanuEventsView extends LitElement {
 							)}
             </wa-select>
 
-            <!-- The agenda that gets exported is the one being viewed: the
-                 same events that already went through the filters, **before**
-                 grouping. If someone passes \`groups\` here instead of
-                 \`visible\`, the .ics ends up with a single group and
-                 nothing catches it: the unit tests use their own data and the
-                 e2e only checks that a filter reduces things down to one
-                 VEVENT. -->
             <planu-calendar-export
               mode="agenda"
               appearance="outlined"
@@ -327,7 +286,8 @@ export class PlanuEventsView extends LitElement {
         </planu-event-filters>
       </div>
 
-      ${this.#renderList(visible, all)}
+      <div>${this.#renderList(visible, all)}</div>
+      </div>
     `;
 	}
 
