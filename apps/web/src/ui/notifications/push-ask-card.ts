@@ -26,32 +26,45 @@ import {
 
 /** "Not now", remembered for this device and not for the account. */
 const DISMISSED_KEY = "planu.push-ask.dismissed";
+/** Its own memory: refusing one offer does not refuse the other. */
+const EVENTS_DISMISSED_KEY = "planu.push-ask.events-dismissed";
 
-const wasDismissed = (): boolean => {
+const wasDismissed = (key: string): boolean => {
 	try {
-		return localStorage.getItem(DISMISSED_KEY) !== null;
+		return localStorage.getItem(key) !== null;
 	} catch {
 		// Blocked storage: nothing was remembered.
 		return false;
 	}
 };
 
-const rememberDismissal = (): void => {
+const rememberDismissal = (key: string): void => {
 	try {
-		localStorage.setItem(DISMISSED_KEY, "1");
+		localStorage.setItem(key, "1");
 	} catch {
 		// The card may come back on the next visit; nothing else is lost.
 	}
 };
 
-const hasConsented = (settings: NotificationSettings): boolean =>
-	settings.invitations && settings.consentVersion >= CURRENT_CONSENT_VERSION;
+/** The notices each offer turns on; event alerts leave invitations alone. */
+const noticesFor = (eventAlerts: boolean): Partial<NotificationSettings> =>
+	eventAlerts ? { starting: true, expiring: true } : { invitations: true };
+
+const hasConsented = (
+	settings: NotificationSettings,
+	eventAlerts: boolean,
+): boolean =>
+	(eventAlerts
+		? settings.starting && settings.expiring
+		: settings.invitations) &&
+	settings.consentVersion >= CURRENT_CONSENT_VERSION;
 
 /**
- * Offers to turn on the invitation notice on this device (HU-955). It renders
- * nothing unless there is something to offer, and the permission prompt only
- * opens from its button. Fires `planu-push-ask-close` when it leaves after a
- * click, so the host can move the focus.
+ * Offers to turn on the invitation notice on this device (HU-955), or the event
+ * alerts with `eventAlerts` (HU-957). It renders nothing unless there is
+ * something to offer, and the permission prompt only opens from its button.
+ * Fires `planu-push-ask-close` when it leaves after a click, so the host can
+ * move the focus.
  *
  * Light DOM, as the inbox page: the root it lands in carries the shared Web
  * Awesome sheets, so a host must provide them.
@@ -63,7 +76,10 @@ export class PlanuPushAskCard extends LitElement {
 		return this;
 	}
 
-	/** Replaces the default title, to reuse the card elsewhere. */
+	/** Offers the event alerts instead of the invitation notice. */
+	@property({ type: Boolean }) eventAlerts = false;
+
+	/** Replaces the default title,to reuse the card elsewhere. */
 	@property() heading = "";
 
 	/** Replaces the default explanation. */
@@ -87,7 +103,7 @@ export class PlanuPushAskCard extends LitElement {
 	@state() private permission: NotificationPermissionState | undefined;
 	/** `undefined` until they load. */
 	@state() private settings: NotificationSettings | undefined;
-	@state() private closed = wasDismissed();
+	@state() private closed = false;
 	@state() private failed = false;
 
 	#uid: string | undefined;
@@ -95,7 +111,13 @@ export class PlanuPushAskCard extends LitElement {
 	#permissionRequested = false;
 	#asking = false;
 
+	get #dismissedKey(): string {
+		return this.eventAlerts ? EVENTS_DISMISSED_KEY : DISMISSED_KEY;
+	}
+
 	override willUpdate(): void {
+		// Read here: `eventAlerts` is not set yet when the fields initialise.
+		if (!this.hasUpdated) this.closed = wasDismissed(this.#dismissedKey);
 		this.#loadPermissionPort();
 		const uid = this.user?.uid;
 		if (!this.settingsPort || uid === this.#uid) return;
@@ -133,7 +155,7 @@ export class PlanuPushAskCard extends LitElement {
 		if (permission === "needs-install") return "install";
 		if (permission === "default") return "ask";
 		if (permission !== "granted") return undefined;
-		return hasConsented(settings) ? undefined : "ask";
+		return hasConsented(settings, this.eventAlerts) ? undefined : "ask";
 	}
 
 	#close(): void {
@@ -144,7 +166,7 @@ export class PlanuPushAskCard extends LitElement {
 	}
 
 	#dismiss(): void {
-		rememberDismissal();
+		rememberDismissal(this.#dismissedKey);
 		this.#close();
 	}
 
@@ -175,7 +197,7 @@ export class PlanuPushAskCard extends LitElement {
 		if (!settings || !settingsPort || !uid) return;
 		const next = {
 			...settings,
-			invitations: true,
+			...noticesFor(this.eventAlerts),
 			consentVersion: CURRENT_CONSENT_VERSION,
 		};
 		this.failed = false;
@@ -219,8 +241,25 @@ export class PlanuPushAskCard extends LitElement {
 		</div>`;
 	}
 
+	#defaultTitle(): string {
+		return this.eventAlerts
+			? msg("Notifications")
+			: msg("Invitation notifications");
+	}
+
+	#defaultDescription(): string {
+		return this.eventAlerts
+			? msg(
+					"planu can remind you about your plans. You can turn it off in the notification settings.",
+					{ id: "ed" },
+				)
+			: msg(
+					"planu can notify you when someone invites you to a plan. You can turn it off in the notification settings.",
+				);
+	}
+
 	#renderBody(offer: "ask" | "install") {
-		return html`<p>${this.description || msg("planu can notify you when someone invites you to a plan. You can turn it off in the notification settings.")}</p>
+		return html`<p>${this.description || this.#defaultDescription()}</p>
 			${
 				offer === "install"
 					? html`<p>${msg("On iPhone or iPad, first add planu to your Home Screen: tap Share, then Add to Home Screen, and open it from there.")}</p>`
@@ -232,7 +271,7 @@ export class PlanuPushAskCard extends LitElement {
 	override render() {
 		const offer = this.#offer();
 		if (!offer) return nothing;
-		const title = this.heading || msg("Invitation notifications");
+		const title = this.heading || this.#defaultTitle();
 		return html`<style>
 				planu-push-ask-card {
 					display: block;
