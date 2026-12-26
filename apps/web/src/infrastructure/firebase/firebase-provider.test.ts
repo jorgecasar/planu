@@ -29,7 +29,15 @@ vi.hoisted(() => {
 const push = vi.hoisted(() => ({
 	authCallbacks: [] as Array<(user: unknown) => void>,
 	calls: [] as string[],
-	loadSettings: vi.fn(async () => ({ invitations: true })),
+	loadSettings: vi.fn(async () => ({
+		invitations: true,
+		expiring: false,
+		starting: false,
+		expiringLeadMin: 2880,
+		startingLeadMin: 1440,
+		consentVersion: 1,
+		updatedAt: null,
+	})),
 }));
 vi.mock("firebase/auth", async (importOriginal) => {
 	const original = await importOriginal<typeof import("firebase/auth")>();
@@ -133,7 +141,16 @@ test("a sign-in sync pending at sign out never re-registers after the unlink", a
 	push.loadSettings.mockImplementationOnce(
 		() =>
 			new Promise((resolve) => {
-				answer = () => resolve({ invitations: true });
+				answer = () =>
+					resolve({
+						invitations: true,
+						expiring: false,
+						starting: false,
+						expiringLeadMin: 2880,
+						startingLeadMin: 1440,
+						consentVersion: 1,
+						updatedAt: null,
+					});
 			}),
 	);
 	const { probe } = mount();
@@ -149,16 +166,20 @@ test("a sign-in sync pending at sign out never re-registers after the unlink", a
 		configurable: true,
 		get: () => user,
 	});
-	push.authCallbacks.at(-1)?.(user);
-	await vi.waitFor(() => expect(push.loadSettings).toHaveBeenCalled());
+	try {
+		push.authCallbacks.at(-1)?.(user);
+		await vi.waitFor(() => expect(push.loadSettings).toHaveBeenCalled());
 
-	const signedOut = probe.session.value?.signOut();
-	setTimeout(answer, 50);
-	await signedOut;
+		const signedOut = probe.session.value?.signOut();
+		setTimeout(answer, 50);
+		await signedOut;
 
-	await vi.waitFor(() => expect(push.calls).toHaveLength(2));
-	expect(push.calls).toEqual(["active", "signed-out"]);
-	Reflect.deleteProperty(auth, "currentUser");
+		await vi.waitFor(() => expect(push.calls).toContain("signed-out"));
+		await new Promise((r) => setTimeout(r, 30));
+		expect(push.calls).toEqual(["signed-out"]);
+	} finally {
+		Reflect.deleteProperty(auth, "currentUser");
+	}
 });
 
 test("initializeFirebase builds the app once and hands back the same services", () => {

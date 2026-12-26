@@ -53,8 +53,24 @@ vi.mock("firebase/auth", async (importOriginal) => {
 		signOut: vi.fn(async () => void order.push("sign-out")),
 	};
 });
+const allOff = {
+	invitations: false,
+	expiring: false,
+	starting: false,
+	expiringLeadMin: 2880,
+	startingLeadMin: 1440,
+	consentVersion: 0,
+	updatedAt: null,
+};
 const sh = { publishDirectoryEntry: ok, claimPendingOffers: ok };
-const ns = { load: async () => ({ invitations: true }), save: ok };
+const ns = {
+	load: vi.fn(async () => ({
+		...allOff,
+		invitations: true,
+		consentVersion: 1,
+	})),
+	save: ok,
+};
 const pm = { state: () => g, request: async () => g };
 const bp = { createBrowserPermission: () => pm };
 const pr = { syncPushRegistration: sync };
@@ -83,7 +99,48 @@ test("App Check is started before the first Auth call, and not twice", async () 
 	provider.remove();
 });
 
+test.each([
+	["only expiring with consent", { expiring: true, consentVersion: 1 }, true],
+	["only starting with consent", { starting: true, consentVersion: 1 }, true],
+	[
+		"invitations without consent",
+		{ invitations: true, consentVersion: 0 },
+		false,
+	],
+	["all off with consent", { consentVersion: 1 }, false],
+] as const)(
+	"sign-in sync computes keepToken=%s for %s",
+	async (_label, patch, keepToken) => {
+		vi.clearAllMocks();
+		ns.load.mockResolvedValueOnce({ ...allOff, ...patch });
+		const startCount = authCbs.length;
+		const provider = document.createElement("planu-firebase-provider");
+		document.body.append(provider);
+		await vi.waitFor(() => expect(authCbs.length).toBeGreaterThan(startCount));
+		const user = {
+			uid: "ana",
+			email: null,
+			emailVerified: true,
+			providerData: [],
+		};
+		fakeAuth.currentUser = user;
+		authCbs.at(-1)?.(user);
+
+		await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+		expect(sync).toHaveBeenCalledWith(pushPort, {
+			session: "active",
+			uid: "ana",
+			keepToken,
+			permission: g,
+			vapidKey: V,
+		});
+		provider.remove();
+	},
+);
+
 test("sign-in syncs push, expired keeps token, sign-out unlinks first", async () => {
+	vi.clearAllMocks();
+	const startCount = authCbs.length;
 	const m = await import("../../application/ports/push-registration.js");
 	const ctx = (m as { pushRegistrationContext?: Context<unknown, unknown> })
 		.pushRegistrationContext;
@@ -99,17 +156,17 @@ test("sign-in syncs push, expired keeps token, sign-out unlinks first", async ()
 			.appendChild(document.createElement("planu-firebase-provider"))
 			.appendChild(document.createElement("div"));
 	const [eEl, oEl] = [mk(), mk()];
-	await vi.waitFor(() => expect(authCbs).toHaveLength(3));
+	await vi.waitFor(() => expect(authCbs).toHaveLength(startCount + 2));
 	const u = { uid: "ana", email: null, emailVerified: true, providerData: [] };
 	fakeAuth.currentUser = u;
-	for (const cb of authCbs.slice(1)) cb(u);
+	for (const cb of authCbs.slice(startCount)) cb(u);
 	await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(2));
-	const A = { session: "active", uid: "ana", invitations: true, permission: g };
+	const A = { session: "active", uid: "ana", keepToken: true, permission: g };
 	expect(sync).toHaveBeenCalledWith(pushPort, { ...A, vapidKey: V });
 	expect(ask(oEl, ctx)).toBe(pushPort);
 	const outArg = { session: "signed-out", uid: "ana" };
 	vi.clearAllMocks();
-	authCbs[1]?.(null);
+	authCbs[startCount]?.(null);
 	await vi.waitFor(() => expect(ask(eEl, userContext)).toBeNull());
 	expect(sync).not.toHaveBeenCalledWith(pushPort, outArg);
 	expect(pushPort.unregister).not.toHaveBeenCalled();

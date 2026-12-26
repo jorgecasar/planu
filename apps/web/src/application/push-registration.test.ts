@@ -12,7 +12,7 @@ type PushRegistrationState =
 	| {
 			session: "active";
 			uid: string;
-			invitations: boolean;
+			keepToken: boolean;
 			permission: NotificationPermissionState;
 			vapidKey?: string | undefined;
 	  }
@@ -47,7 +47,7 @@ const active = (
 ): PushRegistrationState => ({
 	session: "active",
 	uid: UID,
-	invitations: true,
+	keepToken: true,
 	permission: "granted",
 	vapidKey: PUBLIC_VAPID,
 	...over,
@@ -62,7 +62,7 @@ function fakePort(): PushRegistrationPort {
 	};
 }
 
-test("registers the device when invitations are on, permission is granted and a key exists", async () => {
+test("registers the device when keepToken is true, permission is granted and a key exists", async () => {
 	const syncPushRegistration = await loadUseCase();
 	expect(syncPushRegistration).toBeDefined();
 	if (!syncPushRegistration) return;
@@ -106,13 +106,13 @@ test.each<string | undefined>([undefined, "", "   "])(
 	},
 );
 
-test("unregisters the device when invitations notices are turned off", async () => {
+test("unregisters the device when keepToken is false", async () => {
 	const syncPushRegistration = await loadUseCase();
 	expect(syncPushRegistration).toBeDefined();
 	if (!syncPushRegistration) return;
 
 	const port = fakePort();
-	await syncPushRegistration(port, active({ invitations: false }));
+	await syncPushRegistration(port, active({ keepToken: false }));
 
 	expect(port.unregister).toHaveBeenCalledExactlyOnceWith(UID);
 	expect(port.register).not.toHaveBeenCalled();

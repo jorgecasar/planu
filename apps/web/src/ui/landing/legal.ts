@@ -42,7 +42,7 @@ function legalHeader(title: string): TemplateResult {
 			<a class="legal-back" href="${backHref}">${msg("← Back to planu")}</a>
 			<h1 class="wa-heading-3xl">${title}</h1>
 			<p class="wa-color-text-quiet wa-font-size-s">
-				${msg("Last updated: 24 December 2026")}
+				${msg("Last updated: 26 December 2026")}
 			</p>
 		</header>
 	`;
@@ -160,7 +160,7 @@ export function privacyPage(): TemplateResult {
 			<h2>${msg("Notifications")}</h2>
 			<p>
 				${msg(
-					"You can choose which notifications you would like (invitations, plans about to end and plans about to start) and how long before. These preferences are saved with your account, all turned off until you turn them on; they are part of the data you can download and they are removed when you delete your account. planu does not send any notifications yet.",
+					"You can choose which notifications you would like (invitations, plans about to end and plans about to start) and how long before. These preferences are saved with your account, all turned off until you turn them on; they are part of the data you can download and they are removed when you delete your account. Only invitation notifications are sent for now.",
 				)}
 			</p>
 			<p>

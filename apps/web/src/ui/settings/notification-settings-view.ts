@@ -32,8 +32,10 @@ import type { SessionUser } from "../../application/ports/session.js";
 import { syncPushRegistration } from "../../application/push-registration.js";
 import {
 	CURRENT_CONSENT_VERSION,
+	hasNoticeOn,
 	LEAD_TIMES_MIN,
 	type NotificationSettings,
+	wantsPushToken,
 } from "../../domain/notification-settings.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
@@ -126,11 +128,11 @@ export class PlanuNotificationSettingsView extends LitElement {
 
 	override willUpdate(): void {
 		// Once, and ahead of any click: the request cannot wait for a chunk. A
-		// failed load reaches Sentry's global handler.
+		// failed load is reported, and syncs waiting on it still run.
 		this.#permissionLoad ??= this.loadPermission?.().then((port) => {
 			this.#permissionPort = port;
 			this.permission = port.state();
-		});
+		}, reportError);
 		const uid = this.user?.uid;
 		if (!this.port || uid === this.#uid) return;
 		this.#uid = uid;
@@ -172,16 +174,15 @@ export class PlanuNotificationSettingsView extends LitElement {
 		if (!port || !uid || !current || current[name] === value) return;
 		const turn = ++this.#turn;
 		const next = { ...current, [name]: value };
-		if (
-			(next.invitations || next.expiring || next.starting) &&
-			next.consentVersion < CURRENT_CONSENT_VERSION
-		) {
+		// Only turning a type on gives consent ("Allow" saves it by name).
+		if (value === true && next.consentVersion < CURRENT_CONSENT_VERSION) {
 			next.consentVersion = CURRENT_CONSENT_VERSION;
 		}
 		this.draft = next;
 		this.outcome = undefined;
 		// Ahead of the save: offline it stays pending.
-		if (name === "invitations") this.#syncPush(next.invitations);
+		const keep = wantsPushToken(next);
+		if (!name.endsWith("LeadMin")) this.#syncPush(keep);
 		const [{ status }] = await Promise.allSettled([port.save(uid, next)]);
 		// Offline, a later save can settle first: never step back from it.
 		if (status === "fulfilled" && turn > this.#storedTurn) {
@@ -192,27 +193,37 @@ export class PlanuNotificationSettingsView extends LitElement {
 		this.draft = undefined;
 		this.outcome = status === "fulfilled" ? "saved" : "failed";
 		// A change that was not stored must not stay applied to this device.
-		const kept = this.stored?.invitations;
-		if (status === "rejected" && kept !== undefined) {
-			if (kept !== next.invitations) this.#syncPush(kept);
+		if (status === "rejected" && this.stored) {
+			const kept = wantsPushToken(this.stored);
+			if (kept !== keep) this.#syncPush(kept);
 		}
 	}
 
 	/** A failure reaches Sentry's global handler and does not stop the next. */
-	#syncPush(invitations: boolean): void {
+	#syncPush(keepToken: boolean): void {
 		const uid = this.#uid;
 		const { push } = this;
 		if (!uid || !push) return;
-		const state = {
-			session: "active" as const,
+		this.#pushSyncs = this.#pushSyncs
+			.then(() => this.#sendPush(push, uid, keepToken))
+			.catch(reportError);
+	}
+
+	/** Dropped if the view or its account is gone by the time it can run. */
+	async #sendPush(
+		push: PushRegistrationPort,
+		uid: string,
+		keepToken: boolean,
+	): Promise<void> {
+		await this.#permissionLoad;
+		if (!this.isConnected || this.user?.uid !== uid) return;
+		await syncPushRegistration(push, {
+			session: "active",
 			uid,
-			invitations,
+			keepToken,
 			permission: this.permission ?? "default",
 			vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
-		};
-		this.#pushSyncs = this.#pushSyncs
-			.then(() => syncPushRegistration(push, state))
-			.catch(reportError);
+		});
 	}
 
 	async #allow(): Promise<void> {
@@ -222,17 +233,12 @@ export class PlanuNotificationSettingsView extends LitElement {
 		this.renderRoot.querySelector("h3")?.focus();
 		this.permission = await answer;
 		const current = this.draft ?? this.stored;
-		// The notice may have been on before this device could show it.
-		if (this.permission === "granted" && current?.invitations) {
-			this.#syncPush(true);
+		if (this.permission !== "granted" || !current || !hasNoticeOn(current)) {
+			return;
 		}
-		if (
-			this.permission === "granted" &&
-			current &&
-			current.consentVersion < CURRENT_CONSENT_VERSION
-		) {
-			await this.#save("consentVersion", CURRENT_CONSENT_VERSION);
-		}
+		// A notice may have been on before this device could show it.
+		if (wantsPushToken(current)) this.#syncPush(true);
+		else await this.#save("consentVersion", CURRENT_CONSENT_VERSION);
 	}
 
 	override render() {
@@ -251,7 +257,7 @@ export class PlanuNotificationSettingsView extends LitElement {
 		const { permission } = this;
 		return html`<section class="wa-stack" aria-labelledby="device-title">
 			<h3 id="device-title" tabindex="-1">${msg("On this device")}</h3>
-			<p>${msg("With your permission, this device could show the notifications you turn on above: invitations, and plans about to end or start. planu does not send any notifications yet.")}</p>
+			<p>${msg("With your permission, this device could show the notifications you turn on above: invitations, and plans about to end or start.")}</p>
 			<p id="device-state" role="status">${permission ? permissionText(permission) : nothing}</p>
 			${permission === "default" ? html`<wa-button id="allow" class="wa-align-self-start" @click=${this.#allow}>${msg("Allow notifications on this device")}</wa-button>` : nothing}
 		</section>`;

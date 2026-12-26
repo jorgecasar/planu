@@ -23,6 +23,7 @@ import { syncPushRegistration } from "../../application/push-registration.js";
 import {
 	CURRENT_CONSENT_VERSION,
 	type NotificationSettings,
+	wantsPushToken,
 } from "../../domain/notification-settings.js";
 
 /** "Not now", remembered for this device and not for the account. */
@@ -188,7 +189,7 @@ export class PlanuPushAskCard extends LitElement {
 		} catch (error) {
 			// A change that was not stored must not stay applied to this device.
 			await registered;
-			await this.#syncPush(uid, hasConsented(settings));
+			await this.#syncPush(uid, wantsPushToken(settings));
 			throw error;
 		}
 		// Announced only once stored: a failed save brings the card back.
@@ -197,12 +198,13 @@ export class PlanuPushAskCard extends LitElement {
 	}
 
 	/** A failure is reported and does not stop the activation. */
-	async #syncPush(uid: string, invitations: boolean): Promise<void> {
-		if (!this.push) return;
+	async #syncPush(uid: string, keepToken: boolean): Promise<void> {
+		// Signed out or switched accounts while saving: nothing left to sync.
+		if (!this.push || this.user?.uid !== uid) return;
 		await syncPushRegistration(this.push, {
 			session: "active",
 			uid,
-			invitations,
+			keepToken,
 			permission: "granted",
 			vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
 		}).catch(reportError);
