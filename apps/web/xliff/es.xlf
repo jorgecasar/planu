@@ -998,10 +998,6 @@
   <source>I invited you to “<x id="0" equiv-text="${title}"/>” as <x id="1" equiv-text="${roleText(input.role)}"/>.</source>
         <target>Te he invitado a “<x id="0" equiv-text="${title}"/>” como <x id="1" equiv-text="${roleText(input.role)}"/>.</target>
 </trans-unit>
-<trans-unit id="s35426f8487387d4c">
-  <source>Send by email</source>
-        <target>Enviar por correo</target>
-</trans-unit>
 <trans-unit id="s19172ed3838854fc">
   <source>Copy link</source>
         <target>Copiar enlace</target>

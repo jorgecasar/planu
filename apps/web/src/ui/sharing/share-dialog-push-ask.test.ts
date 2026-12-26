@@ -609,8 +609,11 @@ test("does not delay the invitation confirmation or handoff actions when notific
 	});
 	const callout = el.shadowRoot?.querySelector("wa-callout[variant=success]");
 	expect(callout?.textContent?.trim()).toBe(SENT);
-	expect(el.shadowRoot?.querySelector("[data-action=email]")).not.toBeNull();
-	expect(el.shadowRoot?.querySelector("[data-action=copy]")).not.toBeNull();
+	expect(el.shadowRoot?.querySelector("[data-action=email]")).toBeNull();
+	expect(el.shadowRoot?.querySelectorAll(".actions wa-button")).toHaveLength(1);
+	expect(
+		el.shadowRoot?.querySelector("[data-action=share], [data-action=copy]"),
+	).not.toBeNull();
 	expect(
 		el.shadowRoot
 			?.querySelector("wa-button[type=submit]")
@@ -642,19 +645,20 @@ test("the push ask card does not cover the confirmation or handoff actions after
 		card.querySelector('[role="dialog"], dialog[open], [aria-modal="true"]'),
 	).toBeNull();
 
-	const emailBtn = el.shadowRoot?.querySelector<HTMLElement>(
-		"[data-action=email]",
+	expect(el.shadowRoot?.querySelector("[data-action=email]")).toBeNull();
+	const handoffBtns =
+		el.shadowRoot?.querySelectorAll<HTMLElement>(".actions wa-button") ?? [];
+	expect(handoffBtns).toHaveLength(1);
+	const actionBtn = el.shadowRoot?.querySelector<HTMLElement>(
+		"[data-action=share], [data-action=copy]",
 	);
-	const copyBtn =
-		el.shadowRoot?.querySelector<HTMLElement>("[data-action=copy]");
-	expect(emailBtn).not.toBeNull();
-	expect(copyBtn).not.toBeNull();
+	expect(actionBtn).not.toBeNull();
 
 	const cardRect = card.getBoundingClientRect();
 	expect(cardRect.width).toBeGreaterThan(0);
 	expect(cardRect.height).toBeGreaterThan(0);
 
-	for (const target of [callout, emailBtn, copyBtn]) {
+	for (const target of [callout, actionBtn]) {
 		const rect = target?.getBoundingClientRect();
 		expect(rect).toBeDefined();
 		if (rect) {
@@ -662,8 +666,8 @@ test("the push ask card does not cover the confirmation or handoff actions after
 		}
 	}
 
-	if (copyBtn) {
-		const rect = copyBtn.getBoundingClientRect();
+	if (actionBtn) {
+		const rect = actionBtn.getBoundingClientRect();
 		const hit = el.shadowRoot?.elementFromPoint(
 			rect.left + rect.width / 2,
 			rect.top + rect.height / 2,

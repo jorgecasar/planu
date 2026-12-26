@@ -791,18 +791,46 @@ const action = (el: Element, name: string) =>
 
 const LINK = `${location.origin}/app/login?invite=event-1`;
 
+let originalShareDescriptor: PropertyDescriptor | undefined;
+let shareStubbed = false;
+
+function stubShare(share: unknown): void {
+	if (!shareStubbed) {
+		originalShareDescriptor = Object.getOwnPropertyDescriptor(
+			navigator,
+			"share",
+		);
+		shareStubbed = true;
+	}
+	Object.defineProperty(navigator, "share", {
+		value: share,
+		configurable: true,
+	});
+}
+
+function restoreShare(): void {
+	if (!shareStubbed) return;
+	if (originalShareDescriptor) {
+		Object.defineProperty(navigator, "share", originalShareDescriptor);
+	} else {
+		Reflect.deleteProperty(navigator, "share");
+	}
+	originalShareDescriptor = undefined;
+	shareStubbed = false;
+}
+
 afterEach(() => {
+	restoreShare();
 	vi.restoreAllMocks();
 });
 
-test("«Send by email» opens a mailto to that address, with the link and not the address in it", async () => {
+test("after inviting, «Send by email» and mailto links are gone and only one button is shown", async () => {
 	const el = await inviteAndGetDialog("bea@example.com");
 
-	const href = action(el, "email")?.getAttribute("href") ?? "";
-	expect(href.startsWith("mailto:bea%40example.com?subject=")).toBe(true);
-	const body = new URL(href).searchParams.get("body") ?? "";
-	expect(body).toContain(LINK);
-	expect(body).not.toContain("bea@example.com");
+	expect(action(el, "email")).toBeNull();
+	expect(el.shadowRoot?.querySelector('[href^="mailto:"]')).toBeNull();
+	expect(el.shadowRoot?.textContent).not.toContain("Send by email");
+	expect(el.shadowRoot?.querySelectorAll(".actions wa-button")).toHaveLength(1);
 });
 
 test("no sharing actions are offered when the invitation failed", async () => {
@@ -814,12 +842,14 @@ test("no sharing actions are offered when the invitation failed", async () => {
 	expect(el?.shadowRoot?.querySelector("[data-action]")).toBeNull();
 });
 
-test("«Copy link» writes the link to the clipboard", async () => {
+test("«Copy link» writes the link to the clipboard when Web Share is unavailable", async () => {
+	stubShare(undefined);
 	const writeText = vi
 		.spyOn(navigator.clipboard, "writeText")
 		.mockResolvedValue();
 	const el = await inviteAndGetDialog("bea@example.com");
 
+	expect(action(el, "copy")?.textContent?.trim()).toBe("Copy link");
 	action(el, "copy")?.click();
 
 	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK));
@@ -829,6 +859,7 @@ test("«Copy link» writes the link to the clipboard", async () => {
 });
 
 test("a clipboard that refuses is reported, not shown as copied", async () => {
+	stubShare(undefined);
 	vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("no"));
 	const el = await inviteAndGetDialog("bea@example.com");
 
@@ -841,6 +872,7 @@ test("a clipboard that refuses is reported, not shown as copied", async () => {
 });
 
 test("a copy that fails after one that worked no longer says «copied»", async () => {
+	stubShare(undefined);
 	const writeText = vi
 		.spyOn(navigator.clipboard, "writeText")
 		.mockResolvedValueOnce()
@@ -860,38 +892,36 @@ test("a copy that fails after one that worked no longer says «copied»", async 
 	expect(el.shadowRoot?.textContent).not.toContain("Link copied.");
 });
 
-function stubShare(share: unknown): void {
-	Object.defineProperty(navigator, "share", {
-		value: share,
-		configurable: true,
-	});
-}
-
-test("«Share» is only offered where the browser can share", async () => {
+test("without Web Share, the single handoff button is «Copy link»", async () => {
 	stubShare(undefined);
 	const el = await inviteAndGetDialog("bea@example.com");
 
 	expect(action(el, "share")).toBeNull();
-	expect(action(el, "copy")).not.toBeNull();
-	Reflect.deleteProperty(navigator, "share");
+	expect(action(el, "email")).toBeNull();
+	expect(action(el, "copy")?.textContent?.trim()).toBe("Copy link");
+	expect(el.shadowRoot?.querySelectorAll(".actions wa-button")).toHaveLength(1);
 });
 
-test("«Share» hands the system sheet the title and the link, not the address", async () => {
+test("with Web Share, the single handoff button is «Share» and passes the subject and link", async () => {
 	const share = vi.fn().mockResolvedValue(undefined);
 	stubShare(share);
 	const el = await inviteAndGetDialog("bea@example.com");
+
+	expect(action(el, "copy")).toBeNull();
+	expect(action(el, "email")).toBeNull();
+	expect(el.shadowRoot?.querySelectorAll(".actions wa-button")).toHaveLength(1);
+	expect(action(el, "share")?.textContent?.trim()).toBe("Share");
 
 	action(el, "share")?.click();
 
 	await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(1));
 	const [payload] = share.mock.calls[0] ?? [];
 	expect(payload.url).toBe(LINK);
-	expect(payload.title).toContain("Concert");
+	expect(payload.title).toBe("Invitation to “Concert” on planu");
 	expect(JSON.stringify(payload)).not.toContain("bea@example.com");
-	Reflect.deleteProperty(navigator, "share");
 });
 
-test("dismissing the share sheet is neither an error nor a copy", async () => {
+test("dismissing the share sheet is neither an error nor a copy and keeps «Share»", async () => {
 	const writeText = vi
 		.spyOn(navigator.clipboard, "writeText")
 		.mockResolvedValue();
@@ -905,10 +935,12 @@ test("dismissing the share sheet is neither an error nor a copy", async () => {
 
 	expect(el.shadowRoot?.querySelector("wa-callout[variant=danger]")).toBeNull();
 	expect(writeText).not.toHaveBeenCalled();
-	Reflect.deleteProperty(navigator, "share");
+	expect(action(el, "share")?.textContent?.trim()).toBe("Share");
+	expect(action(el, "copy")).toBeNull();
+	expect(el.shadowRoot?.querySelectorAll(".actions wa-button")).toHaveLength(1);
 });
 
-test("when sharing fails for another reason, the link is copied instead", async () => {
+test("when sharing fails for another reason, the link is copied and the button becomes «Copy link»", async () => {
 	const writeText = vi
 		.spyOn(navigator.clipboard, "writeText")
 		.mockResolvedValue();
@@ -918,7 +950,33 @@ test("when sharing fails for another reason, the link is copied instead", async 
 	action(el, "share")?.click();
 
 	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK));
-	Reflect.deleteProperty(navigator, "share");
+	await vi.waitFor(() =>
+		expect(action(el, "copy")?.textContent?.trim()).toBe("Copy link"),
+	);
+	expect(action(el, "share")).toBeNull();
+	expect(el.shadowRoot?.querySelectorAll(".actions wa-button")).toHaveLength(1);
+	await vi.waitFor(() =>
+		expect(el.shadowRoot?.textContent).toContain("Link copied."),
+	);
+
+	action(el, "copy")?.click();
+	await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+});
+
+test("when sharing fails and copying also fails, the error is shown and the button becomes «Copy link»", async () => {
+	vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("no"));
+	stubShare(vi.fn().mockRejectedValue(new Error("not allowed")));
+	const el = await inviteAndGetDialog("bea@example.com");
+
+	action(el, "share")?.click();
+
+	await vi.waitFor(() =>
+		expect(action(el, "copy")?.textContent?.trim()).toBe("Copy link"),
+	);
+	expect(action(el, "share")).toBeNull();
+	expect(el.shadowRoot?.querySelectorAll(".actions wa-button")).toHaveLength(1);
+	expect(el.shadowRoot?.textContent).toContain("could not be copied");
+	expect(el.shadowRoot?.textContent).not.toContain("Link copied.");
 });
 
 test("a failed reload shows an alert with a retry that reloads the list", async () => {
