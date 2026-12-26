@@ -1,8 +1,8 @@
 /**
  * HU-920: pure helpers over an event's period and kind.
  *
- * They live in `domain/` because they depend on nothing: the editor asks the
- * kind question from `needsKindQuestion`, and the calendar shows `plannedEnd`
+ * They live in `domain/` because they depend on nothing: the editor shows the
+ * kind question from `isMultiDaySpan`, and the calendar shows `plannedEnd`
  * when there is a plan. All date comparisons are local-day comparisons, so
  * they never depend on the runner's time zone.
  */

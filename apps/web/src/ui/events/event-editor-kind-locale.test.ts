@@ -1,0 +1,162 @@
+import "@awesome.me/webawesome/dist/styles/webawesome.css";
+import "../styles/theme-planu.css";
+import "../styles/fonts.css";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+import type { EventKind } from "../../domain/event-plan.js";
+import { initLocale } from "../../i18n/localization.js";
+import "./event-editor.js";
+import type { PlanuEventEditor } from "./event-editor.js";
+
+document.documentElement.classList.add(
+	"wa-theme-planu",
+	"wa-palette-default",
+	"wa-light",
+);
+
+type Updatable = HTMLElement & {
+	checked?: boolean;
+	updateComplete?: Promise<unknown>;
+};
+
+beforeAll(async () => {
+	vi.spyOn(navigator, "languages", "get").mockReturnValue(["es-ES"]);
+	const locale = await initLocale();
+	if (locale !== "es") {
+		throw new Error(`Expected Spanish locale, got "${locale}"`);
+	}
+});
+
+afterEach(() => {
+	document.body.replaceChildren();
+});
+
+afterAll(() => {
+	vi.restoreAllMocks();
+});
+
+function normalizedText(node: Element | null | undefined): string {
+	return node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+}
+
+async function settleRadioGroup(container: HTMLElement): Promise<void> {
+	if (!container.matches("wa-radio-group")) return;
+	const group = container as Updatable;
+	const radios = [...container.querySelectorAll<Updatable>("wa-radio")];
+	await group.updateComplete;
+	await Promise.all(radios.map((radio) => radio.updateComplete));
+	await Promise.resolve();
+	await Promise.all(radios.map((radio) => radio.updateComplete));
+}
+
+function questionLabel(root: ShadowRoot, container: HTMLElement): string {
+	const direct =
+		container.getAttribute("label")?.trim() ||
+		normalizedText(container.querySelector('[slot="label"]')) ||
+		container.getAttribute("aria-label")?.trim();
+	if (direct) return direct;
+
+	const labelledBy = container.getAttribute("aria-labelledby")?.trim();
+	if (labelledBy) {
+		const referenced = labelledBy
+			.split(/\s+/)
+			.map((id) => normalizedText(root.getElementById(id)))
+			.filter(Boolean)
+			.join(" ");
+		if (referenced) return referenced;
+	}
+
+	const legend = normalizedText(
+		container.closest("fieldset")?.querySelector(":scope > legend"),
+	);
+	if (legend && legend !== "Cuándo" && legend !== "When") return legend;
+	return "";
+}
+
+function optionText(element: HTMLElement): string {
+	if (element instanceof HTMLInputElement) {
+		return (
+			normalizedText(element.closest("label")) ||
+			normalizedText(element.labels?.[0])
+		);
+	}
+	return normalizedText(element);
+}
+
+function isChecked(element: HTMLElement): boolean {
+	if (element instanceof HTMLInputElement) return element.checked;
+	const radio = element as Updatable;
+	return (
+		Boolean(radio.checked) || radio.getAttribute("aria-checked") === "true"
+	);
+}
+
+async function readSpanishKind(el: PlanuEventEditor): Promise<{
+	question: string;
+	multiDay: { label: string; checked: boolean };
+	window: { label: string; checked: boolean };
+} | null> {
+	const root = el.shadowRoot;
+	if (!root) return null;
+
+	const find = (value: EventKind) =>
+		root.querySelector<HTMLElement>(
+			`wa-radio[value="${value}"], input[type="radio"][value="${value}"]`,
+		);
+	const multiDayEl = find("multiDay");
+	const windowEl = find("window");
+	if (!multiDayEl || !windowEl) return null;
+
+	const container =
+		multiDayEl.closest<HTMLElement>(
+			'wa-radio-group, [role="radiogroup"], fieldset',
+		) ?? multiDayEl.parentElement;
+	if (!container) return null;
+
+	await settleRadioGroup(container);
+	if (
+		!container.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+	) {
+		return null;
+	}
+
+	return {
+		question: questionLabel(root, container),
+		multiDay: {
+			label: optionText(multiDayEl),
+			checked: isChecked(multiDayEl),
+		},
+		window: {
+			label: optionText(windowEl),
+			checked: isChecked(windowEl),
+		},
+	};
+}
+
+test("en español, el editor traduce la pregunta y las dos opciones del tipo de evento", async () => {
+	const el = document.createElement("planu-event-editor") as PlanuEventEditor;
+	el.draft = {
+		title: "Festival de verano",
+		startDate: new Date(2026, 6, 7),
+		endDate: new Date(2026, 6, 10),
+		allDay: true,
+		kind: "multiDay",
+	};
+	el.open = true;
+	document.body.append(el);
+	await el.updateComplete;
+
+	const kind = await readSpanishKind(el);
+	expect(kind).not.toBeNull();
+	if (!kind) return;
+
+	expect(kind.question).toMatch(/d[ií]a|dura|cualquier|evento|tipo/i);
+	expect(kind.question).not.toMatch(/\b(lasts|any day|does it|event type)\b/i);
+
+	expect(kind.multiDay.label).toMatch(/todos/i);
+	expect(kind.multiDay.label).not.toMatch(/\b(all|lasts|every)\b/i);
+	expect(kind.multiDay.checked).toBe(true);
+
+	expect(kind.window.label).toMatch(/cualquier/i);
+	expect(kind.window.label).not.toMatch(/\b(any|period|window)\b/i);
+	expect(kind.window.checked).toBe(false);
+});
