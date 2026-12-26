@@ -64,7 +64,13 @@ export class PlanuInvitationsInbox extends LitElement {
 			font-size: var(--wa-font-size-s);
 		}
 
+		/* Focused only by code (tabindex -1): the brand border already marks it. */
+		li:focus {
+			outline: none;
+		}
+
 		li[aria-current="true"] wa-callout {
+			border-color: var(--wa-color-brand-border-loud);
 			border-width: var(--wa-border-width-l);
 		}
 
@@ -182,7 +188,7 @@ export class PlanuInvitationsInbox extends LitElement {
 				aria-current=${ifDefined(marked ? "true" : undefined)}
 				tabindex="-1"
 			>
-				<wa-callout variant="brand">
+				<wa-callout variant="neutral">
 					${
 						marked
 							? html`<p><strong>${msg("From your notification")}</strong></p>`
