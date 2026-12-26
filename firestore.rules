@@ -964,6 +964,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Revocable share links (ADR 0036): server only, the token hash never
+    // reaches a client.
+    match /eventShareLinks/{linkId} {
+      allow read, write: if false;
+    }
+
+    // Rate limit counters (ADR 0036): server only, keyed by hashes.
+    match /rateLimits/{limitId} {
+      allow read, write: if false;
+    }
+
     // Data migrations (ADR 0033): the ledger of applied migrations and the
     // copy of every document a migration changed. Written only by the
     // migration command with the admin SDK; clients have no access at all,

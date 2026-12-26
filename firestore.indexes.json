@@ -26,6 +26,28 @@
 					"queryScope": "COLLECTION"
 				}
 			]
+		},
+		{
+			"collectionGroup": "eventShareLinks",
+			"fieldPath": "expiresAt",
+			"ttl": true,
+			"indexes": [
+				{
+					"order": "ASCENDING",
+					"queryScope": "COLLECTION"
+				}
+			]
+		},
+		{
+			"collectionGroup": "rateLimits",
+			"fieldPath": "expiresAt",
+			"ttl": true,
+			"indexes": [
+				{
+					"order": "ASCENDING",
+					"queryScope": "COLLECTION"
+				}
+			]
 		}
 	]
 }
