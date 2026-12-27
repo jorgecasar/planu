@@ -1,4 +1,5 @@
 import type { PlanuEvent } from "./event.js";
+import { effectiveKind } from "./event-plan.js";
 import {
 	DEFAULT_SORT,
 	type GroupOptions,
@@ -19,7 +20,7 @@ export interface EndingSoon<T> {
 export interface HomeSections<T> {
 	/** The next plan, shown first. */
 	next?: T | undefined;
-	/** Periods with no plan that close within `ENDING_SOON_DAYS`. */
+	/** `window` periods with no plan that close within `ENDING_SOON_DAYS`. */
 	endingSoon: EndingSoon<T>[];
 	/** The rest of what is coming or ongoing. */
 	upcoming: T[];
@@ -43,12 +44,20 @@ function isPeriod(event: PlanuEvent): boolean {
 	return !!startDate && !!endDate && daysLeft(endDate, startDate) > 0;
 }
 
+/** Only a `window` period with no plan yet can run out (ADR 0032). */
+function canRunOut(event: PlanuEvent): boolean {
+	return (
+		isPeriod(event) && effectiveKind(event) === "window" && !event.plannedAt
+	);
+}
+
 /**
- * When the event next matters: its start while it is ahead; once it has
- * begun, its end, the moment it can still be missed. An event with no end
- * keeps its start.
+ * When the event next matters: its plan if it has one. Else its start while it
+ * is ahead; once it has begun, its end, the moment it can still be missed. An
+ * event with no end keeps its start.
  */
 function nextOccurrence(event: PlanuEvent, now: Date): number {
+	if (event.plannedAt) return event.plannedAt.getTime();
 	const start = event.startDate ?? event.endDate;
 	const relevant =
 		start && start.getTime() < now.getTime() ? (event.endDate ?? start) : start;
@@ -73,7 +82,7 @@ export function homeSections<T extends PlanuEvent>(
 
 	for (const event of upcoming) {
 		const left = event.endDate ? daysLeft(event.endDate, now) : Infinity;
-		if (isPeriod(event) && left <= ENDING_SOON_DAYS) {
+		if (canRunOut(event) && left <= ENDING_SOON_DAYS) {
 			endingSoon.push({ event, daysLeft: left });
 		} else rest.push(event);
 	}
@@ -83,9 +92,10 @@ export function homeSections<T extends PlanuEvent>(
 		(a, b) => nextOccurrence(a, now) - nextOccurrence(b, now),
 	);
 	const today = startOfDay(now).getTime();
-	const next = byOccurrence.find(
-		(event) => ((event.startDate ?? event.endDate)?.getTime() ?? 0) >= today,
-	);
+	const next = byOccurrence.find((event) => {
+		const day = event.plannedAt ?? event.startDate ?? event.endDate;
+		return (day?.getTime() ?? 0) >= today;
+	});
 	const ordered = sameSortPreference(options.sort ?? DEFAULT_SORT, DEFAULT_SORT)
 		? byOccurrence
 		: rest;
