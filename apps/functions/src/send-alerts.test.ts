@@ -176,7 +176,7 @@ describe("handleSendAlerts", () => {
 		expect(deps.listPushTokens).toHaveBeenCalledWith(ANA);
 		expect(pushes).toHaveLength(1);
 		expect(pushes[0]?.tokens).toEqual([`MARKER_DEVICE_${ANA}`]);
-		expect(pushes[0]?.data).toEqual({ eventId: EVENT_A });
+		expect(pushes[0]?.data).toEqual({ kind: "starting", eventId: EVENT_A });
 		// Generic text: no event nor personal data on a lock screen.
 		expect(pushes[0]?.notification.title).toBe("Planu");
 		expect(pushes[0]?.notification.body).toEqual(expect.any(String));
@@ -222,8 +222,8 @@ describe("handleSendAlerts", () => {
 
 		const claims = [[CLAIMED], [CLAIMED]];
 		expect(sent.sort()).toEqual([
-			[`MARKER_DEVICE_${ANA}`, undefined, claims],
-			[`MARKER_DEVICE_${BEA}`, { eventId: EVENT_A }, claims],
+			[`MARKER_DEVICE_${ANA}`, { count: "2", kind: "starting" }, claims],
+			[`MARKER_DEVICE_${BEA}`, { kind: "starting", eventId: EVENT_A }, claims],
 		]);
 		expect(transactions.filter((ids) => ids.length > 0).sort()).toEqual([
 			[SEND_ANA_A],
@@ -354,6 +354,106 @@ describe("handleSendAlerts", () => {
 			expect(deps.logError).toHaveBeenCalled();
 		},
 	);
+});
+
+// HU-1090: what the server sends is what the service worker reads.
+describe("alert push data, as noticeOf reads it", () => {
+	type Kind = "starting" | "expiring";
+
+	const EARLIER = new Date("2026-05-31T11:55:00.000Z");
+
+	/** Ana has one due alert of each kind given, one event per kind. */
+	const anaWorld = (...kinds: Kind[]) => {
+		const ids = kinds.map((_kind, i) => (i === 0 ? EVENT_A : EVENT_B));
+		const docs = world(...ids.map((id): [string, string] => [id, ANA]));
+		for (const [i, id] of ids.entries()) {
+			if (kinds[i] !== "expiring") continue;
+			// Ends when the others start, so its expiring alert is due now.
+			docs[`events/${id}`] = event({
+				startDate: stamp(new Date("2026-06-01T11:55:00.000Z")),
+				endDate: stamp(START),
+			});
+			docs[`scheduledSends/${id}_${ANA}`] = due(id, ANA, {
+				kind: "expiring",
+				sent: [{ kind: "starting", at: stamp(EARLIER) }],
+			});
+		}
+		return docs;
+	};
+
+	/** The web copy, loaded by URL: `apps/functions` cannot import the web app. */
+	const loadWorker = () =>
+		import(
+			new URL(
+				"../../web/src/infrastructure/service-worker/push-alerts.ts",
+				import.meta.url,
+			).href
+		);
+
+	it.each<[Kind, string, string]>([
+		["starting", "A plan is about to start", "Un plan está a punto de empezar"],
+		[
+			"expiring",
+			"A plan is about to expire",
+			"Un plan está a punto de caducar",
+		],
+	])(
+		"one %s alert names its kind and opens the event",
+		async (kind, en, es) => {
+			const { handleSendAlerts } = await import("./send-alerts.js");
+			const { noticeOf, TEXTS } = await loadWorker();
+			const { deps, pushes } = fakeDeps(anaWorld(kind));
+
+			await handleSendAlerts(deps);
+
+			expect(pushes.map((p) => p.data)).toEqual([{ kind, eventId: EVENT_A }]);
+			const notice = noticeOf(pushes[0]?.data);
+			expect(notice.body(TEXTS.en)).toBe(en);
+			expect(notice.body(TEXTS.es)).toBe(es);
+			expect(notice.target).toEqual({ eventId: EVENT_A });
+		},
+	);
+
+	it.each<[string, Kind[], Record<string, string>, string]>([
+		[
+			"all starting",
+			["starting", "starting"],
+			{ count: "2", kind: "starting" },
+			"2 plans are about to start",
+		],
+		[
+			"all expiring",
+			["expiring", "expiring"],
+			{ count: "2", kind: "expiring" },
+			"2 plans are about to expire",
+		],
+		["mixed", ["starting", "expiring"], { count: "2" }, "2 plan alerts"],
+	])("several alerts, %s, are counted and open home", async (...row) => {
+		const [, kinds, data, text] = row;
+		const { handleSendAlerts } = await import("./send-alerts.js");
+		const { noticeOf, TEXTS } = await loadWorker();
+		const { deps, pushes } = fakeDeps(anaWorld(...kinds));
+
+		await handleSendAlerts(deps);
+
+		expect(pushes.map((p) => p.data)).toEqual([data]);
+		const notice = noticeOf(pushes[0]?.data);
+		expect(notice.body(TEXTS.en)).toBe(text);
+		expect(notice.target).toEqual({ home: true });
+	});
+
+	it("counts and names only what was claimed", async () => {
+		const { handleSendAlerts } = await import("./send-alerts.js");
+		const docs = anaWorld("starting", "expiring");
+		docs[`eventReminders/${EVENT_B}_${ANA}`] = reminder(EVENT_B, ANA, false);
+		const { deps, pushes } = fakeDeps(docs);
+
+		await handleSendAlerts(deps);
+
+		expect(pushes.map((p) => p.data)).toEqual([
+			{ kind: "starting", eventId: EVENT_A },
+		]);
+	});
 });
 
 describe("listDueSends", () => {

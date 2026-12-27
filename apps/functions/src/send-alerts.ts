@@ -35,12 +35,13 @@ export interface SendAlertsDeps extends SendPushDeps {
 /**
  * Records the stored milestone as sent and schedules the next one, only if it is
  * still due and wanted. Otherwise recalculates or deletes, and returns false.
+ * When claimed, returns the milestone kind the push must carry.
  */
 async function claimDue(
 	eventId: string,
 	userId: string,
 	deps: ScheduleDeps,
-): Promise<boolean> {
+): Promise<{ kind: string } | false> {
 	const sendId = `${eventId}_${userId}`;
 	const state = await readSendState(eventId, userId, deps);
 	if (!state) {
@@ -61,37 +62,51 @@ async function claimDue(
 	const next = nextSend({ ...input, sent });
 	if (!next) return false;
 	await deps.saveSend(sendId, next);
-	return true;
+	return { kind: wanted.kind };
 }
 
-/** The event id when the document was claimed, undefined when nothing is due. */
+/** The claimed event and its kind, undefined when nothing is due. */
 async function claim(
 	send: Data,
 	deps: SendAlertsDeps,
-): Promise<string | undefined> {
+): Promise<{ eventId: string; kind: string } | undefined> {
 	const { eventId, userId } = send;
 	if (typeof eventId !== "string" || typeof userId !== "string") {
 		throw new Error("Invalid scheduledSends document");
 	}
-	let claimed = false;
+	const result: { value: { kind: string } | false } = { value: false };
 	await deps.inScope(async (scoped) => {
-		claimed = await claimDue(eventId, userId, scoped);
+		result.value = await claimDue(eventId, userId, scoped);
 	});
-	return claimed ? eventId : undefined;
+	const claimed = result.value;
+	if (!claimed) return undefined;
+	return { eventId, kind: claimed.kind };
 }
+
+type Claimed = { eventId: string; kind: string };
 
 async function push(
 	userId: string,
-	eventIds: readonly string[],
+	claimed: readonly Claimed[],
 	deps: SendAlertsDeps,
 ): Promise<void> {
 	const tokens = [...(await deps.listPushTokens(userId))];
-	const [eventId, ...others] = eventIds;
+	const count = claimed.length;
+	const [first] = claimed;
+	const allSameKind = claimed.every((c) => c.kind === first?.kind);
+	const data: Record<string, string> = {};
+	if (count === 1 && first) {
+		data["kind"] = first.kind;
+		data["eventId"] = first.eventId;
+	} else {
+		data["count"] = String(count);
+		if (allSameKind && first) data["kind"] = first.kind;
+	}
 	await sendPushWithCleanup(
 		{
 			tokens,
 			notification: { ...ALERT_NOTICE },
-			...(eventId && others.length === 0 ? { data: { eventId } } : {}),
+			data,
 		},
 		deps,
 	);
@@ -106,10 +121,10 @@ async function alertPerson(
 	const results = await Promise.allSettled(
 		sends.map((send) => claim(send, deps)),
 	);
-	const eventIds = results.flatMap((result) =>
+	const claimed = results.flatMap((result) =>
 		result.status === "fulfilled" && result.value ? [result.value] : [],
 	);
-	if (eventIds.length > 0) await push(String(userId), eventIds, deps);
+	if (claimed.length > 0) await push(String(userId), claimed, deps);
 	const failed = results.find((result) => result.status === "rejected");
 	if (failed) throw failed.reason;
 }
