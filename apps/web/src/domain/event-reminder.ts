@@ -9,12 +9,17 @@ export const eventReminderSchema = z.object({
 
 export type EventReminder = z.infer<typeof eventReminderSchema>;
 
-export const defaultEventReminder = (): EventReminder => ({ notify: false });
+/** What a person with no stored reminder gets. */
+export const defaultEventReminder = (): EventReminder => ({ notify: true });
 
-/** Anything invalid reads as off: an alert is never sent on a guess. */
+/**
+ * A missing reminder reads as the default. Invalid data reads as off: an alert
+ * is never sent on a guess.
+ */
 export const parseEventReminder = (data: unknown): EventReminder => {
+	if (data === undefined) return defaultEventReminder();
 	const result = eventReminderSchema.safeParse(data);
-	return result.success ? result.data : defaultEventReminder();
+	return result.success ? result.data : { notify: false };
 };
 
 export type ReminderMilestone = {

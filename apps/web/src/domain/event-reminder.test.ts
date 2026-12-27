@@ -53,12 +53,12 @@ async function loadEventReminder(): Promise<EventReminderModule> {
 }
 
 describe("event reminder model", () => {
-	it("defaults to notify off without a lead override", async () => {
+	it("defaults to notify on without a lead override", async () => {
 		const { defaultEventReminder } = await loadEventReminder();
 		expect(defaultEventReminder).toBeDefined();
 		if (!defaultEventReminder) return;
 
-		expect(defaultEventReminder()).toEqual({ notify: false });
+		expect(defaultEventReminder()).toEqual({ notify: true });
 	});
 
 	it("schema defaults notify to false when omitted", async () => {
@@ -141,8 +141,15 @@ describe("event reminder model", () => {
 		expect(parseEventReminder({ notify: false })).toEqual({ notify: false });
 	});
 
+	it("parseEventReminder reads a missing reminder as notify on", async () => {
+		const { parseEventReminder } = await loadEventReminder();
+		expect(parseEventReminder).toBeDefined();
+		if (!parseEventReminder) return;
+
+		expect(parseEventReminder(undefined)).toEqual({ notify: true });
+	});
+
 	it.each([
-		["missing", undefined],
 		["null", null],
 		["not an object", "yes"],
 		["mistyped notify", { notify: "true" }],

@@ -588,14 +588,18 @@ describe("event reminder port and adapter (HU-1015)", () => {
 		await expect(adapter.load("e1", "ana")).resolves.toEqual({ notify: true });
 	});
 
-	test("returns notify off when the reminder is missing or invalid", async () => {
+	test("returns notify on when the reminder is missing", async () => {
 		const adapter = reminderAdapter();
 		expect(adapter).toBeDefined();
 		if (!adapter) return;
 
-		await expect(adapter.load("e1", "ana")).resolves.toEqual({
-			notify: false,
-		});
+		await expect(adapter.load("e1", "ana")).resolves.toEqual({ notify: true });
+	});
+
+	test("returns notify off when the stored reminder is invalid", async () => {
+		const adapter = reminderAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
 
 		documents.set("eventReminders/e1_ana", {
 			eventId: "e1",
