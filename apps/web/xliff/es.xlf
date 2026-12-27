@@ -2166,6 +2166,30 @@
   <source>planu can remind you about your plans. You can turn it off in the notification settings.</source>
   <target>planu puede avisarte de tus planes. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
+<trans-unit id="s476f1e9206981660">
+  <source>Your plan (optional)</source>
+  <target>Tu plan (opcional)</target>
+</trans-unit>
+<trans-unit id="se0955919920ee87d">
+  <source>Day</source>
+  <target>Día</target>
+</trans-unit>
+<trans-unit id="s48e186fb300e5464">
+  <source>Time</source>
+  <target>Hora</target>
+</trans-unit>
+<trans-unit id="s07dff3b3b2bec56d">
+  <source>Duration (minutes)</source>
+  <target>Duración (minutos)</target>
+</trans-unit>
+<trans-unit id="s74738457a5fcb0e0">
+  <source>Remove plan</source>
+  <target>Quitar plan</target>
+</trans-unit>
+<trans-unit id="s572206b8f613e33a">
+  <source>Choose both a day and a time for your plan.</source>
+  <target>Elige el día y la hora de tu plan.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
