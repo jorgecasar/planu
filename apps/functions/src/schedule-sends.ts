@@ -31,6 +31,8 @@ export interface NextSendInput {
 	settings: Data | undefined;
 	sent: ReminderMilestone[];
 	now: Date;
+	/** The stored document's pending {kind, nextSendAt}, if any. */
+	pending?: { kind: ReminderMilestone["kind"] | null; nextSendAt: Date | null };
 }
 
 export interface ScheduleDeps {
@@ -98,10 +100,31 @@ function wantedMilestones(input: NextSendInput): ReminderMilestone[] {
  * milestone is the same kind at the same instant: moving the event makes a new one.
  */
 export function nextSend(input: NextSendInput): ScheduledSend | null {
-	const { eventId, userId, sent, now } = input;
+	const { eventId, userId, sent, now, pending } = input;
 	const wasSent = ({ kind, at }: ReminderMilestone) =>
 		sent.some((s) => s.kind === kind && s.at.getTime() === at.getTime());
-	const next = wantedMilestones(input).find(
+	const wanted = wantedMilestones(input);
+	const pendingAt = pending?.nextSendAt;
+	// A stored pending instant that passed stays pending while it is still
+	// wanted and unsent: the sender claims it on its next run.
+	if (
+		pending?.kind &&
+		pendingAt &&
+		pendingAt <= now &&
+		!wasSent({ kind: pending.kind, at: pendingAt }) &&
+		wanted.some(
+			(m) => m.kind === pending.kind && m.at.getTime() === pendingAt.getTime(),
+		)
+	) {
+		return {
+			eventId,
+			userId,
+			kind: pending.kind,
+			nextSendAt: pending.nextSendAt,
+			sent,
+		};
+	}
+	const next = wanted.find(
 		(milestone) => milestone.at > now && !wasSent(milestone),
 	);
 	if (!next && sent.length === 0) return null;
@@ -170,6 +193,10 @@ export async function readSendState(
 		settings,
 		sent: readSent(stored?.["sent"]),
 		now: deps.now(),
+		pending: {
+			kind: (stored?.["kind"] as ReminderMilestone["kind"] | null) ?? null,
+			nextSendAt: toDate(stored?.["nextSendAt"]) ?? null,
+		},
 	};
 	return { input, stored };
 }
