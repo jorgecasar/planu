@@ -70,13 +70,16 @@ const isTimeZone = (value: unknown): value is string => {
 	}
 };
 
-/** Alerts this person asked for. Anything incomplete or invalid means none. */
+/**
+ * Alerts this person gets (ADR 0037): no reminder means the account lead times,
+ * `notify: false` silences. Anything incomplete or invalid means none.
+ */
 function wantedMilestones(input: NextSendInput): ReminderMilestone[] {
 	const { reminder, event, settings } = input;
-	if (reminder?.["notify"] !== true || !settings) return [];
+	if ((reminder && reminder["notify"] !== true) || !settings) return [];
 	const version = settings["consentVersion"];
 	if (typeof version !== "number" || version <= 0) return [];
-	const own = reminder["notifyLeadMin"];
+	const own = reminder?.["notifyLeadMin"];
 	const startingLeadMin = own ?? settings["startingLeadMin"];
 	const expiringLeadMin = own ?? settings["expiringLeadMin"];
 	const timeZone = settings["timeZone"];
@@ -155,7 +158,8 @@ export async function readSendState(
 	const input = {
 		eventId,
 		userId,
-		reminder: isMember(event, userId) ? reminder : undefined,
+		// A missing reminder means "notify", so a non-member is silenced explicitly.
+		reminder: isMember(event, userId) ? reminder : { notify: false },
 		event: {
 			startDate: toDate(event["startDate"]),
 			endDate: toDate(event["endDate"]),

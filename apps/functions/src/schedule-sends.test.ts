@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it, vi } from "vitest";
 import { FUNCTIONS_REGION } from "./region.js";
@@ -141,6 +141,58 @@ describe("nextSend", () => {
 	});
 });
 
+/** HU-1070: a dated event alerts without a per-event switch. */
+describe("nextSend without a reminder", () => {
+	const accountLeads = settings({
+		startingLeadMin: 60,
+		expiringLeadMin: 10080,
+	});
+
+	it("schedules every alert with the account lead times", async () => {
+		const { nextSend } = await load();
+		const sent: Milestone[] = [];
+		// One more than expected, so an extra milestone would show up.
+		for (let i = 0; i < 4; i++) {
+			const result = nextSend(
+				input({
+					reminder: undefined,
+					settings: accountLeads,
+					sent: [...sent],
+				}),
+			);
+			if (!result?.kind) break;
+			sent.push({ kind: result.kind, at: result.nextSendAt });
+		}
+
+		expect(sent).toEqual([
+			{ kind: "expiring", at: new Date("2026-07-05T18:00:00.000Z") },
+			{ kind: "starting", at: new Date("2026-07-10T15:00:00.000Z") },
+			FINAL,
+		]);
+	});
+
+	it.each([
+		[
+			"no starting alert when switched off",
+			{ settings: settings({ starting: false }) },
+			send(EXPIRING),
+		],
+		[
+			"null without consent",
+			{ settings: settings({ consentVersion: 0 }) },
+			null,
+		],
+		["null without settings", { settings: undefined }, null],
+		["null for an event without dates", { event: { allDay: false } }, null],
+	])("returns %s", async (_name, overrides, expected) => {
+		const { nextSend } = await load();
+
+		expect(nextSend(input({ reminder: undefined, ...overrides }))).toEqual(
+			expected,
+		);
+	});
+});
+
 /** `apps/functions` cannot import the web app: its copy must not drift. */
 describe("milestones match apps/web/src/domain/event-reminder.ts", () => {
 	const at = (iso: string) => new Date(iso);
@@ -270,23 +322,53 @@ describe("handleReminderWritten", () => {
 		expect(saved(deps)).toEqual({ [SEND_ID]: send(STARTING) });
 	});
 
+	it.each([["switched off", [reminder(UID, false)]]])(
+		"removes the send of a reminder %s",
+		async (_name, reminders) => {
+			await expect(import(MODULE_PATH)).resolves.toHaveProperty(
+				"handleReminderWritten",
+			);
+			const { handleReminderWritten } = await load();
+			const deps = fakeDeps({
+				reminders,
+				sends: { [SEND_ID]: storedSend(UID, []) },
+			});
+
+			await handleReminderWritten(EVENT_ID, UID, deps);
+
+			expect(deps.deleteSend).toHaveBeenCalledWith(SEND_ID);
+			expect(deps.saveSend).not.toHaveBeenCalled();
+		},
+	);
+
 	it.each([
-		["switched off", [reminder(UID, false)]],
-		["deleted", []],
-	])("removes the send of a reminder %s", async (_name, reminders) => {
-		await expect(import(MODULE_PATH)).resolves.toHaveProperty(
-			"handleReminderWritten",
-		);
+		["never created", {}],
+		["deleted", { [SEND_ID]: storedSend(UID, []) }],
+	])(
+		"schedules with the account lead times a reminder %s",
+		async (_name, sends) => {
+			const { handleReminderWritten } = await load();
+			const deps = fakeDeps({ reminders: [], sends });
+
+			await handleReminderWritten(EVENT_ID, UID, deps);
+
+			expect(saved(deps)).toEqual({ [SEND_ID]: send(STARTING) });
+			expect(deps.deleteSend).not.toHaveBeenCalled();
+		},
+	);
+
+	it("schedules nothing for someone outside the event", async () => {
 		const { handleReminderWritten } = await load();
 		const deps = fakeDeps({
-			reminders,
+			event: { ...storedEvent(), memberIds: [OTHER_UID] },
+			reminders: [],
 			sends: { [SEND_ID]: storedSend(UID, []) },
 		});
 
 		await handleReminderWritten(EVENT_ID, UID, deps);
 
-		expect(deps.deleteSend).toHaveBeenCalledWith(SEND_ID);
 		expect(deps.saveSend).not.toHaveBeenCalled();
+		expect(deps.deleteSend).toHaveBeenCalledWith(SEND_ID);
 	});
 
 	it("keeps what was sent when the reminder is switched off", async () => {
@@ -402,6 +484,29 @@ describe("triggers", () => {
 			expect(eventTrigger.retry).not.toBe(true);
 		},
 	);
+});
+
+describe("ADR 0037", () => {
+	const dir = new URL("../../../docs/adr/", import.meta.url);
+	const findAdr = () =>
+		readdirSync(dir).find((name) => /^0037-.+\.md$/.test(name));
+
+	it("replaces the off-by-default reminder of ADR 0032", () => {
+		const name = findAdr();
+
+		expect(name).toBeDefined();
+		expect(readFileSync(new URL(String(name), dir), "utf8")).toMatch(
+			/\b0032\b/,
+		);
+	});
+
+	it("is listed in the ADR index", () => {
+		const name = findAdr();
+		const index = readFileSync(new URL("README.md", dir), "utf8");
+
+		expect(name).toBeDefined();
+		expect(index).toContain(`](${name})`);
+	});
 });
 
 describe("docs/backend.json", () => {

@@ -184,6 +184,23 @@ describe("handleSendAlerts", () => {
 		expect(JSON.stringify(pushes[0]?.notification)).not.toContain("MARKER_");
 	});
 
+	// HU-1070: a dated event alerts without a per-event switch.
+	it("pushes a due alert of an event without a reminder", async () => {
+		const { handleSendAlerts } = await import("./send-alerts.js");
+		const docs = world([EVENT_A, ANA]);
+		delete docs[`eventReminders/${SEND_ANA_A}`];
+		const { deps, pushes, state } = fakeDeps(docs);
+
+		await handleSendAlerts(deps);
+
+		expect(pushes.map((p) => p.tokens)).toEqual([[`MARKER_DEVICE_${ANA}`]]);
+		expect(state(SEND_ANA_A)).toEqual({
+			kind: "expiring",
+			nextSendAt: NEXT_AT.getTime(),
+			sent: [CLAIMED],
+		});
+	});
+
 	it("sends one push per person, after claiming each document on its own", async () => {
 		await expect(import("./send-alerts.js")).resolves.toHaveProperty(FN);
 		const { handleSendAlerts } = await import("./send-alerts.js");
