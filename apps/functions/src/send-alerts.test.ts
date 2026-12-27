@@ -267,6 +267,24 @@ describe("handleSendAlerts", () => {
 		expect(state(SEND_ANA_A)?.sent).toEqual([CLAIMED]);
 	});
 
+	// HU-1087: a write between the scheduled instant and the run must not lose it.
+	it("sends once a due alert that was recalculated before the run", async () => {
+		const { handleSendAlerts } = await import("./send-alerts.js");
+		const { handleReminderWritten } = await import("./schedule-sends.js");
+		const { deps, pushes, state } = fakeDeps(world([EVENT_A, ANA]));
+
+		await deps.inScope((scoped) => handleReminderWritten(EVENT_A, ANA, scoped));
+		await handleSendAlerts(deps);
+		await handleSendAlerts(deps);
+
+		expect(pushes.map((p) => p.tokens)).toEqual([[`MARKER_DEVICE_${ANA}`]]);
+		expect(state(SEND_ANA_A)).toEqual({
+			kind: "expiring",
+			nextSendAt: NEXT_AT.getTime(),
+			sent: [CLAIMED],
+		});
+	});
+
 	it.each<[string, string, Data | undefined]>([
 		["the event is gone", `events/${EVENT_A}`, undefined],
 		[
