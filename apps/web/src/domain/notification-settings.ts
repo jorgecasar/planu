@@ -12,7 +12,7 @@ export const leadLabel = (min: number, locale: string): string =>
 	}).format(min < 1440 ? min / 60 : min / 1440);
 
 /** Version of the notification consent text currently in effect (ADR 0034, point 6). */
-export const CURRENT_CONSENT_VERSION = 1;
+export const CURRENT_CONSENT_VERSION = 2;
 
 /** Same bound as `firestore.rules`. */
 const TIME_ZONE_MAX_LENGTH = 64;

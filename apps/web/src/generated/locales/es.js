@@ -7,7 +7,7 @@ import { str } from "@lit/localize";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const templates = {
-	ed: `planu puede avisarte de tus planes. Puedes desactivarlo en los ajustes de avisos.`,
+	ed: `planu puede avisarte de todos tus eventos. Puedes desactivarlo en los ajustes de avisos.`,
 	nr: `Aquí no llegará.`,
 	s0026d747dfdeab16: `Todavía no se ha pedido permiso en este dispositivo.`,
 	s0055bc5123d2fd10: str`Retirar premium a ${0}`,
@@ -48,6 +48,7 @@ export const templates = {
 	s13be1af9766661e9: `Aceptar`,
 	s1431302ec5ee869f: str`Introduce un número de días entre 1 y ${0}.`,
 	s1436e3ba294ab326: str`Se canceló la invitación a ${0}.`,
+	s144a29d88cb1c880: `Con tu permiso, este dispositivo podrá mostrar los avisos que actives arriba: invitaciones y todos los eventos a punto de acabar o empezar.`,
 	s15167f4cdc22bdd6: `Sin conexión. La IA la necesita para descargar su modelo o funcionar en la nube. Puedes crear el evento a mano.`,
 	s15563f48caae3853: str`Escribe tu correo — ${0} — para confirmar.`,
 	s16d2155176aaba45: `Rellenar con IA`,
@@ -145,6 +146,7 @@ export const templates = {
 	s4d08216177182931: `Lector: puede ver el evento. Editor: también puede cambiar sus datos. Ninguno puede invitar, quitar personas ni borrar el evento.`,
 	s4dcb8051c569db12: `Cuentas premium`,
 	s4e2960ac7237c808: `Generado en tu dispositivo`,
+	s4eb91f6fbac61877: `planu puede avisarte de todos tus eventos, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.`,
 	s50677a6b5bad95ce: `Un evento con fecha de inicio necesita fecha de fin.`,
 	s51a431d68ff7c47b: `Continuar con Google`,
 	s5217d707a5e3ea01: `No se ha podido subir la imagen de portada. El evento está listo para revisar; puedes añadir una portada a mano.`,
@@ -186,6 +188,7 @@ export const templates = {
 	s64ef2a6c2dd1d3d1: `Editar`,
 	s65abba4b12b079a0: `Tu navegador bloqueó la ventana de acceso.`,
 	s66c3646cd8886258: `Ese texto es demasiado largo. Deja solo la parte que describe el evento.`,
+	s66ec14b090a0c8fe: `Activar avisos`,
 	s68d91b45b084e707: `Último día`,
 	s693e0054c5d643b3: `Elegir otra`,
 	s6946f28d97daf383: `Borrar fin`,
@@ -433,7 +436,6 @@ export const templates = {
 	sef915eef9f7824d8: `Puede tardar unos segundos.`,
 	seffef28d71e60115: `Agenda`,
 	sf0e05f099bd580b2: `Hay una versión nueva de planu.`,
-	sf302414530390491: `Con tu permiso, este dispositivo puede mostrar los avisos que actives arriba: invitaciones y planes por empezar o terminar.`,
 	sf3c9b70b9b78d04a: `Elige una foto o captura del cartel o folleto`,
 	sf521a48823934511: `Nuevo evento`,
 	sf5bf8ccb65f3e738: `Mi cuenta`,

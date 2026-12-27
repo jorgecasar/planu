@@ -46,23 +46,38 @@ const rememberDismissal = (key: string): void => {
 	}
 };
 
-/** The notices each offer turns on; event alerts leave invitations alone. */
-const noticesFor = (eventAlerts: boolean): Partial<NotificationSettings> =>
-	eventAlerts ? { starting: true, expiring: true } : { invitations: true };
+const HOME_DISMISSED_KEY = "planu.push-ask.home-dismissed";
 
-const hasConsented = (
-	settings: NotificationSettings,
-	eventAlerts: boolean,
-): boolean =>
-	(eventAlerts
-		? settings.starting && settings.expiring
-		: settings.invitations) &&
-	settings.consentVersion >= CURRENT_CONSENT_VERSION;
+/** Which notices an offer is about. */
+type Offer = "invitations" | "events" | "all";
+
+/** The notices each offer turns on; event alerts leave invitations alone. */
+const NOTICES: Record<Offer, Partial<NotificationSettings>> = {
+	invitations: { invitations: true },
+	events: { starting: true, expiring: true },
+	all: { invitations: true, starting: true, expiring: true },
+};
+
+const DISMISSED_KEYS: Record<Offer, string> = {
+	invitations: DISMISSED_KEY,
+	events: EVENTS_DISMISSED_KEY,
+	all: HOME_DISMISSED_KEY,
+};
+
+/** The offer of everything is only for somebody who never decided. */
+const isSettled = (settings: NotificationSettings, offer: Offer): boolean => {
+	if (offer === "all") return settings.consentVersion > 0;
+	const on =
+		offer === "events"
+			? settings.starting && settings.expiring
+			: settings.invitations;
+	return on && settings.consentVersion >= CURRENT_CONSENT_VERSION;
+};
 
 /**
- * Offers to turn on the invitation notice on this device (HU-955), or the event
- * alerts with `eventAlerts` (HU-957). It renders nothing unless there is
- * something to offer, and the permission prompt only opens from its button.
+ * Offers to turn on the invitation notice on this device (HU-955), the event
+ * alerts with `eventAlerts` (HU-957), or all of them with `allNotices`
+ * (HU-1073). It renders nothing unless there is something to offer, and the permission prompt only opens from its button.
  * Fires `planu-push-ask-close` when it leaves after a click, so the host can
  * move the focus.
  *
@@ -78,6 +93,9 @@ export class PlanuPushAskCard extends LitElement {
 
 	/** Offers the event alerts instead of the invitation notice. */
 	@property({ type: Boolean }) eventAlerts = false;
+
+	/** Offers every notice to somebody who has not decided yet. */
+	@property({ type: Boolean }) allNotices = false;
 
 	/** Replaces the default title,to reuse the card elsewhere. */
 	@property() heading = "";
@@ -111,13 +129,16 @@ export class PlanuPushAskCard extends LitElement {
 	#permissionRequested = false;
 	#asking = false;
 
-	get #dismissedKey(): string {
-		return this.eventAlerts ? EVENTS_DISMISSED_KEY : DISMISSED_KEY;
+	get #kind(): Offer {
+		if (this.allNotices) return "all";
+		return this.eventAlerts ? "events" : "invitations";
 	}
 
 	override willUpdate(): void {
-		// Read here: `eventAlerts` is not set yet when the fields initialise.
-		if (!this.hasUpdated) this.closed = wasDismissed(this.#dismissedKey);
+		// Read here: the properties are not set when the fields initialise.
+		if (!this.hasUpdated) {
+			this.closed = wasDismissed(DISMISSED_KEYS[this.#kind]);
+		}
 		this.#loadPermissionPort();
 		const uid = this.user?.uid;
 		if (!this.settingsPort || uid === this.#uid) return;
@@ -152,10 +173,12 @@ export class PlanuPushAskCard extends LitElement {
 	#offer(): "ask" | "install" | undefined {
 		const { permission, settings } = this;
 		if (!this.user || this.closed || !settings) return undefined;
+		const kind = this.#kind;
+		if (kind === "all" && isSettled(settings, kind)) return undefined;
 		if (permission === "needs-install") return "install";
 		if (permission === "default") return "ask";
 		if (permission !== "granted") return undefined;
-		return hasConsented(settings, this.eventAlerts) ? undefined : "ask";
+		return isSettled(settings, kind) ? undefined : "ask";
 	}
 
 	#close(): void {
@@ -166,7 +189,7 @@ export class PlanuPushAskCard extends LitElement {
 	}
 
 	#dismiss(): void {
-		rememberDismissal(this.#dismissedKey);
+		rememberDismissal(DISMISSED_KEYS[this.#kind]);
 		this.#close();
 	}
 
@@ -197,7 +220,7 @@ export class PlanuPushAskCard extends LitElement {
 		if (!settings || !settingsPort || !uid) return;
 		const next = {
 			...settings,
-			...noticesFor(this.eventAlerts),
+			...NOTICES[this.#kind],
 			consentVersion: CURRENT_CONSENT_VERSION,
 		};
 		this.failed = false;
@@ -242,15 +265,21 @@ export class PlanuPushAskCard extends LitElement {
 	}
 
 	#defaultTitle(): string {
-		return this.eventAlerts
+		if (this.#kind === "all") return msg("Turn on alerts");
+		return this.#kind === "events"
 			? msg("Notifications")
 			: msg("Invitation notifications");
 	}
 
 	#defaultDescription(): string {
-		return this.eventAlerts
+		if (this.#kind === "all") {
+			return msg(
+				"planu can alert you about all your events, before they start and end, and when someone invites you. You can turn it off in the notification settings.",
+			);
+		}
+		return this.#kind === "events"
 			? msg(
-					"planu can remind you about your plans. You can turn it off in the notification settings.",
+					"planu can remind you about all your events. You can turn it off in the notification settings.",
 					{ id: "ed" },
 				)
 			: msg(

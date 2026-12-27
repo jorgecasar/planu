@@ -59,6 +59,7 @@ import "./event-card.js";
 import "./event-filters.js";
 import "./event-groups.js";
 import "../inbox/inbox.js";
+import "../notifications/push-ask-card.js";
 // Not used here: the inbox page creates it, and its route loads this chunk.
 import "../sharing/invitations-inbox.js";
 
@@ -297,9 +298,22 @@ export class PlanuEventsView extends LitElement {
 					)}
         </wa-select>
 
-        <div class="listing">${this.#renderList(visible, all)}</div>
+        <div class="listing">
+          <planu-push-ask-card
+            .allNotices=${true}
+            @planu-push-ask-close=${this.#onPushAskClose}
+          ></planu-push-ask-card>
+          ${this.#renderList(visible, all)}
+        </div>
       </div>
     `;
+	}
+
+	/** The offer's buttons are gone: the focus must not fall to the page. */
+	#onPushAskClose(): void {
+		this.renderRoot
+			.querySelector<PlanuEventFilters>("planu-event-filters")
+			?.focusSearch();
 	}
 
 	#renderList(visible: StoredEvent[], all: StoredEvent[]) {

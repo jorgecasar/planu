@@ -322,7 +322,7 @@ test.each(["denied", "unsupported"] as const)(
 );
 
 test.each(["default", "granted"] as const)(
-	"re-consent rollback (initial permission %s): when invitations is true with outdated consentVersion and save rejects, the device ends up not registered",
+	"consent rollback (initial permission %s): when invitations is true without any consent and save rejects, the device ends up not registered",
 	async (initialPermission) => {
 		const defined = await loadCard();
 		expect(defined).toBe(true);
@@ -336,7 +336,7 @@ test.each(["default", "granted"] as const)(
 			const outdated: NotificationSettings = {
 				...defaultNotificationSettings(),
 				invitations: true,
-				consentVersion: CURRENT_CONSENT_VERSION - 1,
+				consentVersion: 0,
 			};
 			const save = vi.fn(async () => {
 				await Promise.resolve();
@@ -454,6 +454,28 @@ test("re-consent happy path: when invitations is true with outdated consentVersi
 	);
 	expect(push.register).toHaveBeenCalledExactlyOnceWith(USER.uid, VAPID);
 	expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("a version 1 consent is asked again, and Turn on records version 2", async () => {
+	await loadCard();
+	const { el, settings } = await mountCard({
+		permission: "granted",
+		settings: {
+			...defaultNotificationSettings(),
+			invitations: true,
+			consentVersion: 1,
+		},
+	});
+	await settle();
+	await el.updateComplete;
+
+	findButton(el, TURN_ON_LABEL)?.click();
+	await settle();
+
+	expect(settings.save).toHaveBeenCalledExactlyOnceWith(
+		USER.uid,
+		expect.objectContaining({ invitations: true, consentVersion: 2 }),
+	);
 });
 
 test("shows on a new device when invitations are already enabled on the account but browser permission is still default", async () => {

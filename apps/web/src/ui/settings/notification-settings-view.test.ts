@@ -90,13 +90,13 @@ test("changing a switch or a lead time saves everything and confirms it", async 
 		...defaultNotificationSettings(),
 		expiring: true,
 		startingLeadMin: 60,
-		consentVersion: 1,
+		consentVersion: 2,
 	});
 	await vi.waitFor(() => expect(status(el)).toBe("Saved."));
 });
 
 test.each(["invitations", "expiring", "starting"] as const)(
-	"turning %s on records consent version 1 in the same save",
+	"turning %s on records consent version 2 in the same save",
 	async (name) => {
 		const given = port();
 		const el = await mount(given);
@@ -107,12 +107,12 @@ test.each(["invitations", "expiring", "starting"] as const)(
 		expect(given.save).toHaveBeenCalledOnce();
 		expect(given.save).toHaveBeenCalledWith(
 			"ana",
-			expect.objectContaining({ [name]: true, consentVersion: 1 }),
+			expect.objectContaining({ [name]: true, consentVersion: 2 }),
 		);
 	},
 );
 
-test("granting the device permission saves consent version 1", async () => {
+test("granting the device permission saves consent version 2", async () => {
 	const given = port({
 		load: vi.fn(async () => ({
 			...defaultNotificationSettings(),
@@ -141,7 +141,7 @@ test("granting the device permission saves consent version 1", async () => {
 	await vi.waitFor(() =>
 		expect(given.save).toHaveBeenCalledWith(
 			"ana",
-			expect.objectContaining({ consentVersion: 1 }),
+			expect.objectContaining({ consentVersion: 2 }),
 		),
 	);
 });
@@ -406,7 +406,7 @@ test.each(["expiring", "starting"] as const)(
 		await vi.waitFor(() =>
 			expect(save).toHaveBeenCalledWith(
 				"ana",
-				expect.objectContaining({ [name]: true, consentVersion: 1 }),
+				expect.objectContaining({ [name]: true, consentVersion: 2 }),
 			),
 		);
 		await vi.waitFor(() =>
@@ -415,7 +415,7 @@ test.each(["expiring", "starting"] as const)(
 	},
 );
 
-test("when Allow fails to save consentVersion 1, the device does not stay registered", async () => {
+test("when Allow fails to save consentVersion 2,the device does not stay registered", async () => {
 	const ctx = await getPushCtx();
 	const stored = {
 		...defaultNotificationSettings(),
@@ -445,7 +445,7 @@ test("when Allow fails to save consentVersion 1, the device does not stay regist
 	expect(calls.every(([p]) => p === push)).toBe(true);
 });
 
-test("legacy settings with consentVersion 0 never get consentVersion 1 from opening, lead time change, or turning off a type", async () => {
+test("legacy settings with consentVersion 0 never get a new consentVersion from opening, lead time change, or turning off a type", async () => {
 	const ctx = await getPushCtx();
 	const stored = {
 		...defaultNotificationSettings(),
@@ -527,6 +527,29 @@ test("toggling a type before permission finishes loading waits and syncs with th
 	resolvePermission();
 	await vi.waitFor(() =>
 		expect(sync).toHaveBeenCalledWith(push, activeState(true)),
+	);
+});
+
+test("turning a type on over a version 1 consent records version 2", async () => {
+	const save = vi.fn(async () => {});
+	const el = await mount(
+		port({
+			load: async () => ({
+				...defaultNotificationSettings(),
+				invitations: true,
+				consentVersion: 1,
+			}),
+			save,
+		}),
+	);
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	await el.updateComplete;
+
+	toggle(el, "expiring");
+
+	expect(save).toHaveBeenCalledExactlyOnceWith(
+		"ana",
+		expect.objectContaining({ expiring: true, consentVersion: 2 }),
 	);
 });
 
