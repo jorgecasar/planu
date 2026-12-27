@@ -155,3 +155,117 @@ test("los días que quedan se cuentan por días del calendario, también con cam
 	expect(daysLeft(new Date(2026, 9, 26, 0), new Date(2026, 9, 24, 1))).toBe(2);
 	expect(daysLeft(at(12, 20, 0), NOW)).toBe(0);
 });
+
+// HU-928 (ADR 0032): the home screen respects the event kind and its plan.
+
+test("se acaban pronto solo admite periodos sin plan, con tipo window o sin tipo", () => {
+	const sections = homeSections(
+		[
+			event("Sin tipo", { startDate: at(12, 1), endDate: at(12, 28) }),
+			event("Ventana", {
+				kind: "window",
+				plannedAt: null,
+				startDate: at(12, 1),
+				endDate: at(12, 30),
+			}),
+			event("Once días", {
+				kind: "window",
+				startDate: at(12, 1),
+				endDate: at(12, 31),
+			}),
+			event("Festival", {
+				kind: "multiDay",
+				startDate: at(12, 22),
+				endDate: at(12, 23),
+			}),
+			event("Feria con plan", {
+				kind: "window",
+				plannedAt: at(12, 24),
+				startDate: at(12, 1),
+				endDate: at(12, 25),
+			}),
+		],
+		{ now: NOW },
+	);
+
+	expect(sections.endingSoon.map((item) => item.event.title)).toEqual([
+		"Sin tipo",
+		"Ventana",
+	]);
+});
+
+test("un evento de varios días que acaba pronto va entre los próximos", () => {
+	const sections = homeSections(
+		[
+			event("Cena", { startDate: at(12, 23) }),
+			event("Festival", {
+				kind: "multiDay",
+				startDate: at(12, 22),
+				endDate: at(12, 24),
+			}),
+		],
+		{ now: NOW },
+	);
+
+	expect(sections.endingSoon).toEqual([]);
+	expect(sections.next?.title).toBe("Festival");
+	expect(titles(sections.upcoming)).toEqual(["Cena"]);
+});
+
+test("un periodo en curso con plan se ordena por el día del plan y puede ser lo próximo", () => {
+	const sections = homeSections(
+		[
+			event("Concierto", { startDate: at(12, 27) }),
+			event("Circo", {
+				kind: "window",
+				plannedAt: at(12, 21, 20),
+				startDate: at(12, 1),
+				endDate: new Date(2027, 0, 6),
+			}),
+			event("Cena", { startDate: at(12, 23) }),
+		],
+		{ now: NOW },
+	);
+
+	expect(sections.next?.title).toBe("Circo");
+	expect(titles(sections.upcoming)).toEqual(["Cena", "Concierto"]);
+});
+
+test("un periodo con plan que acaba pronto se ordena por el plan, no por su inicio", () => {
+	// No kind: treated as `window`.
+	const sections = homeSections(
+		[
+			event("Expo", {
+				plannedAt: at(12, 28),
+				startDate: at(12, 22),
+				endDate: at(12, 29),
+			}),
+			event("Cena", { startDate: at(12, 26) }),
+		],
+		{ now: NOW },
+	);
+
+	expect(sections.endingSoon).toEqual([]);
+	expect(sections.next?.title).toBe("Cena");
+	expect(titles(sections.upcoming)).toEqual(["Expo"]);
+});
+
+test("un evento de varios días con plan se ordena por el plan", () => {
+	const sections = homeSections(
+		[
+			event("Teatro", { startDate: at(12, 28) }),
+			event("Festival", {
+				kind: "multiDay",
+				plannedAt: at(12, 27),
+				startDate: at(12, 22),
+				endDate: at(12, 29),
+			}),
+			event("Cena", { startDate: at(12, 24) }),
+		],
+		{ now: NOW },
+	);
+
+	expect(sections.endingSoon).toEqual([]);
+	expect(sections.next?.title).toBe("Cena");
+	expect(titles(sections.upcoming)).toEqual(["Festival", "Teatro"]);
+});
