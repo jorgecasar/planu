@@ -7,6 +7,12 @@
  * object URL and `<a download>` — is in `lib/download-file.ts`.
  */
 
+import {
+	type EventPlanInput,
+	effectiveKind,
+	plannedEnd,
+} from "./event-plan.js";
+
 /**
  * The minimum needed to export an event.
  *
@@ -14,7 +20,8 @@
  * depend on `domain/event.ts`, which drags in Zod and Firestore's `Timestamp`.
  * A `StoredEvent` fits here with no conversion.
  */
-export interface CalendarEvent {
+export interface CalendarEvent
+	extends Pick<EventPlanInput, "kind" | "plannedAt" | "plannedDurationMin"> {
 	id: string;
 	title: string;
 	description?: string | undefined;
@@ -208,10 +215,19 @@ export interface CalendarWindow {
 	allDay: boolean;
 }
 
+/** The concrete plan of a `window` event, or `null` when there is none. */
+function planWindow(event: CalendarEvent): CalendarWindow | null {
+	if (effectiveKind(event) !== "window") return null;
+	const end = plannedEnd(event);
+	if (!event.plannedAt || !end) return null;
+	return { start: event.plannedAt, end, allDay: false };
+}
+
 /**
  * When the event happens, or `null` if there is no way to know.
  *
- * Two decisions the model forces:
+ * The plan of a `window` event wins over its period. Otherwise, two
+ * decisions the model forces:
  * - An event with only an end date is exported starting on that same day,
  *   because RFC 5545 requires `DTSTART` in every `VEVENT` with no `METHOD`.
  * - It is all-day if `event.allDay` says so. Without the field — a document
@@ -220,6 +236,9 @@ export interface CalendarWindow {
  *   it as a zero-duration point-in-time appointment.
  */
 export function calendarWindow(event: CalendarEvent): CalendarWindow | null {
+	const plan = planWindow(event);
+	if (plan) return plan;
+
 	const start = event.startDate ?? event.endDate ?? null;
 	if (!start) return null;
 

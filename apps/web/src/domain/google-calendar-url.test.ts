@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { CalendarEvent } from "./build-ics.js";
+import type { EventPlanInput } from "./event-plan.js";
 import { googleCalendarUrl } from "./google-calendar-url.js";
 
 const day = (year: number, month: number, date: number) =>
@@ -96,4 +97,40 @@ test("el enlace de más información va en los detalles (GH-770)", () => {
 	const alone =
 		googleCalendarUrl(event({ infoUrl: "https://example.com" })) ?? "";
 	expect(params(alone).get("details")).toBe("https://example.com");
+});
+
+// ── The concrete plan of a window event (HU-1067) ─────────────────────────────
+
+/** A window event: an all-day period, any day of which is good to go. */
+const windowEvent = (extra: Partial<CalendarEvent & EventPlanInput> = {}) => ({
+	...event({ startDate: day(2026, 6, 1), endDate: day(2026, 6, 30) }),
+	kind: "window" as const,
+	...extra,
+});
+
+const dates = (subject: CalendarEvent) =>
+	params(googleCalendarUrl(subject) ?? "").get("dates");
+
+test("un evento window con plan enlaza plannedAt con su duración", () => {
+	expect(dates(windowEvent({ plannedAt: at(9), plannedDurationMin: 45 }))).toBe(
+		"20260612T093700Z/20260612T102200Z",
+	);
+});
+
+test("un plan sin duración ni kind dura 120 minutos en el enlace", () => {
+	expect(dates(windowEvent({ kind: undefined, plannedAt: at(9) }))).toBe(
+		"20260612T093700Z/20260612T113700Z",
+	);
+});
+
+test("el enlace sólo cambia para un window con plan", () => {
+	expect([
+		dates(windowEvent({ plannedAt: at(9) })),
+		dates(windowEvent({ plannedAt: null, plannedDurationMin: 45 })),
+		dates(windowEvent({ kind: "multiDay", plannedAt: at(9) })),
+	]).toEqual([
+		"20260612T093700Z/20260612T113700Z",
+		"20260601/20260701",
+		"20260601/20260701",
+	]);
 });
