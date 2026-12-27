@@ -73,6 +73,7 @@ import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { LeaveGuard } from "./leave-guard.js";
 import { PinnedActions, pinnedActionsStyles } from "./pinned-actions.js";
+import { PlanField } from "./plan-field.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
 
@@ -221,6 +222,13 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	#endIsAuto = true;
 
+	/** The answer to the kind question, once the person gives one. */
+	@state() private chosenKind: string | undefined;
+
+	private readonly planField = new PlanField(this, {
+		onEdit: () => this.#onEdit(),
+	});
+
 	@state() private saving = false;
 
 	/** Injected so tests can use their own; the app-wide one by default. */
@@ -314,6 +322,8 @@ export class PlanuEventEditor extends LitElement {
 		if (changed.has("open") || changed.has("draft") || otherEvent) {
 			this.#touched = false;
 			this.leaveGuard.arm();
+			this.chosenKind = undefined;
+			this.planField.reset();
 		}
 		// On opening, the form starts from what's being edited or from what
 		// the AI proposed. Without this the form would keep the previous
@@ -473,6 +483,7 @@ export class PlanuEventEditor extends LitElement {
 
 					${this.#renderWhen(dates, live, sameDay)}
 					${this.#renderKind(initial, live)}
+					${this.#renderPlan(initial, live)}
 
 					<wa-input
 						name="location"
@@ -623,12 +634,28 @@ export class PlanuEventEditor extends LitElement {
 						name="kind"
 						label=${msg("Does it last all those days, or can you go any day?")}
 						.value=${initial.kind ?? null}
+						@change=${this.#onKindChange}
 					>
 						<wa-radio value="multiDay">${msg("Lasts all those days")}</wa-radio>
 						<wa-radio value="window">${msg("Any day in the period")}</wa-radio>
 					</wa-radio-group>`
 				: nothing,
 		);
+	}
+
+	/** A `multiDay` event has no planned day: all of its days are the plan. */
+	#renderPlan(initial: Partial<PlanuEvent>, live: DateFields) {
+		const kind = this.chosenKind ?? initial.kind;
+		if (kind === "multiDay" || !isMultiDaySpan(fromDateFields(live))) {
+			return nothing;
+		}
+		return this.planField.render(initial, live);
+	}
+
+	#onKindChange(domEvent: Event): void {
+		this.chosenKind = (domEvent.target as HTMLInputElement).value;
+		// Removed, not hidden: going back to `window` must not revive it.
+		if (this.chosenKind === "multiDay") this.planField.clear();
 	}
 
 	/**
@@ -818,7 +845,14 @@ export class PlanuEventEditor extends LitElement {
 			endTime: text("endTime"),
 		});
 
+		const plan = this.planField.read(data);
+		if (!plan) {
+			this.error = msg("Choose both a day and a time for your plan.");
+			return;
+		}
+
 		const parsed = writableEventSchema().safeParse({
+			...plan,
 			title: text("title"),
 			description: text("description"),
 			location: text("location"),
