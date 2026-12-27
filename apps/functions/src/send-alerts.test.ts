@@ -376,7 +376,7 @@ describe("listDueSends", () => {
 });
 
 describe("sendDueAlerts", () => {
-	it("is scheduled every 15 minutes in the functions region, without retries", async () => {
+	it("is scheduled on the quarter hours in the functions region, without retries", async () => {
 		await expect(import("./index.js")).resolves.toHaveProperty("sendDueAlerts");
 		const exported: Record<string, unknown> = await import("./index.js");
 		const { FUNCTIONS_REGION } = await import("./region.js");
@@ -393,7 +393,7 @@ describe("sendDueAlerts", () => {
 		).__endpoint;
 
 		expect(endpoint.region).toEqual([FUNCTIONS_REGION]);
-		expect(endpoint.scheduleTrigger.schedule).toBe("every 15 minutes");
+		expect(endpoint.scheduleTrigger.schedule).toBe("*/15 * * * *");
 		expect(typeof endpoint.scheduleTrigger.retryConfig?.retryCount).not.toBe(
 			"number",
 		);

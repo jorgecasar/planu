@@ -189,7 +189,7 @@ export const onNotificationSettingsWritten = onDocumentWritten(
  * claimed is never sent again anyway.
  */
 export const sendDueAlerts = onSchedule(
-	{ region: FUNCTIONS_REGION, schedule: "every 15 minutes" },
+	{ region: FUNCTIONS_REGION, schedule: "*/15 * * * *" },
 	async () => {
 		const firestore = getFirestore(app, "planu");
 		await handleSendAlerts({
