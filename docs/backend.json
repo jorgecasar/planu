@@ -265,7 +265,7 @@
     "EventReminder": {
       "$schema": "http://json-schema.org/draft-07/schema",
       "title": "EventReminder",
-      "description": "One person's alert for one event. Kept off the event document.",
+      "description": "One person's alert for one event. Kept off the event document. Without it the event alerts with the account lead times; notify false silences it (ADR 0037).",
       "type": "object",
       "properties": {
         "eventId": { "type": "string" },
