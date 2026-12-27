@@ -2126,10 +2126,6 @@
   <source>Last updated: 26 December 2026</source>
   <target>Última actualización: 26 de diciembre de 2026</target>
 </trans-unit>
-<trans-unit id="sf302414530390491">
-  <source>With your permission, this device could show the notifications you turn on above: invitations, and plans about to end or start.</source>
-  <target>Con tu permiso, este dispositivo puede mostrar los avisos que actives arriba: invitaciones y planes por empezar o terminar.</target>
-</trans-unit>
 <trans-unit id="sa1c16049c58dc8af">
   <source>Go to your inbox</source>
   <target>Ir a la bandeja de entrada</target>
@@ -2163,8 +2159,8 @@
   <target>Aquí no llegará.</target>
 </trans-unit>
 <trans-unit id="ed">
-  <source>planu can remind you about your plans. You can turn it off in the notification settings.</source>
-  <target>planu puede avisarte de tus planes. Puedes desactivarlo en los ajustes de avisos.</target>
+  <source>planu can remind you about all your events. You can turn it off in the notification settings.</source>
+  <target>planu puede avisarte de todos tus eventos. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
 <trans-unit id="s476f1e9206981660">
   <source>Your plan (optional)</source>
@@ -2193,6 +2189,18 @@
 <trans-unit id="se80d7058e08477e2">
   <source>Plan: <x id="0" equiv-text="${when}"/></source>
   <target>Plan: <x id="0" equiv-text="${when}"/></target>
+</trans-unit>
+<trans-unit id="s66ec14b090a0c8fe">
+  <source>Turn on alerts</source>
+  <target>Activar avisos</target>
+</trans-unit>
+<trans-unit id="s4eb91f6fbac61877">
+  <source>planu can alert you about all your events, before they start and end, and when someone invites you. You can turn it off in the notification settings.</source>
+  <target>planu puede avisarte de todos tus eventos, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.</target>
+</trans-unit>
+<trans-unit id="s144a29d88cb1c880">
+  <source>With your permission, this device could show the notifications you turn on above: invitations, and every event about to end or start.</source>
+  <target>Con tu permiso, este dispositivo podrá mostrar los avisos que actives arriba: invitaciones y todos los eventos a punto de acabar o empezar.</target>
 </trans-unit>
 </body>
 </file>
