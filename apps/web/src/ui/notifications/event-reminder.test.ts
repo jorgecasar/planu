@@ -11,7 +11,10 @@ import {
 } from "../../application/ports/notification-settings.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
-import type { EventReminder } from "../../domain/event-reminder.js";
+import {
+	type EventReminder,
+	parseEventReminder,
+} from "../../domain/event-reminder.js";
 import {
 	defaultNotificationSettings,
 	LEAD_TIMES_MIN,
@@ -166,7 +169,40 @@ test("the planu-event-reminder tag is a PlanuEventReminder", async () => {
 	expect(el).toBeInstanceOf(PlanuEventReminder);
 });
 
-test("the alert is off by default, with no lead time to pick", async () => {
+/** What the port reads when there is no eventReminders document. */
+const noDocument = () => remindersPort(parseEventReminder(undefined));
+
+test("with no stored reminder the switch shows on, with the account's lead time", async () => {
+	const { el, port } = await mount({ port: noDocument() });
+	await settle();
+	await el.updateComplete;
+
+	expect(find(el, "wa-switch")?.disabled).toBe(false);
+	expect(find(el, "wa-switch")?.checked).toBe(true);
+	expect(find(el, "wa-select")?.value).toBe("180");
+	expect(port.save).not.toHaveBeenCalled();
+});
+
+test("switching off an alert with no stored reminder saves notify false", async () => {
+	const { el, port } = await mount({ port: noDocument() });
+	await settle();
+	await el.updateComplete;
+	const control = find(el, "wa-switch") as Control;
+	expect(control.checked).toBe(true);
+
+	flip(control, false);
+	await settle();
+	await el.updateComplete;
+
+	expect(port.save).toHaveBeenCalledExactlyOnceWith("e1", "ana", {
+		notify: false,
+		notifyLeadMin: 180,
+	});
+	expect(control.checked).toBe(false);
+	expect(find(el, "wa-select")).toBeNull();
+});
+
+test("an alert already switched off stays off, with no lead time to pick", async () => {
 	await expect(loadModule()).resolves.toBeDefined();
 	const { el, port } = await mount();
 	const control = await ready(el);
