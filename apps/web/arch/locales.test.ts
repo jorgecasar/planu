@@ -18,7 +18,13 @@ import { expect, test } from "vitest";
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const xliff = readFileSync(resolve(raiz, "xliff/es.xlf"), "utf8");
+/** Every message: the module the prerender of the public pages loads. */
 const generado = readFileSync(
+	resolve(raiz, "src/generated/landing-locales/es.js"),
+	"utf8",
+);
+/** The app's module, without the messages only `ui/landing/` uses. */
+const aplicacion = readFileSync(
 	resolve(raiz, "src/generated/locales/es.js"),
 	"utf8",
 );
@@ -89,19 +95,59 @@ test("lo generado dice lo mismo que el xliff, no sólo que conoce el id", () => 
 	// left out.
 	const desfasadas = units()
 		.filter(({ target }) => target !== null)
-		.filter(({ id, target }) => {
-			// In the xliff the placeholders are `<x id="0"/>`; in the bundle, `${0}`.
-			const esperado = decode(
-				(target ?? "").replace(/<x id="(\d+)"[^>]*\/>/g, "$${$1}"),
-			);
-			const publicado = new RegExp(`${id}:\\s*(?:str)?\`([\\s\\S]*?)\``).exec(
-				generado,
-			)?.[1];
-			return publicado !== esperado;
-		})
+		.filter((unit) => published(generado, unit.id) !== expected(unit.target))
 		.map(({ source }) => source);
 
 	expect(desfasadas, "Ejecuta npm run localize:build").toEqual([]);
+});
+
+/** In the xliff the placeholders are `<x id="0"/>`; in a bundle, `${0}`. */
+function expected(target: string | null): string {
+	return decode((target ?? "").replace(/<x id="(\d+)"[^>]*\/>/g, "$${$1}"));
+}
+
+function published(bundle: string, id: string): string | undefined {
+	return new RegExp(`${id}:\\s*(?:str)?\`([\\s\\S]*?)\``).exec(bundle)?.[1];
+}
+
+/** The `msg("…")` and `str` literals of the sources outside `ui/landing/`. */
+function appLiterals(): Set<string> {
+	const landing = resolve(raiz, "src/ui/landing");
+	const found = sources()
+		.filter((file) => !file.startsWith(landing))
+		.flatMap((file) => {
+			const code = readFileSync(file, "utf8");
+			return [
+				...[...code.matchAll(/msg\(\s*"((?:[^"\\]|\\.)*)"/g)].map(
+					(m) => JSON.parse(`"${m[1]}"`) as string,
+				),
+				...[...code.matchAll(/str`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? ""),
+			];
+		});
+	return new Set(found);
+}
+
+test("the app module publishes all its messages, up to date", () => {
+	// A source with placeholders reads as its `str` literal once each `<x>`
+	// is replaced by the expression it stands for.
+	const literals = appLiterals();
+	const needed = units().filter(
+		({ id, source }) =>
+			published(aplicacion, id) !== undefined ||
+			literals.has(
+				decode(source.replace(/<x [^>]*equiv-text="([^"]*)"\/>/g, "$1")),
+			),
+	);
+
+	expect(needed.length).toBeGreaterThan(150);
+	expect(
+		needed
+			.filter(
+				({ id, target }) => published(aplicacion, id) !== expected(target),
+			)
+			.map(({ source }) => source),
+		"Ejecuta npm run localize:build",
+	).toEqual([]);
 });
 
 test("todo msg() del código está extraído al xliff", () => {
