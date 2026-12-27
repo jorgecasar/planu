@@ -38,7 +38,11 @@ import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
-import { handleEventWritten, handleReminderWritten } from "./schedule-sends.js";
+import {
+	handleEventWritten,
+	handleReminderWritten,
+	handleSettingsWritten,
+} from "./schedule-sends.js";
 import { handleSendAlerts } from "./send-alerts.js";
 import {
 	handleCreateShareLink,
@@ -157,6 +161,23 @@ export const onEventWritten = onDocumentWritten(
 		const firestore = getFirestore(app, "planu");
 		await handleEventWritten(
 			event.params.eventId,
+			createFirestoreScheduleDeps(firestore),
+			transactionScope(firestore),
+		);
+	},
+);
+
+/** Recalculates a person's next alerts when their settings change (HU-1062). */
+export const onNotificationSettingsWritten = onDocumentWritten(
+	{
+		region: FUNCTIONS_REGION,
+		database: "planu",
+		document: "notificationSettings/{userId}",
+	},
+	async (event) => {
+		const firestore = getFirestore(app, "planu");
+		await handleSettingsWritten(
+			event.params.userId,
 			createFirestoreScheduleDeps(firestore),
 			transactionScope(firestore),
 		);

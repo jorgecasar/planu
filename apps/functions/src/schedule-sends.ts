@@ -46,6 +46,11 @@ export interface ScheduleDeps {
 	now(): Date;
 }
 
+export interface SettingsScheduleDeps extends ScheduleDeps {
+	/** Every event reminder of one person. */
+	listUserReminders(userId: string): Promise<readonly Data[]>;
+}
+
 /** Runs one person's recalculation, e.g. inside its own transaction. */
 export type PersonScope = (
 	run: (deps: ScheduleDeps) => Promise<void>,
@@ -186,6 +191,19 @@ export async function handleEventWritten(
 	for (const reminder of await deps.listReminders(eventId)) {
 		const userId = reminder["userId"];
 		if (typeof userId !== "string" || userId === "") continue;
+		await inScope((scoped) => handleReminderWritten(eventId, userId, scoped));
+	}
+}
+
+/** Recalculates every alert of the person whose settings changed (HU-1062). */
+export async function handleSettingsWritten(
+	userId: string,
+	deps: SettingsScheduleDeps,
+	inScope: PersonScope = (run) => run(deps),
+): Promise<void> {
+	for (const reminder of await deps.listUserReminders(userId)) {
+		const eventId = reminder["eventId"];
+		if (typeof eventId !== "string" || eventId === "") continue;
 		await inScope((scoped) => handleReminderWritten(eventId, userId, scoped));
 	}
 }

@@ -4,7 +4,7 @@ import type { Firestore, Transaction } from "firebase-admin/firestore";
 import {
 	isMember,
 	type PersonScope,
-	type ScheduleDeps,
+	type SettingsScheduleDeps,
 } from "./schedule-sends.js";
 
 /**
@@ -45,7 +45,7 @@ export async function listDueSends(firestore: Firestore, now: Date) {
 export function createFirestoreScheduleDeps(
 	firestore: Firestore,
 	transaction?: Transaction,
-): ScheduleDeps {
+): SettingsScheduleDeps {
 	const doc = (collection: string, id: string) =>
 		firestore.collection(collection).doc(id);
 	const read = async (collection: string, id: string) => {
@@ -53,17 +53,19 @@ export function createFirestoreScheduleDeps(
 		const snapshot = await (transaction ? transaction.get(ref) : ref.get());
 		return snapshot.data();
 	};
+	const listRemindersBy = async (field: "eventId" | "userId", value: string) =>
+		(
+			await firestore
+				.collection("eventReminders")
+				.where(field, "==", value)
+				.get()
+		).docs.map((snapshot) => snapshot.data());
 	return {
 		getEvent: (eventId) => read("events", eventId),
 		getReminder: (eventId, userId) =>
 			read("eventReminders", `${eventId}_${userId}`),
-		listReminders: async (eventId) =>
-			(
-				await firestore
-					.collection("eventReminders")
-					.where("eventId", "==", eventId)
-					.get()
-			).docs.map((snapshot) => snapshot.data()),
+		listReminders: (eventId) => listRemindersBy("eventId", eventId),
+		listUserReminders: (userId) => listRemindersBy("userId", userId),
 		getSettings: (userId) => read("notificationSettings", userId),
 		getSend: (sendId) => read("scheduledSends", sendId),
 		saveSend: async (sendId, send) => {
