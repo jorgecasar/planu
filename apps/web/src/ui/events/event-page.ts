@@ -8,6 +8,7 @@ import "@awesome.me/webawesome/dist/components/tag/tag.js";
 // with the listing is already loaded: without it, each shared module split
 // into a chunk of its own, and the shell's preload map grew with each one.
 import "./events-view.js";
+import "./kind-question.js";
 import "./suggested-info.js";
 
 import { consume } from "@lit/context";
@@ -26,6 +27,7 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { StoredEvent } from "../../domain/event.js";
+import { needsKindQuestion } from "../../domain/event-plan.js";
 import { formatEventDates } from "../../domain/format-dates.js";
 import { tagHue } from "../../domain/tags.js";
 import { editEventPath, HOME_PATH } from "../auth/guard.js";
@@ -206,6 +208,11 @@ export class PlanuEventPage extends LitElement {
 				(tag) =>
 					html`<wa-tag size="s" style=${`--hue: ${tagHue(tag)}`}>${tag}</wa-tag>`,
 			)}
+			${
+				canEdit(event, uid) && needsKindQuestion(event)
+					? html`<planu-kind-question .event=${event}></planu-kind-question>`
+					: nothing
+			}
 			${role ? html`<planu-event-reminder .event=${event}></planu-event-reminder>` : nothing}
 			<div class="actions wa-cluster wa-gap-xs">
 				${

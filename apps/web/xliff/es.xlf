@@ -2202,6 +2202,14 @@
   <source>With your permission, this device could show the notifications you turn on above: invitations, and every event about to end or start.</source>
   <target>Con tu permiso, este dispositivo podrá mostrar los avisos que actives arriba: invitaciones y todos los eventos a punto de acabar o empezar.</target>
 </trans-unit>
+<trans-unit id="s3a70a8050e64c423">
+  <source>What is this event like?</source>
+  <target>¿Cómo es este evento?</target>
+</trans-unit>
+<trans-unit id="s94897403a345f617">
+  <source>Your answer could not be saved. Please try again.</source>
+  <target>No se ha guardado. Inténtalo de nuevo.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

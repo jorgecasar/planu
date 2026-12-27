@@ -123,6 +123,9 @@ export default defineConfig(({ mode, command }) => {
 		},
 		build: {
 			target: "es2022",
+			// `modulepreload` is Baseline widely available: no fallback (AGENTS.md,
+			// "Soporte de navegador"), and the polyfill weighs on the entry chunk.
+			modulePreload: { polyfill: false },
 			rolldownOptions: {
 				input: fileURLToPath(new URL("./app.html", import.meta.url)),
 			},
