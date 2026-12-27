@@ -60,12 +60,22 @@ export function createFirestoreScheduleDeps(
 				.where(field, "==", value)
 				.get()
 		).docs.map((snapshot) => snapshot.data());
+	// Ids only. Past events come too: skipping them needs a composite index.
+	const listUserEventIds = async (userId: string) =>
+		(
+			await firestore
+				.collection("events")
+				.where("memberIds", "array-contains", userId)
+				.select()
+				.get()
+		).docs.map((snapshot) => snapshot.id);
 	return {
 		getEvent: (eventId) => read("events", eventId),
 		getReminder: (eventId, userId) =>
 			read("eventReminders", `${eventId}_${userId}`),
 		listReminders: (eventId) => listRemindersBy("eventId", eventId),
 		listUserReminders: (userId) => listRemindersBy("userId", userId),
+		listUserEventIds,
 		getSettings: (userId) => read("notificationSettings", userId),
 		getSend: (sendId) => read("scheduledSends", sendId),
 		saveSend: async (sendId, send) => {

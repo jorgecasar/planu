@@ -49,6 +49,8 @@ export interface ScheduleDeps {
 export interface SettingsScheduleDeps extends ScheduleDeps {
 	/** Every event reminder of one person. */
 	listUserReminders(userId: string): Promise<readonly Data[]>;
+	/** Ids of the events this person is a member of, own or shared. */
+	listUserEventIds(userId: string): Promise<readonly string[]>;
 }
 
 /** Runs one person's recalculation, e.g. inside its own transaction. */
@@ -185,16 +187,23 @@ export async function handleReminderWritten(
 	else if (state.stored) await deps.deleteSend(sendId);
 }
 
-/** Cleans up after who left, then recalculates everyone with a reminder. */
+/** The valid ids, each one once. */
+const uniqueIds = (values: readonly unknown[]): string[] => [
+	...new Set(
+		values.filter((id): id is string => typeof id === "string" && id !== ""),
+	),
+];
+
+/** Cleans up after who left, then recalculates every member (HU-1071). */
 export async function handleEventWritten(
 	eventId: string,
 	deps: ScheduleDeps,
 	inScope: PersonScope = (run) => run(deps),
 ): Promise<void> {
 	await deps.removeStale?.(eventId);
-	for (const reminder of await deps.listReminders(eventId)) {
-		const userId = reminder["userId"];
-		if (typeof userId !== "string" || userId === "") continue;
+	const members = (await deps.getEvent(eventId))?.["memberIds"];
+	if (!Array.isArray(members)) return;
+	for (const userId of uniqueIds(members)) {
 		await inScope((scoped) => handleReminderWritten(eventId, userId, scoped));
 	}
 }
@@ -205,9 +214,13 @@ export async function handleSettingsWritten(
 	deps: SettingsScheduleDeps,
 	inScope: PersonScope = (run) => run(deps),
 ): Promise<void> {
-	for (const reminder of await deps.listUserReminders(userId)) {
-		const eventId = reminder["eventId"];
-		if (typeof eventId !== "string" || eventId === "") continue;
+	const reminders = await deps.listUserReminders(userId);
+	const eventIds = uniqueIds([
+		...(await deps.listUserEventIds(userId)),
+		// A reminder of an event the person left still has a send to drop.
+		...reminders.map((reminder) => reminder["eventId"]),
+	]);
+	for (const eventId of eventIds) {
 		await inScope((scoped) => handleReminderWritten(eventId, userId, scoped));
 	}
 }
