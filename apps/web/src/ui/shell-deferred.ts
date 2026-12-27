@@ -1,5 +1,6 @@
 import "./install/install-toast.js";
 import "./new-plan-link.js";
+import "./notifications/time-zone-sync.js";
 
 import { hasAdminClaim } from "../application/is-admin.js";
 import type { SessionUser } from "../application/ports/session.js";
@@ -16,6 +17,7 @@ import {
  *
  * - The install invitation (#781): this only defines `<planu-install-toast>`,
  *   which asks for the install port only once there is a session.
+ * - `<planu-tz>` (HU-1084), the time zone sync, idle without a session too.
  * - What a session needs (`onSession`): whether it is an admin's, as the
  *   header menu and the admin route both wait on a token read anyway, and the
  *   inbox (#804), which someone signed out never downloads.

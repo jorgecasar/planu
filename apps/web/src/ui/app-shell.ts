@@ -516,7 +516,7 @@ export class PlanuApp extends LitElement {
 				}
 			</main>
 			<planu-consent-banner></planu-consent-banner>
-			<planu-install-toast></planu-install-toast>
+			<planu-install-toast></planu-install-toast><planu-tz></planu-tz>
 		`;
 	}
 
@@ -574,7 +574,7 @@ export class PlanuApp extends LitElement {
 		return html`
 			<header>
 				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
-					<img src="/logo.svg" alt="planu" width="40" height="40" loading="eager" />
+					<img src="/logo.svg" alt="planu" width="40" height="40" />
 				</a></h1>
 				<planu-new-plan-link></planu-new-plan-link>
 				<wa-dropdown @wa-select=${this.#onMenuSelect}>
