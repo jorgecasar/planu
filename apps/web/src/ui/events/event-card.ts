@@ -44,6 +44,7 @@ import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
 import { renderDescription } from "./description.js";
 import dateBlockStyles from "./event-card-date-block.css?inline";
 import layoutStyles from "./event-card-layout.css?inline";
+import { renderPlanLine } from "./plan-line.js";
 import { tagChipStyles } from "./tag-styles.js";
 
 /** Font Awesome Free 6 «ellipsis» (CC BY 4.0), inline for the same reason
@@ -437,6 +438,7 @@ export class PlanuEventCard extends LitElement {
 
 				<div class="meta">
 					<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
+					${renderPlanLine(event)}
 					${event.location ? html`<span class="location">${event.location}</span>` : nothing}
 					${this.note ? html`<span class="note">${this.note}</span>` : nothing}
 				</div>
