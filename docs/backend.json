@@ -435,7 +435,7 @@
       {
         "path": "/scheduledSends/{eventId}_{uid}",
         "definition": {
-          "description": "Next pending alert of one person for one event. Server only, through the admin SDK: closed to every client. Written by onEventReminderWritten and onEventWritten (apps/functions/src/schedule-sends.ts).",
+          "description": "Next pending alert of one person for one event. Server only, through the admin SDK: closed to every client. Written by onEventReminderWritten, onEventWritten and onNotificationSettingsWritten (apps/functions/src/schedule-sends.ts).",
           "entityName": "ScheduledSend",
           "schema": { "$ref": "#/entities/ScheduledSend" }
         }
