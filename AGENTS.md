@@ -495,9 +495,17 @@ Al añadir o cambiar un texto:
 ```bash
 npm run localize:extract   # actualiza xliff/es.xlf
 # traducir los <target> nuevos
-npm run localize:build     # regenera src/generated/locales/
-npx @biomejs/biome check --write apps/web/src/generated/locales/
+npm run localize:build     # regenera los dos módulos de src/generated/
+npx @biomejs/biome check --write apps/web/src/generated/
 ```
+
+Hay **un solo XLIFF y dos módulos generados** (HU-1060):
+`lit-localize.landing.json` extrae todo `src/**` y genera
+`generated/landing-locales/`, que sólo carga el prerenderizado de
+`scripts/build-landing.js`; `lit-localize.json` excluye `ui/landing/**` y genera
+`generated/locales/`, el de la aplicación, para que no descargue los textos de
+las páginas públicas. `localize:build` construye los dos; sus avisos `does not
+exist in canonical messages, skipping` son esos mensajes y son esperados.
 
 **El último paso no es opcional.** `lit-localize extract`/`build` —las
 herramientas oficiales de `lit.dev/docs/localization/cli-and-config`— generan
