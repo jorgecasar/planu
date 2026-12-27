@@ -14,12 +14,13 @@ import type { PersonScope } from "./schedule-sends.js";
  * Contract:
  *
  * - `handleSettingsWritten(userId, deps, inScope)` in `./schedule-sends.js`
- *   applies `handleReminderWritten` to every reminder of that person, each in
- *   its own `PersonScope`.
+ *   applies `handleReminderWritten` to every event the person is a member of
+ *   and every reminder of theirs, once per event, each in its own
+ *   `PersonScope` (HU-1071).
  * - `onNotificationSettingsWritten` in `./index.js` runs it when
  *   `notificationSettings/{userId}` is written. No `retry`.
  *
- * Asserted on what is left in the database, so how reminders are listed is free.
+ * Asserted on what is left in the database, so how events are listed is free.
  */
 
 const current = vi.hoisted(() => ({ firestore: undefined as unknown }));
@@ -114,6 +115,7 @@ const fakeFirestore = (initial: Record<string, Data>) => {
 	const docs = new Map<string, Data>(Object.entries(initial));
 	const ref = (path: string) => ({
 		path,
+		id: path.split("/").at(-1) as string,
 		get: async () => ({ data: () => docs.get(path) }),
 		set: async (data: Data) => {
 			docs.set(path, data);
@@ -122,19 +124,38 @@ const fakeFirestore = (initial: Record<string, Data>) => {
 			docs.delete(path);
 		},
 	});
-	const query = (name: string, filters: [string, unknown][]) => ({
-		where: (field: string, operator: string, value: unknown) => {
-			if (operator !== "==") throw new Error(`Unsupported: ${operator}`);
-			return query(name, [...filters, [field, value]]);
-		},
+	type Filter = (data: Data) => boolean;
+	// No range operators: next to `array-contains` they need a composite index.
+	const matching = (
+		field: string,
+		operator: string,
+		value: unknown,
+	): Filter => {
+		if (operator === "==") return (data) => data[field] === value;
+		if (operator !== "array-contains") {
+			throw new Error(`Unsupported: ${operator}`);
+		}
+		return (data) => {
+			const list = data[field];
+			return Array.isArray(list) && list.includes(value);
+		};
+	};
+	const query = (name: string, filters: Filter[]) => ({
+		where: (field: string, operator: string, value: unknown) =>
+			query(name, [...filters, matching(field, operator, value)]),
+		select: () => query(name, filters),
 		get: async () => ({
 			docs: [...docs]
 				.filter(
 					([path, data]) =>
 						path.startsWith(`${name}/`) &&
-						filters.every(([field, value]) => data[field] === value),
+						filters.every((matches) => matches(data)),
 				)
-				.map(([path, data]) => ({ ref: ref(path), data: () => data })),
+				.map(([path, data]) => ({
+					id: ref(path).id,
+					ref: ref(path),
+					data: () => data,
+				})),
 		}),
 	});
 	const firestore = {
@@ -225,7 +246,7 @@ describe("handleSettingsWritten", () => {
 		});
 	});
 
-	it("recalculates each reminder in its own scope", async () => {
+	it("recalculates each event once, in its own scope", async () => {
 		await expect(import(MODULE_PATH)).resolves.toHaveProperty(
 			"handleSettingsWritten",
 		);
@@ -296,6 +317,134 @@ describe("handleSettingsWritten", () => {
 
 		expect(db.sends()).toEqual({
 			[`scheduledSends/${FIRST}_${UID}`]: send(FIRST, UID, null, [STARTING]),
+		});
+	});
+});
+
+/** HU-1071: an event alerts without an `eventReminders` document. */
+describe("handleSettingsWritten without reminders", () => {
+	const settingsWritten = async (firestore: Firestore) => {
+		const { handleSettingsWritten } = await load();
+		await handleSettingsWritten(
+			UID,
+			createFirestoreScheduleDeps(firestore),
+			transactionScope(firestore),
+		);
+	};
+
+	/** One event of this person, with only what the case adds. */
+	const member = (extra: Record<string, Data> = {}) => ({
+		...event(FIRST),
+		[SETTINGS_PATH]: settings(),
+		...extra,
+	});
+
+	const owned = (eventId: string, userId: string, memberIds: string[]) => ({
+		[`events/${eventId}`]: {
+			...event(eventId)[`events/${eventId}`],
+			userId,
+			memberIds,
+		},
+	});
+
+	it("schedules own and shared events, and no other", async () => {
+		const db = fakeFirestore({
+			...owned(FIRST, UID, [UID]),
+			...owned(SECOND, OTHER_UID, [OTHER_UID, UID]),
+			...owned("MARKER_EVENT_FOREIGN", OTHER_UID, [OTHER_UID]),
+			[SETTINGS_PATH]: settings(),
+			[`notificationSettings/${OTHER_UID}`]: settings(),
+		});
+
+		await settingsWritten(db.firestore);
+
+		expect(db.sends()).toEqual({
+			...stored(FIRST, UID, STARTING),
+			...stored(SECOND, UID, STARTING),
+		});
+	});
+
+	it("does not repeat what was already sent", async () => {
+		const db = fakeFirestore(
+			member({
+				...event(SECOND),
+				...stored(FIRST, UID, STARTING, [STARTING]),
+			}),
+		);
+
+		await settingsWritten(db.firestore);
+		await settingsWritten(db.firestore);
+
+		expect(db.sends()).toEqual({
+			...stored(FIRST, UID, EXPIRING, [STARTING]),
+			...stored(SECOND, UID, STARTING),
+		});
+	});
+
+	it("drops pending sends, not history, when consent is withdrawn", async () => {
+		const db = fakeFirestore(
+			member({
+				...event(SECOND),
+				[SETTINGS_PATH]: settings({ consentVersion: 0 }),
+				...stored(FIRST, UID, EXPIRING, [STARTING]),
+				...stored(SECOND, UID, STARTING),
+			}),
+		);
+
+		await settingsWritten(db.firestore);
+
+		expect(db.sends()).toEqual({
+			[`scheduledSends/${FIRST}_${UID}`]: send(FIRST, UID, null, [STARTING]),
+		});
+	});
+
+	it("keeps a silenced event silent", async () => {
+		const db = fakeFirestore(
+			member({
+				...event(SECOND),
+				[`eventReminders/${FIRST}_${UID}`]: {
+					eventId: FIRST,
+					userId: UID,
+					notify: false,
+				},
+			}),
+		);
+
+		await settingsWritten(db.firestore);
+
+		expect(db.sends()).toEqual(stored(SECOND, UID, STARTING));
+	});
+
+	it("still covers a reminder of an event the person left", async () => {
+		const db = fakeFirestore(
+			member({
+				...owned(SECOND, OTHER_UID, [OTHER_UID]),
+				...reminder(SECOND, UID),
+				...stored(SECOND, UID, STARTING),
+			}),
+		);
+
+		await settingsWritten(db.firestore);
+
+		expect(db.sends()).toEqual(stored(FIRST, UID, STARTING));
+	});
+
+	it("is what saving the settings runs", async () => {
+		const db = fakeFirestore(member(event(SECOND)));
+		current.firestore = db.firestore;
+		const { onNotificationSettingsWritten } = await loadIndex();
+
+		await onNotificationSettingsWritten.run({
+			params: { userId: UID },
+			data: {
+				before: { exists: false, data: () => undefined },
+				after: { exists: true, data: () => settings() },
+			},
+		});
+
+		expect(db.sends()).toEqual({
+			...stored(FIRST, UID, STARTING),
+			...stored(SECOND, UID, STARTING),
 		});
 	});
 });

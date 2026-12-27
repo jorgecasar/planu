@@ -455,6 +455,78 @@ describe("handleEventWritten", () => {
 	});
 });
 
+/** HU-1071: every member is recalculated, with or without a reminder. */
+describe("handleEventWritten for every member", () => {
+	const OTHER_STARTING = { ...send(STARTING), userId: OTHER_UID };
+
+	it("schedules members that have no reminder", async () => {
+		const { handleEventWritten } = await load();
+		const deps = fakeDeps({ reminders: [] });
+
+		await handleEventWritten(EVENT_ID, deps);
+
+		expect(saved(deps)).toEqual({
+			[SEND_ID]: send(STARTING),
+			[OTHER_SEND_ID]: OTHER_STARTING,
+		});
+	});
+
+	it("recalculates each member once, in their own scope", async () => {
+		const { handleEventWritten } = await load();
+		const deps = fakeDeps({ reminders: [reminder(UID)] });
+		const inScope = vi.fn(async (run: (scoped: typeof deps) => Promise<void>) =>
+			run(deps),
+		);
+
+		await handleEventWritten(EVENT_ID, deps, inScope);
+
+		expect(inScope).toHaveBeenCalledTimes(2);
+		expect(deps.saveSend).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps a silenced member silent", async () => {
+		const { handleEventWritten } = await load();
+		const deps = fakeDeps({ reminders: [reminder(UID, false)] });
+
+		await handleEventWritten(EVENT_ID, deps);
+
+		expect(saved(deps)).toEqual({ [OTHER_SEND_ID]: OTHER_STARTING });
+	});
+
+	it("cleans up first, then schedules who stays", async () => {
+		const { handleEventWritten } = await load();
+		const deps = {
+			...fakeDeps({
+				event: { ...storedEvent(), memberIds: [OTHER_UID] },
+				reminders: [],
+			}),
+			removeStale: vi.fn(async (_eventId: string) => {}),
+		};
+
+		await handleEventWritten(EVENT_ID, deps);
+
+		expect(deps.removeStale).toHaveBeenCalledWith(EVENT_ID);
+		expect(saved(deps)).toEqual({ [OTHER_SEND_ID]: OTHER_STARTING });
+		expect(deps.removeStale.mock.invocationCallOrder[0]).toBeLessThan(
+			Number(deps.saveSend.mock.invocationCallOrder[0]),
+		);
+	});
+
+	it("only cleans up after a deleted event", async () => {
+		const { handleEventWritten } = await load();
+		const deps = {
+			...fakeDeps({ reminders: [] }),
+			getEvent: vi.fn(async (_eventId: string) => undefined),
+			removeStale: vi.fn(async (_eventId: string) => {}),
+		};
+
+		await handleEventWritten(EVENT_ID, deps);
+
+		expect(deps.removeStale).toHaveBeenCalledWith(EVENT_ID);
+		expect(deps.saveSend).not.toHaveBeenCalled();
+	});
+});
+
 describe("triggers", () => {
 	it.each([
 		["onEventReminderWritten", /^eventReminders\/\{\w+\}$/],
