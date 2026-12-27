@@ -2190,6 +2190,10 @@
   <source>Choose both a day and a time for your plan.</source>
   <target>Elige el día y la hora de tu plan.</target>
 </trans-unit>
+<trans-unit id="se80d7058e08477e2">
+  <source>Plan: <x id="0" equiv-text="${when}"/></source>
+  <target>Plan: <x id="0" equiv-text="${when}"/></target>
+</trans-unit>
 </body>
 </file>
 </xliff>

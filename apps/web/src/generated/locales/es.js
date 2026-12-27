@@ -416,6 +416,7 @@ export const templates = {
 	se73a2a54e168a016: `Tus opciones de privacidad`,
 	se78c02e9a98a0f47: `Privacidad`,
 	se7cbac4e79e6c59f: `Descargando el modelo de IA…`,
+	se80d7058e08477e2: str`Plan: ${0}`,
 	se84761ef4e88c526: str`Acceso de ${0}`,
 	se99fa6bfe0e1dccb: `La de tu aviso`,
 	se9d89e96d21add03: `El enlace debe empezar por http:// o https://.`,
