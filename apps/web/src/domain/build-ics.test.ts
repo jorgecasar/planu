@@ -9,6 +9,7 @@ import {
 	isExportable,
 	toIcsDateTime,
 } from "./build-ics.js";
+import type { EventPlanInput } from "./event-plan.js";
 
 /** Injected: with an implicit `Date.now()` the test would be testing the clock. */
 const NOW = new Date(Date.UTC(2026, 7, 16, 10, 30, 0));
@@ -499,4 +500,62 @@ test("el enlace de más información viaja como URL y en la descripción", () =>
 test("sin descripción, el enlace es la descripción", () => {
 	const salida = lines(ics([event({ infoUrl: "https://example.com" })]));
 	expect(salida).toContain("DESCRIPTION:https://example.com");
+});
+
+// ── The concrete plan of a window event (HU-1067) ─────────────────────────────
+
+/** A window event: an all-day period, any day of which is good to go. */
+const windowEvent = (extra: Partial<CalendarEvent & EventPlanInput> = {}) => ({
+	...event({ startDate: day(2026, 6, 1), endDate: day(2026, 6, 30) }),
+	kind: "window" as const,
+	...extra,
+});
+
+const dateLines = (salida: string) =>
+	lines(salida).filter((line) => /^DT(START|END)[:;]/.test(line));
+
+test("un evento window con plan exporta plannedAt con su duración", () => {
+	const salida = ics([
+		windowEvent({ plannedAt: at(9), plannedDurationMin: 45 }),
+	]);
+
+	expect(dateLines(salida)).toEqual([
+		"DTSTART:20260612T093700Z",
+		"DTEND:20260612T102200Z",
+	]);
+});
+
+test("un plan sin duración dura 120 minutos", () => {
+	const salida = ics([windowEvent({ plannedAt: at(9) })]);
+
+	expect(dateLines(salida)).toEqual([
+		"DTSTART:20260612T093700Z",
+		"DTEND:20260612T113700Z",
+	]);
+});
+
+test("sin kind el evento es window y exporta su plan", () => {
+	const salida = ics([windowEvent({ kind: undefined, plannedAt: at(9) })]);
+
+	expect(dateLines(salida)).toEqual([
+		"DTSTART:20260612T093700Z",
+		"DTEND:20260612T113700Z",
+	]);
+});
+
+test("sólo cambia el window con plan: sin plan y multiDay siguen con su periodo", () => {
+	const salida = ics([
+		windowEvent({ id: "planned", plannedAt: at(9) }),
+		windowEvent({ id: "unplanned", plannedAt: null, plannedDurationMin: 45 }),
+		windowEvent({ id: "multi", kind: "multiDay", plannedAt: at(9) }),
+	]);
+
+	expect(dateLines(salida)).toEqual([
+		"DTSTART:20260612T093700Z",
+		"DTEND:20260612T113700Z",
+		"DTSTART;VALUE=DATE:20260601",
+		"DTEND;VALUE=DATE:20260701",
+		"DTSTART;VALUE=DATE:20260601",
+		"DTEND;VALUE=DATE:20260701",
+	]);
 });
