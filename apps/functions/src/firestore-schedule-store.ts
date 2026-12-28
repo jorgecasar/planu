@@ -9,7 +9,7 @@ import {
 
 /**
  * In one transaction, so someone added back meanwhile keeps their documents.
- * A deleted event has no members, so everything of it goes.
+ * A deleted event has no members, so everything of it goes, share link included.
  */
 const removeStaleDocs = (firestore: Firestore, eventId: string) =>
 	firestore.runTransaction(async (transaction) => {
@@ -29,6 +29,10 @@ const removeStaleDocs = (firestore: Firestore, eventId: string) =>
 				continue;
 			}
 			transaction.delete(snapshot.ref);
+		}
+		// Keyed by event id (ADR 0038): the link must not outlive its event.
+		if (!event) {
+			transaction.delete(firestore.collection("eventShareLinks").doc(eventId));
 		}
 	});
 
