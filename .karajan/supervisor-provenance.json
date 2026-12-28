@@ -1,6 +1,6 @@
 {
   "kj_version": "5.62.0",
-  "generated_at": "2026-12-28T07:44:26.738Z",
+  "generated_at": "2026-12-28T15:42:09.885Z",
   "generation": {
     "profile": "standard",
     "cmds": {
@@ -10,14 +10,11 @@
     "baseBranch": "main",
     "commitConvention": "project",
     "bodySha256": {
-      "pre-commit": "317cb3e40a45aa85a84f4ce1b36192e4962dd5933ac09aeb79a68c7961f58a89",
+      "pre-commit": "fda89ec887879a2a7dccff9001f025022b3fbf7d2385431783dfbf6d827f7012",
       "prepare-commit-msg": "512e318ea978f08b0affcc141a852f995aadc86403983fc18e7cb82cabd8201b",
       "commit-msg": "65a386f353cc4fcbebfe3b46411e0ad359350207bf9d802b884fada16ffc09fe",
       "pre-push": "537828f356c2032e1443ea42a20187240c65fd263e48a48c1d98b554c42d4c2c",
       "post-merge": "57cca1dbcf33914b5df08640d3da6838b0a4bb6f022d56906fbfbe4a604a43e4"
-    },
-    "previousTemplate": {
-      "pre-commit": "5.62.0"
     }
   },
   "who": {
@@ -36,7 +33,7 @@
     },
     {
       "file": ".github/workflows/ci.yml",
-      "sha256": "20d85030516364a834b17bd1713b53af04a094ef0e3ddd30b0b3289721a7e29a"
+      "sha256": "0bc2cb1900b9d9d6352ac62dc9c10d3003928b6804666fa62ce58f5a954b2681"
     },
     {
       "file": ".github/workflows/kj-no-ai-attribution.yml",
@@ -64,7 +61,7 @@
     },
     {
       "file": ".karajan/hooks/pre-commit",
-      "sha256": "4cfd381dfa4f5300d37f4bf0a1e907a74793394055f5cf3f9a39967e94022ba3"
+      "sha256": "b64d5bdeb412804a9a1f6478c8aa964ec7a9a695b61b57acd57d3f1dc59aa0c2"
     },
     {
       "file": ".karajan/hooks/pre-push",
@@ -76,18 +73,18 @@
     }
   ],
   "signature": {
-    "cid": "85a290078f0e36b629e6982bab1d4b7a",
-    "nonce": "4c967ef3de90196325bc76870c4e3d8f",
+    "cid": "217e5ff11e0c5223a61eee8c78b86874",
+    "nonce": "1530b5ceb0212dc580ddedc064f173bd",
     "project": "jorgecasar/planu",
-    "filesHash": "9ef36f58887757f1c23c965b8ccaf90a52e1f92b99946633078bf727fb934036",
+    "filesHash": "772ca442b28a00ec70b4819ccd5246d6d1673fc3f4923014ccbb43fed6eae2f4",
     "v": 2,
     "kjVersion": "5.62.0",
-    "issuedMs": 1798443855349,
-    "expiresMs": 1798444005349,
+    "issuedMs": 1798472518877,
+    "expiresMs": 1798472668877,
     "type": "webauthn",
     "credentialId": "7DAqkaLoc1yKn4yjU7vD7w",
     "authenticatorData": "rXNnteqvZsxVFoAzmjFmd-OrJ0TSokRWHcqrVw7x-rQdAAAAAA",
-    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibWNqVDZRNmJWeTNnSUZnYjNvTndTdl90VlZJSzJwZTNnd1RHWWlZVnMtWSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
-    "signature": "MEUCIFhOCjcCsTx6Wa8IJOUmq5Rsn7cxQ2tw-o9RwGf1OM0dAiEAxbJzM7XICaKDe6qUemeF_bJ5EfX0LtslW38YJ_NrrxU"
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiWEh3RzRCNXE5TDVVWG5lMjdvYW5jMXlPYzBOVWhuZ1VDRTI5Mk1ZLVd2ayIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+    "signature": "MEUCIQDuvF7Fn8bqoKv5CnIaI3_T1RqhLeuuJ80h84qPl03CXQIgDYsAaJgE4842oFmsLilpAWgyWR8xXx8CaMx_JrQRPOk"
   }
 }

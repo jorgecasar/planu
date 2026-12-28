@@ -109,15 +109,10 @@ jobs:
           path: vmstat.log
           retention-days: 7
 
-  # Informativo, no es una puerta: `continue-on-error` hace que su fallo no
-  # marque el workflow en rojo, y `deploy` no depende de él (sólo de `verify`).
-  # Vuelve para medir el cuelgue intermitente en `/app/login` con trazas en la
-  # mano en vez de a ciegas; ver docs/spec-ci-e2e-reliability.md. Cuando la
-  # suite sea fiable, se quita `continue-on-error` y se añade a `needs` de
-  # `deploy`.
+  # Puerta del despliegue: `deploy` depende de él. Las trazas de un fallo se
+  # suben como artefacto; ver docs/spec-ci-e2e-reliability.md.
   e2e:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 30
     # Repartido en particiones, cada runner con sus emuladores, para acortar el job.
     strategy:
@@ -221,7 +216,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, e2e]
     runs-on: ubuntu-latest
 
     permissions:
