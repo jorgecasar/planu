@@ -5,6 +5,7 @@
  * a deleted event or a removed member (HU-1049).
  */
 
+import { logger } from "firebase-functions";
 import {
 	LEAD_TIMES_MIN,
 	type ReminderEventDates,
@@ -13,6 +14,20 @@ import {
 } from "./reminder-milestones.js";
 
 type Data = Record<string, unknown>;
+
+/** HU-1088: accepted settings must carry a time zone; scream when they don't. */
+export const requireTimeZone = (
+	settings: Data | undefined,
+	userId: string,
+): void => {
+	const version = settings?.["consentVersion"];
+	if (typeof version !== "number" || version <= 0) return;
+	const timeZone = settings?.["timeZone"];
+	if (typeof timeZone === "string" && timeZone !== "") return;
+	logger.error("Notification settings accepted without a time zone", {
+		userId,
+	});
+};
 type LeadTime = (typeof LEAD_TIMES_MIN)[number];
 
 export interface ScheduledSend {
@@ -179,6 +194,7 @@ export async function readSendState(
 	if (!event) return undefined;
 	const reminder = await deps.getReminder(eventId, userId);
 	const settings = await deps.getSettings(userId);
+	requireTimeZone(settings, userId);
 	const stored = await deps.getSend(`${eventId}_${userId}`);
 	const input = {
 		eventId,

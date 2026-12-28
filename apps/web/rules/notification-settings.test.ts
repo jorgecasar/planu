@@ -65,6 +65,7 @@ const settings = (over: Record<string, unknown> = {}) => ({
 	startingLeadMin: 60,
 	consentVersion: 1,
 	updatedAt: serverTimestamp(),
+	timeZone: "Europe/Madrid",
 	...over,
 });
 
@@ -169,32 +170,39 @@ describe("notificationSettings: timeZone", () => {
 		).resolves.toBeUndefined();
 	});
 
-	test("allows adding, changing and removing timeZone on update", async () => {
+	test("removes timeZone on update only while consentVersion is 0", async () => {
 		await seed();
+		const update = (data: Record<string, unknown>) =>
+			updateDoc(doc(db(), MINE), { ...data, updatedAt: serverTimestamp() });
 		await expect(
-			assertSucceeds(
+			assertSucceeds(update({ timeZone: "America/Santiago" })),
+		).resolves.toBeUndefined();
+		await expect(
+			assertFails(update({ timeZone: deleteField() })),
+		).resolves.toBeDefined();
+		await expect(
+			assertSucceeds(update({ consentVersion: 0, timeZone: deleteField() })),
+		).resolves.toBeUndefined();
+		await expect(
+			assertSucceeds(update({ timeZone: "Europe/Madrid" })),
+		).resolves.toBeUndefined();
+	});
+
+	test("rejects accepted settings without timeZone", async () => {
+		const data: Record<string, unknown> = settings();
+		delete data["timeZone"];
+		await expect(assertFails(create(data))).resolves.toBeDefined();
+		await expect(
+			assertSucceeds(create({ ...data, consentVersion: 0 })),
+		).resolves.toBeUndefined();
+		await expect(
+			assertFails(
 				updateDoc(doc(db(), MINE), {
-					timeZone: "Europe/Madrid",
+					consentVersion: 1,
 					updatedAt: serverTimestamp(),
 				}),
 			),
-		).resolves.toBeUndefined();
-		await expect(
-			assertSucceeds(
-				updateDoc(doc(db(), MINE), {
-					timeZone: "America/Santiago",
-					updatedAt: serverTimestamp(),
-				}),
-			),
-		).resolves.toBeUndefined();
-		await expect(
-			assertSucceeds(
-				updateDoc(doc(db(), MINE), {
-					timeZone: deleteField(),
-					updatedAt: serverTimestamp(),
-				}),
-			),
-		).resolves.toBeUndefined();
+		).resolves.toBeDefined();
 	});
 
 	test.each([
