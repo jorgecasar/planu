@@ -1,9 +1,33 @@
+import type { FirebaseApp } from "firebase/app";
 import type { Firestore } from "firebase/firestore";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SessionUser } from "../../application/ports/session.js";
+import type { WriteRecorder } from "./sharing-adapter.js";
 
 /** Never dereferenced for real: every SDK call this adapter makes is mocked. */
 const FAKE_FIRESTORE = {} as Firestore;
+
+/** Share-link tests reach the cloud functions, never Firestore directly. */
+let app: FirebaseApp;
+const initializeAppCheck = vi.fn(async () => {});
+const ReCaptchaEnterpriseProvider = vi.fn();
+const callable = vi.fn(async (_data: unknown) => ({ data: {} }));
+const httpsCallable = vi.fn(() => callable);
+const getFunctions = vi.fn(() => ({}));
+
+vi.mock("firebase/app-check", () => ({
+	initializeAppCheck,
+	ReCaptchaEnterpriseProvider,
+}));
+vi.mock("firebase/functions", () => ({
+	getFunctions,
+	httpsCallable,
+}));
+vi.mock("../config.js", () => ({
+	APP_CHECK_SITE_KEY: "MARKER_HU987_APP_CHECK",
+	DATABASE_ID: "planu",
+	localBackends: () => false,
+}));
 
 // Same pattern as `event-repository.test.ts`: mock the SDK functions this
 // module calls, so its decisions are tested without an emulator.
@@ -56,7 +80,21 @@ vi.mock("firebase/firestore", () => ({
 	getDocs: getDocsMock,
 }));
 
-const { createSharingAdapter } = await import("./sharing-adapter.js");
+beforeEach(() => {
+	app = { name: "[DEFAULT]" } as FirebaseApp;
+	initializeAppCheck.mockClear();
+	ReCaptchaEnterpriseProvider.mockClear();
+	callable.mockClear();
+	httpsCallable.mockClear();
+	getFunctions.mockClear();
+});
+
+const adapterModule = await import("./sharing-adapter.js");
+/** Nothing here reaches a callable, so the app is never dereferenced. */
+const createSharingAdapter = (
+	firestore: Firestore,
+	record?: Parameters<typeof adapterModule.createSharingAdapter>[2],
+) => adapterModule.createSharingAdapter({} as FirebaseApp, firestore, record);
 const directory = await import("../firestore-schema/user-directory.js");
 const hashOf = () => directory.emailHash("guest@example.com");
 
@@ -990,5 +1028,97 @@ describe("claimPendingOffers()", () => {
 			"permission-denied",
 			denied,
 		);
+	});
+});
+
+describe("share links are reached only through the sharing port's adapter", () => {
+	test("the adapter exposes createShareLink, getShareLinkStatus and revokeShareLink", () => {
+		const adapter = adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		);
+
+		expect(typeof adapter.createShareLink).toBe("function");
+		expect(typeof adapter.getShareLinkStatus).toBe("function");
+		expect(typeof adapter.revokeShareLink).toBe("function");
+	});
+
+	test("createShareLink attests, then calls the createShareLink callable and returns the value once", async () => {
+		const adapter = adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		);
+		callable.mockResolvedValueOnce({
+			data: {
+				value: "MARKER_HU987_VALUE_A",
+				expiresAt: "2026-12-31T10:00:00.000Z",
+			},
+		});
+
+		const out = await adapter.createShareLink("e1");
+
+		expect(initializeAppCheck).toHaveBeenCalledBefore(callable);
+		expect(getFunctions).toHaveBeenCalledWith(app, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"createShareLink",
+		);
+		expect(callable).toHaveBeenCalledWith({ eventId: "e1" });
+		expect(out).toEqual({
+			value: "MARKER_HU987_VALUE_A",
+			expiresAt: "2026-12-31T10:00:00.000Z",
+		});
+	});
+
+	test("getShareLinkStatus attests, then calls the getShareLinkStatus callable", async () => {
+		const adapter = adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		);
+		callable.mockResolvedValueOnce({
+			data: {
+				active: true,
+				createdAt: "2026-12-01T10:00:00.000Z",
+				expiresAt: "2026-12-31T10:00:00.000Z",
+			},
+		});
+
+		const out = await adapter.getShareLinkStatus("e1");
+
+		expect(initializeAppCheck).toHaveBeenCalledBefore(callable);
+		expect(getFunctions).toHaveBeenCalledWith(app, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"getShareLinkStatus",
+		);
+		expect(callable).toHaveBeenCalledWith({ eventId: "e1" });
+		expect(out).toEqual({
+			active: true,
+			createdAt: "2026-12-01T10:00:00.000Z",
+			expiresAt: "2026-12-31T10:00:00.000Z",
+		});
+	});
+
+	test("revokeShareLink attests, then calls the revokeShareLink callable", async () => {
+		const adapter = adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		);
+		callable.mockResolvedValueOnce({ data: { revoked: true } });
+
+		const out = await adapter.revokeShareLink("e1");
+
+		expect(initializeAppCheck).toHaveBeenCalledBefore(callable);
+		expect(getFunctions).toHaveBeenCalledWith(app, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"revokeShareLink",
+		);
+		expect(callable).toHaveBeenCalledWith({ eventId: "e1" });
+		expect(out).toEqual({ revoked: true });
 	});
 });

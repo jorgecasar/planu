@@ -34,6 +34,13 @@ export interface PublicCard {
 	displayName: string;
 	photoURL: string;
 }
+/** One link of an owned event. Its hash never leaves the server. */
+export interface ShareLinkDates {
+	eventId: string;
+	createdAt: Date;
+	expiresAt: Date;
+}
+
 export interface AccountExportSource {
 	uid: string;
 	email: string | null;
@@ -46,6 +53,9 @@ export interface AccountExportSource {
 	/** As stored; null when the person never saved any. */
 	notificationSettings: Record<string, unknown> | null;
 	eventReminders?: ExportReminder[];
+	shareLinks?: ShareLinkDates[];
+	/** The links could not be read: an empty list would claim there are none. */
+	shareLinksReadError?: boolean;
 }
 
 export interface ExportInvite {
@@ -65,6 +75,9 @@ export interface AccountExport {
 	invitations: { sent: ExportInvite[]; received: ExportInvite[] };
 	notificationSettings: Record<string, unknown> | null;
 	eventReminders: ExportReminder[];
+	shareLinks: Array<{ eventId: string; createdAt: string; expiresAt: string }>;
+	/** Only present when `shareLinks` is empty because reading them failed. */
+	shareLinksReadError?: true;
 }
 
 const ownInvite = ({
@@ -75,6 +88,13 @@ const ownInvite = ({
 	id,
 	eventId,
 	role,
+});
+
+/** Picks field by field, so nothing else of the source can slip into the file. */
+const ownShareLink = ({ eventId, createdAt, expiresAt }: ShareLinkDates) => ({
+	eventId,
+	createdAt: createdAt.toISOString(),
+	expiresAt: expiresAt.toISOString(),
 });
 
 export function buildAccountExport(
@@ -101,5 +121,7 @@ export function buildAccountExport(
 		},
 		notificationSettings: source.notificationSettings,
 		eventReminders: source.eventReminders ?? [],
+		shareLinks: (source.shareLinks ?? []).map(ownShareLink),
+		...(source.shareLinksReadError && { shareLinksReadError: true }),
 	};
 }
