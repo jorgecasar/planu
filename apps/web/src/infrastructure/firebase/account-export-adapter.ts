@@ -27,6 +27,7 @@ import type { NotificationSettingsPort } from "../../application/ports/notificat
 import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
 import type { SharingPort } from "../../application/ports/sharing.js";
 import type {
+	AccountExportSource,
 	ExportInviteSource,
 	ExportReminder,
 	PublicCard,
@@ -161,6 +162,25 @@ async function readShareLinks(
 	return links.filter((link) => link !== null);
 }
 
+type ShareLinksRead = Pick<
+	AccountExportSource,
+	"shareLinks" | "shareLinksReadError"
+>;
+
+/** The status call needs the backend: without it the rest is still exported. */
+async function tryReadShareLinks(
+	eventIds: string[],
+	status: LinkStatus | undefined,
+): Promise<ShareLinksRead> {
+	if (!status) return { shareLinks: [] };
+	try {
+		return { shareLinks: await readShareLinks(eventIds, status) };
+	} catch (cause) {
+		console.error("Could not read the share links for the export", cause);
+		return { shareLinks: [], shareLinksReadError: true };
+	}
+}
+
 export function createAccountExportAdapter(
 	firestore: Firestore,
 	currentEmail: () => string | null,
@@ -205,7 +225,6 @@ export function createAccountExportAdapter(
 			]);
 			const profileCard = card(profile.data());
 			const eventIds = events.docs.map((d) => d.id);
-			const status = linkStatus();
 			const ownedIds = events.docs
 				.filter((d) => d.data()["userId"] === uid)
 				.map((d) => d.id);
@@ -230,7 +249,7 @@ export function createAccountExportAdapter(
 				),
 				notificationSettings: settings.data() ?? null,
 				eventReminders: await readReminders(firestore, eventIds, uid),
-				shareLinks: status ? await readShareLinks(ownedIds, status) : [],
+				...(await tryReadShareLinks(ownedIds, linkStatus())),
 			};
 		},
 	};

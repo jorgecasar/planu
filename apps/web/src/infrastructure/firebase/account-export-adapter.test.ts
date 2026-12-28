@@ -2,6 +2,7 @@ import type { FirebaseApp } from "firebase/app";
 import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
+import type { AccountExportSource } from "../../domain/account-export.js";
 import type { EventReminder } from "../../domain/event-reminder.js";
 import { defaultNotificationSettings } from "../../domain/notification-settings.js";
 import { emailHash } from "../firestore-schema/user-directory.js";
@@ -230,6 +231,36 @@ describe("what the person can read about themselves", () => {
 			.map(([ref]) => ref.path)
 			.filter((path) => path.startsWith("eventReminders/"));
 		expect(fetched).toEqual([]);
+	});
+});
+
+describe("share links (HU-987)", () => {
+	test("when reading a link status rejects, the export still completes with the rest of the data", async () => {
+		answers.set("events|memberIds array-contains ana", [
+			snap("events/e1", { userId: "ana", title: "Mine" }),
+		]);
+		documents.set("userProfiles/ana", { displayName: "Ana", photoURL: "p" });
+
+		const status = () => async () => {
+			throw new Error("MARKER_HU987_LINK_STATUS_FAILED");
+		};
+
+		const out = (await createAccountExportAdapter(
+			{} as Firestore,
+			() => "ana@example.com",
+			status,
+		).read("ana")) as AccountExportSource & {
+			shareLinksReadError?: boolean;
+		};
+
+		expect(out.shareLinks).toEqual([]);
+		expect(out.shareLinksReadError).toBe(true);
+		expect(out.uid).toBe("ana");
+		expect(out.email).toBe("ana@example.com");
+		expect(out.events).toEqual([
+			{ id: "e1", isOwner: true, fields: { userId: "ana", title: "Mine" } },
+		]);
+		expect(out.notificationSettings).toBeNull();
 	});
 });
 

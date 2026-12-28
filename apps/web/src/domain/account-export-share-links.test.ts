@@ -17,7 +17,10 @@ type ShareLinkExportEntry = {
 	expiresAt: string;
 };
 
-type SourceWithLinks = AccountExportSource & { shareLinks?: ShareLinkSource[] };
+type SourceWithLinks = AccountExportSource & {
+	shareLinks?: ShareLinkSource[];
+	shareLinksReadError?: boolean;
+};
 type ExportWithLinks = { shareLinks?: ShareLinkExportEntry[] };
 
 function source(over: Partial<SourceWithLinks> = {}): SourceWithLinks {
@@ -111,4 +114,20 @@ test("a person with no links still gets a complete file", async () => {
 	const out = buildAccountExport(source(), NOW) as ExportWithLinks;
 
 	expect(out.shareLinks).toEqual([]);
+});
+
+test("when the links could not be read, the file states it explicitly instead of an empty list", async () => {
+	const { buildAccountExport } = await import("./account-export.js");
+
+	const out = buildAccountExport(
+		source({ shareLinksReadError: true }),
+		NOW,
+	) as ExportWithLinks & { shareLinksReadError?: boolean };
+
+	expect(out.shareLinks).toEqual([]);
+	expect(out.shareLinksReadError).toBe(true);
+
+	const text = JSON.stringify(out);
+	expect(text).toContain("shareLinksReadError");
+	expect(text).toContain("true");
 });

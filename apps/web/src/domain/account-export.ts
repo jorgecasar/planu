@@ -54,6 +54,8 @@ export interface AccountExportSource {
 	notificationSettings: Record<string, unknown> | null;
 	eventReminders?: ExportReminder[];
 	shareLinks?: ShareLinkDates[];
+	/** The links could not be read: an empty list would claim there are none. */
+	shareLinksReadError?: boolean;
 }
 
 export interface ExportInvite {
@@ -74,6 +76,8 @@ export interface AccountExport {
 	notificationSettings: Record<string, unknown> | null;
 	eventReminders: ExportReminder[];
 	shareLinks: Array<{ eventId: string; createdAt: string; expiresAt: string }>;
+	/** Only present when `shareLinks` is empty because reading them failed. */
+	shareLinksReadError?: true;
 }
 
 const ownInvite = ({
@@ -118,5 +122,6 @@ export function buildAccountExport(
 		notificationSettings: source.notificationSettings,
 		eventReminders: source.eventReminders ?? [],
 		shareLinks: (source.shareLinks ?? []).map(ownShareLink),
+		...(source.shareLinksReadError && { shareLinksReadError: true }),
 	};
 }
