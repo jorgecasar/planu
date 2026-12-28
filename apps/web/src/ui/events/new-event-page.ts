@@ -39,7 +39,7 @@ import { loadDialog } from "../load-dialog.js";
 import type { NavigateRequest } from "../navigation.js";
 import { claimShared } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import type { GeneratedDraft } from "./ai-event-generator.js";
+import type { GeneratedDraft, GeneratedField } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { AI_MODES, type AiMode, modeTitle } from "./ai-modes.js";
 
@@ -247,6 +247,7 @@ export class PlanuNewEventPage extends LitElement {
 							.mode=${this.mode}
 							.initialImage=${this.sharedImage}
 							.initialText=${this.sharedText}
+							@planu-event-field=${this.#onField}
 							@planu-event-generated=${this.#onGenerated}
 							@planu-generator-link=${this.#onLinkPasted}
 							@planu-generator-dismiss=${() => this.#choose("manual", true)}
@@ -308,6 +309,12 @@ export class PlanuNewEventPage extends LitElement {
 		event.preventDefault();
 		window.history.pushState(null, "", NEW_EVENT_PATH);
 		this.#readMode();
+	}
+
+	/** A field the AI already knows: the form fills in before the full draft. */
+	#onField(domEvent: Event): void {
+		const { field, value } = (domEvent as CustomEvent<GeneratedField>).detail;
+		this.draft = { ...this.draft, [field]: value };
 	}
 
 	#onGenerated(domEvent: Event): void {
