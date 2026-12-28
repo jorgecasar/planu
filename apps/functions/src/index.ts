@@ -15,6 +15,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { handleAdminAiUsage } from "./admin-ai-usage.js";
 import { handleAdminListPremium } from "./admin-list-premium.js";
 import { handleAdminSetPremium } from "./admin-set-premium.js";
+import { isEventTooOld } from "./event-age.js";
 import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
@@ -130,14 +131,37 @@ export const onInvitationCreated = onDocumentCreated(
 	},
 );
 
+/**
+ * HU-1089: recalculate alerts retry on failure, but give up on events older
+ * than the fixed limit instead of failing for ever. A recent event lets its
+ * failure propagate so the platform retries it; an old one is logged and
+ * abandoned.
+ */
+const withRetryLimit =
+	<T extends { time?: unknown }>(handler: (event: T) => Promise<unknown>) =>
+	async (event: T): Promise<void> => {
+		const time = event.time;
+		if (typeof time === "string" && isEventTooOld(time, new Date())) {
+			logger.warn(
+				"Skipped alert recalculation: event older than the retry limit",
+				{
+					time,
+				},
+			);
+			return;
+		}
+		await handler(event);
+	};
+
 /** Recalculates a person's next alert when their reminder changes (HU-1048). */
 export const onEventReminderWritten = onDocumentWritten(
 	{
 		region: FUNCTIONS_REGION,
 		database: "planu",
 		document: "eventReminders/{reminderId}",
+		retry: true,
 	},
-	async (event) => {
+	withRetryLimit(async (event) => {
 		const data = event.data?.after.data() ?? event.data?.before.data();
 		const eventId: unknown = data?.["eventId"];
 		const userId: unknown = data?.["userId"];
@@ -147,7 +171,7 @@ export const onEventReminderWritten = onDocumentWritten(
 		await transactionScope(getFirestore(app, "planu"))((deps) =>
 			handleReminderWritten(eventId, userId, deps),
 		);
-	},
+	}),
 );
 
 /** Recalculates everyone's next alert when an event is written (HU-1048). */
@@ -156,15 +180,16 @@ export const onEventWritten = onDocumentWritten(
 		region: FUNCTIONS_REGION,
 		database: "planu",
 		document: "events/{eventId}",
+		retry: true,
 	},
-	async (event) => {
+	withRetryLimit(async (event) => {
 		const firestore = getFirestore(app, "planu");
 		await handleEventWritten(
 			event.params.eventId,
 			createFirestoreScheduleDeps(firestore),
 			transactionScope(firestore),
 		);
-	},
+	}),
 );
 
 /** Recalculates a person's next alerts when their settings change (HU-1062). */
@@ -173,15 +198,16 @@ export const onNotificationSettingsWritten = onDocumentWritten(
 		region: FUNCTIONS_REGION,
 		database: "planu",
 		document: "notificationSettings/{userId}",
+		retry: true,
 	},
-	async (event) => {
+	withRetryLimit(async (event) => {
 		const firestore = getFirestore(app, "planu");
 		await handleSettingsWritten(
 			event.params.userId,
 			createFirestoreScheduleDeps(firestore),
 			transactionScope(firestore),
 		);
-	},
+	}),
 );
 
 /**

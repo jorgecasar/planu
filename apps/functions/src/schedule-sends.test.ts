@@ -545,15 +545,15 @@ describe("triggers", () => {
 		expect(eventTrigger.eventFilterPathPatterns.document).toMatch(path);
 	});
 
-	// A failure policy makes `firebase deploy` demand --force (HU-1052).
+	// HU-1089 reverses HU-1052: the deploy step accepts the failure policy.
 	it.each(["onEventReminderWritten", "onEventWritten"])(
-		"does not declare retry on %s",
+		"declares retry on %s",
 		async (name) => {
 			// biome-ignore lint/suspicious/noExplicitAny: untyped __endpoint.
 			const functions: any = await import("./index.js");
 			const { eventTrigger } = functions[name].__endpoint;
 
-			expect(eventTrigger.retry).not.toBe(true);
+			expect(eventTrigger.retry).toBe(true);
 		},
 	);
 });

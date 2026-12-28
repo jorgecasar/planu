@@ -435,6 +435,7 @@ describe("handleSettingsWritten without reminders", () => {
 		const { onNotificationSettingsWritten } = await loadIndex();
 
 		await onNotificationSettingsWritten.run({
+			time: new Date().toISOString(),
 			params: { userId: UID },
 			data: {
 				before: { exists: false, data: () => undefined },
@@ -459,6 +460,7 @@ describe("onNotificationSettingsWritten", () => {
 	const deliver = async (before: Data | undefined, after: Data) => {
 		const { onNotificationSettingsWritten } = await loadIndex();
 		await onNotificationSettingsWritten.run({
+			time: new Date().toISOString(),
 			params: { userId: UID },
 			data: { before: snapshot(before), after: snapshot(after) },
 		});
@@ -474,6 +476,7 @@ describe("onNotificationSettingsWritten", () => {
 		const data = { eventId: FIRST, userId: UID, notify: true };
 
 		await onEventReminderWritten.run({
+			time: new Date().toISOString(),
 			params: { reminderId: `${FIRST}_${UID}` },
 			data: { before: snapshot(undefined), after: snapshot(data) },
 		});
@@ -517,15 +520,15 @@ describe("onNotificationSettingsWritten", () => {
 		);
 	});
 
-	// A failure policy makes `firebase deploy` demand --force (HU-1052).
-	it("does not declare retry", async () => {
+	// HU-1089 reverses HU-1052: the deploy step accepts the failure policy.
+	it("declares retry", async () => {
 		await expect(import(INDEX_PATH)).resolves.toHaveProperty(
 			"onNotificationSettingsWritten",
 		);
 		const { onNotificationSettingsWritten } = await loadIndex();
 
-		expect(
-			onNotificationSettingsWritten.__endpoint.eventTrigger.retry,
-		).not.toBe(true);
+		expect(onNotificationSettingsWritten.__endpoint.eventTrigger.retry).toBe(
+			true,
+		);
 	});
 });
