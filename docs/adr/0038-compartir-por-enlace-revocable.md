@@ -16,6 +16,7 @@ Hoy sólo se comparte un evento invitando a una dirección o a una cuenta concre
 5. **El servidor comprueba `expiresAt` en cada lectura,** tanto en enlaces como en límites de uso: el borrado por TTL se retrasa (alrededor de 24 h).
 6. **Antes de entrar no se muestran ni el lugar ni la imagen,** ni datos derivados de ellos: coordenadas, URL de mapas, miniaturas, blurhash, texto alternativo de la imagen ni URL de descarga.
 7. **Las claves de los límites de uso son hashes,** nunca la IP ni el correo en claro.
+8. **Revocar borra el enlace y no expulsa a nadie:** quienes ya entraron conservan su acceso.
 
 ## Consecuencias
 
@@ -29,7 +30,6 @@ Nada de esto lo implementa todavía el código:
 
 - Funciones para crear, revocar, consultar el estado, previsualizar y canjear el enlace.
 - Rol con el que se entra y tope de miembros.
-- Qué supone revocar para quienes ya entraron.
 - Limpieza al borrar el evento o la cuenta.
 - Exportación de los enlaces propios.
 - Límites de uso atómicos.

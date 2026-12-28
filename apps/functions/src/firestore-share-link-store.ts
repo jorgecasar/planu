@@ -33,5 +33,13 @@ export function createFirestoreShareLinkStore(
 				expiresAt: data["expiresAt"].toDate(),
 			};
 		},
+		remove(eventId) {
+			const ref = links.doc(eventId);
+			return firestore.runTransaction(async (transaction) => {
+				if (!(await transaction.get(ref)).exists) return false;
+				transaction.delete(ref);
+				return true;
+			});
+		},
 	};
 }

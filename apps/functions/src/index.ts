@@ -47,6 +47,7 @@ import { handleSendAlerts } from "./send-alerts.js";
 import {
 	handleCreateShareLink,
 	handleGetShareLinkStatus,
+	handleRevokeShareLink,
 	type ShareLinkDeps,
 } from "./share-link.js";
 import { shrinkInlineImage } from "./shrink-image.js";
@@ -292,6 +293,12 @@ export const createShareLink = onCall(
 export const getShareLinkStatus = onCall(
 	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
 	(request) => handleGetShareLinkStatus(request, shareLinkDeps()),
+);
+
+/** Lets the owner disable the event's share link; members are untouched. */
+export const revokeShareLink = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) => handleRevokeShareLink(request, shareLinkDeps()),
 );
 
 /** Claims of an account as they are NOW, not as the token says (ADR 0025). */
