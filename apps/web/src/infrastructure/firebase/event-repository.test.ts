@@ -712,15 +712,80 @@ describe("FirebaseEventRepository", () => {
 	});
 });
 
-describe("create sin conexión", () => {
-	test("falla al instante en vez de esperar al servidor", async () => {
-		const repository = new FirebaseEventRepository(
-			{} as unknown as Firestore,
-			() => false,
-		);
+describe("create y delete escriben primero en local (sin conexión)", () => {
+	function offlineRepository() {
+		return new FirebaseEventRepository({} as unknown as Firestore, () => false);
+	}
 
-		await expect(repository.create(BASE_VALUES, "u1")).rejects.toThrow(
-			/offline/i,
+	beforeEach(() => {
+		batch.set.mockClear();
+		batch.delete.mockClear();
+		batch.commit.mockReset().mockResolvedValue(undefined);
+		runTransactionMock.mockClear();
+		getDocMock.mockReset();
+	});
+
+	test("create() sin conexión no falla, no usa transacción y escribe evento y contador en un lote", async () => {
+		getDocMock.mockResolvedValue({ data: () => ({ events: 7 }) });
+		const repository = offlineRepository();
+
+		const created = await repository.create(BASE_VALUES, "owner-1");
+
+		expect(runTransactionMock).not.toHaveBeenCalled();
+		expect(batch.set).toHaveBeenCalledWith(
+			expect.objectContaining({ id: "new-id" }),
+			expect.objectContaining({
+				userId: "owner-1",
+				memberIds: ["owner-1"],
+				roles: {},
+			}),
 		);
+		expect(batch.set).toHaveBeenCalledWith(
+			expect.objectContaining({ path: "userQuotas/owner-1" }),
+			{ events: 8, lastEventId: "new-id" },
+		);
+		expect(batch.commit).toHaveBeenCalledOnce();
+		expect(created).toEqual({ id: "new-id" });
+	});
+
+	test("create() sin conexión sin contador previo lo parte de cero", async () => {
+		getDocMock.mockResolvedValue({ data: () => ({}) });
+		const repository = offlineRepository();
+
+		await repository.create(BASE_VALUES, "owner-1");
+
+		expect(batch.set).toHaveBeenCalledWith(
+			expect.objectContaining({ path: "userQuotas/owner-1" }),
+			{ events: 1, lastEventId: "new-id" },
+		);
+		expect(batch.commit).toHaveBeenCalledOnce();
+	});
+
+	test("delete() sin conexión no falla, no usa transacción y borra el evento y baja el contador en un lote", async () => {
+		getDocMock.mockResolvedValue({ data: () => ({ events: 3 }) });
+		const repository = offlineRepository();
+
+		await repository.delete("event-1", "owner-1");
+
+		expect(runTransactionMock).not.toHaveBeenCalled();
+		expect(batch.delete).toHaveBeenCalledWith({
+			path: "events/event-1",
+		});
+		expect(batch.set).toHaveBeenCalledWith(
+			expect.objectContaining({ path: "userQuotas/owner-1" }),
+			{ events: 2, lastEventId: "event-1" },
+		);
+		expect(batch.commit).toHaveBeenCalledOnce();
+	});
+
+	test("delete() sin conexión con el contador en cero no lo deja negativo", async () => {
+		getDocMock.mockResolvedValue({ data: () => ({ events: 0 }) });
+		const repository = offlineRepository();
+
+		await repository.delete("event-1", "owner-1");
+
+		expect(batch.delete).toHaveBeenCalledWith({ path: "events/event-1" });
+		expect(batch.set).not.toHaveBeenCalled();
+		expect(batch.commit).toHaveBeenCalledOnce();
 	});
 });
