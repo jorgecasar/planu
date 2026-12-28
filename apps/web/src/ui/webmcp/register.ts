@@ -10,7 +10,11 @@ export interface WebMcpTool {
 	name: string;
 	description: string;
 	inputSchema: object;
-	annotations: { readOnlyHint: boolean; untrustedContentHint: boolean };
+	annotations: {
+		readOnlyHint?: boolean;
+		untrustedContentHint?: boolean;
+		consequentialHint?: boolean;
+	};
 	/** The name the WebMCP draft calls. */
 	execute: (input: unknown) => Promise<unknown>;
 	/** Same function, under the name the contract tests use. */
@@ -63,17 +67,17 @@ function eventTools(events: EventReaderPort): WebMcpTool[] {
 }
 
 /**
- * Offers the read tools to an agent in the browser between `signIn` and
- * `signOut`. Both do nothing without `document.modelContext`.
+ * Offers tools to an agent in the browser between `signIn` and `signOut`.
+ * Both do nothing without `document.modelContext`.
  */
-export function registerWebMcp(options: { eventRepository: EventReaderPort }) {
+export function toolSession(tools: () => WebMcpTool[]) {
 	let session: AbortController | undefined;
 	return {
 		signIn(): void {
 			const { modelContext } = document as { modelContext?: ModelContext };
 			if (!modelContext || session) return;
 			session = new AbortController();
-			for (const tool of eventTools(options.eventRepository)) {
+			for (const tool of tools()) {
 				modelContext.registerTool(tool, { signal: session.signal });
 			}
 		},
@@ -82,4 +86,9 @@ export function registerWebMcp(options: { eventRepository: EventReaderPort }) {
 			session = undefined;
 		},
 	};
+}
+
+/** The read tools (ADR 0039). */
+export function registerWebMcp(options: { eventRepository: EventReaderPort }) {
+	return toolSession(() => eventTools(options.eventRepository));
 }
