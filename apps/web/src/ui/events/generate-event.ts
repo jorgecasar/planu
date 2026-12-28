@@ -9,21 +9,27 @@
 import type { EventPart } from "../../application/ports/ai-model.js";
 import {
 	dateRules,
-	type GeneratedEvent,
+	type GeneratedAnalysis,
 	KIND_RULE,
-	parseGeneratedEvent,
+	MULTI_EVENT_RULE,
+	parseGeneratedEvents,
 	TAG_RULE,
+	toAnalysis,
 } from "../../domain/generated-event.js";
 import { shrinkImage } from "./shrink-image.js";
 
 export {
 	dateRules,
+	type GeneratedAnalysis,
 	type GeneratedEvent,
 	GenerationError,
 	KIND_RULE,
 	MAX_GENERATED_TAGS,
+	MULTI_EVENT_RULE,
 	parseGeneratedEvent,
+	parseGeneratedEvents,
 	TAG_RULE,
+	toAnalysis,
 	userTimeZone,
 } from "../../domain/generated-event.js";
 
@@ -51,6 +57,7 @@ Identify the event's title, a detailed description, its location, and start/end 
 - If there is no text, infer the details from the visual context. For example, a picture of a birthday party could be titled "Birthday Celebration".
 - If a specific time is not mentioned, you can leave it out.
 - Be creative but accurate. The goal is to create a complete and helpful event entry.
+${MULTI_EVENT_RULE}
 ${TAG_RULE}
 ${INFO_URL_RULE}
 ${KIND_RULE}
@@ -78,6 +85,17 @@ export const RESPONSE_JSON_SCHEMA = {
 	required: ["title", "description", "location"],
 } as const;
 
+/**
+ * What the model is constrained to: a list of those events (HU-784). An
+ * array, not `anyOf` object-or-array, because plain arrays are what both the
+ * on-device and the cloud schema support for sure; one event is a list of one.
+ * The cap lives in the prompt and in the parsing, not in `maxItems`.
+ */
+export const RESPONSE_LIST_SCHEMA = {
+	type: "array",
+	items: RESPONSE_JSON_SCHEMA,
+} as const;
+
 /** Encodes the file as base64 without dumping it whole onto the call stack. */
 export async function fileToBase64(file: File): Promise<string> {
 	const bytes = new Uint8Array(await file.arrayBuffer());
@@ -86,12 +104,12 @@ export async function fileToBase64(file: File): Promise<string> {
 	return btoa(binary);
 }
 
-/** Asks the model for the event data shown in the image. */
+/** Asks the model for the event data shown in the image: one or several. */
 export async function generateEventFromImage(
 	generate: GenerateContent,
 	file: File,
 	today: Date = new Date(),
-): Promise<GeneratedEvent> {
+): Promise<GeneratedAnalysis> {
 	// Cost follows the image's dimensions: shrink it before it leaves.
 	const image = await shrinkImage(file);
 	const text = await generate([
@@ -99,5 +117,5 @@ export async function generateEventFromImage(
 		{ inlineData: { mimeType: image.type, data: await fileToBase64(image) } },
 	]);
 
-	return parseGeneratedEvent(text);
+	return toAnalysis(parseGeneratedEvents(text));
 }
