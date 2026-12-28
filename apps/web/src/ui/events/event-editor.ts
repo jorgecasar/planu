@@ -62,6 +62,10 @@ import type { FailedPageRead } from "../../domain/event-from-links.js";
 import { writableEventSchema } from "../../domain/event-period.js";
 import { isMultiDaySpan } from "../../domain/event-plan.js";
 import {
+	type OpeningHours,
+	shouldWarnOutsideHours,
+} from "../../domain/opening-hours.js";
+import {
 	explainPageReason,
 	type PageReadErrorReason,
 } from "../../domain/page-read-error.js";
@@ -189,6 +193,9 @@ export class PlanuEventEditor extends LitElement {
 	 * false, so no signal is sent rather than a false one.
 	 */
 	@property({ type: Boolean }) isFirstEvent = false;
+
+	/** When the place is open; unset means nothing to warn about (HU-1044). */
+	@property({ attribute: false }) openingHours: OpeningHours | undefined;
 
 	@consume({ context: aiModelContext, subscribe: true })
 	private aiModel: AiModelPort | undefined;
@@ -484,6 +491,7 @@ export class PlanuEventEditor extends LitElement {
 					${this.#renderWhen(dates, live, sameDay)}
 					${this.#renderKind(initial, live)}
 					${this.#renderPlan(initial, live)}
+					${this.#renderHoursWarning(initial, live)}
 
 					<wa-input
 						name="location"
@@ -650,6 +658,28 @@ export class PlanuEventEditor extends LitElement {
 			return nothing;
 		}
 		return this.planField.render(initial, live);
+	}
+
+	/** Informs only: saving is never blocked (HU-1044). */
+	#renderHoursWarning(initial: Partial<PlanuEvent>, live: DateFields) {
+		const spansDays = isMultiDaySpan(fromDateFields(live));
+		const at = spansDays
+			? this.planField.moment(initial)
+			: this.#startMoment(live);
+		const kind = spansDays ? (this.chosenKind ?? initial.kind) : undefined;
+		const event = { kind: kind as PlanuEvent["kind"] };
+		if (!at || !shouldWarnOutsideHours(event, this.openingHours, at)) {
+			return nothing;
+		}
+		return html`<wa-callout variant="warning" data-outside-hours role="status">
+			${msg("Outside opening hours.")}
+		</wa-callout>`;
+	}
+
+	/** A single-day event is planned by its start, only once it has a time. */
+	#startMoment(live: DateFields): Date | undefined {
+		if (!live.startDate || !live.startTime) return undefined;
+		return fromDateFields(live).startDate ?? undefined;
 	}
 
 	#onKindChange(domEvent: Event): void {

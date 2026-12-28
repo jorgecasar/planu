@@ -2210,6 +2210,10 @@
   <source>Your answer could not be saved. Please try again.</source>
   <target>No se ha guardado. Inténtalo de nuevo.</target>
 </trans-unit>
+<trans-unit id="s78bb40199628159f">
+  <source>Outside opening hours.</source>
+  <target>Fuera del horario de apertura.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
