@@ -21,6 +21,7 @@ import {
  * - What a session needs (`onSession`): whether it is an admin's, as the
  *   header menu and the admin route both wait on a token read anyway, and the
  *   inbox (#804), which someone signed out never downloads.
+ * - `<planu-webmcp>` (ADR 0039), only with `document.modelContext`.
  * - The Web Awesome terms in the page's language: the Spanish ones stay a
  *   chunk of their own, so an English reader downloads nothing more.
  *
@@ -33,7 +34,17 @@ import {
 export default function afterFirstPaint(
 	register: RegisterTranslation,
 ): Promise<void> {
+	offerWebMcpTools();
 	return loadWebAwesomeTranslation(getLocale(), register);
+}
+
+/** Without `document.modelContext` not even the chunk is downloaded. */
+function offerWebMcpTools(): void {
+	if (!(document as { modelContext?: unknown }).modelContext) return;
+	// A chunk lost to a deploy only costs the agent its tools until a reload.
+	import("./webmcp/webmcp-element.js")
+		.then((m) => m.mountWebMcp())
+		.catch(reportError);
 }
 
 /**
