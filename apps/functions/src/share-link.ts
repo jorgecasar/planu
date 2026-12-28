@@ -26,6 +26,16 @@ export interface ShareLinkRecord extends PublicSnapshot {
 	expiresAt: Date;
 }
 
+/** The role a link grants to someone who was not a member yet. */
+export const LINK_ROLE = "reader";
+
+/**
+ * What joining through a link did: the caller's role, or why they cannot
+ * join. `removed` covers both being removed and having left (ADR 0015).
+ */
+export type JoinOutcome =
+	{ role: string } | "missing-event" | "removed" | "full";
+
 export interface ShareLinkStore {
 	getEventOwner(eventId: string): Promise<unknown>;
 	/** Title and dates only; never description or location. */
@@ -37,6 +47,8 @@ export interface ShareLinkStore {
 	find(eventId: string): Promise<ShareLinkRecord | undefined>;
 	/** Deletes the event's link; false when there was none. */
 	remove(eventId: string): Promise<boolean>;
+	/** Atomically adds `uid` as `LINK_ROLE`; members keep their role. */
+	join(eventId: string, uid: string): Promise<JoinOutcome>;
 }
 
 export interface ShareLinkDeps {
@@ -200,4 +212,27 @@ export async function handlePreviewShareLink(
 		endsAt: link.endsAt ?? null,
 		ownerName: link.ownerName ?? null,
 	};
+}
+
+/**
+ * A verified account holding a live link joins the event. A missing event
+ * answers like a dead link, so neither can be told apart.
+ */
+export async function handleRedeemShareLink(
+	{ auth, data }: ShareLinkCall,
+	deps: ShareLinkDeps,
+): Promise<{ role: string }> {
+	const uid = requireVerified(auth);
+	const link = await requireLiveLink(data, deps);
+	const outcome = await deps.store.join(link.eventId, uid);
+	if (outcome === "missing-event") {
+		throw new HttpsError("not-found", "Link not available");
+	}
+	if (outcome === "removed") {
+		throw new HttpsError("permission-denied", "Member not available");
+	}
+	if (outcome === "full") {
+		throw new HttpsError("resource-exhausted", "Event is full");
+	}
+	return { role: outcome.role };
 }

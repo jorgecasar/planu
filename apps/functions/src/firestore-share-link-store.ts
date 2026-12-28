@@ -1,8 +1,10 @@
 import { type Firestore, Timestamp } from "firebase-admin/firestore";
-import type {
-	PublicSnapshot,
-	ShareLinkRecord,
-	ShareLinkStore,
+import {
+	type JoinOutcome,
+	LINK_ROLE,
+	type PublicSnapshot,
+	type ShareLinkRecord,
+	type ShareLinkStore,
 } from "./share-link.js";
 
 /** Picks what the preview may show; absent values are left out. */
@@ -22,6 +24,34 @@ function toSummary({
 	};
 }
 
+/** `memberIds` holds the owner too; the same cap `firestore.rules` enforces. */
+const MAX_MEMBERS = 21;
+
+type Membership = { memberIds: string[]; roles: Record<string, string> };
+
+function membershipOf(event: Record<string, unknown>): Membership {
+	const { memberIds, roles } = event;
+	return {
+		memberIds: Array.isArray(memberIds) ? (memberIds as string[]) : [],
+		roles: (roles ?? {}) as Record<string, string>,
+	};
+}
+
+/** Decides without writing: an existing role, a refusal, or join. */
+function joinDecision(
+	event: Record<string, unknown>,
+	uid: string,
+	removed: boolean,
+): JoinOutcome | "join" {
+	if (event["userId"] === uid) return { role: "owner" };
+	const { memberIds, roles } = membershipOf(event);
+	// Never re-added: a member listed without a role is not duplicated.
+	if (memberIds.includes(uid)) return { role: roles[uid] ?? LINK_ROLE };
+	if (removed) return "removed";
+	if (memberIds.length >= MAX_MEMBERS) return "full";
+	return "join";
+}
+
 /** `eventShareLinks` and `rateLimits` over the admin SDK: the only writer. */
 export function createFirestoreShareLinkStore(
 	firestore: Firestore,
@@ -29,6 +59,7 @@ export function createFirestoreShareLinkStore(
 	const events = firestore.collection("events");
 	const links = firestore.collection("eventShareLinks");
 	const limits = firestore.collection("rateLimits");
+	const invites = firestore.collection("eventInvites");
 	return {
 		async getEventOwner(eventId) {
 			return (await events.doc(eventId).get()).data()?.["userId"];
@@ -67,6 +98,24 @@ export function createFirestoreShareLinkStore(
 				if (!(await transaction.get(ref)).exists) return false;
 				transaction.delete(ref);
 				return true;
+			});
+		},
+		join(eventId, uid) {
+			const eventRef = events.doc(eventId);
+			const inviteRef = invites.doc(`${eventId}_${uid}`);
+			return firestore.runTransaction(async (transaction) => {
+				const event = (await transaction.get(eventRef)).data();
+				if (!event) return "missing-event";
+				const invite = (await transaction.get(inviteRef)).data();
+				const removed = invite?.["status"] === "removed";
+				const decision = joinDecision(event, uid, removed);
+				if (decision !== "join") return decision;
+				const { memberIds, roles } = membershipOf(event);
+				transaction.update(eventRef, {
+					memberIds: [...memberIds, uid],
+					roles: { ...roles, [uid]: LINK_ROLE },
+				});
+				return { role: LINK_ROLE };
 			});
 		},
 	};
