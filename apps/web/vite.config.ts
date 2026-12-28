@@ -128,6 +128,19 @@ export default defineConfig(({ mode, command }) => {
 			modulePreload: { polyfill: false },
 			rolldownOptions: {
 				input: fileURLToPath(new URL("./app.html", import.meta.url)),
+				output: {
+					// Small domain modules shared by lazy chunks (the listing and
+					// `<planu-webmcp>` among them): apart, each one is a chunk with
+					// its own entry in the shell's preload map.
+					codeSplitting: {
+						groups: [
+							{
+								name: "domain",
+								test: /\/domain\/(filter-events|tags|format-dates)\.ts$/,
+							},
+						],
+					},
+				},
 			},
 			// "hidden": se generan pero el bundle no los referencia y no se
 			// publican. Sin ellos una traza de producción es ilegible; publicándolos
