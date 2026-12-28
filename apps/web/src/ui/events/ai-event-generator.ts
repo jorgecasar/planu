@@ -78,14 +78,16 @@ import {
 import { type GeneratorMode, modeTitle } from "./ai-modes.js";
 import {
 	type GenerateContent,
+	type GeneratedAnalysis,
 	type GeneratedEvent,
 	generateEventFromImage,
-	RESPONSE_JSON_SCHEMA,
+	RESPONSE_LIST_SCHEMA,
 } from "./generate-event.js";
 import {
 	generateEventFromText,
 	MAX_TEXT_LENGTH,
 } from "./generate-from-text.js";
+import "./generated-events-review.js";
 
 function addUsage(
 	total: CloudAiUsage | undefined,
@@ -123,7 +125,7 @@ export interface GeneratedField {
 }
 
 /** What an input extracts: the event, plus the links it could not read. */
-type Extracted = GeneratedEvent & {
+type Extracted = GeneratedAnalysis & {
 	failedUrls?: string[];
 	failedPageReads?: FailedPageRead[];
 };
@@ -201,6 +203,9 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	/** A picture shown and waiting for «Analyze» (`image` mode only). */
 	@state() private pendingImage: File | undefined;
+
+	/** Several events from one analysis, waiting for review (HU-784). */
+	@state() private found: GeneratedEvent[] | undefined;
 
 	@property({ attribute: false }) mode: GeneratorMode = "both";
 
@@ -320,6 +325,15 @@ export class PlanuAiEventGenerator extends LitElement {
 	}
 
 	override render() {
+		if (this.found) {
+			return html`<fieldset>
+				<legend>${modeTitle(this.mode)}</legend>
+				<planu-generated-events-review
+					.events=${this.found}
+					.connectivity=${this.connectivity}
+				></planu-generated-events-review>
+			</fieldset>`;
+		}
 		// Offline, only what is already on the device keeps working.
 		const noNetwork = aiNeedsNetwork(this.#network.online, this.availability);
 		return html`
@@ -536,7 +550,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			getUser: () => this.user,
 			request: {
 				inputs: ["text", "image"],
-				responseConstraint: RESPONSE_JSON_SCHEMA,
+				responseConstraint: RESPONSE_LIST_SCHEMA,
 			},
 			// What's promised to the user while they wait comes from here, not
 			// from an assumption written into the template.
@@ -670,7 +684,7 @@ export class PlanuAiEventGenerator extends LitElement {
 		pageReader: PageReaderPort,
 		generate: GenerateContent,
 		url: string,
-	): Promise<GeneratedEvent> {
+	): Promise<GeneratedAnalysis> {
 		const page = await readPageWithRetry(url, (u) => pageReader.read(u));
 		// Left meanwhile: `#generate` drops this quietly, and nothing is spent.
 		if (this.#disposed) throw new Error("Generator removed.");
@@ -759,8 +773,8 @@ export class PlanuAiEventGenerator extends LitElement {
 
 			let source: InferenceSourceName | undefined;
 			let usage: CloudAiUsage | undefined;
-			const { failedUrls, failedPageReads, ...generated } = await extract(
-				async (parts) => {
+			const { failedUrls, failedPageReads, events, ...generated } =
+				await extract(async (parts) => {
 					// A cancelled generation must not mark the next one as busy.
 					if (!stale()) this.busy = true;
 					const response = await session.generate(parts);
@@ -768,13 +782,19 @@ export class PlanuAiEventGenerator extends LitElement {
 					// Every call that reached the cloud was paid for: they add up.
 					if (response.usage) usage = addUsage(usage, response.usage);
 					return response.text;
-				},
-			);
+				});
 
 			// If this element was removed or cancelled while the model was
 			// thinking, stop here: the image doesn't get uploaded and nothing
 			// reaches a parent that's no longer listening.
 			if (stale()) return;
+			// Several events: reviewed here and created together, without the
+			// editor or a cover (HU-784). One keeps today's flow below.
+			if (events) {
+				this.found = events;
+				this.analytics.trackAiUsed({ fromImage: on === "image" });
+				return;
+			}
 			// The form fills in now; the cover upload still takes a while.
 			this.#emitFields(generated);
 

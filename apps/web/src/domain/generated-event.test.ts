@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import {
-	dateRules,
-	type GeneratedEvent,
-	parseGeneratedEvent,
-} from "./generated-event.js";
+import { dateRules, parseGeneratedEvent } from "./generated-event.js";
 
 const TODAY = new Date(2026, 11, 25);
 const TIME_ZONE = "Europe/Madrid";
@@ -15,7 +11,7 @@ function linesMatching(text: string, pattern: RegExp): string {
 		.join("\n");
 }
 
-function kindOf(event: GeneratedEvent): unknown {
+function kindOf(event: object): unknown {
 	return (event as { kind?: unknown }).kind;
 }
 

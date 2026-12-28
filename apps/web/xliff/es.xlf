@@ -2214,6 +2214,34 @@
   <source>Outside opening hours.</source>
   <target>Fuera del horario de apertura.</target>
 </trans-unit>
+<trans-unit id="s868fa373b0e9ebd6">
+  <source><x id="0" equiv-text="${this.events.length}"/> events were found. Keep the ones you want to create.</source>
+  <target>Se han encontrado <x id="0" equiv-text="${this.events.length}"/> eventos. Deja marcados los que quieras crear.</target>
+</trans-unit>
+<trans-unit id="s7fbe9bc1d2d59198">
+  <source>Create <x id="0" equiv-text="${count}"/> events</source>
+  <target>Crear <x id="0" equiv-text="${count}"/> eventos</target>
+</trans-unit>
+<trans-unit id="s9274277cf2fb9a88">
+  <source><x id="0" equiv-text="${created.length}"/> events created.</source>
+  <target>Eventos creados: <x id="0" equiv-text="${created.length}"/>.</target>
+</trans-unit>
+<trans-unit id="sdf074e0bb3ace320">
+  <source><x id="0" equiv-text="${failed.length}"/> could not be created:</source>
+  <target>No se han podido crear <x id="0" equiv-text="${failed.length}"/>:</target>
+</trans-unit>
+<trans-unit id="s17f4e2e18d18c584">
+  <source><x id="0" equiv-text="${leftOut}"/> left out.</source>
+  <target>Descartados: <x id="0" equiv-text="${leftOut}"/>.</target>
+</trans-unit>
+<trans-unit id="s485eb5568ee2dbab">
+  <source>Go to my events</source>
+  <target>Ir a mis eventos</target>
+</trans-unit>
+<trans-unit id="sab4b79ef9183595d">
+  <source>You are offline. New events need a connection.</source>
+  <target>No tienes conexión. Los eventos nuevos la necesitan.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

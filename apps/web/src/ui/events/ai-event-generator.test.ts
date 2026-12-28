@@ -11,7 +11,7 @@ import type {
 	PlanuAiEventGenerator,
 } from "./ai-event-generator.js";
 import type { ModelLike } from "./ai-model-session.js";
-import { RESPONSE_JSON_SCHEMA } from "./generate-event.js";
+import { RESPONSE_LIST_SCHEMA } from "./generate-event.js";
 
 interface FakeModelResponse {
 	response: { text: () => string; inferenceSource: string };
@@ -393,7 +393,7 @@ test("pide al puerto un modelo de texto e imagen, con el esquema y el modo de ai
 		// Cloud is closed by default: ai-policy resolves on-device.
 		mode: "only_on_device",
 		inputs: ["text", "image"],
-		responseConstraint: RESPONSE_JSON_SCHEMA,
+		responseConstraint: RESPONSE_LIST_SCHEMA,
 	});
 
 	el.remove();
