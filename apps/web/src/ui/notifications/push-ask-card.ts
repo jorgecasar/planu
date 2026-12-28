@@ -71,7 +71,7 @@ const isSettled = (settings: NotificationSettings, offer: Offer): boolean => {
 		offer === "events"
 			? settings.starting && settings.expiring
 			: settings.invitations;
-	return on && settings.consentVersion >= CURRENT_CONSENT_VERSION;
+	return on && settings.consentVersion > 0;
 };
 
 /**

@@ -28,7 +28,6 @@ import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
 import type { EventReminder } from "../../domain/event-reminder.js";
 import {
-	CURRENT_CONSENT_VERSION,
 	LEAD_TIMES_MIN,
 	leadLabel,
 	type NotificationSettings,
@@ -137,7 +136,7 @@ export class PlanuEventReminder extends LitElement {
 		const notice = this.event.startDate ? "starting" : "expiring";
 		return (
 			this.permission === "granted" &&
-			settings.consentVersion >= CURRENT_CONSENT_VERSION &&
+			settings.consentVersion > 0 &&
 			settings[notice]
 		);
 	}

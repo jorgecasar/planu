@@ -13,7 +13,7 @@ import {
 import "./push-ask-card.js";
 
 /** `eventAlerts` tells the card it is offering event alerts. */
-type Card = LitElement & { eventAlerts: boolean };
+type Card = LitElement & { eventAlerts: boolean; allNotices: boolean };
 
 beforeEach(() => localStorage.clear());
 
@@ -23,6 +23,7 @@ async function mount(
 	eventAlerts: boolean,
 	permission = "default",
 	settings = defaultNotificationSettings(),
+	allNotices = false,
 ) {
 	const host = document.createElement("div");
 	const provide = (context: unknown, initialValue: unknown) =>
@@ -39,6 +40,7 @@ async function mount(
 
 	const el = document.createElement("planu-push-ask-card") as unknown as Card;
 	el.eventAlerts = eventAlerts;
+	el.allNotices = allNotices;
 	host.append(el);
 	await new Promise((resolve) => setTimeout(resolve, 100));
 	return el;
@@ -83,5 +85,48 @@ test.each([
 
 		expect(text(other)).not.toBe("");
 		expect(text(other)).not.toBe(before);
+	},
+);
+
+const EVENTS_ON = { starting: true, expiring: true };
+const INVITATIONS_ON = { invitations: true };
+
+test.each([
+	["invitations", false, false, INVITATIONS_ON],
+	["events", true, false, EVENTS_ON],
+	["home", false, true, { ...INVITATIONS_ON, ...EVENTS_ON }],
+])(
+	"the %s card offers nothing for a notice already on with consent version 1",
+	async (_card, eventAlerts, allNotices, on) => {
+		const settings = {
+			...defaultNotificationSettings(),
+			...on,
+			consentVersion: 1,
+		};
+
+		const el = await mount(eventAlerts, "granted", settings, allNotices);
+
+		expect(el.querySelector("section")).toBeNull();
+	},
+);
+
+test.each([
+	["invitations", "off", "granted", false, {}],
+	["events", "off", "granted", true, {}],
+	["events", "only half on", "granted", true, { starting: true }],
+	["invitations", "on, permission not asked", "default", false, INVITATIONS_ON],
+	["events", "on, permission not asked", "default", true, EVENTS_ON],
+])(
+	"the %s card is still offered with consent version 1 and the notice %s",
+	async (_card, _state, permission, eventAlerts, on) => {
+		const settings = {
+			...defaultNotificationSettings(),
+			...on,
+			consentVersion: 1,
+		};
+
+		const el = await mount(eventAlerts, permission, settings);
+
+		expect(el.querySelector("section")).not.toBeNull();
 	},
 );

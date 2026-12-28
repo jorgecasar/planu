@@ -149,10 +149,21 @@ function said(el: Reminder): string {
 const unreachable: [string, Options][] = [
 	["permission was never asked", {}],
 	[
-		"the consent is outdated",
+		"nothing was consented",
 		{
 			permission: "granted",
-			settings: receiving({ consentVersion: CONSENT - 1 }),
+			settings: receiving({ consentVersion: 0 }),
+		},
+	],
+	[
+		"permission was never asked, with the notices on since consent version 1",
+		{ settings: receiving({ consentVersion: 1 }) },
+	],
+	[
+		"the starting notice is off with consent version 1",
+		{
+			permission: "granted",
+			settings: receiving({ starting: false, consentVersion: 1 }),
 		},
 	],
 	[
@@ -188,6 +199,16 @@ test.each([
 test.each([
 	["event with a start", receiving({ expiring: false }), startingEvent],
 	["event with only an end", receiving({ starting: false }), expiringEvent],
+	[
+		"event with a start, consent version 1",
+		receiving({ expiring: false, consentVersion: 1 }),
+		startingEvent,
+	],
+	[
+		"event with only an end, consent version 1",
+		receiving({ starting: false, consentVersion: 1 }),
+		expiringEvent,
+	],
 ])(
 	"a device that receives the alert gets no card: %s",
 	async (_why, settings, event) => {
@@ -293,6 +314,17 @@ test("an alert already on says nothing on a device that receives it", async () =
 	await vi.waitFor(() => expect(said(unable.el)).toMatch(NOT_RECEIVED));
 	expect(offered).toBeNull();
 	expect(explained).not.toMatch(NOT_RECEIVED);
+});
+
+test("an alert already on says nothing with the notice on since consent version 1", async () => {
+	const { el } = await mount({
+		permission: "granted",
+		settings: receiving({ consentVersion: 1 }),
+		reminder: stored,
+	});
+
+	expect(said(el)).not.toMatch(NOT_RECEIVED);
+	expect(button(el, TURN_ON)).toBeNull();
 });
 
 test("the card is offered only while the alert is on", async () => {
