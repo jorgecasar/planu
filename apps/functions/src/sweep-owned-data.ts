@@ -13,8 +13,8 @@ export interface SweepDeps {
 
 /**
  * Deletes what a deleted account left behind that it owned: its events, its
- * write counter, its notification settings, its push tokens, its event reminders
- * and scheduled sends (and anonymises its AI usage records) and
+ * write counter, its notification settings, its share links, its push tokens,
+ * its event reminders and scheduled sends (and anonymises its AI usage records) and
  * everything under `events/{uid}/` in Storage. It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
  * second run on a clean account finds nothing and does nothing.
@@ -77,6 +77,14 @@ export async function sweepOwnedData(
 	const quotaDeletions = Promise.all(
 		quotas.docs.map((quota) => writer.delete(quota.ref)),
 	);
+	// Share links (ADR 0038), by owner: also those whose event is already gone.
+	const links = await firestore
+		.collection("eventShareLinks")
+		.where("ownerUid", "==", uid)
+		.get();
+	const linkDeletions = Promise.all(
+		links.docs.map((shareLink) => writer.delete(shareLink.ref)),
+	);
 	// Push tokens (HU-893): a device must stop receiving the account's notices.
 	const tokens = await firestore
 		.collection("pushTokens")
@@ -126,6 +134,7 @@ export async function sweepOwnedData(
 		settings,
 		anonymised,
 		quotaDeletions,
+		linkDeletions,
 		tokenDeletions,
 		alertDeletions,
 		audits,
