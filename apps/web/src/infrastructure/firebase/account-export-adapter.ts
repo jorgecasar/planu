@@ -25,10 +25,12 @@ import type { AccountExportPort } from "../../application/ports/account-export.j
 import type { EventReminderPort } from "../../application/ports/event-reminder.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
+import type { SharingPort } from "../../application/ports/sharing.js";
 import type {
 	ExportInviteSource,
 	ExportReminder,
 	PublicCard,
+	ShareLinkDates,
 } from "../../domain/account-export.js";
 import { appConnectivity } from "../../domain/connectivity.js";
 import {
@@ -137,9 +139,33 @@ const invite = (id: string, data: Data): ExportInviteSource => ({
 	role: String(data?.["role"] ?? ""),
 });
 
+type LinkStatus = SharingPort["getShareLinkStatus"];
+
+/** One status call per owned event: clients cannot read the links themselves. */
+async function readShareLinks(
+	eventIds: string[],
+	status: LinkStatus,
+): Promise<ShareLinkDates[]> {
+	const links = await Promise.all(
+		eventIds.map(async (eventId) => {
+			const { createdAt, expiresAt } = await status(eventId);
+			return createdAt && expiresAt
+				? {
+						eventId,
+						createdAt: new Date(createdAt),
+						expiresAt: new Date(expiresAt),
+					}
+				: null;
+		}),
+	);
+	return links.filter((link) => link !== null);
+}
+
 export function createAccountExportAdapter(
 	firestore: Firestore,
 	currentEmail: () => string | null,
+	/** Absent for an unverified account, which the function refuses. */
+	linkStatus: () => LinkStatus | undefined = () => undefined,
 ): AccountExportPort {
 	const listWhere = async (path: string, field: string, value: string) =>
 		(
@@ -179,6 +205,10 @@ export function createAccountExportAdapter(
 			]);
 			const profileCard = card(profile.data());
 			const eventIds = events.docs.map((d) => d.id);
+			const status = linkStatus();
+			const ownedIds = events.docs
+				.filter((d) => d.data()["userId"] === uid)
+				.map((d) => d.id);
 
 			return {
 				uid,
@@ -200,6 +230,7 @@ export function createAccountExportAdapter(
 				),
 				notificationSettings: settings.data() ?? null,
 				eventReminders: await readReminders(firestore, eventIds, uid),
+				shareLinks: status ? await readShareLinks(ownedIds, status) : [],
 			};
 		},
 	};

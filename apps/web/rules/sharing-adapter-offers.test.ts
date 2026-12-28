@@ -4,6 +4,7 @@ import {
 	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
+import type { FirebaseApp } from "firebase/app";
 import {
 	arrayUnion,
 	collection,
@@ -25,6 +26,10 @@ import { createSharingAdapter } from "../src/infrastructure/firebase/sharing-ada
 // SDK, so they can't tell whether the offer lookup it runs before a uid
 // invite or a removal is one the rules allow. With no offer to spend — the
 // usual case — a lookup they refuse makes both writes fail.
+
+/** No callable is used here, so the app is never dereferenced. */
+const adapterFor = (firestore: Firestore) =>
+	createSharingAdapter({} as FirebaseApp, firestore);
 
 const OWNER = "owner-uid";
 const GUEST = "guest-uid";
@@ -75,7 +80,7 @@ beforeEach(async () => {
 });
 
 const ownersAdapter = () =>
-	createSharingAdapter(
+	adapterFor(
 		env
 			.authenticatedContext(OWNER, { email_verified: true })
 			.firestore() as unknown as Firestore,
@@ -168,16 +173,13 @@ test("an editor removed and re-invited comes back only by accepting, with the ro
 		.authenticatedContext(GUEST, { email_verified: true })
 		.firestore() as unknown as Firestore;
 	const [received] = await new Promise<ReceivedInvite[]>((resolve) => {
-		const stop = createSharingAdapter(asGuest).watchReceivedInvites(
-			GUEST,
-			(invites) => {
-				stop();
-				resolve(invites);
-			},
-		);
+		const stop = adapterFor(asGuest).watchReceivedInvites(GUEST, (invites) => {
+			stop();
+			resolve(invites);
+		});
 	});
 	if (!received) throw new Error("the guest received no invitation");
-	await createSharingAdapter(asGuest).acceptInvite(received);
+	await adapterFor(asGuest).acceptInvite(received);
 
 	expect(await stored(EVENT)).toMatchObject({
 		memberIds: [OWNER, GUEST],

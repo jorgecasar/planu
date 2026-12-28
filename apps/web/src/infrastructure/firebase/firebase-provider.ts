@@ -516,12 +516,6 @@ export class PlanuFirebaseProvider extends LitElement {
 			this.#eventRepository.setValue(new FirebaseEventRepository(firestore));
 			this.#imageStore.setValue(new FirebaseImageStore(storage));
 			this.#accountData.setValue(createAccountDataAdapter(firestore, storage));
-			this.#accountExport.setValue(
-				exportModule.createAccountExportAdapter(
-					firestore,
-					() => this.#core.auth.currentUser?.email ?? null,
-				),
-			);
 			const settings =
 				exportModule.createNotificationSettingsAdapter(firestore);
 			this.#notificationSettings.setValue(settings);
@@ -540,13 +534,30 @@ export class PlanuFirebaseProvider extends LitElement {
 					reportError,
 				);
 			}
-			const sharing = createSharingAdapter(firestore, (...write) => {
-				// Lazy, like `main.ts`: a static import adds a chunk to sign-in.
-				void import("../sentry/index.js")
-					.then(({ recordBackgroundWrite }) => recordBackgroundWrite(...write))
-					.catch(() => {});
-			});
+			const sharing = createSharingAdapter(
+				this.#core.app,
+				firestore,
+				(...write) => {
+					// Lazy, like `main.ts`: a static import adds a chunk to sign-in.
+					void import("../sentry/index.js")
+						.then(({ recordBackgroundWrite }) =>
+							recordBackgroundWrite(...write),
+						)
+						.catch(() => {});
+				},
+			);
 			this.#sharing.setValue(sharing);
+			this.#accountExport.setValue(
+				exportModule.createAccountExportAdapter(
+					firestore,
+					() => this.#core.auth.currentUser?.email ?? null,
+					// Read when exporting: the address may get verified meanwhile.
+					() =>
+						this.#core.auth.currentUser?.emailVerified
+							? sharing.getShareLinkStatus
+							: undefined,
+				),
+			);
 			// Created once, however many times the session changes; it replays
 			// what the provider already knows.
 			this.#eventsController ??= new EventsController(this);

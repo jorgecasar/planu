@@ -86,7 +86,27 @@ export interface InviteOffer extends InviteEventDetails {
 	role: EventRole;
 }
 
+/** A new link: `value` is its secret, given out this one time. */
+export interface CreatedShareLink {
+	value: string;
+	expiresAt: string;
+}
+
+export interface ShareLinkStatus {
+	active: boolean;
+	createdAt?: string;
+	expiresAt?: string;
+}
+
 export interface SharingPort {
+	/** Creates or regenerates the event's link. Owner with a verified email only. */
+	createShareLink(eventId: string): Promise<CreatedShareLink>;
+
+	getShareLinkStatus(eventId: string): Promise<ShareLinkStatus>;
+
+	/** Disables the link; whoever already joined keeps access. */
+	revokeShareLink(eventId: string): Promise<{ revoked: boolean }>;
+
 	/**
 	 * Finds who an email belongs to, or `null` if they have no account.
 	 *

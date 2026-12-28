@@ -8,6 +8,7 @@
  * directory exists at all.
  */
 
+import type { FirebaseApp } from "firebase/app";
 import {
 	arrayUnion,
 	collection,
@@ -28,12 +29,14 @@ import {
 } from "firebase/firestore";
 import type { SessionUser } from "../../application/ports/session.js";
 import type {
+	CreatedShareLink,
 	DirectoryEntry,
 	EmailOfferSummary,
 	InviteOffer,
 	PendingInviteSummary,
 	PublicProfile,
 	ReceivedInvite,
+	ShareLinkStatus,
 	SharingPort,
 } from "../../application/ports/sharing.js";
 import {
@@ -42,6 +45,7 @@ import {
 } from "../../domain/email-offer-expiry.js";
 import type { EventRole } from "../../domain/event.js";
 import type { InviteEventDetails } from "../../domain/invite-event-details.js";
+import { APP_CHECK_SITE_KEY } from "../config.js";
 import {
 	INVITES_COLLECTION,
 	inviteId,
@@ -53,6 +57,55 @@ import {
 	PENDING_INVITES_BY_EMAIL_COLLECTION,
 	PROFILES_COLLECTION,
 } from "../firestore-schema/user-directory.js";
+import { startAppCheck } from "./app-check.js";
+
+/** Same region as the functions (`apps/functions/src/region.ts`). */
+const FUNCTIONS_REGION = "europe-west1";
+
+/**
+ * Calls a share link function. Like the cloud AI adapter: the SDK loads on
+ * first use, and App Check is awaited because the function enforces it.
+ */
+async function callShareLink<Result>(
+	app: FirebaseApp,
+	name: string,
+	eventId: string,
+): Promise<Result> {
+	await startAppCheck(app, APP_CHECK_SITE_KEY);
+	const { getFunctions, httpsCallable } = await import("firebase/functions");
+	const call = httpsCallable<{ eventId: string }, Result>(
+		getFunctions(app, FUNCTIONS_REGION),
+		name,
+	);
+	return (await call({ eventId })).data;
+}
+
+/** The function names the secret `token`. */
+function toCreatedShareLink(data: {
+	token?: string;
+	value?: string;
+	expiresAt: string;
+}): CreatedShareLink {
+	const { token, value = token, expiresAt } = data;
+	if (!value) throw new Error("createShareLink returned no link");
+	return { value, expiresAt };
+}
+
+function shareLinkMethods(
+	app: FirebaseApp,
+): Pick<
+	SharingPort,
+	"createShareLink" | "getShareLinkStatus" | "revokeShareLink"
+> {
+	return {
+		createShareLink: async (eventId) =>
+			toCreatedShareLink(await callShareLink(app, "createShareLink", eventId)),
+		getShareLinkStatus: (eventId) =>
+			callShareLink<ShareLinkStatus>(app, "getShareLinkStatus", eventId),
+		revokeShareLink: (eventId) =>
+			callShareLink<{ revoked: boolean }>(app, "revokeShareLink", eventId),
+	};
+}
 
 /** Where `publishDirectoryEntry` reports how it went; wired by the provider. */
 export type WriteRecorder = (
@@ -154,6 +207,7 @@ function eventDetailsOf(
 }
 
 export function createSharingAdapter(
+	app: FirebaseApp,
 	firestore: Firestore,
 	record: WriteRecorder = () => {},
 ): SharingPort {
@@ -185,6 +239,8 @@ export function createSharingAdapter(
 	}
 
 	return {
+		...shareLinkMethods(app),
+
 		async findUserByEmail(email: string): Promise<DirectoryEntry | null> {
 			const snapshot = await getDoc(
 				doc(firestore, DIRECTORY_COLLECTION, await emailHash(email)),
