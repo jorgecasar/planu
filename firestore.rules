@@ -854,11 +854,16 @@ service cloud.firestore {
                         'startingLeadMin', 'consentVersion', 'updatedAt'];
         return d.keys().hasOnly(required.concat(['timeZone']))
             && d.keys().hasAll(required)
-            // IANA name; rules cannot check the zone list, only the length.
+            // HU-1088: accepted settings must carry a time zone; refused ones
+            // (consentVersion 0) may still lack it, as before the migration. A
+            // time zone that is present must always be a 1-64 char string,
+            // even when consent is refused; it is only *required* while
+            // consentVersion > 0.
             && (!('timeZone' in d)
                 || (d.timeZone is string
                     && d.timeZone.size() > 0
                     && d.timeZone.size() <= 64))
+            && (d.consentVersion <= 0 || ('timeZone' in d))
             && d.invitations is bool
             && d.expiring is bool
             && d.starting is bool

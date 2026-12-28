@@ -6,6 +6,7 @@
  * gets its own notice.
  */
 
+import { requireTimeZone } from "./schedule-sends.js";
 import { type SendPushDeps, sendPushWithCleanup } from "./send-push.js";
 
 const INVITATION_NOTICE = {
@@ -48,9 +49,9 @@ export async function handleInvitationCreated(
 ): Promise<NotifyOutcome> {
 	const uid = pendingInviteeUid(invite);
 	if (!uid) return "not-pending";
-	if (!allowsInvitationNotices(await deps.getSettings(uid))) {
-		return "no-consent";
-	}
+	const settings = await deps.getSettings(uid);
+	requireTimeZone(settings, uid);
+	if (!allowsInvitationNotices(settings)) return "no-consent";
 	const tokens = (await deps.listPushTokens(uid)).filter(
 		(token) => token.trim() !== "",
 	);

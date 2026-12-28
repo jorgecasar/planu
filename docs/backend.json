@@ -256,10 +256,12 @@
         "startingLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
         "consentVersion": { "type": "integer", "minimum": 0 },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server time." },
-        "timeZone": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Optional IANA time zone name. Rules check the length only; apps/web/src/domain/notification-settings.ts checks the name." }
+        "timeZone": { "type": "string", "minLength": 1, "maxLength": 64, "description": "IANA time zone name. Required when consentVersion > 0 (accepted settings); rules check the length only, apps/web/src/domain/notification-settings.ts checks the name." }
       },
       "additionalProperties": false,
       "required": ["invitations", "expiring", "starting", "expiringLeadMin", "startingLeadMin", "consentVersion", "updatedAt"],
+      "if": { "properties": { "consentVersion": { "minimum": 1 } }, "required": ["consentVersion"] },
+      "then": { "required": ["timeZone"] },
       "$comment": "Document id is the user's own uid. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
     },
     "EventReminder": {
