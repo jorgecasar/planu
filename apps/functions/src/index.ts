@@ -48,6 +48,7 @@ import { handleSendAlerts } from "./send-alerts.js";
 import {
 	handleCreateShareLink,
 	handleGetShareLinkStatus,
+	handlePreviewShareLink,
 	handleRevokeShareLink,
 	type ShareLinkDeps,
 } from "./share-link.js";
@@ -325,6 +326,15 @@ export const getShareLinkStatus = onCall(
 export const revokeShareLink = onCall(
 	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
 	(request) => handleRevokeShareLink(request, shareLinkDeps()),
+);
+
+/**
+ * Title, dates and owner name for someone without an account. No sign-in: App
+ * Check, the link token and a per-link rate limit guard it.
+ */
+export const previewShareLink = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) => handlePreviewShareLink(request, shareLinkDeps()),
 );
 
 /** Claims of an account as they are NOW, not as the token says (ADR 0025). */

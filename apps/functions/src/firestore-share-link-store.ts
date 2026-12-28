@@ -1,5 +1,26 @@
-import type { Firestore } from "firebase-admin/firestore";
-import type { ShareLinkStore } from "./share-link.js";
+import { type Firestore, Timestamp } from "firebase-admin/firestore";
+import type {
+	PublicSnapshot,
+	ShareLinkRecord,
+	ShareLinkStore,
+} from "./share-link.js";
+
+/** Picks what the preview may show; absent values are left out. */
+function toSummary({
+	title,
+	startDate,
+	endDate,
+}: Record<string, unknown>): Omit<PublicSnapshot, "ownerName"> {
+	return {
+		...(typeof title === "string" ? { title } : {}),
+		...(startDate instanceof Timestamp
+			? { startsAt: startDate.toDate().toISOString() }
+			: {}),
+		...(endDate instanceof Timestamp
+			? { endsAt: endDate.toDate().toISOString() }
+			: {}),
+	};
+}
 
 /** `eventShareLinks` and `rateLimits` over the admin SDK: the only writer. */
 export function createFirestoreShareLinkStore(
@@ -11,6 +32,9 @@ export function createFirestoreShareLinkStore(
 	return {
 		async getEventOwner(eventId) {
 			return (await events.doc(eventId).get()).data()?.["userId"];
+		},
+		async getEventSummary(eventId) {
+			return toSummary((await events.doc(eventId).get()).data() ?? {});
 		},
 		reserve(key, cap, expiresAt) {
 			const ref = limits.doc(key);
@@ -29,6 +53,7 @@ export function createFirestoreShareLinkStore(
 			const data = (await links.doc(eventId).get()).data();
 			if (!data) return undefined;
 			return {
+				...(data as ShareLinkRecord),
 				createdAt: data["createdAt"].toDate(),
 				expiresAt: data["expiresAt"].toDate(),
 			};
