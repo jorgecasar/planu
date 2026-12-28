@@ -279,7 +279,8 @@ jobs:
           npx firebase deploy \
             --only hosting,functions,firestore,storage \
             --project planu-app \
-            --message "${{ github.sha }}"
+            --message "${{ github.sha }}" \
+            --force
 
       # Con `-L`, porque desde T25 la raíz redirige a /app y un 302 es la
       # respuesta correcta, no un fallo. Lo que se comprueba es lo que ve un
