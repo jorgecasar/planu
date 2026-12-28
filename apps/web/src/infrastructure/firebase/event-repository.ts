@@ -19,6 +19,7 @@ import type {
 	EventRepositoryPort,
 } from "../../application/ports/event-repository.js";
 import { appConnectivity } from "../../domain/connectivity.js";
+import { isCentered } from "../../domain/cover-focus.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import { boundedWrite } from "../bounded-write.js";
 import {
@@ -51,8 +52,14 @@ export function toContent(values: PlanuEvent) {
 		// Only written when set: absent means private (ADR 0035).
 		...(values.isPublic ? { isPublic: true } : {}),
 		tags: values.tags,
+		...focusContent(values),
 		...planContent(values),
 	};
+}
+
+/** Written only off-centre: absent means centred (HU-807). */
+function focusContent({ coverFocus }: PlanuEvent) {
+	return coverFocus && !isCentered(coverFocus) ? { coverFocus } : {};
 }
 
 /** The plan fields (ADR 0032), each one written only when it has a value. */
@@ -73,6 +80,7 @@ function updateContent(values: PlanuEvent) {
 		kind: deleteField(),
 		plannedAt: deleteField(),
 		plannedDurationMin: deleteField(),
+		coverFocus: deleteField(),
 		...toContent(values),
 		isPublic: values.isPublic ? true : deleteField(),
 	};

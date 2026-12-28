@@ -2242,6 +2242,18 @@
   <source>You are offline. New events need a connection.</source>
   <target>No tienes conexión. Los eventos nuevos la necesitan.</target>
 </trans-unit>
+<trans-unit id="sc6481a4c8ac405f3">
+  <source>Preview in the list</source>
+  <target>Vista en el listado</target>
+</trans-unit>
+<trans-unit id="sc687cb65cc17512b">
+  <source>Horizontal framing</source>
+  <target>Encuadre horizontal</target>
+</trans-unit>
+<trans-unit id="s3a3ca68966d444b5">
+  <source>Vertical framing</source>
+  <target>Encuadre vertical</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

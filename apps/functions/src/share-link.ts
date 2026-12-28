@@ -5,6 +5,7 @@ import type { CallerAuth } from "./admin-guard.js";
 const DAY_MS = 86_400_000;
 const LINK_TTL_MS = 30 * DAY_MS;
 const CREATIONS_PER_DAY = 30;
+const REDEEMS_PER_DAY = 5;
 const PREVIEWS_PER_MINUTE = 3;
 const MINUTE_MS = 60_000;
 const MAX_TOKEN_LENGTH = 128;
@@ -26,6 +27,23 @@ export interface ShareLinkRecord extends PublicSnapshot {
 	expiresAt: Date;
 }
 
+/** The role a link grants to someone who was not a member yet. */
+export const LINK_ROLE = "reader";
+
+/**
+ * What joining through a link did: the caller's role, or why they cannot
+ * join. `removed` covers both being removed and having left (ADR 0015).
+ */
+export type JoinOutcome =
+	{ role: string } | "missing-event" | "removed" | "full" | "limit";
+
+/** A usage counter: at most `cap` uses of `key`. */
+export interface Quota {
+	key: string;
+	cap: number;
+	expiresAt: Date;
+}
+
 export interface ShareLinkStore {
 	getEventOwner(eventId: string): Promise<unknown>;
 	/** Title and dates only; never description or location. */
@@ -37,6 +55,11 @@ export interface ShareLinkStore {
 	find(eventId: string): Promise<ShareLinkRecord | undefined>;
 	/** Deletes the event's link; false when there was none. */
 	remove(eventId: string): Promise<boolean>;
+	/**
+	 * Atomically adds `uid` as `LINK_ROLE`; members keep their role. Spends one
+	 * use of `quota` in the same step; a refusal writes nothing.
+	 */
+	join(eventId: string, uid: string, quota: Quota): Promise<JoinOutcome>;
 }
 
 export interface ShareLinkDeps {
@@ -79,13 +102,17 @@ async function requireOwnedEvent(
 }
 
 /** The window is the UTC calendar day. */
+function dailyWindow(now: Date): { day: string; dayEnd: Date } {
+	const day = now.toISOString().slice(0, 10);
+	return { day, dayEnd: new Date(Date.parse(day) + DAY_MS) };
+}
+
 async function reserveCreation(
 	uid: string,
 	now: Date,
 	store: ShareLinkStore,
 ): Promise<void> {
-	const day = now.toISOString().slice(0, 10);
-	const dayEnd = new Date(Date.parse(day) + DAY_MS);
+	const { day, dayEnd } = dailyWindow(now);
 	const key = `shareLink_${uid}_${day}`;
 	if (!(await store.reserve(key, CREATIONS_PER_DAY, dayEnd))) {
 		throw new HttpsError("resource-exhausted", "Daily link limit reached");
@@ -200,4 +227,38 @@ export async function handlePreviewShareLink(
 		endsAt: link.endsAt ?? null,
 		ownerName: link.ownerName ?? null,
 	};
+}
+
+/** Keyed by a hash of the account, as ADR 0038 asks. */
+function redeemQuota(uid: string, now: Date): Quota {
+	const { day, dayEnd } = dailyWindow(now);
+	const key = `shareLinkRedeem_${sha256(uid)}_${day}`;
+	return { key, cap: REDEEMS_PER_DAY, expiresAt: dayEnd };
+}
+
+/**
+ * A verified account holding a live link joins the event. A missing event
+ * answers like a dead link, so neither can be told apart.
+ */
+export async function handleRedeemShareLink(
+	{ auth, data }: ShareLinkCall,
+	deps: ShareLinkDeps,
+): Promise<{ role: string }> {
+	const uid = requireVerified(auth);
+	const link = await requireLiveLink(data, deps);
+	const quota = redeemQuota(uid, deps.now());
+	const outcome = await deps.store.join(link.eventId, uid, quota);
+	if (outcome === "missing-event") {
+		throw new HttpsError("not-found", "Link not available");
+	}
+	if (outcome === "removed") {
+		throw new HttpsError("permission-denied", "Member not available");
+	}
+	if (outcome === "full") {
+		throw new HttpsError("resource-exhausted", "Event is full");
+	}
+	if (outcome === "limit") {
+		throw new HttpsError("resource-exhausted", "Daily redeem limit reached");
+	}
+	return { role: outcome.role };
 }

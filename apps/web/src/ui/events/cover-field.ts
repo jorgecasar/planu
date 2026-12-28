@@ -3,8 +3,14 @@ import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
 import { msg, str } from "@lit/localize";
 import { css, html, nothing, type ReactiveControllerHost } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
+import { styleMap } from "lit/directives/style-map.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
+import {
+	CENTERED_FOCUS,
+	type CoverFocus,
+	focusPosition,
+} from "../../domain/cover-focus.js";
 
 /** Matches the limit in storage.rules; checking it here gives a better message. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -21,12 +27,13 @@ export interface CoverFieldOptions {
 }
 
 /**
- * The editor's cover image: its URL, the upload in flight and its
- * progress. A controller, like `TagField`: the form reads `imageUrl` on
- * save and the save button waits on `uploading`.
+ * The editor's cover image: its URL, focal point, the upload in flight and
+ * its progress. A controller, like `TagField`: the form reads `imageUrl` and
+ * `coverFocus` on save and the save button waits on `uploading`.
  */
 export class CoverField {
 	imageUrl = "";
+	coverFocus: CoverFocus = { ...CENTERED_FOCUS };
 	uploading = false;
 	progress = 0;
 	/** Polite announcement of the last removal, for screen readers. */
@@ -43,8 +50,9 @@ export class CoverField {
 		this.#options = options;
 	}
 
-	reset(imageUrl: string): void {
+	reset(imageUrl: string, coverFocus: CoverFocus = CENTERED_FOCUS): void {
 		this.imageUrl = imageUrl;
+		this.coverFocus = { ...coverFocus };
 		this.progress = 0;
 		this.#host.requestUpdate();
 	}
@@ -80,6 +88,8 @@ export class CoverField {
 					this.#host.requestUpdate();
 				},
 			);
+			// The old focal point belonged to the old photo.
+			this.coverFocus = { ...CENTERED_FOCUS };
 		} catch {
 			// The user sees the failure and can try again.
 			setError(msg("The image could not be uploaded. Please try again."));
@@ -92,6 +102,7 @@ export class CoverField {
 
 	readonly remove = (): void => {
 		this.imageUrl = "";
+		this.coverFocus = { ...CENTERED_FOCUS };
 		this.status = msg("Image removed");
 		this.#host.requestUpdate();
 		// The remove button disappears with the image; keep focus on the field.
@@ -125,12 +136,52 @@ export class CoverField {
 		/>`;
 	}
 
+	#setFocus(axis: keyof CoverFocus, domEvent: globalThis.Event): void {
+		const percent = Number((domEvent.target as HTMLInputElement).value);
+		this.coverFocus = { ...this.coverFocus, [axis]: percent / 100 };
+		this.#host.requestUpdate();
+	}
+
+	/** Native range inputs: keyboard and touch come for free. */
+	#renderFocusSlider(axis: keyof CoverFocus, label: string) {
+		return html`<label class="focus-axis">
+			${label}
+			<input
+				type="range"
+				min="0"
+				max="100"
+				step="1"
+				.value=${String(Math.round(this.coverFocus[axis] * 100))}
+				@input=${(event: globalThis.Event) => this.#setFocus(axis, event)}
+			/>
+		</label>`;
+	}
+
+	/** How the listing crops the photo, and the controls that move the crop. */
+	#renderFocus() {
+		const url = this.imageUrl;
+		if (!url || url === this.#failedUrl) return nothing;
+		return html`<fieldset class="focus">
+			<legend>${msg("Preview in the list")}</legend>
+			<img
+				class="cover-crop"
+				src=${url}
+				alt=""
+				decoding="async"
+				style=${styleMap({ objectPosition: focusPosition(this.coverFocus) })}
+			/>
+			${this.#renderFocusSlider("x", msg("Horizontal framing"))}
+			${this.#renderFocusSlider("y", msg("Vertical framing"))}
+		</fieldset>`;
+	}
+
 	/** Its markup goes in the host's shadow root, styled by `coverFieldStyles`. */
 	render() {
 		return html`
 			<div class="cover">
 				<label for="cover">${msg("Cover image")}</label>
 				${this.#renderPreview()}
+				${this.#renderFocus()}
 				<input
 					id="cover"
 					${ref(this.#fileInput)}
@@ -181,6 +232,29 @@ export const coverFieldStyles = css`
 		object-position: center;
 		background: var(--wa-color-neutral-fill-quiet);
 		border-radius: var(--wa-border-radius-m);
+	}
+
+	.focus {
+		display: flex;
+		flex-direction: column;
+		gap: var(--wa-space-xs);
+		min-inline-size: 0;
+		margin: 0;
+		padding: 0;
+		border: none;
+	}
+
+	/* The same cut as the card in the listing. */
+	img.cover-crop {
+		aspect-ratio: 16 / 9;
+		max-block-size: none;
+		object-fit: cover;
+	}
+
+	.focus-axis input {
+		display: block;
+		inline-size: 100%;
+		min-block-size: 2.75rem;
 	}
 
 	/* Stands in for a preview that cannot be loaded (offline). */
