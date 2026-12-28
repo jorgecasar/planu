@@ -84,6 +84,7 @@ export class PlanuEventPage extends LitElement {
 				display: block;
 				max-inline-size: 100%;
 				max-block-size: 70dvh;
+				object-fit: contain;
 				margin-inline: auto;
 				border-radius: var(--wa-border-radius-m);
 			}

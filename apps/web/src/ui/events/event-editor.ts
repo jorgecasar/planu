@@ -345,7 +345,10 @@ export class PlanuEventEditor extends LitElement {
 			(changed.has("open") || changed.has("event") || changed.has("draft")) &&
 			this.open
 		) {
-			this.coverField.reset(this.draft?.imageUrl ?? this.event?.imageUrl ?? "");
+			this.coverField.reset(
+				this.draft?.imageUrl ?? this.event?.imageUrl ?? "",
+				this.draft?.coverFocus ?? this.event?.coverFocus,
+			);
 			this.tagField.reset(this.draft?.tags ?? this.event?.tags ?? []);
 			this.error = "";
 			// Counts as a close: a suggestion requested before reopening —for
@@ -891,6 +894,7 @@ export class PlanuEventEditor extends LitElement {
 			allDay,
 			kind: text("kind") || undefined,
 			imageUrl: this.coverField.imageUrl,
+			coverFocus: this.coverField.coverFocus,
 			infoUrl: text("infoUrl"),
 			userId: user.uid,
 			tags: this.tagField.tags,

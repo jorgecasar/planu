@@ -10,6 +10,7 @@ import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import {
 	eventRepositoryContext,
 	userContext,
@@ -21,6 +22,7 @@ import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
+import { focusPosition } from "../../domain/cover-focus.js";
 import type { StoredEvent } from "../../domain/event.js";
 import {
 	dateBlockParts,
@@ -385,6 +387,7 @@ export class PlanuEventCard extends LitElement {
 		return html`<img
 			slot="media"
 			src=${imageUrl}
+			style=${styleMap({ objectPosition: focusPosition(this.event.coverFocus) })}
 			alt=""
 			loading="lazy"
 			decoding="async"

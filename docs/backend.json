@@ -69,6 +69,16 @@
           "pattern": "^https://firebasestorage\\.googleapis\\.com/.*",
           "description": "Cover image URL. Optional; may be an empty string. Pinned to Storage's own host by the rule, so an editor cannot point every member's browser at a server of their choosing."
         },
+        "coverFocus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y"],
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "description": "Focal point of the cover, as fractions of the image; the listing crops around it. Optional: missing means centred (0.5, 0.5), and the client only writes it off-centre."
+        },
         "tags": {
           "type": "array",
           "items": { "type": "string" },
