@@ -363,18 +363,51 @@ describe(".github/workflows/ci.yml e2e sharding (HU-962)", () => {
 		expect(downloadSteps).toHaveLength(0);
 	});
 
-	test("keeps continue-on-error, timeout, env vars and pinned action SHAs", () => {
+	test("no continue-on-error on e2e; deploy needs verify and e2e", () => {
 		const actionRefs = steps
 			.map((step) => step.uses)
 			.filter((uses): uses is string => uses !== undefined);
 
-		expect(scalars.get("continue-on-error")).toBe("true");
+		expect(scalars.get("continue-on-error")).toBeUndefined();
 		expect(scalars.get("timeout-minutes")).toBe("30");
 		expect(envKeys).toEqual([...EXPECTED_ENV_KEYS]);
 		expect(actionRefs.length).toBeGreaterThan(0);
 		for (const ref of actionRefs) {
 			expect(ref).toMatch(PINNED_ACTION_REF);
 		}
+
+		const deployLines = jobs.get("deploy") ?? [];
+		const deployScalars = parseTopLevelScalars(deployLines, 4);
+		let needsRaw = deployScalars.get("needs") ?? "";
+		if (!needsRaw) {
+			const headerIndex = deployLines.findIndex(
+				(line) => line.text === "needs:" && line.indent === 4,
+			);
+			if (headerIndex !== -1) {
+				const items: string[] = [];
+				for (let i = headerIndex + 1; i < deployLines.length; i += 1) {
+					const line = deployLines[i];
+					if (!line || line.indent <= 4) {
+						break;
+					}
+					const seq = /^-\s+(.+)$/.exec(line.text);
+					if (seq?.[1] !== undefined) {
+						items.push(unquote(seq[1]));
+					}
+				}
+				needsRaw = items.join(" ");
+			}
+		}
+		const needs = new Set(
+			needsRaw
+				.replaceAll("[", " ")
+				.replaceAll("]", " ")
+				.split(/[,;\s]+/)
+				.map((item) => item.trim())
+				.filter(Boolean),
+		);
+		expect(needs.has("verify")).toBe(true);
+		expect(needs.has("e2e")).toBe(true);
 	});
 });
 
