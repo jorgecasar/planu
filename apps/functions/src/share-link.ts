@@ -24,6 +24,8 @@ export interface ShareLinkStore {
 	find(
 		eventId: string,
 	): Promise<Pick<ShareLinkRecord, "createdAt" | "expiresAt"> | undefined>;
+	/** Deletes the event's link; false when there was none. */
+	remove(eventId: string): Promise<boolean>;
 }
 
 export interface ShareLinkDeps {
@@ -112,4 +114,13 @@ export async function handleGetShareLinkStatus(
 		createdAt: link.createdAt.toISOString(),
 		expiresAt: link.expiresAt.toISOString(),
 	};
+}
+
+/** Disables the link only: whoever already joined the event keeps access. */
+export async function handleRevokeShareLink(
+	call: ShareLinkCall,
+	{ store }: ShareLinkDeps,
+): Promise<{ revoked: boolean }> {
+	const { eventId } = await requireOwnedEvent(call, store);
+	return { revoked: await store.remove(eventId) };
 }
