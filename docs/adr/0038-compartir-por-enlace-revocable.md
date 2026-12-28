@@ -17,6 +17,7 @@ Hoy sólo se comparte un evento invitando a una dirección o a una cuenta concre
 6. **Antes de entrar no se muestran ni el lugar ni la imagen,** ni datos derivados de ellos: coordenadas, URL de mapas, miniaturas, blurhash, texto alternativo de la imagen ni URL de descarga.
 7. **Las claves de los límites de uso son hashes,** nunca la IP ni el correo en claro.
 8. **Revocar borra el enlace y no expulsa a nadie:** quienes ya entraron conservan su acceso.
+9. **La vista previa sin cuenta lee sólo el enlace.** Al crearlo se copian en él título, fechas y nombre público del dueño; si el evento cambia después, la copia no se actualiza hasta regenerar el enlace.
 
 ## Consecuencias
 

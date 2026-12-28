@@ -461,7 +461,7 @@
       {
         "path": "/eventShareLinks/{linkId}",
         "definition": {
-          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038)."
+          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038). Guarda el hash del token, la caducidad y la copia que enseña la vista previa: título, fechas y nombre público del dueño."
         }
       },
       {
