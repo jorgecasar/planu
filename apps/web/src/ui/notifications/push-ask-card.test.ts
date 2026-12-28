@@ -456,7 +456,7 @@ test("re-consent happy path: when invitations is true with outdated consentVersi
 	expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test("a version 1 consent is asked again, and Turn on records version 2", async () => {
+test("a version 1 consent with the invitation notice on is not asked again", async () => {
 	await loadCard();
 	const { el, settings } = await mountCard({
 		permission: "granted",
@@ -469,13 +469,9 @@ test("a version 1 consent is asked again, and Turn on records version 2", async 
 	await settle();
 	await el.updateComplete;
 
-	findButton(el, TURN_ON_LABEL)?.click();
-	await settle();
-
-	expect(settings.save).toHaveBeenCalledExactlyOnceWith(
-		USER.uid,
-		expect.objectContaining({ invitations: true, consentVersion: 2 }),
-	);
+	expect(visibleText(cardRoot(el))).toBe("");
+	expect(buttons(el)).toHaveLength(0);
+	expect(settings.save).not.toHaveBeenCalled();
 });
 
 test("shows on a new device when invitations are already enabled on the account but browser permission is still default", async () => {
