@@ -1,8 +1,14 @@
-import { type Firestore, Timestamp } from "firebase-admin/firestore";
+import {
+	type DocumentReference,
+	type Firestore,
+	Timestamp,
+	type Transaction,
+} from "firebase-admin/firestore";
 import {
 	type JoinOutcome,
 	LINK_ROLE,
 	type PublicSnapshot,
+	type Quota,
 	type ShareLinkRecord,
 	type ShareLinkStore,
 } from "./share-link.js";
@@ -52,6 +58,22 @@ function joinDecision(
 	return "join";
 }
 
+/** Counts one use of the quota; false, writing nothing, when it is spent. */
+async function spend(
+	transaction: Transaction,
+	ref: DocumentReference,
+	{ cap, expiresAt }: Omit<Quota, "key">,
+): Promise<boolean> {
+	const snapshot = await transaction.get(ref);
+	const count = (snapshot.data()?.["count"] as number | undefined) ?? 0;
+	if (count >= cap) return false;
+	transaction.set(ref, {
+		count: count + 1,
+		expiresAt: Timestamp.fromDate(expiresAt),
+	});
+	return true;
+}
+
 /** `eventShareLinks` and `rateLimits` over the admin SDK: the only writer. */
 export function createFirestoreShareLinkStore(
 	firestore: Firestore,
@@ -69,16 +91,9 @@ export function createFirestoreShareLinkStore(
 		},
 		reserve(key, cap, expiresAt) {
 			const ref = limits.doc(key);
-			return firestore.runTransaction(async (transaction) => {
-				const snapshot = await transaction.get(ref);
-				const count = (snapshot.data()?.["count"] as number | undefined) ?? 0;
-				if (count >= cap) return false;
-				transaction.set(ref, {
-					count: count + 1,
-					expiresAt: Timestamp.fromDate(expiresAt),
-				});
-				return true;
-			});
+			return firestore.runTransaction((transaction) =>
+				spend(transaction, ref, { cap, expiresAt }),
+			);
 		},
 		async save(record) {
 			await links.doc(record.eventId).set({ ...record });
@@ -100,7 +115,7 @@ export function createFirestoreShareLinkStore(
 				return true;
 			});
 		},
-		join(eventId, uid) {
+		join(eventId, uid, quota) {
 			const eventRef = events.doc(eventId);
 			const inviteRef = invites.doc(`${eventId}_${uid}`);
 			return firestore.runTransaction(async (transaction) => {
@@ -109,6 +124,12 @@ export function createFirestoreShareLinkStore(
 				const invite = (await transaction.get(inviteRef)).data();
 				const removed = invite?.["status"] === "removed";
 				const decision = joinDecision(event, uid, removed);
+				if (typeof decision === "string" && decision !== "join") {
+					return decision;
+				}
+				// The last read: every write of the transaction comes after it.
+				const counter = limits.doc(quota.key);
+				if (!(await spend(transaction, counter, quota))) return "limit";
 				if (decision !== "join") return decision;
 				const { memberIds, roles } = membershipOf(event);
 				transaction.update(eventRef, {
