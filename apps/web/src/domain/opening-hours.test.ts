@@ -20,6 +20,12 @@ type OpeningHoursModule = {
 		hours: OpeningHours,
 		at: Date,
 	) => boolean;
+	/** HU-1044: whether planning at this moment should warn about opening hours. */
+	shouldWarnOutsideHours?: (
+		event: { kind?: "multiDay" | "window" | undefined },
+		hours: OpeningHours | undefined,
+		at: Date,
+	) => boolean;
 };
 
 const MODULE = "./opening-hours.js";
@@ -186,5 +192,86 @@ describe("isOpenAt", () => {
 		const event = { kind: "multiDay" } as const;
 
 		expect(isOpenAt?.(event, hours(), at(2027, 1, 4, 12))).toBe(false);
+	});
+});
+
+describe("shouldWarnOutsideHours", () => {
+	test("does not warn without opening hours configured", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+
+		expect(
+			shouldWarnOutsideHours?.(periodEvent, undefined, at(2027, 1, 4, 12)),
+		).toBe(false);
+	});
+
+	test("does not warn inside a shift", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+
+		expect(
+			shouldWarnOutsideHours?.(periodEvent, hours(), at(2027, 1, 4, 12, 0)),
+		).toBe(false);
+	});
+
+	test("warns before opening", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+
+		expect(
+			shouldWarnOutsideHours?.(periodEvent, hours(), at(2027, 1, 4, 9, 59)),
+		).toBe(true);
+	});
+
+	test("warns at the closing minute", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+
+		expect(
+			shouldWarnOutsideHours?.(periodEvent, hours(), at(2027, 1, 4, 14, 0)),
+		).toBe(true);
+	});
+
+	test("warns on a weekday without a shift", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+
+		expect(
+			shouldWarnOutsideHours?.(periodEvent, hours(), at(2027, 1, 5, 12, 0)),
+		).toBe(true);
+	});
+
+	test("warns on a closed day", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+		const value = hours({ closedDays: [at(2027, 1, 4)] });
+
+		expect(
+			shouldWarnOutsideHours?.(periodEvent, value, at(2027, 1, 4, 12)),
+		).toBe(true);
+	});
+
+	test("does not warn the next shift day after a closed day", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+		const value = hours({ closedDays: [at(2027, 1, 4)] });
+
+		expect(
+			shouldWarnOutsideHours?.(periodEvent, value, at(2027, 1, 6, 12)),
+		).toBe(false);
+	});
+
+	test("warns when there are no shifts", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+
+		expect(
+			shouldWarnOutsideHours?.(
+				periodEvent,
+				hours({ shifts: [] }),
+				at(2027, 1, 4, 12),
+			),
+		).toBe(true);
+	});
+
+	test("does not warn a multi-day event", async () => {
+		const { shouldWarnOutsideHours } = await loadOpeningHours();
+		const event = { kind: "multiDay" } as const;
+
+		expect(shouldWarnOutsideHours?.(event, hours(), at(2027, 1, 4, 12))).toBe(
+			false,
+		);
 	});
 });

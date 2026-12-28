@@ -53,6 +53,19 @@ function covers(shift: Shift, at: Date): boolean {
 }
 
 /**
+ * HU-1044: whether planning at `at` deserves a warning. Never without
+ * configured hours, nor for `multiDay` events, which shifts don't apply to.
+ */
+export function shouldWarnOutsideHours(
+	event: Pick<Partial<PlanuEvent>, "kind">,
+	hours: OpeningHours | undefined,
+	at: Date,
+): boolean {
+	if (!hours || event.kind === "multiDay") return false;
+	return !isOpenAt(event, hours, at);
+}
+
+/**
  * Shifts never apply to `multiDay` events; no kind means a period event.
  * A closed day wins over any shift.
  */

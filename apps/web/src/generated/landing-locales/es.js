@@ -285,6 +285,7 @@ export const templates = {
 	s78636b92c1a3909c: `Pendiente`,
 	s7892d46d82d7e0f5: `En iPhone o iPad: quita planu de la pantalla de inicio, ábrela en Safari y toca Compartir y luego Añadir a pantalla de inicio.`,
 	s789adcab908a82c5: `Por seguridad, cierra sesión, vuelve a iniciar sesión e inténtalo de nuevo.`,
+	s78bb40199628159f: `Fuera del horario de apertura.`,
 	s78fd8c03f8c967f3: `Tokens`,
 	s79264c8d3e68a06d: `Queremos que planu pueda usarlo el mayor número de personas posible. Esta página dice a qué aspiramos, qué hemos comprobado de verdad, qué no y qué sabemos que sigue mal. Es un borrador, no revisado por un abogado.`,
 	s796a1b61f0efb814: `No se han podido cargar las invitaciones pendientes, así que esta lista puede estar incompleta.`,
