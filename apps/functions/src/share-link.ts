@@ -5,9 +5,20 @@ import type { CallerAuth } from "./admin-guard.js";
 const DAY_MS = 86_400_000;
 const LINK_TTL_MS = 30 * DAY_MS;
 const CREATIONS_PER_DAY = 30;
+const PREVIEWS_PER_MINUTE = 3;
+const MINUTE_MS = 60_000;
+const MAX_TOKEN_LENGTH = 128;
+
+/** What someone holding the link, with no account, may see (ADR 0038). */
+export interface PublicSnapshot {
+	title?: string;
+	startsAt?: string;
+	endsAt?: string;
+	ownerName?: string;
+}
 
 /** What is stored for a link: the token itself never is, only its hash. */
-export interface ShareLinkRecord {
+export interface ShareLinkRecord extends PublicSnapshot {
 	eventId: string;
 	ownerUid: string;
 	tokenHash: string;
@@ -17,13 +28,13 @@ export interface ShareLinkRecord {
 
 export interface ShareLinkStore {
 	getEventOwner(eventId: string): Promise<unknown>;
+	/** Title and dates only; never description or location. */
+	getEventSummary(eventId: string): Promise<Omit<PublicSnapshot, "ownerName">>;
 	/** Atomically counts one use of `key`; false when `cap` is already spent. */
 	reserve(key: string, cap: number, expiresAt: Date): Promise<boolean>;
 	/** Replaces any previous link of the event. */
 	save(record: ShareLinkRecord): Promise<void>;
-	find(
-		eventId: string,
-	): Promise<Pick<ShareLinkRecord, "createdAt" | "expiresAt"> | undefined>;
+	find(eventId: string): Promise<ShareLinkRecord | undefined>;
 	/** Deletes the event's link; false when there was none. */
 	remove(eventId: string): Promise<boolean>;
 }
@@ -81,6 +92,15 @@ async function reserveCreation(
 	}
 }
 
+const sha256 = (value: string): string =>
+	createHash("sha256").update(value).digest("hex");
+
+/** The display name of the account's token; never its email. */
+function publicName(auth: CallerAuth | undefined): { ownerName?: string } {
+	const name = auth?.token["name"];
+	return typeof name === "string" && name !== "" ? { ownerName: name } : {};
+}
+
 /** Creates or regenerates the link; the token is returned once, never logged. */
 export async function handleCreateShareLink(
 	call: ShareLinkCall,
@@ -92,9 +112,11 @@ export async function handleCreateShareLink(
 	const token = randomBytes(32).toString("base64url");
 	const expiresAt = new Date(createdAt.getTime() + LINK_TTL_MS);
 	await store.save({
+		...(await store.getEventSummary(eventId)),
+		...publicName(call.auth),
 		eventId,
 		ownerUid: uid,
-		tokenHash: createHash("sha256").update(token).digest("hex"),
+		tokenHash: sha256(token),
 		createdAt,
 		expiresAt,
 	});
@@ -123,4 +145,59 @@ export async function handleRevokeShareLink(
 ): Promise<{ revoked: boolean }> {
 	const { eventId } = await requireOwnedEvent(call, store);
 	return { revoked: await store.remove(eventId) };
+}
+
+function parseToken(data: unknown): string {
+	const token = (data as { token?: unknown } | null | undefined)?.token;
+	if (
+		typeof token !== "string" ||
+		token === "" ||
+		token.length > MAX_TOKEN_LENGTH
+	) {
+		throw new HttpsError("invalid-argument", "A valid token is required");
+	}
+	return token;
+}
+
+/** One error for unknown, wrong, revoked and expired, so none can be probed. */
+async function requireLiveLink(
+	data: unknown,
+	{ store, now }: ShareLinkDeps,
+): Promise<ShareLinkRecord> {
+	const eventId = parseEventId(data);
+	const tokenHash = sha256(parseToken(data));
+	const link = await store.find(eventId);
+	if (!link || link.tokenHash !== tokenHash || link.expiresAt <= now()) {
+		throw new HttpsError("not-found", "Link not available");
+	}
+	return link;
+}
+
+/** Fixed one-minute window per link, keyed by the token hash. */
+async function reservePreview(
+	tokenHash: string,
+	{ store, now }: ShareLinkDeps,
+): Promise<void> {
+	const minute = Math.floor(now().getTime() / MINUTE_MS);
+	const windowEnd = new Date((minute + 1) * MINUTE_MS);
+	const key = `shareLinkPreview_${tokenHash}_${minute}`;
+	if (!(await store.reserve(key, PREVIEWS_PER_MINUTE, windowEnd))) {
+		throw new HttpsError("resource-exhausted", "Too many previews");
+	}
+}
+
+/** No account needed: holding a live token is the only credential. */
+export async function handlePreviewShareLink(
+	{ data }: ShareLinkCall,
+	deps: ShareLinkDeps,
+): Promise<{ [K in keyof PublicSnapshot]-?: string | null }> {
+	const link = await requireLiveLink(data, deps);
+	await reservePreview(link.tokenHash, deps);
+	// Listed one by one: the record also holds the owner's uid.
+	return {
+		title: link.title ?? null,
+		startsAt: link.startsAt ?? null,
+		endsAt: link.endsAt ?? null,
+		ownerName: link.ownerName ?? null,
+	};
 }
