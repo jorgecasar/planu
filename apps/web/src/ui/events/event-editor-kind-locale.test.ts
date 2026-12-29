@@ -92,6 +92,7 @@ function isChecked(element: HTMLElement): boolean {
 
 async function readSpanishKind(el: PlanuEventEditor): Promise<{
 	question: string;
+	oneDay: { label: string; checked: boolean };
 	multiDay: { label: string; checked: boolean };
 	window: { label: string; checked: boolean };
 } | null> {
@@ -119,8 +120,23 @@ async function readSpanishKind(el: PlanuEventEditor): Promise<{
 		return null;
 	}
 
+	const radios = [
+		...container.querySelectorAll<HTMLElement>('wa-radio, input[type="radio"]'),
+	];
+	if (radios.length !== 3) return null;
+
+	const oneDayEl = radios.find((radio) => {
+		const value = radio.getAttribute("value") ?? "";
+		return value !== "multiDay" && value !== "window";
+	});
+	if (!oneDayEl) return null;
+
 	return {
 		question: questionLabel(root, container),
+		oneDay: {
+			label: optionText(oneDayEl),
+			checked: isChecked(oneDayEl),
+		},
 		multiDay: {
 			label: optionText(multiDayEl),
 			checked: isChecked(multiDayEl),
@@ -132,7 +148,7 @@ async function readSpanishKind(el: PlanuEventEditor): Promise<{
 	};
 }
 
-test("en español, el editor traduce la pregunta y las dos opciones del tipo de evento", async () => {
+test("en español, el editor traduce la pregunta '¿Cómo es?' y las tres opciones con ejemplo", async () => {
 	const el = document.createElement("planu-event-editor") as PlanuEventEditor;
 	el.draft = {
 		title: "Festival de verano",
@@ -149,14 +165,23 @@ test("en español, el editor traduce la pregunta y las dos opciones del tipo de 
 	expect(kind).not.toBeNull();
 	if (!kind) return;
 
-	expect(kind.question).toMatch(/d[ií]a|dura|cualquier|evento|tipo/i);
-	expect(kind.question).not.toMatch(/\b(lasts|any day|does it|event type)\b/i);
+	expect(kind.question).toBe("¿Cómo es?");
+	expect(kind.question).not.toMatch(/\b(what is it like|event)\b/i);
 
-	expect(kind.multiDay.label).toMatch(/todos/i);
-	expect(kind.multiDay.label).not.toMatch(/\b(all|lasts|every)\b/i);
+	expect(kind.oneDay.label).toContain("Un día");
+	expect(kind.oneDay.label).toContain("Una cena, una cita, un concierto");
+	expect(kind.oneDay.label).not.toMatch(/\b(one day|evento|event)\b/i);
+	expect(kind.oneDay.checked).toBe(false);
+
+	expect(kind.multiDay.label).toContain("Varios días seguidos");
+	expect(kind.multiDay.label).toContain("Voy todos: un viaje, un festival");
+	expect(kind.multiDay.label).not.toMatch(/\b(several days|evento|event)\b/i);
 	expect(kind.multiDay.checked).toBe(true);
 
-	expect(kind.window.label).toMatch(/cualquier/i);
-	expect(kind.window.label).not.toMatch(/\b(any|period|window)\b/i);
+	expect(kind.window.label).toContain("Elijo qué día voy");
+	expect(kind.window.label).toContain(
+		"Abierto un tiempo: exposición, mercadillo",
+	);
+	expect(kind.window.label).not.toMatch(/\b(pick which day|evento|event)\b/i);
 	expect(kind.window.checked).toBe(false);
 });

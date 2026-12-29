@@ -2134,10 +2134,6 @@
   <source>Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. Only invitation notifications are sent for now. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.</source>
   <target>Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM); ahora solo las de invitaciones. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.</target>
 </trans-unit>
-<trans-unit id="s1ca223dbb0478187">
-  <source>Does it last all those days, or can you go any day?</source>
-  <target>¿Dura todos los días o vale cualquiera?</target>
-</trans-unit>
 <trans-unit id="sad8afcfc05127bb7">
   <source>Lasts all those days</source>
   <target>Todos los días</target>
@@ -2377,6 +2373,38 @@
 <trans-unit id="sa51e9417c225cbc3">
   <source>We couldn't open the shared event. The link may have expired or been turned off, or the event may be full.</source>
   <target>No hemos podido abrir el evento compartido. Puede que el enlace haya caducado o se haya desactivado, o que el evento esté completo.</target>
+</trans-unit>
+<trans-unit id="s138504e9b6cdd92e">
+  <source>What is it like?</source>
+  <target>¿Cómo es?</target>
+</trans-unit>
+<trans-unit id="sbf91013bda69b1b5">
+  <source>One day</source>
+  <target>Un día</target>
+</trans-unit>
+<trans-unit id="sc34ffefff458efb7">
+  <source>A dinner, an appointment, a concert</source>
+  <target>Una cena, una cita, un concierto</target>
+</trans-unit>
+<trans-unit id="s9d1b89fa47c6ea96">
+  <source>Several days in a row</source>
+  <target>Varios días seguidos</target>
+</trans-unit>
+<trans-unit id="sef1140d67d55601c">
+  <source>I go to all of them: a trip, a festival</source>
+  <target>Voy todos: un viaje, un festival</target>
+</trans-unit>
+<trans-unit id="sec9844a7631aa675">
+  <source>I pick which day I go</source>
+  <target>Elijo qué día voy</target>
+</trans-unit>
+<trans-unit id="s6f56cf1cd4395d33">
+  <source>Open for a while: an exhibition, a market</source>
+  <target>Abierto un tiempo: exposición, mercadillo</target>
+</trans-unit>
+<trans-unit id="s6456dd4a944a4aa5">
+  <source>The end date is now the same as the start date.</source>
+  <target>La fecha de fin es ahora la misma que la de inicio.</target>
 </trans-unit>
 </body>
 </file>

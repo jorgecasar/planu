@@ -10,9 +10,11 @@ type Updatable = HTMLElement & {
 	updateComplete?: Promise<unknown>;
 };
 
+type KindChoice = "oneDay" | EventKind;
+
 type RadioOption = {
 	element: HTMLElement;
-	value: EventKind;
+	value: string;
 	checked: boolean;
 	label: string;
 };
@@ -20,6 +22,7 @@ type RadioOption = {
 type KindControl = {
 	container: HTMLElement;
 	question: string;
+	oneDay: RadioOption;
 	multiDay: RadioOption;
 	window: RadioOption;
 };
@@ -153,17 +156,27 @@ function questionLabel(root: ShadowRoot, container: HTMLElement): string {
 	return "";
 }
 
-function readOption(element: HTMLElement, value: EventKind): RadioOption {
+function readOption(element: HTMLElement): RadioOption {
 	if (element instanceof HTMLInputElement) {
 		const label =
 			normalizedText(element.closest("label")) ||
 			normalizedText(element.labels?.[0]);
-		return { element, value, checked: element.checked, label };
+		return {
+			element,
+			value: element.value,
+			checked: element.checked,
+			label,
+		};
 	}
 	const radio = element as Updatable;
 	const checked =
 		Boolean(radio.checked) || radio.getAttribute("aria-checked") === "true";
-	return { element, value, checked, label: normalizedText(radio) };
+	return {
+		element,
+		value: radio.getAttribute("value") ?? String(radio.value ?? ""),
+		checked,
+		label: normalizedText(radio),
+	};
 }
 
 async function readKindControl(
@@ -189,17 +202,30 @@ async function readKindControl(
 	await settleRadioGroup(container);
 	if (!isVisible(container)) return null;
 
+	const radios = [
+		...container.querySelectorAll<HTMLElement>('wa-radio, input[type="radio"]'),
+	].map(readOption);
+	if (radios.length !== 3) return null;
+
+	const multiDay = radios.find((radio) => radio.value === "multiDay");
+	const windowOpt = radios.find((radio) => radio.value === "window");
+	const oneDay = radios.find(
+		(radio) => radio.value !== "multiDay" && radio.value !== "window",
+	);
+	if (!oneDay || !multiDay || !windowOpt) return null;
+
 	return {
 		container,
 		question: questionLabel(root, container),
-		multiDay: readOption(multiDayEl, "multiDay"),
-		window: readOption(windowEl, "window"),
+		oneDay,
+		multiDay,
+		window: windowOpt,
 	};
 }
 
 async function chooseKind(
 	el: PlanuEventEditor,
-	value: EventKind,
+	value: KindChoice,
 ): Promise<void> {
 	const control = await readKindControl(el);
 	if (!control) throw new Error("Kind question is not shown");
@@ -242,9 +268,11 @@ test("un borrador de varios días con kind multiDay muestra la pregunta, lo pres
 	expect(kind).not.toBeNull();
 	if (!kind) return;
 
-	expect(kind.question.length).toBeGreaterThan(0);
-	expect(kind.multiDay.label).toMatch(/all|every/i);
-	expect(kind.window.label).toMatch(/any/i);
+	expect(kind.question).toBe("What is it like?");
+	expect(kind.oneDay.label).toMatch(/one day/i);
+	expect(kind.multiDay.label).toMatch(/several days in a row/i);
+	expect(kind.window.label).toMatch(/pick which day/i);
+	expect(kind.oneDay.checked).toBe(false);
 	expect(kind.multiDay.checked).toBe(true);
 	expect(kind.window.checked).toBe(false);
 
@@ -335,16 +363,16 @@ test("al escribir fechas de varios días a mano aparece la pregunta y guarda la 
 		editor.open = true;
 	});
 
-	expect(await readKindControl(el)).toBeNull();
+	expect((await readKindControl(el))?.oneDay.checked).toBe(true);
 
 	await fillTitle(el, "Art exhibition");
 	await typeField(el, "startDate", "2026-07-07");
-	// followStart sets endDate to the same day: still 1 day, so still hidden.
-	expect(await readKindControl(el)).toBeNull();
+	// followStart sets endDate to the same day: still 1 day, so option 1 stays selected.
+	expect((await readKindControl(el))?.oneDay.checked).toBe(true);
 
 	await typeField(el, "endDate", "2026-07-10");
 	const shown = await readKindControl(el);
-	expect(shown).not.toBeNull();
+	expect(shown?.window.checked).toBe(true);
 
 	await chooseKind(el, "multiDay");
 	await submitAndWaitForClose(el);
@@ -386,11 +414,11 @@ test("un evento con hora que cruza la medianoche local también muestra la pregu
 	expect(repository.calls[0]?.values).toMatchObject({ kind: "multiDay" });
 });
 
-test("con 1 día o sin fecha no se muestra la pregunta", async () => {
+test("con 1 día o sin fecha muestra la pregunta con la opción de un día seleccionada", async () => {
 	const empty = await mount((editor) => {
 		editor.open = true;
 	});
-	expect(await readKindControl(empty)).toBeNull();
+	expect((await readKindControl(empty))?.oneDay.checked).toBe(true);
 	empty.remove();
 
 	const endOnly = await mount((editor) => {
@@ -401,7 +429,7 @@ test("con 1 día o sin fecha no se muestra la pregunta", async () => {
 		});
 		editor.open = true;
 	});
-	expect(await readKindControl(endOnly)).toBeNull();
+	expect((await readKindControl(endOnly))?.oneDay.checked).toBe(true);
 	endOnly.remove();
 
 	const singleAllDay = await mount((editor) => {
@@ -410,11 +438,10 @@ test("con 1 día o sin fecha no se muestra la pregunta", async () => {
 			startDate: new Date(2026, 6, 4),
 			endDate: new Date(2026, 6, 4),
 			allDay: true,
-			kind: "multiDay",
 		};
 		editor.open = true;
 	});
-	expect(await readKindControl(singleAllDay)).toBeNull();
+	expect((await readKindControl(singleAllDay))?.oneDay.checked).toBe(true);
 	singleAllDay.remove();
 
 	const singleTimed = await mount((editor) => {
@@ -425,10 +452,10 @@ test("con 1 día o sin fecha no se muestra la pregunta", async () => {
 		});
 		editor.open = true;
 	});
-	expect(await readKindControl(singleTimed)).toBeNull();
+	expect((await readKindControl(singleTimed))?.oneDay.checked).toBe(true);
 });
 
-test("acortar a 1 día o limpiar el inicio oculta la pregunta y guarda sin kind", async () => {
+test("elegir un día en un evento de varios días iguala el fin al inicio y guarda sin kind", async () => {
 	const repository = fakeRepository();
 	const el = await mount((editor) => {
 		setState(editor, "eventRepository", repository);
@@ -443,28 +470,30 @@ test("acortar a 1 día o limpiar el inicio oculta la pregunta y guarda sin kind"
 		editor.open = true;
 	});
 
-	expect(await readKindControl(el)).not.toBeNull();
+	expect((await readKindControl(el))?.multiDay.checked).toBe(true);
 
-	await typeField(el, "endDate", "2026-07-07");
-	expect(await readKindControl(el)).toBeNull();
+	await chooseKind(el, "oneDay");
+	expect((await readKindControl(el))?.oneDay.checked).toBe(true);
 
 	await submitAndWaitForClose(el);
 	expect(repository.calls).toHaveLength(1);
 	expect(repository.calls[0]?.values.kind).toBeUndefined();
+	expect(repository.calls[0]?.values.endDate).toEqual(new Date(2026, 6, 7));
 
 	el.draft = undefined;
 	el.event = storedEvent({ kind: "window" });
 	el.open = true;
 	await el.updateComplete;
 
-	expect(await readKindControl(el)).not.toBeNull();
+	expect((await readKindControl(el))?.window.checked).toBe(true);
 
+	await chooseKind(el, "oneDay");
 	const clearStart = findButton(el, "Clear start");
 	expect(clearStart).toBeDefined();
 	clearStart?.click();
 	await el.updateComplete;
 
-	expect(await readKindControl(el)).toBeNull();
+	expect((await readKindControl(el))?.oneDay.checked).toBe(true);
 
 	await submitAndWaitForClose(el);
 	expect(repository.calls).toHaveLength(2);
