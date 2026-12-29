@@ -49,11 +49,21 @@ export class PlanField {
 		this.host.requestUpdate();
 	}
 
+	/** The day the fields show, at midnight. */
+	day(initial: Plan): Date | undefined {
+		return this.#at(initial, "00:00");
+	}
+
 	/** The day and time the fields show, once both are there. */
 	moment(initial: Plan): Date | undefined {
-		const { plannedDate, plannedTime } = this.#typed ?? toPlanFields(initial);
-		if (!plannedDate || !plannedTime) return undefined;
-		return new Date(`${plannedDate}T${plannedTime}:00`);
+		return this.#at(initial);
+	}
+
+	#at(initial: Plan, time?: string): Date | undefined {
+		const fields = this.#typed ?? toPlanFields(initial);
+		const at = time ?? fields.plannedTime;
+		if (!fields.plannedDate || !at) return undefined;
+		return new Date(`${fields.plannedDate}T${at}:00`);
 	}
 
 	/**
@@ -73,7 +83,8 @@ export class PlanField {
 		};
 	}
 
-	render(initial: Plan, period: DateFields) {
+	/** `warning` is about the day and time, so it sits right after them. */
+	render(initial: Plan, period: DateFields, warning: unknown) {
 		const fields = this.#typed ?? toPlanFields(initial);
 		const onType = (event: Event) => this.#onType(event, fields);
 		return html`<fieldset class="dates" @input=${onType} @change=${onType}>
@@ -92,14 +103,18 @@ export class PlanField {
 				label=${msg("Time")}
 				.value=${fields.plannedTime}
 			></wa-input>
-			<wa-input
-				type="number"
-				name="plannedDurationMin"
-				label=${msg("Duration (minutes)")}
-				min="15"
-				max="1440"
-				.value=${fields.plannedDurationMin}
-			></wa-input>
+			${warning}
+			<details data-field="plannedDurationMin">
+				<summary>${msg("More options")}</summary>
+				<wa-input
+					type="number"
+					name="plannedDurationMin"
+					label=${msg("How long will you stay? (minutes)")}
+					min="15"
+					max="1440"
+					.value=${fields.plannedDurationMin}
+				></wa-input>
+			</details>
 			${this.#renderRemove(fields)}
 		</fieldset>`;
 	}

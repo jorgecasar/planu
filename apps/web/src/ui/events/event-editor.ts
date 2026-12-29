@@ -48,11 +48,15 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import {
+	changeDateField,
+	clearEdges,
 	type DateFields,
+	endOnStartDay,
 	followStart,
 	fromDateFields,
 	isNextDayEnd,
 	oneDayEndDate,
+	startMoment,
 	toDateFields,
 } from "../../domain/date-fields.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
@@ -61,6 +65,7 @@ import { writableEventSchema } from "../../domain/event-period.js";
 import { spansSeveralDays } from "../../domain/event-plan.js";
 import {
 	type OpeningHours,
+	planWarning,
 	shouldWarnOutsideHours,
 } from "../../domain/opening-hours.js";
 import {
@@ -75,6 +80,7 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { type Hours, HoursField, hoursFieldStyles } from "./hours-field.js";
+import { renderHoursWarning } from "./hours-warning.js";
 import {
 	type How,
 	howQuestionStyles,
@@ -147,7 +153,7 @@ export class PlanuEventEditor extends LitElement {
 			min-inline-size: 0;
 		}
 
-		.dates > wa-button {
+		.dates > :is(wa-button, wa-callout, details) {
 			flex-basis: 100%;
 		}
 		`,
@@ -496,9 +502,9 @@ export class PlanuEventEditor extends LitElement {
 
 					${this.#renderWhen(dates, live, how === "single")}
 					${renderHowQuestion(how, this.endMatched, this.#onHowChange)}
-					${this.#renderPlan(initial, live)}
 					${this.#renderHours(initial, live)}
-					${this.#renderHoursWarning(initial, live)}
+					${this.#renderPlan(initial, live)}
+					${this.#renderStartWarning(initial, live)}
 
 					<wa-input
 						name="location"
@@ -677,7 +683,12 @@ export class PlanuEventEditor extends LitElement {
 	/** Only "I pick which day I go" has a planned day. */
 	#renderPlan(initial: Partial<PlanuEvent>, live: DateFields) {
 		if (this.#selectedHow(initial, live) !== "window") return nothing;
-		return this.planField.render(initial, live);
+		const warning = planWarning(
+			this.openingHours ?? this.hoursField.current(initial),
+			this.planField.day(initial),
+			this.planField.moment(initial),
+		);
+		return this.planField.render(initial, live, renderHoursWarning(warning));
 	}
 
 	/** ADR 0041: only a period event has shifts and closed days. */
@@ -728,28 +739,18 @@ export class PlanuEventEditor extends LitElement {
 		return this.planField.read(data);
 	}
 
-	/** Informs only: saving is never blocked (HU-1044). */
-	#renderHoursWarning(initial: Partial<PlanuEvent>, live: DateFields) {
+	/** Without a planned day, a one-day period is judged by its start. */
+	#renderStartWarning(initial: Partial<PlanuEvent>, live: DateFields) {
 		const how = this.#selectedHow(initial, live);
-		const planned =
-			how === "window" ? this.planField.moment(initial) : undefined;
-		// A period has no moment until the plan names one.
-		const at = spansSeveralDays(fromDateFields(live))
-			? planned
-			: (planned ?? this.#startMoment(live));
+		// A planned day is warned about next to its own fields.
+		if (how === "window" && this.planField.day(initial)) return nothing;
+		if (spansSeveralDays(fromDateFields(live))) return nothing;
+		const at = startMoment(live);
 		const event = { kind: how === "single" ? undefined : how };
 		if (!at || !shouldWarnOutsideHours(event, this.openingHours, at)) {
 			return nothing;
 		}
-		return html`<wa-callout variant="warning" data-outside-hours role="status">
-			${msg("Outside opening hours.")}
-		</wa-callout>`;
-	}
-
-	/** A single-day event is planned by its start, only once it has a time. */
-	#startMoment(live: DateFields): Date | undefined {
-		if (!live.startDate || !live.startTime) return undefined;
-		return fromDateFields(live).startDate ?? undefined;
+		return renderHoursWarning("outsideHours");
 	}
 
 	readonly #onHowChange = (domEvent: Event): void => {
@@ -764,14 +765,8 @@ export class PlanuEventEditor extends LitElement {
 
 	/** One day: a period of several ends on the day it starts. */
 	#matchEndToStart(): void {
-		const now = this.#currentDates();
-		if (!spansSeveralDays(fromDateFields(now))) return;
-		const endsBeforeStart = now.endTime !== "" && now.endTime < now.startTime;
-		const next = {
-			...now,
-			endDate: now.startDate,
-			endTime: endsBeforeStart ? now.startTime : now.endTime,
-		};
+		const next = endOnStartDay(this.#currentDates());
+		if (!next) return;
 		// Without an end time of its own, the end keeps following the start.
 		this.#endIsAuto = !next.endTime;
 		this.#writeDates(next);
@@ -797,11 +792,7 @@ export class PlanuEventEditor extends LitElement {
 	 * left goes back to an automatic end.
 	 */
 	#clear(...edges: ("start" | "end")[]): void {
-		const next = this.#currentDates();
-		for (const edge of edges) {
-			next[`${edge}Date`] = "";
-			next[`${edge}Time`] = "";
-		}
+		const next = clearEdges(this.#currentDates(), edges);
 		this.#endIsAuto = !Object.values(next).join("");
 		this.#writeDates(next);
 		this.typedDates = next;
@@ -889,53 +880,19 @@ export class PlanuEventEditor extends LitElement {
 		const name = host.name as keyof DateFields | undefined;
 		const now = this.#currentDates();
 		if (!name || !(name in now)) return;
-		const auto = this.#endIsAuto;
 		const initial = { ...this.event, ...this.draft };
 		const oneDay = this.#selectedHow(initial, now) === "single";
-		let value = host.value ?? "";
-		if (value && !oneDay) {
-			if (name === "endDate" && now.startDate && value < now.startDate)
-				value = now.startDate;
-			// An automatic end moves with the start instead of holding it back.
-			if (name === "startDate" && !auto && now.endDate && value > now.endDate)
-				value = now.endDate;
-			if (
-				name === "endTime" &&
-				now.startTime &&
-				now.startDate !== "" &&
-				now.startDate === now.endDate &&
-				value < now.startTime
-			)
-				value = now.startTime;
-		}
+		const { value, next, endIsAuto } = changeDateField(
+			now,
+			name,
+			host.value ?? "",
+			{ endIsAuto: this.#endIsAuto, oneDay },
+		);
 		if (host.value !== value) host.value = value;
 		this.endMatched = false;
-		let next: DateFields = { ...now, [name]: value };
-		if (name.startsWith("start")) next = followStart(next, auto);
-		if (oneDay) next.endDate = this.#derivedEndDate(name, next);
-		if (!name.startsWith("start"))
-			this.#endIsAuto = !next.endDate && !next.endTime;
-		// Moving the start, or making both dates the same day, can leave an
-		// end time that is now earlier than the start: pull it up too.
-		if (
-			!oneDay &&
-			name !== "endTime" &&
-			next.startDate !== "" &&
-			next.startDate === next.endDate &&
-			next.startTime &&
-			next.endTime &&
-			next.endTime < next.startTime
-		) {
-			next.endTime = next.startTime;
-		}
+		this.#endIsAuto = endIsAuto;
 		this.#writeDates(next);
 		this.typedDates = next;
-	}
-
-	/** Emptying the day takes the end date with it: it can't be seen. */
-	#derivedEndDate(changed: keyof DateFields, next: DateFields): string {
-		if (changed === "startDate" && !next.startDate) return "";
-		return oneDayEndDate(next);
 	}
 
 	/** The period the form holds; "One day" has no end date field to read. */

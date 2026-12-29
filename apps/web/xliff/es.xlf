@@ -2082,10 +2082,6 @@
   <source>Time</source>
   <target>Hora</target>
 </trans-unit>
-<trans-unit id="s07dff3b3b2bec56d">
-  <source>Duration (minutes)</source>
-  <target>Duración (minutos)</target>
-</trans-unit>
 <trans-unit id="s74738457a5fcb0e0">
   <source>Remove plan</source>
   <target>Quitar plan</target>
@@ -2457,6 +2453,18 @@
 <trans-unit id="s28f0b6aa06559fbd">
   <source>Fill in dates and times.</source>
   <target>Rellena las fechas y horas.</target>
+</trans-unit>
+<trans-unit id="s058e0caf826ce508">
+  <source>That day is closed. Choose another one.</source>
+  <target>Ese día está cerrado. Elige otro.</target>
+</trans-unit>
+<trans-unit id="s664a8e6c99e374be">
+  <source>More options</source>
+  <target>Más opciones</target>
+</trans-unit>
+<trans-unit id="s8ad1089b2bcce43e">
+  <source>How long will you stay? (minutes)</source>
+  <target>¿Cuánto tiempo estarás? (minutos)</target>
 </trans-unit>
 </body>
 </file>
