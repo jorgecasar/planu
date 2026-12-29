@@ -90,7 +90,6 @@ const HEADINGS: [string, object, string][] = [
 	["planu-profile-view", { user: USER }, "h2"],
 	["planu-profile-view", { user: USER }, DIALOG],
 	["planu-event-card", OWN, "h3"],
-	["planu-event-card", OWN, DIALOG],
 	["planu-event-groups", { sections: { ...ONE, endingSoon: [] } }, "h2"],
 	["planu-agenda-view", { agenda: ONE }, "h2"],
 	["planu-calendar-view", { headingLevel: 2 }, "h2"],
@@ -144,7 +143,12 @@ test("each family is a single face, and Fredoka downloads once", async () => {
 
 test("the card's text stays in the body family", async () => {
 	const root = await mount("planu-event-card", { event: EVENT, user: USER });
-	expect(family(root.querySelector("p"))).toMatch(BODY);
+	expect(family(root.querySelector(".meta"))).toMatch(BODY);
+});
+
+test("the event card renders no action dialogs", async () => {
+	const root = await mount("planu-event-card", OWN);
+	expect(root.querySelector(DIALOG)).toBeNull();
 });
 
 test("Fredoka loads for the card's own title", async () => {

@@ -337,48 +337,27 @@ test.each(["ana", "bea"])(
 );
 
 test.each(["ana", "bea", "carl"])(
-	"the event menu lets %s turn the alert on and pick how early",
+	"the event card has no Notify me button or menu for %s",
 	async (uid) => {
 		const stored = shared();
-		const { el, port } = await mount({
+		const { el } = await mount({
 			tag: "planu-event-card",
 			stored,
 			uid,
 		});
-		const item = find(el, 'wa-dropdown > wa-dropdown-item[value="remind"]');
-		expect(item?.textContent?.trim()).toBe("Notify me");
-
-		find(el, "wa-dropdown")?.dispatchEvent(
-			new CustomEvent("wa-select", { detail: { item }, bubbles: true }),
-		);
-		await el.updateComplete;
-		const dialog = el.shadowRoot?.querySelector<
-			HTMLElement & { open: boolean }
-		>('wa-dialog[label="Notify me"]');
-		expect(dialog?.open).toBe(true);
-		const reminder = dialog?.querySelector<Reminder>(
-			"planu-event-reminder",
-		) as Reminder;
-		expect(reminder?.event).toBe(stored);
-
-		flip(await ready(reminder), true);
-		await vi.waitFor(() => expect(find(reminder, "wa-select")).not.toBeNull());
-		await settle();
-		const select = find(reminder, "wa-select") as Control;
-		choose(select, "10080");
-		await vi.waitFor(() =>
-			expect(port.save).toHaveBeenLastCalledWith("e1", uid, {
-				notify: true,
-				notifyLeadMin: 10080,
-			}),
+		const controls = [
+			...(el.shadowRoot?.querySelectorAll(
+				'button, wa-button, wa-dropdown-item, [role="button"], [role="menuitem"]',
+			) ?? []),
+		].filter((node) =>
+			/\b(notify\s+me|remind|av[ií]same)\b/i.test(
+				`${node.textContent ?? ""} ${node.getAttribute("aria-label") ?? ""} ${node.getAttribute("value") ?? ""}`,
+			),
 		);
 
-		// The list of lead times closing must not close the dialog around it.
-		select.dispatchEvent(
-			new CustomEvent("wa-hide", { bubbles: true, composed: true }),
-		);
-		await el.updateComplete;
-		expect(dialog?.open).toBe(true);
+		expect(controls).toEqual([]);
+		expect(find(el, "wa-dropdown")).toBeNull();
+		expect(find(el, 'wa-dialog[label="Notify me"]')).toBeNull();
 	},
 );
 
