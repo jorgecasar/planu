@@ -804,6 +804,6 @@ test("borrar las dos horas devuelve el evento a día completo", async ({
 	await expect(page.getByText("Jul 4, 2026")).toBeVisible();
 
 	await openEditorOfEvent(page);
-	await expect(page.getByLabel("Start time")).toHaveValue("");
-	await expect(page.getByLabel("End time")).toHaveValue("");
+	await expect(page.getByLabel("Starts", { exact: true })).toHaveValue("");
+	await expect(page.getByLabel("Ends", { exact: true })).toHaveValue("");
 });
