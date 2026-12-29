@@ -419,6 +419,14 @@ export class PlanuProfileView extends LitElement {
 			// is the only way to retry. `@consume` doesn't see this assignment.
 			this.user = refreshed;
 			this.requestUpdate();
+			// Nor does the shell: it redeems a pending share link on this.
+			this.dispatchEvent(
+				new CustomEvent("email-verified", {
+					detail: refreshed,
+					bubbles: true,
+					composed: true,
+				}),
+			);
 		} catch {
 			// The notice stays put and the button can be pressed again.
 			this.checkError = msg("Could not check right now. Try again.");

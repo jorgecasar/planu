@@ -70,15 +70,15 @@ const FUNCTIONS_REGION = "europe-west1";
 async function callShareLink<Result>(
 	app: FirebaseApp,
 	name: string,
-	eventId: string,
+	data: { eventId: string; token?: string },
 ): Promise<Result> {
 	await startAppCheck(app, APP_CHECK_SITE_KEY);
 	const { getFunctions, httpsCallable } = await import("firebase/functions");
-	const call = httpsCallable<{ eventId: string }, Result>(
+	const call = httpsCallable<typeof data, Result>(
 		getFunctions(app, FUNCTIONS_REGION),
 		name,
 	);
-	return (await call({ eventId })).data;
+	return (await call(data)).data;
 }
 
 /** The function names the secret `token`. */
@@ -99,18 +99,26 @@ function shareLinkMethods(
 	app: FirebaseApp,
 ): Pick<
 	SharingPort,
-	"createShareLink" | "getShareLinkStatus" | "revokeShareLink"
+	| "createShareLink"
+	| "getShareLinkStatus"
+	| "revokeShareLink"
+	| "redeemShareLink"
 > {
 	return {
 		createShareLink: async (eventId) =>
 			toCreatedShareLink(
 				eventId,
-				await callShareLink(app, "createShareLink", eventId),
+				await callShareLink(app, "createShareLink", { eventId }),
 			),
 		getShareLinkStatus: (eventId) =>
-			callShareLink<ShareLinkStatus>(app, "getShareLinkStatus", eventId),
+			callShareLink<ShareLinkStatus>(app, "getShareLinkStatus", { eventId }),
 		revokeShareLink: (eventId) =>
-			callShareLink<{ revoked: boolean }>(app, "revokeShareLink", eventId),
+			callShareLink<{ revoked: boolean }>(app, "revokeShareLink", { eventId }),
+		redeemShareLink: (eventId, token) =>
+			callShareLink<{ role: string }>(app, "redeemShareLink", {
+				eventId,
+				token,
+			}),
 	};
 }
 

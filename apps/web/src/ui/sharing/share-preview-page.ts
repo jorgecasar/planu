@@ -4,6 +4,8 @@ import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
 import { html, LitElement, nothing } from "lit";
 import { state } from "lit/decorators.js";
+import { userContext } from "../../application/context.js";
+import type { SessionUser } from "../../application/ports/session.js";
 import {
 	type ShareLinkPreview,
 	type ShareLinkPreviewPort,
@@ -11,9 +13,10 @@ import {
 } from "../../application/ports/share-link-preview.js";
 import { formatEventDates } from "../../domain/format-dates.js";
 import { getLocale } from "../../i18n/localization.js";
-import { LOGIN_PATH } from "../auth/guard.js";
+import { isVerified, LOGIN_PATH } from "../auth/guard.js";
 import {
 	captureShareLink,
+	holdShareLink,
 	type ShareLink,
 	takeShareLink,
 } from "../share-link-fragment.js";
@@ -32,6 +35,9 @@ export class PlanuSharePreviewPage extends LitElement {
 
 	@consume({ context: shareLinkPreviewContext, subscribe: true })
 	private port: ShareLinkPreviewPort | undefined;
+
+	@consume({ context: userContext, subscribe: true })
+	private user: SessionUser | null | undefined;
 
 	/** `undefined` while loading. */
 	@state() private preview: ShareLinkPreview | "unavailable" | undefined;
@@ -56,6 +62,7 @@ export class PlanuSharePreviewPage extends LitElement {
 		captureShareLink(location, history);
 		const link = takeShareLink();
 		if (!link) return;
+		holdShareLink(link);
 		this.#link = link;
 		this.preview = undefined;
 		// `preview` may already be `undefined`, which would not schedule one.
@@ -87,7 +94,9 @@ export class PlanuSharePreviewPage extends LitElement {
 	}
 
 	#renderState() {
-		if (this.preview === undefined) {
+		// With a verified account the link is being redeemed: nothing to offer.
+		const redeeming = !!this.user && isVerified(this.user);
+		if (redeeming || this.preview === undefined) {
 			return html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`;
 		}
 		if (this.preview === "unavailable") {

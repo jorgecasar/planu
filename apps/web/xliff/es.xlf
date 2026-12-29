@@ -2302,10 +2302,6 @@
   <source>Shared by <x id="0" equiv-text="${ownerName}"/></source>
   <target>Compartido por <x id="0" equiv-text="${ownerName}"/></target>
 </trans-unit>
-<trans-unit id="seae685356b4c9e64">
-  <source>Opening hours</source>
-  <target>Horario de apertura</target>
-</trans-unit>
 <trans-unit id="s6c4e36c338e3a61e">
   <source>Choose at least one day of the week.</source>
   <target>Elige al menos un día de la semana.</target>
@@ -2369,6 +2365,18 @@
 <trans-unit id="s74e100bea24722b9">
   <source>Remove closed day</source>
   <target>Quitar día cerrado</target>
+</trans-unit>
+<trans-unit id="s2233e62ae4185338">
+  <source>Closed days</source>
+  <target>Días cerrados</target>
+</trans-unit>
+<trans-unit id="seae685356b4c9e64">
+  <source>Opening hours</source>
+  <target>Horario</target>
+</trans-unit>
+<trans-unit id="sa51e9417c225cbc3">
+  <source>We couldn't open the shared event. The link may have expired or been turned off, or the event may be full.</source>
+  <target>No hemos podido abrir el evento compartido. Puede que el enlace haya caducado o se haya desactivado, o que el evento esté completo.</target>
 </trans-unit>
 </body>
 </file>
