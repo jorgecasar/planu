@@ -119,6 +119,7 @@ export const templates = {
 	s27f0f1f534d8523a: `Cerrado el`,
 	s28838664241dabe3: `El objetivo es el nivel AA de WCAG 2.1, las Pautas de Accesibilidad para el Contenido Web. Es un objetivo, no una afirmación de que planu lo cumpla por completo.`,
 	s2a89f1ca8b007e97: `planu, el planificador de eventos privado`,
+	s2aad7561ee048a18: `Ya tengo cuenta: entrar`,
 	s2afc9a717c161490: `Invitar`,
 	s2c065b1e7c68a72a: `planu no envía correos: envíale el enlace tú.`,
 	s2c56d3d1a0b36388: str`Te he invitado a “${0}” como ${1}.`,
