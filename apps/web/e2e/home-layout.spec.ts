@@ -86,7 +86,7 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 		),
 	).toBe(true);
 	await expect(
-		page.getByRole("heading", { name: "Not planned yet (1)" }),
+		page.getByRole("heading", { name: "Ideas with no date" }),
 	).toBeVisible();
 
 	// Search and «Filters» share one row, with the view above it.
