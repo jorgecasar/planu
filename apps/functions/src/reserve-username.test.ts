@@ -1,5 +1,5 @@
 import { HttpsError } from "firebase-functions/v2/https";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type ClaimOutcome = "claimed" | "unchanged" | "taken";
 type DecideResult = "claimed" | "unchanged" | "taken";
@@ -63,6 +63,24 @@ async function errorCode(
 	}
 	return undefined;
 }
+
+const authMocks = vi.hoisted(() => {
+	const getUser = vi.fn(async (_uid: string) => ({
+		uid: _uid,
+		disabled: false,
+	}));
+	return { getUser };
+});
+
+vi.mock("firebase-admin/auth", async (orig) => ({
+	...(await orig<object>()),
+	getAuth: vi.fn(() => ({ getUser: authMocks.getUser })),
+}));
+
+beforeEach(() => {
+	authMocks.getUser.mockReset();
+	authMocks.getUser.mockResolvedValue({ uid: UID, disabled: false });
+});
 
 function createStore() {
 	const claim = vi.fn(
@@ -178,6 +196,51 @@ describe("HU-1128 reserve username", () => {
 			expect(
 				await errorCode(mod.handleReserveUsername(call, { store, now: NOW })),
 			).toBe("resource-exhausted");
+			expect(store.claim).not.toHaveBeenCalled();
+		});
+
+		it("rejects a deleted account (user-not-found) without writing", async () => {
+			await expect(import(MODULE_PATH)).resolves.toBeDefined();
+			const mod = await loadModule();
+			const store = createStore();
+			const userNotFound = Object.assign(new Error("auth/user-not-found"), {
+				code: "auth/user-not-found",
+			});
+			authMocks.getUser.mockRejectedValueOnce(userNotFound);
+			const call = authedCall("marker_username");
+			expect(
+				await errorCode(mod.handleReserveUsername(call, { store, now: NOW })),
+			).toBe("unauthenticated");
+			expect(store.reserve).not.toHaveBeenCalled();
+			expect(store.claim).not.toHaveBeenCalled();
+		});
+
+		it("rejects a disabled account without writing", async () => {
+			await expect(import(MODULE_PATH)).resolves.toBeDefined();
+			const mod = await loadModule();
+			const store = createStore();
+			authMocks.getUser.mockResolvedValueOnce({ uid: UID, disabled: true });
+			const call = authedCall("marker_username");
+			expect(
+				await errorCode(mod.handleReserveUsername(call, { store, now: NOW })),
+			).toBe("permission-denied");
+			expect(store.reserve).not.toHaveBeenCalled();
+			expect(store.claim).not.toHaveBeenCalled();
+		});
+
+		it("propagates an Auth failure other than user-not-found without writing", async () => {
+			await expect(import(MODULE_PATH)).resolves.toBeDefined();
+			const mod = await loadModule();
+			const store = createStore();
+			const internalError = Object.assign(new Error("auth/internal-error"), {
+				code: "auth/internal-error",
+			});
+			authMocks.getUser.mockRejectedValueOnce(internalError);
+			const call = authedCall("marker_username");
+			expect(
+				await errorCode(mod.handleReserveUsername(call, { store, now: NOW })),
+			).toBe("other");
+			expect(store.reserve).not.toHaveBeenCalled();
 			expect(store.claim).not.toHaveBeenCalled();
 		});
 	});
