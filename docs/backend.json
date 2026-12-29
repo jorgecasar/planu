@@ -58,6 +58,33 @@
           "maximum": 1440,
           "description": "Planned duration in minutes. Optional; the client applies 120 when there is a plannedAt and no duration."
         },
+        "shifts": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["startDate", "endDate", "weekdays", "opens", "closes"],
+            "properties": {
+              "startDate": { "type": "string", "format": "date-time" },
+              "endDate": { "type": "string", "format": "date-time" },
+              "weekdays": {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 0, "maximum": 6 },
+                "minItems": 1
+              },
+              "opens": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+              "closes": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+            }
+          },
+          "description": "ADR 0041: opening shifts, as in domain/opening-hours.ts; dates are Firestore Timestamps and weekday 0 is Sunday. Optional; denied on a multiDay event. The rule only bounds the list size, not the shape of each shift."
+        },
+        "closedDays": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "format": "date-time" },
+          "description": "ADR 0041: days closed regardless of any shift, stored as Firestore Timestamps and compared by local day. Optional; denied on a multiDay event. The rule only bounds the list size, not the type of each element."
+        },
         "isPublic": {
           "type": "boolean",
           "default": false,
