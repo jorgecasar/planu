@@ -35,15 +35,15 @@ test.describe("navegador en español", () => {
 		await page.getByRole("tab", { name: "Crear cuenta" }).click();
 		const panel = page
 			.getByRole("tabpanel")
-			.filter({ hasText: "Confirmar contraseña" });
+			.filter({ hasText: "Crear cuenta" });
 
-		await panel.getByLabel("Correo electrónico").fill("a@b.com");
+		// The browser accepts a domain without a dot; the schema does not.
+		await panel.getByLabel("Correo electrónico").fill("a@b");
 		await panel.getByLabel("Contraseña", { exact: true }).fill("secret123");
-		await panel.getByLabel("Confirmar contraseña").fill("otracosa");
 		await panel.getByRole("button", { name: "Crear cuenta" }).click();
 
 		await expect(page.getByRole("alert")).toHaveText(
-			"Las contraseñas no coinciden.",
+			"Introduce un correo electrónico válido.",
 		);
 	});
 });

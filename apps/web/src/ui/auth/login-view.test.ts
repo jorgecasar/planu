@@ -186,21 +186,17 @@ test("wrong credentials show under the password, which takes the focus", async (
 	expect(password.classList.contains("invalid")).toBe(false);
 });
 
-test("a mismatch on sign-up lands on the confirmation field", async () => {
+test("a short password on sign-up lands on the password field", async () => {
 	const view = await mountWith({ signUp: vi.fn() });
-	await view.fill("signup", {
-		email: "a@example.com",
-		password: "secret123",
-		confirmPassword: "secret124",
-	});
+	await view.fill("signup", { email: "a@example.com", password: "12345" });
 
 	view.form("signup").requestSubmit();
 	await vi.waitFor(() =>
-		expect(view.error("signup", "confirmPassword")).toBe(
-			"Passwords don't match.",
+		expect(view.error("signup", "password")).toBe(
+			"Password must be at least 6 characters.",
 		),
 	);
-	expect(view.error("signup", "password")).toBe("");
+	expect(view.error("signup", "email")).toBe("");
 	expect(view.field("signup", "password").hint).toBe("At least 6 characters.");
 });
 
@@ -212,7 +208,6 @@ test("the message goes to the form that was sent, not its twin", async () => {
 	await view.fill("signup", {
 		email: "a@example.com",
 		password: "secret123",
-		confirmPassword: "secret123",
 	});
 
 	view.form("signup").requestSubmit();
