@@ -1,16 +1,10 @@
 import { expect, test } from "vitest";
 import type { PlanuEvent } from "./event.js";
 import {
-	DEFAULT_SORT,
 	groupEvents,
 	groupOf,
-	OFFERED_SORTS,
-	parseSortPreference,
-	sameSortPreference,
-	serializeSortPreference,
 	shouldRevealPast,
 	sortEvents,
-	sortOptions,
 } from "./sort-events.js";
 
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`);
@@ -36,28 +30,20 @@ const titles = (events: readonly PlanuEvent[]) => events.map((e) => e.title);
 
 // ── Sort by start date ───────────────────────────────────────────────────────
 
-test("por fecha de inicio, ascendente: lo más próximo primero", () => {
+test("por fecha de inicio: lo más próximo primero, sin fecha al final", () => {
 	const events = [
+		event({ title: "Sin fecha" }),
 		event({ title: "Tarde", startDate: day("2026-09-10") }),
 		event({ title: "Pronto", startDate: day("2026-09-01") }),
 		event({ title: "Medio", startDate: day("2026-09-05") }),
 	];
 
-	expect(
-		titles(sortEvents(events, { field: "startDate", direction: "asc" })),
-	).toEqual(["Pronto", "Medio", "Tarde"]);
-});
-
-test("por fecha de inicio, descendente: se invierte", () => {
-	const events = [
-		event({ title: "Tarde", startDate: day("2026-09-10") }),
-		event({ title: "Pronto", startDate: day("2026-09-01") }),
-		event({ title: "Medio", startDate: day("2026-09-05") }),
-	];
-
-	expect(
-		titles(sortEvents(events, { field: "startDate", direction: "desc" })),
-	).toEqual(["Tarde", "Medio", "Pronto"]);
+	expect(titles(sortEvents(events))).toEqual([
+		"Pronto",
+		"Medio",
+		"Tarde",
+		"Sin fecha",
+	]);
 });
 
 test("no toca el array que recibe", () => {
@@ -93,102 +79,21 @@ test("con la misma fecha desempata por título", () => {
 	expect(titles(sortEvents(events))).toEqual(["Apertura", "Comida", "Taller"]);
 });
 
-test("el desempate por título no se invierte con la dirección", () => {
-	// Decision: the direction rules the primary criterion, not the
-	// tiebreaker. A block of events on the same day reads better alphabetical.
+test("el desempate por título usa el orden alfabético del idioma", () => {
+	// A plain code-unit comparison would put "ñ" after "z" and "Zapato" first.
 	const events = [
-		event({ title: "Taller", startDate: day("2026-09-01") }),
-		event({ title: "Apertura", startDate: day("2026-09-01") }),
-		event({ title: "Cierre", startDate: day("2026-09-05") }),
-	];
-
-	expect(
-		titles(sortEvents(events, { field: "startDate", direction: "desc" })),
-	).toEqual(["Cierre", "Apertura", "Taller"]);
-});
-
-// ── Sort by title ────────────────────────────────────────────────────────────
-
-test("por título usa el orden alfabético del idioma activo", () => {
-	// In Spanish collation, n with a tilde sorts between "n" and "o"; a plain
-	// code-unit comparison would put it after "z".
-	const events = [
+		event({ title: "Zapato" }),
 		event({ title: "ñandú" }),
-		event({ title: "orden" }),
 		event({ title: "nube" }),
-	];
-
-	expect(
-		titles(sortEvents(events, { field: "title", direction: "asc" }, "es")),
-	).toEqual(["nube", "ñandú", "orden"]);
-});
-
-test("por título, las mayúsculas no dominan el orden", () => {
-	// With `<` on strings, "Zapato" would come before "arroz" because
-	// uppercase letters occupy lower code points. The collator doesn't.
-	const events = [
-		event({ title: "Zapato" }),
 		event({ title: "arroz" }),
-		event({ title: "Melón" }),
 	];
 
-	expect(
-		titles(sortEvents(events, { field: "title", direction: "asc" }, "es")),
-	).toEqual(["arroz", "Melón", "Zapato"]);
-});
-
-test("por título, descendente", () => {
-	const events = [
-		event({ title: "arroz" }),
-		event({ title: "Zapato" }),
-		event({ title: "Melón" }),
-	];
-
-	expect(
-		titles(sortEvents(events, { field: "title", direction: "desc" }, "es")),
-	).toEqual(["Zapato", "Melón", "arroz"]);
-});
-
-// ── Sort by creation date ────────────────────────────────────────────────────
-
-test("por fecha de creación, lo más reciente primero", () => {
-	const events = [
-		event({ title: "Antiguo", createdAt: day("2026-01-01") }),
-		event({ title: "Nuevo", createdAt: day("2026-08-01") }),
-	];
-
-	expect(
-		titles(sortEvents(events, { field: "createdAt", direction: "desc" })),
-	).toEqual(["Nuevo", "Antiguo"]);
-});
-
-test("sin fecha de creación va al final en las dos direcciones", () => {
-	// The unknown doesn't head a list just because it's reversed: documents
-	// inherited from the prototype don't carry `createdAt` and would all end
-	// up on top.
-	const events = [
-		event({ title: "Sin dato", createdAt: null }),
-		event({ title: "Antiguo", createdAt: day("2026-01-01") }),
-		event({ title: "Nuevo", createdAt: day("2026-08-01") }),
-	];
-
-	expect(
-		titles(sortEvents(events, { field: "createdAt", direction: "asc" })),
-	).toEqual(["Antiguo", "Nuevo", "Sin dato"]);
-	expect(
-		titles(sortEvents(events, { field: "createdAt", direction: "desc" })),
-	).toEqual(["Nuevo", "Antiguo", "Sin dato"]);
-});
-
-test("varios sin fecha de creación quedan alfabéticos entre ellos", () => {
-	const events = [
-		event({ title: "Zeta", createdAt: null }),
-		event({ title: "Alfa", createdAt: null }),
-	];
-
-	expect(
-		titles(sortEvents(events, { field: "createdAt", direction: "desc" })),
-	).toEqual(["Alfa", "Zeta"]);
+	expect(titles(sortEvents(events, "es"))).toEqual([
+		"arroz",
+		"nube",
+		"ñandú",
+		"Zapato",
+	]);
 });
 
 // ── Groups ────────────────────────────────────────────────────────────────────
@@ -347,32 +252,29 @@ test("los eventos sin fecha no se cuelan entre los fechados", () => {
 	expect(titles(groups.undated)).toEqual(["Sin fecha"]);
 });
 
-test("el criterio elegido vale dentro de cada grupo", () => {
+test("el orden por fecha vale dentro de cada grupo", () => {
 	const events = [
-		event({ title: "Futuro pronto", startDate: day("2026-07-01") }),
 		event({ title: "Futuro tarde", startDate: day("2026-08-01") }),
-		event({
-			title: "Pasado viejo",
-			startDate: day("2026-01-01"),
-			endDate: day("2026-01-02"),
-		}),
+		event({ title: "Futuro pronto", startDate: day("2026-07-01") }),
 		event({
 			title: "Pasado reciente",
 			startDate: day("2026-05-01"),
 			endDate: day("2026-05-02"),
 		}),
+		event({
+			title: "Pasado viejo",
+			startDate: day("2026-01-01"),
+			endDate: day("2026-01-02"),
+		}),
 	];
 
-	const groups = groupEvents(events, {
-		now: NOW,
-		sort: { field: "startDate", direction: "desc" },
-	});
+	const groups = groupEvents(events, { now: NOW });
 
-	expect(titles(groups.upcoming)).toEqual(["Futuro tarde", "Futuro pronto"]);
-	expect(titles(groups.past)).toEqual(["Pasado reciente", "Pasado viejo"]);
+	expect(titles(groups.upcoming)).toEqual(["Futuro pronto", "Futuro tarde"]);
+	expect(titles(groups.past)).toEqual(["Pasado viejo", "Pasado reciente"]);
 });
 
-test("agrupar con el orden por defecto no pierde ningún evento", () => {
+test("agrupar no pierde ningún evento", () => {
 	const events = [
 		event({ title: "A" }),
 		event({ title: "B", startDate: day("2026-07-01") }),
@@ -384,104 +286,6 @@ test("agrupar con el orden por defecto no pierde ningún evento", () => {
 		groups.upcoming.length + groups.past.length + groups.undated.length;
 
 	expect(total).toBe(events.length);
-});
-
-// ── Preference ────────────────────────────────────────────────────────────────
-
-test("el valor por defecto es la fecha de inicio ascendente", () => {
-	expect(DEFAULT_SORT).toEqual({ field: "startDate", direction: "asc" });
-});
-
-test("lo guardado se vuelve a leer igual", () => {
-	const preference = { field: "createdAt", direction: "desc" } as const;
-	expect(parseSortPreference(serializeSortPreference(preference))).toEqual(
-		preference,
-	);
-});
-
-test("un valor corrupto cae al orden por defecto", () => {
-	for (const raw of [
-		null,
-		undefined,
-		"",
-		"basura",
-		"startDate",
-		"startDate:arriba",
-		"prioridad:asc",
-		'{"field":"title"}',
-		"startDate:asc:extra",
-	]) {
-		expect(parseSortPreference(raw)).toEqual(DEFAULT_SORT);
-	}
-});
-
-test("un orden válido que el selector no ofrece también cae al por defecto", () => {
-	// `title:desc` is a legitimate `SortPreference` and `sortEvents` knows how
-	// to sort by it, but there's no option to render it: accepting it from
-	// `localStorage` would leave the selector with a blank label.
-	expect(parseSortPreference("title:desc")).toEqual(DEFAULT_SORT);
-	expect(parseSortPreference("createdAt:asc")).toEqual(DEFAULT_SORT);
-});
-
-test("el objeto devuelto no es el propio DEFAULT_SORT", () => {
-	// The return type is mutable, so returning the shared constant would leave
-	// the caller changing it through the alias. `as const` protects the
-	// direct reference, not one laundered through a mutable return.
-	expect(parseSortPreference("basura")).not.toBe(DEFAULT_SORT);
-	expect(parseSortPreference("title:asc")).not.toBe(OFFERED_SORTS[2]);
-});
-
-// ── The wire format and what the selector offers ────────────────────────────
-
-test("las cadenas guardadas son exactamente éstas", () => {
-	// Persisted format: changing it silently discards the preference of
-	// everyone who already had one. A literal assertion, not just a
-	// round-trip one, which stays invariant under a separator change made on
-	// both sides at once.
-	expect(
-		serializeSortPreference({ field: "startDate", direction: "asc" }),
-	).toBe("startDate:asc");
-	expect(
-		serializeSortPreference({ field: "startDate", direction: "desc" }),
-	).toBe("startDate:desc");
-	expect(serializeSortPreference({ field: "title", direction: "asc" })).toBe(
-		"title:asc",
-	);
-	expect(
-		serializeSortPreference({ field: "createdAt", direction: "desc" }),
-	).toBe("createdAt:desc");
-});
-
-test("dos órdenes son el mismo sólo si coinciden campo y dirección", () => {
-	const asc = { field: "startDate", direction: "asc" } as const;
-	expect(sameSortPreference(asc, { ...asc })).toBe(true);
-	expect(sameSortPreference(asc, { ...asc, direction: "desc" })).toBe(false);
-	expect(sameSortPreference(asc, { ...asc, field: "title" })).toBe(false);
-});
-
-test("el selector ofrece los cuatro órdenes de la aceptación", () => {
-	expect(sortOptions().map((option) => option.value)).toEqual([
-		"startDate:asc",
-		"startDate:desc",
-		"title:asc",
-		"createdAt:desc",
-	]);
-});
-
-test("cada opción trae etiqueta y se puede volver a leer", () => {
-	for (const option of sortOptions()) {
-		expect(option.label).not.toBe("");
-		expect(option.label).not.toBe(option.value);
-		expect(parseSortPreference(option.value)).toEqual(option.preference);
-	}
-});
-
-test("el orden por defecto es uno de los que el selector ofrece", () => {
-	// Otherwise, the first launch would leave the control with no option
-	// marked.
-	expect(OFFERED_SORTS.map(serializeSortPreference)).toContain(
-		serializeSortPreference(DEFAULT_SORT),
-	);
 });
 
 // ── Opening the past group ──────────────────────────────────────────────────

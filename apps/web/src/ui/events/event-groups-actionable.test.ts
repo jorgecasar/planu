@@ -250,7 +250,7 @@ test("undated ideas are folded by default with heading outside wa-details, and o
 	expect(soloIdeas?.querySelector<DetailsEl>("wa-details")?.open).toBe(true);
 });
 
-test("search, tag filter, ownership filter and sort selector keep working", async () => {
+test("search, tag filter and ownership filter keep working without a sort selector", async () => {
 	const { view } = await mountView([
 		stored("mine-dec", "Jazz night", {
 			startDate: at(2026, 12, 24),
@@ -272,10 +272,8 @@ test("search, tag filter, ownership filter and sort selector keep working", asyn
 		}),
 	]);
 
-	// Sort selector stays visible for now (removed in HU-1202).
-	const sortSelect = view.shadowRoot?.querySelector('wa-select[name="sort"]');
-	expect(sortSelect).not.toBeNull();
-	expect((sortSelect as HTMLElement).checkVisibility()).toBe(true);
+	// Sort selector was removed in HU-1202.
+	expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
 
 	// Tag filter narrows to music plans and opens past fold.
 	const byTag = await applyFilters(view, { tags: ["music"] });

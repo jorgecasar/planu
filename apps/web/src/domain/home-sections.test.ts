@@ -141,20 +141,6 @@ test("algo con hora que empezó antes de hoy y no tiene fin ya es pasado y no se
 	expect(titles(sections.past)).toEqual(["Teatro"]);
 });
 
-test("con otro orden elegido, los próximos lo siguen y lo próximo no cambia", () => {
-	const sections = homeSections(
-		[
-			event("Zarzuela", { startDate: at(12, 21) }),
-			event("Ballet", { startDate: at(12, 29) }),
-			event("Ópera", { startDate: at(12, 24) }),
-		],
-		{ now: NOW, sort: { field: "title", direction: "asc" }, locale: "es" },
-	);
-
-	expect(sections.next?.title).toBe("Zarzuela");
-	expect(titles(dated(sections))).toEqual(["Ballet", "Ópera"]);
-});
-
 test("los días que quedan se cuentan por días del calendario, también con cambio de hora", () => {
 	expect(daysLeft(new Date(2026, 2, 31, 0), new Date(2026, 2, 27, 23))).toBe(4);
 	expect(daysLeft(new Date(2026, 9, 26, 0), new Date(2026, 9, 24, 1))).toBe(2);

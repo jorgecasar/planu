@@ -1,11 +1,6 @@
 import type { PlanuEvent } from "./event.js";
 import { effectiveKind, spansSeveralDays } from "./event-plan.js";
-import {
-	DEFAULT_SORT,
-	type GroupOptions,
-	groupEvents,
-	sameSortPreference,
-} from "./sort-events.js";
+import { type GroupOptions, groupEvents } from "./sort-events.js";
 
 export interface MonthGroup<T> {
 	/** First day of the month. */
@@ -108,27 +103,25 @@ function toAnytime<T extends PlanuEvent>(
 
 /**
  * Splits the listing into its sections. `groupEvents` decides what is past or
- * undated, so both views agree on that. With the default order the dated plans
- * go by `nextOccurrence`; any other order the person chose is kept inside each
- * month.
+ * undated, so both views agree on that. The dated plans go by
+ * `nextOccurrence`.
  */
 export function homeSections<T extends PlanuEvent>(
 	events: readonly T[],
 	options: GroupOptions,
 ): HomeSections<T> {
-	const { now, sort = DEFAULT_SORT } = options;
+	const { now } = options;
 	const { upcoming, undated, past } = groupEvents(events, options);
 	const dated = upcoming.filter((event) => !isAnytime(event));
 	const byOccurrence = [...dated].sort(
 		(a, b) => nextOccurrence(a, now) - nextOccurrence(b, now),
 	);
 	const next = findNext(byOccurrence, now);
-	const ordered = sameSortPreference(sort, DEFAULT_SORT) ? byOccurrence : dated;
 
 	return {
 		next,
 		byMonth: groupByMonth(
-			ordered.filter((event) => event !== next),
+			byOccurrence.filter((event) => event !== next),
 			now,
 		),
 		anytime: toAnytime(upcoming.filter(isAnytime), now),

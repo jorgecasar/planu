@@ -1,6 +1,6 @@
 import { effectiveEnd } from "../../domain/effective-end.js";
 import type { PlanuEvent } from "../../domain/event.js";
-import { type SortPreference, sortEvents } from "../../domain/sort-events.js";
+import { sortEvents } from "../../domain/sort-events.js";
 
 /**
  * Day of the week using `Date.prototype.getDay()`'s numbering:
@@ -362,7 +362,6 @@ export function buildMonthGrid<T extends PlanuEvent>(
 	month: Date,
 	locale?: string,
 	today: Date = new Date(),
-	sort?: SortPreference,
 ): MonthGrid<T> {
 	const year = month.getFullYear();
 	const monthIndex = month.getMonth();
@@ -372,7 +371,7 @@ export function buildMonthGrid<T extends PlanuEvent>(
 	// `sortEvents`'s ordering — a malformed locale shouldn't make sorting
 	// blow up where the rest of the function already guards against it.
 	const tag = safeLocale(locale);
-	const sorted = sortEvents(events, sort, tag);
+	const sorted = sortEvents(events, tag);
 
 	// At noon for the same reason as the cells: it's a public date.
 	const first = new Date(year, monthIndex, 1, 12);

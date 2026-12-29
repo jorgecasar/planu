@@ -1,134 +1,5 @@
-import { msg } from "@lit/localize";
 import { effectiveEnd } from "./effective-end.js";
 import type { PlanuEvent } from "./event.js";
-
-/** The three criteria the listing can be sorted by. */
-export type SortField = "startDate" | "title" | "createdAt";
-
-export type SortDirection = "asc" | "desc";
-
-export interface SortPreference {
-	field: SortField;
-	direction: SortDirection;
-}
-
-/**
- * The soonest first: that's the question that brings the user to the
- * listing — "what do I have coming up" — not "what did I jot down
- * yesterday".
- *
- * `as const satisfies` and not `Object.freeze`: this way
- * `DEFAULT_SORT.field = "title"` fails to compile, which is where it matters
- * that it fails. Freezing at runtime would only defend against a caller in
- * plain JavaScript, and there isn't one here.
- */
-export const DEFAULT_SORT = {
-	field: "startDate",
-	direction: "asc",
-} as const satisfies SortPreference;
-
-/**
- * The sort orders the selector offers, **and the only ones accepted when
- * reading the saved preference**.
- *
- * Having a single list is deliberate: the `value` strings for each option
- * used to be written by hand in the template and had to match what
- * `serializeSortPreference` produces. Nothing checked that, so changing the
- * separator left the selector with no option marked — the user stops seeing
- * which order is applied — while tests and the typecheck stayed green.
- *
- * And validating against this list, not just against the types, closes the
- * other hole: `title:desc` is a legitimate `SortPreference` the selector
- * doesn't know how to render, so arriving from `localStorage` it would leave
- * the label blank.
- */
-const OFFERED = [
-	{ preference: DEFAULT_SORT, label: () => msg("Date, soonest first") },
-	{
-		preference: { field: "startDate", direction: "desc" },
-		label: () => msg("Date, latest first"),
-	},
-	{
-		preference: { field: "title", direction: "asc" },
-		label: () => msg("Title, A to Z"),
-	},
-	{
-		preference: { field: "createdAt", direction: "desc" },
-		label: () => msg("Recently added"),
-	},
-] as const satisfies readonly {
-	preference: Readonly<SortPreference>;
-	label: () => string;
-}[];
-
-export const OFFERED_SORTS: readonly Readonly<SortPreference>[] = OFFERED.map(
-	(entry) => entry.preference,
-);
-
-/**
- * Persistence format: `field:direction`.
- *
- * JSON here would be ceremony — two keys, both from a closed vocabulary — and
- * it also invites reading it with `JSON.parse`, which throws inside
- * `render()` on a corrupt value. A plain string can't do that.
- *
- * **It's a persisted format**: changing it doesn't break anything visible,
- * but it silently discards the preference of everyone who already had one.
- * There's a test that pins down the literal strings so this is a decision,
- * not an oversight.
- */
-export function serializeSortPreference(preference: SortPreference): string {
-	return `${preference.field}:${preference.direction}`;
-}
-
-/** Whether two preferences sort the same way. */
-export function sameSortPreference(
-	a: SortPreference,
-	b: SortPreference,
-): boolean {
-	return serializeSortPreference(a) === serializeSortPreference(b);
-}
-
-/**
- * Reads what was saved, without trusting it.
- *
- * Anything not in `OFFERED_SORTS` — garbage, `null`, an earlier version's
- * format, a combination the selector no longer offers — falls back to the
- * default value. The listing never ends up without an order because of
- * whatever is in storage.
- */
-export function parseSortPreference(
-	raw: string | null | undefined,
-): SortPreference {
-	const found = OFFERED_SORTS.find(
-		(preference) => serializeSortPreference(preference) === raw,
-	);
-	return { ...(found ?? DEFAULT_SORT) };
-}
-
-/** An entry in the sort selector, already with its translated label. */
-export interface SortOption {
-	/** What travels in the control's `value` and in `localStorage`. */
-	value: string;
-	preference: Readonly<SortPreference>;
-	label: string;
-}
-
-/**
- * A factory, not a constant: `msg()` is evaluated when it's called, so a
- * list built at module-import time would freeze the language of that
- * instant.
- *
- * The order is that of `OFFERED_SORTS`, and the `value`s come from
- * `serializeSortPreference`, not from literals written separately.
- */
-export function sortOptions(): SortOption[] {
-	return OFFERED.map(({ preference, label }) => ({
-		value: serializeSortPreference(preference),
-		preference,
-		label: label(),
-	}));
-}
 
 /** The three piles the listing is split into. */
 export type EventGroupName = "upcoming" | "undated" | "past";
@@ -161,37 +32,13 @@ const startOf = (event: PlanuEvent): Date | null =>
 	event.startDate ?? event.endDate ?? null;
 
 /**
- * The key each criterion sorts by.
- *
- * `null` means "unknown", and that's resolved separately: the unknown goes
- * to the end **no matter which order is requested**. Reversing the direction
- * and finding events with nothing on record at the top is exactly the
- * opposite of what was asked for when sorting.
- */
-function sortKey(event: PlanuEvent, field: SortField): number | string | null {
-	switch (field) {
-		case "title":
-			return event.title;
-		case "createdAt":
-			return event.createdAt?.getTime() ?? null;
-		case "startDate":
-			return startOf(event)?.getTime() ?? null;
-	}
-}
-
-/**
- * Sorts without touching the received array.
+ * Sorts by start date, soonest first, without touching the received array.
  *
  * Generic so nothing the caller attached to the event is lost on the way,
  * such as the `id` it carries from Firestore.
  *
- * The tiebreaker is **always by title and always ascending**, even when a
- * descending order is requested. Two events on the same day are a common
- * case — a single day with several sessions — and the list reads better if
- * that block keeps the alphabetical order instead of being reversed along
- * with the primary criterion, which no longer distinguishes anything there.
- * If the titles also match, `Array#sort` is stable and preserves the input
- * order.
+ * Undated events go last and ties go by title. If the titles also match,
+ * `Array#sort` is stable and preserves the input order.
  *
  * The `locale` is optional and exists for testing, just like in
  * `formatEventDates`: alphabetical order depends on the language — in
@@ -200,29 +47,15 @@ function sortKey(event: PlanuEvent, field: SortField): number | string | null {
  */
 export function sortEvents<T extends PlanuEvent>(
 	events: readonly T[],
-	preference: SortPreference = DEFAULT_SORT,
 	locale?: string,
 ): T[] {
 	const collator = new Intl.Collator(locale);
-	const sign = preference.direction === "desc" ? -1 : 1;
+	// Not `Infinity`: `Infinity - Infinity` is `NaN`.
+	const time = (event: T) => startOf(event)?.getTime() ?? Number.MAX_VALUE;
 
-	return [...events].sort((a, b) => {
-		const left = sortKey(a, preference.field);
-		const right = sortKey(b, preference.field);
-
-		if (left === null || right === null) {
-			if (right !== null) return 1;
-			if (left !== null) return -1;
-		} else {
-			const primary =
-				typeof left === "number" && typeof right === "number"
-					? left - right
-					: collator.compare(String(left), String(right));
-			if (primary !== 0) return primary * sign;
-		}
-
-		return collator.compare(a.title, b.title);
-	});
+	return [...events].sort(
+		(a, b) => time(a) - time(b) || collator.compare(a.title, b.title),
+	);
 }
 
 /**
@@ -253,23 +86,18 @@ export interface GroupOptions {
 	 * without depending on the clock of whoever runs the tests.
 	 */
 	now: Date;
-	sort?: SortPreference;
 	locale?: string | undefined;
 }
 
-/**
- * Sorts first and splits afterward, so the chosen criterion applies equally
- * within all three groups. The past group isn't reversed: the order is the
- * one the user asked for, not a different one per group.
- */
+/** Sorts first and splits afterward, so all three groups share one order. */
 export function groupEvents<T extends PlanuEvent>(
 	events: readonly T[],
 	options: GroupOptions,
 ): EventGroups<T> {
-	const { now, sort = DEFAULT_SORT, locale } = options;
+	const { now, locale } = options;
 	const groups: EventGroups<T> = { upcoming: [], undated: [], past: [] };
 
-	for (const event of sortEvents(events, sort, locale)) {
+	for (const event of sortEvents(events, locale)) {
 		groups[groupOf(event, now)].push(event);
 	}
 

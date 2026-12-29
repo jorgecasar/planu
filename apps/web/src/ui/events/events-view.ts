@@ -2,10 +2,8 @@ import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 // For the event page: in a chunk of its own it grows the shell's preload map.
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-import "@awesome.me/webawesome/dist/components/option/option.js";
 import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome/dist/components/radio/radio.js";
-import "@awesome.me/webawesome/dist/components/select/select.js";
 import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 
 import { consume } from "@lit/context";
@@ -34,25 +32,13 @@ import {
 } from "../../domain/filter-events.js";
 import { homeSections } from "../../domain/home-sections.js";
 import {
-	parseSortPreference,
-	type SortPreference,
-	sameSortPreference,
-	serializeSortPreference,
-	sortOptions,
-} from "../../domain/sort-events.js";
-import {
 	parseViewMode,
 	type ViewMode,
 	viewOptions,
 } from "../../domain/view-mode.js";
 import { getLocale } from "../../i18n/localization.js";
 
-import {
-	readSortPreference,
-	readViewMode,
-	writeSortPreference,
-	writeViewMode,
-} from "../view-preferences.js";
+import { readViewMode, writeViewMode } from "../view-preferences.js";
 
 import "./calendar-export.js";
 import "./empty-state.js";
@@ -139,23 +125,14 @@ export class PlanuEventsView extends LitElement {
 	@state() private pendingInvites = 0;
 
 	/**
-	 * The chosen order, recovered from the previous session. It's read at
-	 * construction, not in `connectedCallback`, so the first render
-	 * already comes out sorted the way the user left it and doesn't jump
-	 * in front of their eyes.
-	 */
-	@state() private sort: SortPreference = readSortPreference();
-
-	/**
 	 * The chosen view, recovered from the previous session.
 	 *
-	 * It's read in the field initializer, just like the order, with the
-	 * intention that the first render already comes out the way the user
-	 * left it. **That intention has no oracle**: moving it to
-	 * `connectedCallback` doesn't break any test, and a one-frame jump
-	 * isn't something the suite knows how to check. It's left where it is
-	 * for consistency with `sort` and because it costs nothing, not
-	 * because it's been proven necessary.
+	 * It's read in the field initializer with the intention that the first
+	 * render already comes out the way the user left it. **That intention has
+	 * no oracle**: moving it to `connectedCallback` doesn't break any test,
+	 * and a one-frame jump isn't something the suite knows how to check. It's
+	 * left where it is because it costs nothing, not because it's been proven
+	 * necessary.
 	 */
 	@state() private view: ViewMode = readViewMode();
 
@@ -289,7 +266,6 @@ export class PlanuEventsView extends LitElement {
 		);
 
 		const knownTags = collectTags(all);
-		const sorts = sortOptions();
 
 		// What gets exported is what is being viewed: `visible`, the events that
 		// already went through the filters, **before** grouping.
@@ -326,20 +302,6 @@ export class PlanuEventsView extends LitElement {
             ></planu-calendar-export>
           </div>
         </planu-event-filters>
-
-        <wa-select
-          name="sort"
-          label=${msg("Sort by")}
-          .value=${serializeSortPreference(this.sort)}
-          @change=${this.#onSort}
-        >
-          ${sorts.map(
-						(option) =>
-							html`<wa-option value=${option.value}
-                >${option.label}</wa-option
-              >`,
-					)}
-        </wa-select>
 
         <div class="listing">
           <planu-push-ask-card
@@ -401,7 +363,6 @@ export class PlanuEventsView extends LitElement {
 			return html`<planu-calendar-view
         heading-level="2"
         .events=${visible}
-        .sort=${this.sort}
         .locale=${locale}
       ></planu-calendar-view>`;
 		}
@@ -412,7 +373,6 @@ export class PlanuEventsView extends LitElement {
 		// render, rather than reordering the screen under the cursor.
 		const sections = homeSections(visible, {
 			now: new Date(),
-			sort: this.sort,
 			locale,
 		});
 		return html`<planu-event-groups
@@ -507,25 +467,9 @@ export class PlanuEventsView extends LitElement {
 	}
 
 	/**
-	 * Reassigning `.value` on every render makes `wa-select` respond with
-	 * `change`; without the guard, this would reassign the state, trigger
-	 * another render and start all over again. It's the same loop already
-	 * documented by the radio group in `event-filters.ts`.
-	 */
-	#onSort(domEvent: Event): void {
-		const select = domEvent.target as HTMLElement & { value?: string };
-		const chosen = parseSortPreference(select.value);
-		if (sameSortPreference(chosen, this.sort)) return;
-
-		this.sort = chosen;
-		writeSortPreference(chosen);
-	}
-
-	/**
-	 * Same as the order, and with the same guard: reassigning `.value` on
-	 * every render makes `wa-radio-group` respond with `change`, and
-	 * without comparing beforehand this would reassign the state, trigger
-	 * another render and start all over again.
+	 * Reassigning `.value` on every render makes `wa-radio-group` respond
+	 * with `change`, and without comparing beforehand this would reassign the
+	 * state, trigger another render and start all over again.
 	 *
 	 * The value goes through `parseViewMode` even though it comes from our
 	 * own radios: it's the same sanitization applied to whatever arrives

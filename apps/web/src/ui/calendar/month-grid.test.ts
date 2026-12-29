@@ -418,29 +418,14 @@ test("la celda ordena con sortEvents, no con el orden de llegada (T49)", () => {
 	expect(titlesOn(grid, 20260610)).toEqual(["Primero", "Segundo", "Tercero"]);
 });
 
-test("dos eventos del mismo día salen ordenados por hora, y al revés con el orden invertido", () => {
-	const eventos = [
-		event("Tarde", "2026-06-10T18:00"),
-		event("Temprano", "2026-06-10T09:00"),
-	];
-
-	const ascendente = buildMonthGrid(
-		eventos,
+test("dos eventos del mismo día salen ordenados por hora", () => {
+	const grid = buildMonthGrid(
+		[event("Tarde", "2026-06-10T18:00"), event("Temprano", "2026-06-10T09:00")],
 		local("2026-06-15"),
 		"es",
-		local("2026-06-15"),
-		{ field: "startDate", direction: "asc" },
 	);
-	expect(titlesOn(ascendente, 20260610)).toEqual(["Temprano", "Tarde"]);
 
-	const descendente = buildMonthGrid(
-		eventos,
-		local("2026-06-15"),
-		"es",
-		local("2026-06-15"),
-		{ field: "startDate", direction: "desc" },
-	);
-	expect(titlesOn(descendente, 20260610)).toEqual(["Tarde", "Temprano"]);
+	expect(titlesOn(grid, 20260610)).toEqual(["Temprano", "Tarde"]);
 });
 
 test("hoy se marca en su celda y en ninguna otra", () => {

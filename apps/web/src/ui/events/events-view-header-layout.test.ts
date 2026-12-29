@@ -4,7 +4,6 @@ import "../styles/fonts.css";
 import { afterEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { StoredEvent } from "../../domain/event.js";
-import { sortOptions } from "../../domain/sort-events.js";
 import "./events-view.js";
 
 // index.html puts the theme class on <html>; the test page has none.
@@ -21,11 +20,6 @@ type ViewProbe = HTMLElement & {
 };
 
 type InputHost = HTMLElement & {
-	value: string;
-	updateComplete?: Promise<unknown>;
-};
-
-type SelectHost = HTMLElement & {
 	value: string;
 	updateComplete?: Promise<unknown>;
 };
@@ -176,9 +170,10 @@ function getViewSelector(view: ViewProbe): RadioGroupHost | null {
 	);
 }
 
-function getSortSelect(view: ViewProbe): SelectHost | null {
+function getSortSelect(view: ViewProbe): HTMLElement | null {
 	return (
-		view.shadowRoot?.querySelector<SelectHost>('wa-select[name="sort"]') ?? null
+		view.shadowRoot?.querySelector<HTMLElement>('wa-select[name="sort"]') ??
+		null
 	);
 }
 
@@ -308,16 +303,6 @@ async function selectView(
 	await nextFrames();
 }
 
-async function selectSort(view: ViewProbe, value: string): Promise<void> {
-	const select = getSortSelect(view);
-	if (!select) throw new Error("Sort select not found");
-	await select.updateComplete;
-	select.value = value;
-	select.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-	await view.updateComplete;
-	await nextFrames();
-}
-
 async function openDrawer(view: ViewProbe): Promise<void> {
 	const drawer = getDrawer(view);
 	const toggle = getFiltersToggle(view);
@@ -361,7 +346,7 @@ test("on desktop the view selector sits horizontally in a header row above the r
 		expect(rail, `${width}px rail`).not.toBeNull();
 		expect(views, `${width}px views`).not.toBeNull();
 		expect(search, `${width}px search`).not.toBeNull();
-		expect(sort, `${width}px sort`).not.toBeNull();
+		expect(sort, `${width}px no sort`).toBeNull();
 		expect(list, `${width}px list`).not.toBeNull();
 		expect(getDrawer(view), `${width}px no drawer`).toBeNull();
 		expect(views?.checkVisibility(), `${width}px views visible`).toBe(true);
@@ -373,7 +358,6 @@ test("on desktop the view selector sits horizontally in a header row above the r
 		const viewsRect = views?.getBoundingClientRect() as DOMRect;
 		const railRect = rail?.getBoundingClientRect() as DOMRect;
 		const searchRect = search?.getBoundingClientRect() as DOMRect;
-		const sortRect = sort?.getBoundingClientRect() as DOMRect;
 		const listRect = list?.getBoundingClientRect() as DOMRect;
 
 		expect(viewsRect.bottom, `${width}px views above rail`).toBeLessThanOrEqual(
@@ -383,9 +367,6 @@ test("on desktop the view selector sits horizontally in a header row above the r
 			viewsRect.bottom,
 			`${width}px views above search`,
 		).toBeLessThanOrEqual(searchRect.top + 4);
-		expect(viewsRect.bottom, `${width}px views above sort`).toBeLessThanOrEqual(
-			sortRect.top + 4,
-		);
 		expect(viewsRect.bottom, `${width}px views above list`).toBeLessThanOrEqual(
 			listRect.top + 4,
 		);
@@ -405,7 +386,7 @@ test("on desktop the view selector sits horizontally in a header row above the r
 	}
 });
 
-test("on desktop search and sort sit above cards and calendar beside the rail", async () => {
+test("on desktop search sits above cards and calendar beside the rail", async () => {
 	await setViewport(1280, 800);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
@@ -419,50 +400,33 @@ test("on desktop search and sort sit above cards and calendar beside the rail", 
 		const active = getActiveListing(view);
 
 		expect(countAcrossRoots(view, 'wa-input[type="search"]'), mode).toBe(1);
-		expect(countAcrossRoots(view, 'wa-select[name="sort"]'), mode).toBe(1);
+		expect(countAcrossRoots(view, 'wa-select[name="sort"]'), mode).toBe(0);
 		expect(rail, `${mode} rail`).not.toBeNull();
 		expect(search, `${mode} search`).not.toBeNull();
-		expect(sort, `${mode} sort`).not.toBeNull();
+		expect(sort, `${mode} no sort`).toBeNull();
 		expect(active, `${mode} active view`).not.toBeNull();
 		expect(search?.checkVisibility(), `${mode} search visible`).toBe(true);
-		expect(sort?.checkVisibility(), `${mode} sort visible`).toBe(true);
 
 		expect(composedContains(rail as Element, search), `${mode} search`).toBe(
 			false,
 		);
-		expect(composedContains(rail as Element, sort), `${mode} sort`).toBe(false);
 
 		const railRect = rail?.getBoundingClientRect() as DOMRect;
 		const viewsRect = views?.getBoundingClientRect() as DOMRect;
 		const searchRect = search?.getBoundingClientRect() as DOMRect;
-		const sortRect = sort?.getBoundingClientRect() as DOMRect;
 		const activeRect = active?.getBoundingClientRect() as DOMRect;
 
 		expect(
 			searchRect.left,
 			`${mode} search right of rail`,
 		).toBeGreaterThanOrEqual(railRect.right - 2);
-		expect(sortRect.left, `${mode} sort right of rail`).toBeGreaterThanOrEqual(
-			railRect.right - 2,
-		);
 		expect(
 			searchRect.bottom,
 			`${mode} search above ${mode}`,
 		).toBeLessThanOrEqual(activeRect.top + 4);
-		expect(sortRect.bottom, `${mode} sort above ${mode}`).toBeLessThanOrEqual(
-			activeRect.top + 4,
-		);
 		expect(viewsRect.bottom, `${mode} views above search`).toBeLessThanOrEqual(
 			searchRect.top + 4,
 		);
-		expect(
-			Math.abs(searchRect.top - sortRect.top),
-			`${mode} search and sort aligned`,
-		).toBeLessThanOrEqual(16);
-		expect(
-			sortRect.left,
-			`${mode} sort right of search`,
-		).toBeGreaterThanOrEqual(searchRect.right - 2);
 	}
 
 	// Filtering from the top bar updates both the listing and exported calendar.
@@ -478,7 +442,7 @@ test("on desktop search and sort sit above cards and calendar beside the rail", 
 	expect(exporter?.events).toHaveLength(1);
 });
 
-test("below 1024px view selector, search and sort stay outside the drawer and above the list", async () => {
+test("below 1024px view selector and search stay outside the drawer and above the list", async () => {
 	for (const [width, height] of [
 		[390, 844],
 		[768, 900],
@@ -506,7 +470,7 @@ test("below 1024px view selector, search and sort stay outside the drawer and ab
 		);
 		expect(views?.checkVisibility(), `${width}px views visible`).toBe(true);
 		expect(search?.checkVisibility(), `${width}px search visible`).toBe(true);
-		expect(sort?.checkVisibility(), `${width}px sort visible`).toBe(true);
+		expect(sort, `${width}px no sort`).toBeNull();
 
 		expect(
 			composedContains(drawer as Element, views),
@@ -517,33 +481,22 @@ test("below 1024px view selector, search and sort stay outside the drawer and ab
 			`${width}px search out of drawer`,
 		).toBe(false);
 		expect(
-			composedContains(drawer as Element, sort),
-			`${width}px sort out of drawer`,
-		).toBe(false);
-		expect(
 			composedContains(drawer as Element, exporter),
 			`${width}px export stays in drawer`,
 		).toBe(true);
 
 		const viewsRect = views?.getBoundingClientRect() as DOMRect;
 		const searchRect = search?.getBoundingClientRect() as DOMRect;
-		const sortRect = sort?.getBoundingClientRect() as DOMRect;
 		const listRect = list?.getBoundingClientRect() as DOMRect;
 
 		expect(
 			viewsRect.bottom,
 			`${width}px views above search`,
 		).toBeLessThanOrEqual(searchRect.top + 4);
-		expect(viewsRect.bottom, `${width}px views above sort`).toBeLessThanOrEqual(
-			sortRect.top + 4,
-		);
 		expect(
 			searchRect.bottom,
 			`${width}px search above list`,
 		).toBeLessThanOrEqual(listRect.top + 4);
-		expect(sortRect.bottom, `${width}px sort above list`).toBeLessThanOrEqual(
-			listRect.top + 4,
-		);
 
 		expect(
 			document.documentElement.scrollWidth,
@@ -586,9 +539,9 @@ test("on a 1920px viewport the content is capped at 1440px and centred", async (
 			`${mode} centred margins match`,
 		).toBeLessThanOrEqual(8);
 
+		expect(sort, `${mode} no sort`).toBeNull();
 		const viewsRect = views?.getBoundingClientRect() as DOMRect;
 		const searchRect = search?.getBoundingClientRect() as DOMRect;
-		const sortRect = sort?.getBoundingClientRect() as DOMRect;
 		expect(viewsRect.left, `${mode} views inside cap`).toBeGreaterThanOrEqual(
 			wrapperRect.left - 4,
 		);
@@ -598,7 +551,7 @@ test("on a 1920px viewport the content is capped at 1440px and centred", async (
 		expect(searchRect.left, `${mode} search inside cap`).toBeGreaterThanOrEqual(
 			wrapperRect.left - 4,
 		);
-		expect(sortRect.right, `${mode} sort inside cap`).toBeLessThanOrEqual(
+		expect(searchRect.right, `${mode} search inside cap`).toBeLessThanOrEqual(
 			wrapperRect.right + 4,
 		);
 	}
@@ -630,10 +583,10 @@ test("at 320px there is no horizontal overflow across cards and calendar", async
 			view.clientWidth + 1,
 		);
 
+		expect(getSortSelect(view), `${mode} no sort`).toBeNull();
 		const controls = [
 			getViewSelector(view),
 			findSearch(view),
-			getSortSelect(view),
 			getFiltersToggle(view),
 		];
 		for (const control of controls) {
@@ -646,18 +599,13 @@ test("at 320px there is no horizontal overflow across cards and calendar", async
 	}
 });
 
-test("resizing across 1023px and 1024px preserves view, sort and search without duplicating controls", async () => {
+test("resizing across 1023px and 1024px preserves view and search without duplicating controls", async () => {
 	await setViewport(1023, 768);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
-	const initialSort = getSortSelect(view)?.value;
-	const otherSort =
-		sortOptions().find((option) => option.value !== initialSort)?.value ?? "";
-	expect(otherSort).not.toBe("");
 
 	await openDrawer(view);
 	await selectView(view, "calendar");
-	await selectSort(view, otherSort);
 	await setSearch(view, "MARKER_RESIZE_HU1000");
 
 	await setViewport(1024, 768);
@@ -669,21 +617,17 @@ test("resizing across 1023px and 1024px preserves view, sort and search without 
 	expect(getDrawer(view)).toBeNull();
 	expect(countAcrossRoots(view, "wa-radio-group.views")).toBe(1);
 	expect(countAcrossRoots(view, 'wa-input[type="search"]')).toBe(1);
-	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(1);
+	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(0);
 	expect(countAcrossRoots(view, 'planu-calendar-export[mode="agenda"]')).toBe(
 		1,
 	);
 	expect(getViewSelector(view)?.value).toBe("calendar");
-	expect(getSortSelect(view)?.value).toBe(otherSort);
 	expect(findSearch(view)?.value).toBe("MARKER_RESIZE_HU1000");
 	expect(
 		composedContains(findFilterRail(view) as Element, getViewSelector(view)),
 	).toBe(false);
 	expect(
 		composedContains(findFilterRail(view) as Element, findSearch(view)),
-	).toBe(false);
-	expect(
-		composedContains(findFilterRail(view) as Element, getSortSelect(view)),
 	).toBe(false);
 
 	await setViewport(1023, 768);
@@ -696,8 +640,7 @@ test("resizing across 1023px and 1024px preserves view, sort and search without 
 	expect(getDrawer(view)?.open).toBe(false);
 	expect(countAcrossRoots(view, "wa-radio-group.views")).toBe(1);
 	expect(countAcrossRoots(view, 'wa-input[type="search"]')).toBe(1);
-	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(1);
+	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(0);
 	expect(getViewSelector(view)?.value).toBe("calendar");
-	expect(getSortSelect(view)?.value).toBe(otherSort);
 	expect(findSearch(view)?.value).toBe("MARKER_RESIZE_HU1000");
 });

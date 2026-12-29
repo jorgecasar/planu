@@ -420,7 +420,7 @@ afterEach(async () => {
 	await page.viewport(INITIAL_WIDTH, INITIAL_HEIGHT);
 });
 
-test("at 1024px the left rail is a labelled region with filters and export inline, while view, search and sort sit outside it", async () => {
+test("at 1024px the left rail is a labelled region with filters and export inline, while view and search sit outside it", async () => {
 	await setViewport(1024, 768);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
@@ -460,13 +460,13 @@ test("at 1024px the left rail is a labelled region with filters and export inlin
 	const outsideControls = [
 		findSearch(view),
 		view.shadowRoot?.querySelector("wa-radio-group.views"),
-		view.shadowRoot?.querySelector('wa-select[name="sort"]'),
 	];
 	for (const control of outsideControls) {
 		expect(control).not.toBeNull();
 		expect(control?.checkVisibility()).toBe(true);
 		expect(composedContains(rail as Element, control)).toBe(false);
 	}
+	expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
 });
 
 test("from 1024px the listing renders to the right of the left rail", async () => {
@@ -595,10 +595,9 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 		expect(toggle?.checkVisibility()).toBe(true);
 		expect(search?.checkVisibility()).toBe(true);
 		expect(views?.checkVisibility()).toBe(true);
-		expect(sort?.checkVisibility()).toBe(true);
+		expect(sort).toBeNull();
 		expect(composedContains(drawer as Element, search)).toBe(false);
 		expect(composedContains(drawer as Element, views)).toBe(false);
-		expect(composedContains(drawer as Element, sort)).toBe(false);
 
 		expect(
 			drawer?.contains(
@@ -654,7 +653,7 @@ test("crossing from 1023px to 1024px preserves filter values, closes an open dra
 		tagGroup: 1,
 		musicTag: 1,
 		views: 1,
-		sort: 1,
+		sort: 0,
 		exporter: 1,
 	});
 
@@ -715,7 +714,7 @@ test("crossing from 1024px to 1023px preserves filter values, renders a closed d
 		tagGroup: 1,
 		musicTag: 1,
 		views: 1,
-		sort: 1,
+		sort: 0,
 		exporter: 1,
 	});
 
