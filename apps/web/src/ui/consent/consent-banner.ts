@@ -21,6 +21,7 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
  * DRAFT WORDING (HU-438): not a reviewed legal text, and it must say nothing
  * the code does not do.
  */
+// The host is last in the page: stuck to the bottom, it shows without scrolling.
 @customElement("planu-consent-banner")
 export class PlanuConsentBanner extends LitElement {
 	static override styles = [
@@ -28,6 +29,8 @@ export class PlanuConsentBanner extends LitElement {
 		css`
 		:host {
 			display: block;
+			position: sticky;
+			bottom: 0;
 		}
 		section {
 			display: grid;
