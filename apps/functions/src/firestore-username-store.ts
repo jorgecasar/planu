@@ -1,0 +1,58 @@
+import {
+	type DocumentData,
+	type Firestore,
+	Timestamp,
+} from "firebase-admin/firestore";
+import { createFirestoreShareLinkStore } from "./firestore-share-link-store.js";
+import {
+	decideClaim,
+	type UsernameRecord,
+	type UsernameStore,
+} from "./reserve-username.js";
+
+function toRecord(data: DocumentData | undefined): UsernameRecord | undefined {
+	if (!data) return undefined;
+	const releasedAt = data["releasedAt"] as Timestamp | null;
+	return {
+		ownerUid: data["ownerUid"] as string | null,
+		releasedAt: releasedAt?.toDate() ?? null,
+		releasedBy: data["releasedBy"] as string | null,
+	};
+}
+
+/** `usernames` and `rateLimits` over the admin SDK: the only writer. */
+export function createFirestoreUsernameStore(
+	firestore: Firestore,
+): UsernameStore {
+	const usernames = firestore.collection("usernames");
+	// Same counter documents as the share links, so the same adapter.
+	const { reserve } = createFirestoreShareLinkStore(firestore);
+	return {
+		reserve,
+		claim(uid, username, now) {
+			const ref = usernames.doc(username);
+			return firestore.runTransaction(async (transaction) => {
+				const existing = toRecord((await transaction.get(ref)).data());
+				const outcome = decideClaim(existing, uid, now);
+				if (outcome !== "claimed") return outcome;
+				const held = await transaction.get(
+					usernames.where("ownerUid", "==", uid),
+				);
+				// A null owner keeps a later claim from restarting the hold.
+				for (const previous of held.docs) {
+					transaction.update(previous.ref, {
+						ownerUid: null,
+						releasedAt: Timestamp.fromDate(now),
+						releasedBy: uid,
+					});
+				}
+				transaction.set(ref, {
+					ownerUid: uid,
+					releasedAt: null,
+					releasedBy: null,
+				});
+				return outcome;
+			});
+		},
+	};
+}
