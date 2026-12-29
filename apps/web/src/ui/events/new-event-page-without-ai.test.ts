@@ -125,8 +125,11 @@ test("cuando el navegador o dispositivo no tiene IA y no hay nube, escribir a ma
 	expect(manual?.getAttribute("appearance")).not.toBe("plain");
 
 	expect(option(el, "image")?.hasAttribute("disabled")).toBe(true);
-	expect(option(el, "text")?.hasAttribute("disabled")).toBe(true);
-	expect(option(el, "link")?.hasAttribute("disabled")).toBe(true);
+	for (const selector of ["wa-textarea", "[data-fill]"]) {
+		expect(
+			el.shadowRoot?.querySelector(selector)?.hasAttribute("disabled"),
+		).toBe(true);
+	}
 	expect(option(el, "image")?.getAttribute("appearance")).not.toBe("accent");
 
 	const notice =
