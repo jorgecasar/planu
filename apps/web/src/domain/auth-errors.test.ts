@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { authErrorField, authErrorMessage } from "./auth-errors.js";
-import { credentialsSchema, signUpSchema } from "./auth-schemas.js";
+import { credentialsSchema } from "./auth-schemas.js";
 import { SessionError } from "./session-error.js";
 
 // The collapse of "nonexistent user", "wrong password" and "invalid
@@ -72,24 +72,10 @@ test("usa el primer problema de validación de Zod", () => {
 	}
 });
 
-test("rechaza el registro si las contraseñas no coinciden", () => {
-	const result = signUpSchema().safeParse({
-		email: "a@b.com",
-		password: "secret1",
-		confirmPassword: "secret2",
-	});
-
-	expect(result.success).toBe(false);
-	if (!result.success) {
-		expect(authErrorMessage(result.error)).toBe("Passwords don't match.");
-	}
-});
-
 test("acepta un registro válido", () => {
-	const result = signUpSchema().safeParse({
+	const result = credentialsSchema().safeParse({
 		email: "a@b.com",
 		password: "secret1",
-		confirmPassword: "secret1",
 	});
 	expect(result.success).toBe(true);
 });
@@ -107,16 +93,9 @@ test("cada error apunta al campo que lo provoca, o a ninguno", () => {
 	expect(authErrorField(new Error("x"))).toBeNull();
 
 	const zod = (values: Record<string, string>) => {
-		const result = signUpSchema().safeParse(values);
+		const result = credentialsSchema().safeParse(values);
 		return result.success ? null : authErrorField(result.error);
 	};
-	expect(
-		zod({ email: "nope", password: "secret1", confirmPassword: "secret1" }),
-	).toBe("email");
-	expect(
-		zod({ email: "a@b.com", password: "123", confirmPassword: "123" }),
-	).toBe("password");
-	expect(
-		zod({ email: "a@b.com", password: "secret1", confirmPassword: "secret2" }),
-	).toBe("confirmPassword");
+	expect(zod({ email: "nope", password: "secret1" })).toBe("email");
+	expect(zod({ email: "a@b.com", password: "123" })).toBe("password");
 });

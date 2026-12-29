@@ -29,29 +29,27 @@ function fakeAnalytics(): AnalyticsPort {
 	};
 }
 
-test("con contraseñas que coinciden, crea la cuenta por el puerto y registra el alta", async () => {
+test("con correo y contraseña válidos, crea la cuenta por el puerto y registra el alta", async () => {
 	const session = fakePort();
 	const analytics = fakeAnalytics();
 
 	await signUp(session, analytics, {
 		email: "ana@example.com",
 		password: "secret1",
-		confirmPassword: "secret1",
 	});
 
 	expect(session.signUp).toHaveBeenCalledWith("ana@example.com", "secret1");
 	expect(analytics.trackSignUp).toHaveBeenCalledOnce();
 });
 
-test("si las contraseñas no coinciden, rechaza sin tocar ningún puerto", async () => {
+test("con una contraseña demasiado corta, rechaza sin tocar ningún puerto", async () => {
 	const session = fakePort();
 	const analytics = fakeAnalytics();
 
 	await expect(
 		signUp(session, analytics, {
 			email: "ana@example.com",
-			password: "secret1",
-			confirmPassword: "secret2",
+			password: "12345",
 		}),
 	).rejects.toBeInstanceOf(ZodError);
 
@@ -68,7 +66,6 @@ test("si el puerto de sesión lanza, no registra el alta", async () => {
 		signUp(session, analytics, {
 			email: "ana@example.com",
 			password: "secret1",
-			confirmPassword: "secret1",
 		}),
 	).rejects.toThrow("email in use");
 
