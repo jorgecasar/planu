@@ -2254,6 +2254,10 @@
   <source>Vertical framing</source>
   <target>Encuadre vertical</target>
 </trans-unit>
+<trans-unit id="sd65b60acf9c74f68">
+  <source>A multi-day event cannot have opening hours.</source>
+  <target>Un evento de varios días no puede tener horario de apertura.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

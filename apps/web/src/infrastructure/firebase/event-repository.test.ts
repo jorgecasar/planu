@@ -204,6 +204,71 @@ describe("toContent", () => {
 		expect(content).not.toHaveProperty("plannedAt");
 		expect(content).not.toHaveProperty("plannedDurationMin");
 	});
+
+	test("shifts y closedDays se omiten si faltan o están vacíos, y convierten sus fechas con Timestamp.fromDate", () => {
+		fromDateMock.mockClear();
+		const absent = toContent(BASE_VALUES);
+		expect(absent).not.toHaveProperty("shifts");
+		expect(absent).not.toHaveProperty("closedDays");
+		expect("shifts" in absent).toBe(false);
+		expect("closedDays" in absent).toBe(false);
+
+		const empty = toContent({
+			...BASE_VALUES,
+			shifts: [],
+			closedDays: [],
+		} as PlanuEvent);
+		expect(empty).not.toHaveProperty("shifts");
+		expect(empty).not.toHaveProperty("closedDays");
+		expect(fromDateMock).not.toHaveBeenCalled();
+
+		const shiftStart = new Date(2027, 0, 4);
+		const shiftEnd = new Date(2027, 0, 15);
+		const closedOne = new Date(2027, 0, 6);
+		const closedTwo = new Date(2027, 0, 11);
+		const withHours = toContent({
+			...BASE_VALUES,
+			kind: "window",
+			shifts: [
+				{
+					startDate: shiftStart,
+					endDate: shiftEnd,
+					weekdays: [1, 3, 5],
+					opens: "10:00",
+					closes: "14:00",
+				},
+			],
+			closedDays: [closedOne, closedTwo],
+		} as PlanuEvent) as Record<string, unknown>;
+
+		expect(fromDateMock).toHaveBeenCalledWith(shiftStart);
+		expect(fromDateMock).toHaveBeenCalledWith(shiftEnd);
+		expect(fromDateMock).toHaveBeenCalledWith(closedOne);
+		expect(fromDateMock).toHaveBeenCalledWith(closedTwo);
+
+		const writtenShifts = withHours["shifts"] as Array<{
+			startDate: { toDate: () => Date };
+			endDate: { toDate: () => Date };
+			weekdays: number[];
+			opens: string;
+			closes: string;
+		}>;
+		const writtenClosed = withHours["closedDays"] as Array<{
+			toDate: () => Date;
+		}>;
+		expect(writtenShifts).toHaveLength(1);
+		expect(writtenShifts[0]?.startDate.toDate()).toEqual(shiftStart);
+		expect(writtenShifts[0]?.endDate.toDate()).toEqual(shiftEnd);
+		expect(writtenShifts[0]).toMatchObject({
+			weekdays: [1, 3, 5],
+			opens: "10:00",
+			closes: "14:00",
+		});
+		expect(writtenClosed.map((ts) => ts.toDate())).toEqual([
+			closedOne,
+			closedTwo,
+		]);
+	});
 });
 
 describe("FirebaseEventRepository", () => {
@@ -426,6 +491,165 @@ describe("FirebaseEventRepository", () => {
 				kind: "DELETE_FIELD",
 				plannedAt: "DELETE_FIELD",
 				plannedDurationMin: "DELETE_FIELD",
+			}),
+			{ merge: true },
+		);
+	});
+
+	test("create() omite shifts y closedDays cuando faltan o están vacíos, y los guarda cuando hay datos", async () => {
+		fromDateMock.mockClear();
+		await repository.create(
+			{ ...BASE_VALUES, shifts: [], closedDays: [] } as PlanuEvent,
+			"owner-1",
+		);
+
+		const [, withoutHours] = tx.set.mock.calls[0] as [
+			unknown,
+			Record<string, unknown>,
+		];
+		expect(withoutHours).not.toHaveProperty("shifts");
+		expect(withoutHours).not.toHaveProperty("closedDays");
+
+		tx.set.mockClear();
+		fromDateMock.mockClear();
+		const shiftStart = new Date(2027, 0, 4);
+		const shiftEnd = new Date(2027, 0, 15);
+		const closedDay = new Date(2027, 0, 6);
+		await repository.create(
+			{
+				...BASE_VALUES,
+				startDate: shiftStart,
+				endDate: shiftEnd,
+				kind: "window",
+				shifts: [
+					{
+						startDate: shiftStart,
+						endDate: shiftEnd,
+						weekdays: [1, 3, 5],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+				closedDays: [closedDay],
+			} as PlanuEvent,
+			"owner-1",
+		);
+
+		const [, withHours] = tx.set.mock.calls[0] as [
+			unknown,
+			Record<string, unknown>,
+		];
+		expect(fromDateMock).toHaveBeenCalledWith(closedDay);
+		expect(withHours["shifts"]).toEqual([
+			{
+				startDate: { toDate: expect.any(Function) },
+				endDate: { toDate: expect.any(Function) },
+				weekdays: [1, 3, 5],
+				opens: "10:00",
+				closes: "14:00",
+			},
+		]);
+		expect(withHours["closedDays"]).toEqual([{ toDate: expect.any(Function) }]);
+	});
+
+	test("update() guarda shifts y closedDays y usa deleteField() al vaciarlos o pasar a multiDay", async () => {
+		fromDateMock.mockClear();
+		const shiftStart = new Date(2027, 0, 4);
+		const shiftEnd = new Date(2027, 0, 15);
+		const closedDay = new Date(2027, 0, 6);
+		const sampleShift = {
+			startDate: shiftStart,
+			endDate: shiftEnd,
+			weekdays: [1, 3, 5],
+			opens: "10:00",
+			closes: "14:00",
+		};
+
+		await repository.update("event-1", {
+			...BASE_VALUES,
+			startDate: shiftStart,
+			endDate: shiftEnd,
+			kind: "window",
+			shifts: [sampleShift],
+			closedDays: [closedDay],
+		} as PlanuEvent);
+
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				shifts: [
+					{
+						startDate: { toDate: expect.any(Function) },
+						endDate: { toDate: expect.any(Function) },
+						weekdays: [1, 3, 5],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+				closedDays: [{ toDate: expect.any(Function) }],
+			}),
+			{ merge: true },
+		);
+
+		// Clearing closedDays while keeping shifts deletes only closedDays.
+		setDocMock.mockClear();
+		deleteFieldMock.mockClear();
+		await repository.update("event-1", {
+			...BASE_VALUES,
+			startDate: shiftStart,
+			endDate: shiftEnd,
+			kind: "window",
+			shifts: [sampleShift],
+			closedDays: [],
+		} as PlanuEvent);
+
+		expect(deleteFieldMock).toHaveBeenCalled();
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				shifts: [expect.objectContaining({ opens: "10:00", closes: "14:00" })],
+				closedDays: "DELETE_FIELD",
+			}),
+			{ merge: true },
+		);
+
+		// Clearing shifts with empty arrays deletes both fields.
+		setDocMock.mockClear();
+		deleteFieldMock.mockClear();
+		await repository.update("event-1", {
+			...BASE_VALUES,
+			startDate: shiftStart,
+			endDate: shiftEnd,
+			kind: "window",
+			shifts: [],
+			closedDays: [],
+		} as PlanuEvent);
+
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				shifts: "DELETE_FIELD",
+				closedDays: "DELETE_FIELD",
+			}),
+			{ merge: true },
+		);
+
+		// Switching to multiDay without hours deletes both fields in the same write (ADR 0041).
+		setDocMock.mockClear();
+		deleteFieldMock.mockClear();
+		await repository.update("event-1", {
+			...BASE_VALUES,
+			startDate: shiftStart,
+			endDate: shiftEnd,
+			kind: "multiDay",
+		});
+
+		expect(setDocMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				kind: "multiDay",
+				shifts: "DELETE_FIELD",
+				closedDays: "DELETE_FIELD",
 			}),
 			{ merge: true },
 		);

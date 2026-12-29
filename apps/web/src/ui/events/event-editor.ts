@@ -663,6 +663,16 @@ export class PlanuEventEditor extends LitElement {
 		return this.planField.render(initial, live);
 	}
 
+	/**
+	 * The form has no hours fields yet: without carrying the stored ones, any
+	 * edit would delete them. A `multiDay` event drops them (ADR 0041).
+	 */
+	#keptHours(kind: string | undefined) {
+		if (kind === "multiDay") return {};
+		const { shifts, closedDays } = this.event ?? {};
+		return { shifts, closedDays };
+	}
+
 	/** Informs only: saving is never blocked (HU-1044). */
 	#renderHoursWarning(initial: Partial<PlanuEvent>, live: DateFields) {
 		const spansDays = isMultiDaySpan(fromDateFields(live));
@@ -884,15 +894,17 @@ export class PlanuEventEditor extends LitElement {
 			return;
 		}
 
+		const kind = text("kind") || undefined;
 		const parsed = writableEventSchema().safeParse({
 			...plan,
+			...this.#keptHours(kind),
 			title: text("title"),
 			description: text("description"),
 			location: text("location"),
 			startDate,
 			endDate,
 			allDay,
-			kind: text("kind") || undefined,
+			kind,
 			imageUrl: this.coverField.imageUrl,
 			coverFocus: this.coverField.coverFocus,
 			infoUrl: text("infoUrl"),

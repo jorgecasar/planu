@@ -1,5 +1,6 @@
 import { msg } from "@lit/localize";
 import { eventSchema, type PlanuEvent } from "./event.js";
+import { localDay } from "./local-day.js";
 
 /**
  * HU-786: an event never has only a start. It has no dates, only an end (a
@@ -16,12 +17,7 @@ export const DEFAULT_TIMED_DURATION_MS = 60 * 60 * 1000;
 
 type Period = Pick<PlanuEvent, "startDate" | "endDate">;
 
-/** A date's local day, to compare dates regardless of their time. */
-export function localDay(date: Date): number {
-	return (
-		date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate()
-	);
-}
+export { localDay };
 
 /** The end for a start with no end: the same day if all-day, one hour later if timed. */
 export function defaultEnd(start: Date, allDay: boolean): Date {
@@ -75,5 +71,14 @@ export const writableEventSchema = () =>
 			{
 				message: msg("The planned day must fall within the event's period."),
 				path: ["plannedAt"],
+			},
+		)
+		.refine(
+			// ADR 0041: every day of a `multiDay` event counts, so no hours.
+			({ kind, shifts, closedDays }) =>
+				kind !== "multiDay" || (!shifts?.length && !closedDays?.length),
+			{
+				message: msg("A multi-day event cannot have opening hours."),
+				path: ["kind"],
 			},
 		);

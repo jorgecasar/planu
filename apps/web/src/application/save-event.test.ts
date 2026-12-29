@@ -269,3 +269,95 @@ test.each([
 		expect(updated.plannedDurationMin).toBeUndefined();
 	},
 );
+
+// ── shifts and closedDays (HU-1042, ADR 0041) ───────────────────────────────
+
+const SAMPLE_SHIFT = {
+	startDate: new Date(2027, 0, 4),
+	endDate: new Date(2027, 0, 15),
+	weekdays: [1, 3, 5],
+	opens: "10:00",
+	closes: "14:00",
+};
+
+const CLOSED_DAY = new Date(2027, 0, 6);
+
+type EventWithHours = PlanuEvent & {
+	shifts?: Array<typeof SAMPLE_SHIFT>;
+	closedDays?: Date[];
+};
+
+test("en un evento window o sin kind se conservan shifts y closedDays al crear y al editar", async () => {
+	const repository = fakeRepository();
+	const analytics = fakeAnalytics();
+	const windowWithHours: PlanuEvent = {
+		...timed,
+		startDate: new Date(2027, 0, 4),
+		endDate: new Date(2027, 0, 15),
+		allDay: true,
+		kind: "window",
+		shifts: [SAMPLE_SHIFT],
+		closedDays: [CLOSED_DAY],
+	} as EventWithHours;
+
+	await saveEvent(repository, analytics, request({ values: windowWithHours }));
+	const created = repository.create.mock.calls[0]?.[0] as EventWithHours;
+	expect(created.shifts).toEqual([SAMPLE_SHIFT]);
+	expect(created.closedDays).toEqual([CLOSED_DAY]);
+
+	await saveEvent(
+		repository,
+		analytics,
+		request({ values: windowWithHours, editingId: "e1" }),
+	);
+	const updated = repository.update.mock.calls[0]?.[1] as EventWithHours;
+	expect(updated.shifts).toEqual([SAMPLE_SHIFT]);
+	expect(updated.closedDays).toEqual([CLOSED_DAY]);
+
+	const noKindWithHours: PlanuEvent = {
+		...timed,
+		startDate: new Date(2027, 0, 4),
+		endDate: new Date(2027, 0, 15),
+		allDay: true,
+		shifts: [SAMPLE_SHIFT],
+		closedDays: [CLOSED_DAY],
+	} as EventWithHours;
+	await saveEvent(repository, analytics, request({ values: noKindWithHours }));
+	const createdNoKind = repository.create.mock.calls[1]?.[0] as EventWithHours;
+	expect(createdNoKind.shifts).toEqual([SAMPLE_SHIFT]);
+	expect(createdNoKind.closedDays).toEqual([CLOSED_DAY]);
+});
+
+test("en un evento multiDay se limpian shifts y closedDays al crear y al editar (ADR 0041)", async () => {
+	const repository = fakeRepository();
+	const analytics = fakeAnalytics();
+	const multiDayWithHours: PlanuEvent = {
+		...timed,
+		startDate: new Date(2027, 0, 4),
+		endDate: new Date(2027, 0, 15),
+		allDay: true,
+		kind: "multiDay",
+		shifts: [SAMPLE_SHIFT],
+		closedDays: [CLOSED_DAY],
+	} as EventWithHours;
+
+	await saveEvent(
+		repository,
+		analytics,
+		request({ values: multiDayWithHours }),
+	);
+	const created = repository.create.mock.calls[0]?.[0] as EventWithHours;
+	expect(created.kind).toBe("multiDay");
+	expect(created.shifts).toBeUndefined();
+	expect(created.closedDays).toBeUndefined();
+
+	await saveEvent(
+		repository,
+		analytics,
+		request({ values: multiDayWithHours, editingId: "e1" }),
+	);
+	const updated = repository.update.mock.calls[0]?.[1] as EventWithHours;
+	expect(updated.kind).toBe("multiDay");
+	expect(updated.shifts).toBeUndefined();
+	expect(updated.closedDays).toBeUndefined();
+});
