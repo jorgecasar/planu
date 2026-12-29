@@ -7,7 +7,7 @@
  * so the seed writes that host and the capture script answers those requests
  * with `coverSvg(name)` instead of reaching the network.
  */
-const BUCKET = "planu-app.firebasestorage.app";
+const BUCKET = "demo-planu.firebasestorage.app";
 const HOST = "https://firebasestorage.googleapis.com";
 
 /** name → [from, to, shape colour]. Palette of the planu theme and neighbours. */

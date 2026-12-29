@@ -26,7 +26,7 @@
  */
 import { openVerifiedSession } from "./seed-session.js";
 
-const PROYECTO = "planu-app";
+const PROYECTO = "demo-planu";
 const BASE_DE_DATOS = "planu";
 const FIRESTORE = `http://localhost:8181/v1/projects/${PROYECTO}/databases/${BASE_DE_DATOS}/documents`;
 

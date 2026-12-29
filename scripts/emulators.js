@@ -35,7 +35,14 @@ import { fileURLToPath } from "node:url";
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DATOS = join(RAIZ, ".emulator-data");
 
-const args = ["emulators:start", "--export-on-exit", DATOS];
+// A `demo-` project never reaches real Firebase services (ADR 0043).
+const args = [
+	"emulators:start",
+	"--project",
+	"demo-planu",
+	"--export-on-exit",
+	DATOS,
+];
 
 // Sólo se importa lo que de verdad es una exportación. Un directorio vacío —el
 // primer arranque, o uno que quedó a medias— haría abortar el emulador.

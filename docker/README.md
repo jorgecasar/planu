@@ -30,6 +30,9 @@ ssh -N -L 3100:localhost:3100 -L 9099:localhost:9099 -L 8181:localhost:8181 \
 - Los **eventos no**: el emulador solo exporta la base `(default)` y esta app usa `planu`.
   Tras reiniciar, vuelve a ejecutar el seed.
 - Empezar de cero: `docker compose down -v`.
+- El stack usa el proyecto `demo-planu`
+  ([ADR 0043](../docs/adr/0043-proyecto-local-separado-de-produccion.md)). Un volumen creado
+  cuando usaba `planu-app` guarda cuentas de ese proyecto: empieza de cero.
 
 ## Notas
 

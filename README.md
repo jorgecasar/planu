@@ -14,18 +14,13 @@ Necesitas **Node 20 o superior** y, para los emuladores, **Java 11 o superior**.
 
 ```bash
 npm run setup                  # dependencias + skills del agente
-cp .env.example .env.local     # y rellena los valores
+cp .env.example .env.local     # listo para los emuladores
 ```
 
-Los valores de Firebase se obtienen con:
-
-```bash
-firebase apps:sdkconfig WEB 1:854295039681:web:1181b841906dba24160e40 \
-  --project planu-app
-```
-
-No son secretos —viajan en el bundle del cliente— pero no se versionan para que
-cada entorno apunte a su propio proyecto.
+En local todo usa el proyecto `demo-planu`, que no llega a los servicios reales;
+`planu-app` es sólo producción
+([ADR 0043](docs/adr/0043-proyecto-local-separado-de-produccion.md)). Si ya
+tenías un `.env.local` con `planu-app`, actualízalo desde `.env.example`.
 
 Después, en dos terminales:
 

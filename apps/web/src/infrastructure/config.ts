@@ -34,9 +34,8 @@ export const APP_CHECK_SITE_KEY: string =
 /**
  * Client configuration, read from .env.local (not versioned).
  *
- * The values are obtained with:
- *   firebase apps:sdkconfig WEB 1:854295039681:web:1181b841906dba24160e40 \
- *     --project planu-app
+ * Locally, `.env.example` already holds the values for the emulators (project
+ * `demo-planu`, ADR 0043). The production values are set by the CI deploy.
  *
  * They are not secrets —they travel in the client bundle— but they are not
  * versioned so that each environment points to its own project.
