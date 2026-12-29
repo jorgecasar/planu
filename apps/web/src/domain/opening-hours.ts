@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { PlanuEvent } from "./event.js";
-import { localDay } from "./event-period.js";
+import { localDay } from "./local-day.js";
 
 /**
  * Opening hours of a period event: shifts and closed days (HU-1040).
@@ -10,7 +10,7 @@ import { localDay } from "./event-period.js";
 /** Zero-padded 24h "HH:mm", so two times compare correctly as strings. */
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
-const shiftSchema = z
+export const shiftSchema = z
 	.object({
 		startDate: z.date(),
 		endDate: z.date(),

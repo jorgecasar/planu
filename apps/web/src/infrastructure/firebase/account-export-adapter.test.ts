@@ -3,6 +3,8 @@ import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
 import type { AccountExportSource } from "../../domain/account-export.js";
+import { buildAccountExport } from "../../domain/account-export.js";
+import type { PlanuEvent } from "../../domain/event.js";
 import type { EventReminder } from "../../domain/event-reminder.js";
 import { defaultNotificationSettings } from "../../domain/notification-settings.js";
 import { emailHash } from "../firestore-schema/user-directory.js";
@@ -54,6 +56,16 @@ vi.mock("firebase/firestore", () => ({
 		return r;
 	}),
 	deleteDoc,
+	deleteField: () => "delete-field",
+	arrayRemove: (value: unknown) => value,
+	runTransaction: vi.fn(),
+	writeBatch: vi.fn(),
+	Timestamp: {
+		fromDate: (date: Date) => ({
+			toDate: () => date,
+			toJSON: () => date.toISOString(),
+		}),
+	},
 	serverTimestamp: () => "server-time",
 }));
 let msgLoaded = false;
@@ -85,6 +97,7 @@ type ExportWithReminders = {
 	eventReminders?: Array<{ id: string; data: Record<string, unknown> }>;
 };
 const mod = await import("./account-export-adapter.js");
+const { toContent } = await import("./event-repository.js");
 const { createAccountExportAdapter, createNotificationSettingsAdapter } = mod;
 const pushFn = (mod as { createPushRegistrationAdapter?: PushFn })
 	.createPushRegistrationAdapter;
@@ -261,6 +274,115 @@ describe("share links (HU-987)", () => {
 			{ id: "e1", isOwner: true, fields: { userId: "ana", title: "Mine" } },
 		]);
 		expect(out.notificationSettings).toBeNull();
+	});
+});
+
+describe("opening hours in account export (HU-1042)", () => {
+	const baseEvent: PlanuEvent = {
+		title: "Exposición",
+		description: "",
+		location: "",
+		startDate: new Date(2027, 0, 4),
+		endDate: new Date(2027, 0, 15),
+		allDay: true,
+		isPublic: false,
+		imageUrl: "",
+		userId: "ana",
+		memberIds: ["ana"],
+		roles: {},
+		tags: [],
+		kind: "window",
+	};
+
+	test("an owned event saved with shifts and closedDays appears with them in the account export", async () => {
+		const saved = {
+			userId: "ana",
+			...toContent({
+				...baseEvent,
+				shifts: [
+					{
+						startDate: new Date(2027, 0, 4),
+						endDate: new Date(2027, 0, 15),
+						weekdays: [1, 3, 5],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+				closedDays: [new Date(2027, 0, 6)],
+			} as PlanuEvent),
+		};
+		answers.set("events|memberIds array-contains ana", [
+			snap("events/e1", saved),
+		]);
+
+		const source = await adapterFor(null).read("ana");
+		const exported = buildAccountExport(
+			source,
+			new Date("2027-01-04T10:00:00.000Z"),
+		);
+		const serialized = JSON.parse(JSON.stringify(exported)) as {
+			events: Array<{ id: string; data: Record<string, unknown> }>;
+		};
+
+		expect(serialized.events).toHaveLength(1);
+		expect(serialized.events[0]?.id).toBe("e1");
+		const shifts = serialized.events[0]?.data["shifts"] as
+			| Array<Record<string, unknown>>
+			| undefined;
+		const closedDays = serialized.events[0]?.data["closedDays"] as
+			| unknown[]
+			| undefined;
+		expect(shifts).toHaveLength(1);
+		expect(shifts?.[0]).toMatchObject({
+			weekdays: [1, 3, 5],
+			opens: "10:00",
+			closes: "14:00",
+		});
+		expect(shifts?.[0]?.["startDate"]).toBeDefined();
+		expect(shifts?.[0]?.["endDate"]).toBeDefined();
+		expect(closedDays).toHaveLength(1);
+		expect(closedDays?.[0]).toBeDefined();
+	});
+
+	test("shifts and closedDays of a shared event never leak into the export", async () => {
+		const otherSaved = {
+			userId: "luis",
+			...toContent({
+				...baseEvent,
+				userId: "luis",
+				title: "Turno ajeno",
+				shifts: [
+					{
+						startDate: new Date(2027, 0, 4),
+						endDate: new Date(2027, 0, 15),
+						weekdays: [2, 4],
+						opens: "08:15",
+						closes: "11:45",
+					},
+				],
+				closedDays: [new Date(2027, 0, 8)],
+			} as PlanuEvent),
+		};
+		answers.set("events|memberIds array-contains ana", [
+			snap("events/mine", { userId: "ana", title: "Mío" }),
+			snap("events/theirs", otherSaved),
+		]);
+
+		const source = await adapterFor(null).read("ana");
+		const exported = buildAccountExport(
+			source,
+			new Date("2027-01-04T10:00:00.000Z"),
+		);
+		const text = JSON.stringify(exported);
+
+		expect(source.events).toEqual([
+			{ id: "mine", isOwner: true, fields: { userId: "ana", title: "Mío" } },
+			{ id: "theirs", isOwner: false, fields: {} },
+		]);
+		expect(exported.events).toHaveLength(1);
+		expect(text).not.toContain("08:15");
+		expect(text).not.toContain("11:45");
+		expect(text).not.toContain("Turno ajeno");
 	});
 });
 

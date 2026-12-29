@@ -397,6 +397,7 @@ export const templates = {
 	sd4c0805987a20c44: `Quién tiene acceso`,
 	sd5049e363679d89c: `La nube no ha podido verificar la aplicación. Recarga la página e inténtalo de nuevo; si sigue fallando, crea el evento a mano.`,
 	sd5b6130b4937488c: `Recargar`,
+	sd65b60acf9c74f68: `Un evento de varios días no puede tener horario de apertura.`,
 	sd69ee7093aa45c85: str`Más acciones para “${0}”`,
 	sd6ea2733f48f925c: `Fecha, lo más próximo primero`,
 	sd6f1a8eb3384687f: str`Portada de “${0}”`,

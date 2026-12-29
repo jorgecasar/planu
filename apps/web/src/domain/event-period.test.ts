@@ -316,3 +316,57 @@ test("al guardar se admite plannedDurationMin válido con plannedAt y se rechaza
 		}).success,
 	).toBe(false);
 });
+
+// ── writableEventSchema: shifts and closedDays (HU-1042, ADR 0041) ──────────
+
+const sampleShift = {
+	startDate: at(2027, 1, 4),
+	endDate: at(2027, 1, 15),
+	weekdays: [1, 3, 5],
+	opens: "10:00",
+	closes: "14:00",
+};
+
+test("al guardar se admiten shifts y closedDays en eventos window o sin kind", () => {
+	expect(
+		write({
+			kind: "window",
+			startDate: at(2027, 1, 4),
+			endDate: at(2027, 1, 15),
+			shifts: [sampleShift],
+			closedDays: [at(2027, 1, 6)],
+		}).success,
+	).toBe(true);
+	expect(
+		write({
+			startDate: at(2027, 1, 4),
+			endDate: at(2027, 1, 15),
+			shifts: [sampleShift],
+			closedDays: [at(2027, 1, 6)],
+		}).success,
+	).toBe(true);
+});
+
+test("al guardar se rechazan shifts o closedDays cuando kind es multiDay (ADR 0041)", () => {
+	const withShifts = write({
+		kind: "multiDay",
+		startDate: at(2027, 1, 4),
+		endDate: at(2027, 1, 15),
+		shifts: [sampleShift],
+	});
+	const withClosedDays = write({
+		kind: "multiDay",
+		startDate: at(2027, 1, 4),
+		endDate: at(2027, 1, 15),
+		closedDays: [at(2027, 1, 6)],
+	});
+	const withoutHours = write({
+		kind: "multiDay",
+		startDate: at(2027, 1, 4),
+		endDate: at(2027, 1, 15),
+	});
+
+	expect(withShifts.success).toBe(false);
+	expect(withClosedDays.success).toBe(false);
+	expect(withoutHours.success).toBe(true);
+});

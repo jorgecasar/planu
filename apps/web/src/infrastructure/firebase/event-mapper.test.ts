@@ -157,4 +157,208 @@ describe("toStoredEvent", () => {
 			toStoredEvent({ ...BASE_DOCUMENT, plannedDurationMin: 5 }),
 		).toBeNull();
 	});
+
+	// ── shifts and closedDays (HU-1042, ADR 0041) ────────────────────────────
+
+	test("un documento sin shifts ni closedDays valida y los deja undefined", () => {
+		const event = toStoredEvent(BASE_DOCUMENT) as {
+			shifts?: unknown;
+			closedDays?: unknown;
+		} | null;
+
+		expect(event).not.toBeNull();
+		expect(event?.shifts).toBeUndefined();
+		expect(event?.closedDays).toBeUndefined();
+	});
+
+	test("convierte Timestamp a Date en shifts y closedDays", () => {
+		const start = new Date(2027, 0, 4);
+		const end = new Date(2027, 0, 15);
+		const weekendStart = new Date(2027, 0, 9);
+		const weekendEnd = new Date(2027, 0, 10);
+		const closedOne = new Date(2027, 0, 6);
+		const closedTwo = new Date(2027, 0, 11);
+
+		const event = toStoredEvent({
+			...BASE_DOCUMENT,
+			kind: "window",
+			shifts: [
+				{
+					startDate: fakeTimestamp(start),
+					endDate: fakeTimestamp(end),
+					weekdays: [1, 3, 5],
+					opens: "10:00",
+					closes: "14:00",
+				},
+				{
+					startDate: fakeTimestamp(weekendStart),
+					endDate: fakeTimestamp(weekendEnd),
+					weekdays: [0, 6],
+					opens: "11:00",
+					closes: "19:30",
+				},
+			],
+			closedDays: [fakeTimestamp(closedOne), fakeTimestamp(closedTwo)],
+		}) as { shifts?: unknown; closedDays?: unknown } | null;
+
+		expect(event).not.toBeNull();
+		expect(event?.shifts).toEqual([
+			{
+				startDate: start,
+				endDate: end,
+				weekdays: [1, 3, 5],
+				opens: "10:00",
+				closes: "14:00",
+			},
+			{
+				startDate: weekendStart,
+				endDate: weekendEnd,
+				weekdays: [0, 6],
+				opens: "11:00",
+				closes: "19:30",
+			},
+		]);
+		expect(event?.closedDays).toEqual([closedOne, closedTwo]);
+	});
+
+	test("shifts y closedDays vacíos no descartan el documento", () => {
+		const event = toStoredEvent({
+			...BASE_DOCUMENT,
+			shifts: [],
+			closedDays: [],
+		}) as { shifts?: unknown; closedDays?: unknown } | null;
+
+		expect(event).not.toBeNull();
+		expect(event?.shifts).toEqual([]);
+		expect(event?.closedDays).toEqual([]);
+	});
+
+	test.each([
+		["shifts no es una lista", { shifts: "10:00-14:00" }],
+		["shifts es null", { shifts: null }],
+		["un turno es null", { shifts: [null] }],
+		["un turno es una cadena", { shifts: ["corrupto"] }],
+		[
+			"startDate de un turno no es Timestamp",
+			{
+				shifts: [
+					{
+						startDate: "2027-01-04",
+						endDate: fakeTimestamp(new Date(2027, 0, 15)),
+						weekdays: [1],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+			},
+		],
+		[
+			"endDate de un turno no es Timestamp",
+			{
+				shifts: [
+					{
+						startDate: fakeTimestamp(new Date(2027, 0, 4)),
+						endDate: 12345,
+						weekdays: [1],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+			},
+		],
+		[
+			"un turno con endDate anterior a startDate",
+			{
+				shifts: [
+					{
+						startDate: fakeTimestamp(new Date(2027, 0, 15)),
+						endDate: fakeTimestamp(new Date(2027, 0, 4)),
+						weekdays: [1],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+			},
+		],
+		[
+			"un turno sin días de la semana",
+			{
+				shifts: [
+					{
+						startDate: fakeTimestamp(new Date(2027, 0, 4)),
+						endDate: fakeTimestamp(new Date(2027, 0, 15)),
+						weekdays: [],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+			},
+		],
+		[
+			"un turno con closes anterior a opens",
+			{
+				shifts: [
+					{
+						startDate: fakeTimestamp(new Date(2027, 0, 4)),
+						endDate: fakeTimestamp(new Date(2027, 0, 15)),
+						weekdays: [1],
+						opens: "14:00",
+						closes: "10:00",
+					},
+				],
+			},
+		],
+		[
+			"un turno válido junto a uno inválido",
+			{
+				shifts: [
+					{
+						startDate: fakeTimestamp(new Date(2027, 0, 4)),
+						endDate: fakeTimestamp(new Date(2027, 0, 15)),
+						weekdays: [1],
+						opens: "10:00",
+						closes: "14:00",
+					},
+					{
+						startDate: fakeTimestamp(new Date(2027, 0, 4)),
+						endDate: fakeTimestamp(new Date(2027, 0, 15)),
+						weekdays: [7],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+			},
+		],
+		[
+			"más de 10 turnos",
+			{
+				shifts: Array.from({ length: 11 }, () => ({
+					startDate: fakeTimestamp(new Date(2027, 0, 4)),
+					endDate: fakeTimestamp(new Date(2027, 0, 15)),
+					weekdays: [1],
+					opens: "10:00",
+					closes: "14:00",
+				})),
+			},
+		],
+		["closedDays no es una lista", { closedDays: "2027-01-06" }],
+		["closedDays es null", { closedDays: null }],
+		["closedDays con una cadena", { closedDays: ["2027-01-06"] }],
+		["closedDays con un número", { closedDays: [42] }],
+		["closedDays con null", { closedDays: [null] }],
+		[
+			"closedDays con un Timestamp válido y un elemento corrupto",
+			{ closedDays: [fakeTimestamp(new Date(2027, 0, 6)), "2027-01-07"] },
+		],
+		[
+			"más de 100 días cerrados",
+			{
+				closedDays: Array.from({ length: 101 }, (_, index) =>
+					fakeTimestamp(new Date(2027, 0, 1 + index)),
+				),
+			},
+		],
+	])("descarta el documento sin lanzar cuando %s", (_label, extra) => {
+		expect(toStoredEvent({ ...BASE_DOCUMENT, ...extra })).toBeNull();
+	});
 });

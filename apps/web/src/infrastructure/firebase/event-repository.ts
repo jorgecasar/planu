@@ -54,6 +54,25 @@ export function toContent(values: PlanuEvent) {
 		tags: values.tags,
 		...focusContent(values),
 		...planContent(values),
+		...hoursContent(values),
+	};
+}
+
+/** Opening hours (ADR 0041): an empty list is not written. */
+function hoursContent({ shifts, closedDays }: PlanuEvent) {
+	return {
+		...(shifts?.length ? { shifts: shifts.map(shiftContent) } : {}),
+		...(closedDays?.length
+			? { closedDays: closedDays.map((day) => Timestamp.fromDate(day)) }
+			: {}),
+	};
+}
+
+function shiftContent(shift: NonNullable<PlanuEvent["shifts"]>[number]) {
+	return {
+		...shift,
+		startDate: Timestamp.fromDate(shift.startDate),
+		endDate: Timestamp.fromDate(shift.endDate),
 	};
 }
 
@@ -81,6 +100,8 @@ function updateContent(values: PlanuEvent) {
 		plannedAt: deleteField(),
 		plannedDurationMin: deleteField(),
 		coverFocus: deleteField(),
+		shifts: deleteField(),
+		closedDays: deleteField(),
 		...toContent(values),
 		isPublic: values.isPublic ? true : deleteField(),
 	};
