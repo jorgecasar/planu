@@ -418,13 +418,6 @@ export class PlanuShareDialog extends LitElement {
 					</wa-button>
 					<span role="status">${this.copied ? msg("Link copied.") : nothing}</span>
 				</div>
-				${
-					canShare
-						? html`<wa-button data-action="copy-instead" appearance="plain" @click=${this.#copyLink}>
-								${msg("Copy link")}
-							</wa-button>`
-						: nothing
-				}
 			</div>
 		`;
 	}
