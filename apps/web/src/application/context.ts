@@ -31,6 +31,14 @@ export const eventRepositoryContext = createContext<
 	EventRepositoryPort | undefined
 >(Symbol("planu-event-repository"));
 
+/**
+ * The plans waiting to be deleted (or already gone), which no page shows. The
+ * shell publishes a new object on every change, so consumers repaint.
+ */
+export const pendingEventDeletionContext = createContext<
+	{ isHidden(id: string): boolean } | undefined
+>(Symbol("planu-pending-event-deletion"));
+
 /** The image store port, not `FirebaseStorage`. Same reason. */
 export const imageStoreContext = createContext<ImageStorePort | undefined>(
 	Symbol("planu-image-store"),

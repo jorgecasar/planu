@@ -14,12 +14,21 @@ import { Router } from "@lit-labs/router";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { userContext } from "../application/context.js";
+import {
+	eventRepositoryContext,
+	pendingEventDeletionContext,
+	userContext,
+} from "../application/context.js";
+import type {
+	PendingDeletion,
+	PendingEventDeletion,
+} from "../application/delete-event.js";
 import {
 	type ErrorReporterPort,
 	errorReporterContext,
 	noopErrorReporter,
 } from "../application/ports/error-reporter.js";
+import type { EventRepositoryPort } from "../application/ports/event-repository.js";
 import type { SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
 import { canonicalAppPath } from "./app-path.js";
@@ -245,6 +254,16 @@ export class PlanuApp extends LitElement {
 
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
+	@consume({ context: eventRepositoryContext, subscribe: true })
+	private eventRepository: EventRepositoryPort | undefined;
+
+	/** Held above the pages: the undo outlives the one that asked for it. */
+	private undoable: PendingEventDeletion | undefined;
+
+	@provide({ context: pendingEventDeletionContext })
+	@state()
+	protected hiddenPlans: { isHidden(id: string): boolean } | undefined;
+
 	@consume({ context: errorReporterContext, subscribe: true })
 	private errorReporter: ErrorReporterPort = noopErrorReporter;
 
@@ -276,6 +295,19 @@ export class PlanuApp extends LitElement {
 
 	#onNavigateRequest(event: CustomEvent<NavigateRequest>): void {
 		void this.#navigate(event.detail.path, {}, event.detail.replace);
+	}
+
+	/** A lost chunk rejects, loudly, before anything is written. */
+	async #onDeleteRequest(event: CustomEvent<PendingDeletion>): Promise<void> {
+		const { scheduleDeletion } = await loadDeferred();
+		this.undoable = scheduleDeletion(
+			this.undoable,
+			this.eventRepository,
+			event.detail,
+			(plans) => {
+				this.hiddenPlans = plans;
+			},
+		);
 	}
 
 	/** A rename or a verification fires no auth event: the profile says so. */
@@ -451,16 +483,18 @@ export class PlanuApp extends LitElement {
 	 */
 	#seenUid: string | null | undefined;
 
-	/** One account's invitations never show in another's header. */
-	#resetInboxOnAccountChange(): void {
+	/** Nothing of one account carries over to another. */
+	#resetOnAccountChange(): void {
 		if (this.user?.uid === this.#inboxUid) return;
 		this.#inboxUid = this.user?.uid;
 		this.inboxStatus = "";
+		// Another session cannot delete it: the plan stays.
+		this.undoable?.dispose();
 	}
 
 	override willUpdate(): void {
 		this.#watchSessionCheck();
-		this.#resetInboxOnAccountChange();
+		this.#resetOnAccountChange();
 		// Not even the session ending moves us: the deletion decides first.
 		if (this.deletion.running) return;
 
@@ -552,7 +586,7 @@ export class PlanuApp extends LitElement {
 			${this.user ? this.#renderHeader(this.user) : null}
 			<planu-offline-notice></planu-offline-notice>
 			<planu-connectivity-toast></planu-connectivity-toast>
-			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onUserUpdated} @email-verified=${this.#onUserUpdated}>
+			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onUserUpdated} @email-verified=${this.#onUserUpdated} @planu-delete-event=${this.#onDeleteRequest}>
 				${this.#renderBackLink()}
 				<planu-share-redeem .user=${this.user}></planu-share-redeem>
 				${
@@ -574,6 +608,7 @@ export class PlanuApp extends LitElement {
 			</main>
 			<planu-consent-banner></planu-consent-banner>
 			<planu-install-toast></planu-install-toast><planu-tz></planu-tz>
+			<planu-undo-delete .deletion=${this.undoable}></planu-undo-delete>
 			${this.user ? html`<div class="bar-space"></div>` : nothing}
 		`;
 	}

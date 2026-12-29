@@ -104,7 +104,7 @@ test("editing an event opens its own page and Cancel returns to the event's page
 	expect(path.join()).not.toBe("body,html");
 });
 
-test("the delete-event dialog traps Tab, closes on Escape and returns focus to the event's page", async ({
+test("deleting an event opens no dialog and Undo brings it back", async ({
 	page,
 }) => {
 	const email = newEmail();
@@ -118,12 +118,11 @@ test("the delete-event dialog traps Tab, closes on Escape and returns focus to t
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 	await cardAction(page, "Delete");
-	await expect(page.getByText(/This permanently deletes/)).toBeVisible();
-	await expect.poll(() => focusPath(page)).toContain("planu-event-page");
-	await expectTabStaysIn(page, "planu-event-page");
-	await page.keyboard.press("Escape");
-	await expect(page.getByText(/This permanently deletes/)).toBeHidden();
-	await expect.poll(() => focusPath(page)).toContain("planu-event-page");
+	await expect(page.locator("wa-dialog[open]")).toHaveCount(0);
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(
+		page.getByRole("link", { name: "Delete probe", exact: true }),
+	).toBeVisible();
 });
 
 test("the delete-account dialog traps Tab, closes on Escape and returns focus to its button", async ({
@@ -184,15 +183,8 @@ async function createEvent(page: Page, title: string): Promise<void> {
 	await expectBackOnList(page);
 }
 
-async function confirmDelete(page: Page, title: string): Promise<void> {
+async function deletePlan(page: Page, title: string): Promise<void> {
 	await cardAction(page, "Delete", title);
-	await expect(
-		page.getByText(`This permanently deletes “${title}”.`),
-	).toBeVisible();
-	await page
-		.locator("planu-event-page wa-dialog[open]")
-		.getByRole("button", { name: "Delete", exact: true })
-		.click();
 	await expectBackOnList(page);
 }
 
@@ -206,14 +198,14 @@ test("deleting an event moves the focus to a neighbouring card, then to the sear
 	await createEvent(page, "Focus two");
 	await expect(page.locator("planu-event-card")).toHaveCount(2);
 
-	await confirmDelete(page, "Focus one");
+	await deletePlan(page, "Focus one");
 
 	await expect(page.locator("planu-event-card")).toHaveCount(1);
 	await expect(
 		page.getByRole("link", { name: "Focus two", exact: true }),
 	).toBeFocused();
 
-	await confirmDelete(page, "Focus two");
+	await deletePlan(page, "Focus two");
 
 	await expect(page.locator("planu-event-card")).toHaveCount(0);
 	await expect(page.getByRole("searchbox", { name: "Search" })).toBeFocused();

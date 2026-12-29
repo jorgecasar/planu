@@ -9,6 +9,7 @@ import {
 	type EventsSnapshot,
 	eventsContext,
 	eventsInterestContext,
+	pendingEventDeletionContext,
 	userContext,
 } from "../../application/context.js";
 import type { SessionUser } from "../../application/ports/session.js";
@@ -86,7 +87,7 @@ export class PlanuEventRoute extends LitElement {
 	@state() private pageReady = false;
 
 	/**
-	 * The event the page is deleting or leaving: when it drops out of the
+	 * The event the page is leaving: when it drops out of the
 	 * list, the page has nothing left to show and the list comes back.
 	 */
 	#removing = "";
@@ -116,6 +117,10 @@ export class PlanuEventRoute extends LitElement {
 
 	@consume({ context: eventsContext, subscribe: true })
 	private eventsSnapshot: EventsSnapshot | undefined;
+
+	@consume({ context: pendingEventDeletionContext, subscribe: true })
+	@state()
+	private hiddenPlans: { isHidden(id: string): boolean } | undefined;
 
 	/** See `events-view.ts`: the subscription opens only while someone looks. */
 	@consume({ context: eventsInterestContext, subscribe: true })
@@ -153,6 +158,7 @@ export class PlanuEventRoute extends LitElement {
 		const snapshot = this.eventsSnapshot;
 		if (snapshot?.status === "error") return null;
 		if (snapshot?.status !== "ready") return undefined;
+		if (this.hiddenPlans?.isHidden(route.id)) return null;
 		return snapshot.events.find((event) => event.id === route.id) ?? null;
 	}
 
