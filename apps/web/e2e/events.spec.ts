@@ -210,7 +210,7 @@ test("una etiqueta se guarda, se normaliza y se ofrece en el filtro", async ({
 	// Con mayúsculas y espacios de sobra: debe llegar normalizada al listado.
 	await createTaggedEvent(page, "Concierto de verano", ["  Música  "]);
 
-	// Sin fecha va a «Not planned yet» en tarjeta compacta, que deja las
+	// Sin fecha va a «Ideas with no date» en tarjeta compacta, que deja las
 	// etiquetas para el detalle (#777): el filtro dice cómo se guardó.
 	await openFilters(page);
 	await expect(page.getByRole("checkbox", { name: "música" })).toBeVisible();

@@ -28,6 +28,8 @@ async function createEvent(
 	}
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
+	// HU-1201: here an undated plan lands in the folded ideas group.
+	if (!extra.start) await page.locator(".undated wa-details summary").click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
 
@@ -86,7 +88,7 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 		),
 	).toBe(true);
 	await expect(
-		page.getByRole("heading", { name: "Not planned yet (1)" }),
+		page.getByRole("heading", { name: "Ideas with no date" }),
 	).toBeVisible();
 
 	// Search and «Filters» share one row, with the view above it.

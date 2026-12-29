@@ -6,19 +6,19 @@ import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { dateBlockParts } from "../../domain/format-dates.js";
+import type { HomeSections, MonthGroup } from "../../domain/home-sections.js";
 import {
-	ENDING_SOON_DAYS,
-	type HomeSections,
-} from "../../domain/home-sections.js";
-import { shouldRevealPast } from "../../domain/sort-events.js";
+	shouldRevealIdeas,
+	shouldRevealPast,
+} from "../../domain/sort-events.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { type DayGroup, groupByDay } from "./day-groups.js";
 import styles from "./event-groups.css?inline";
 
 const EMPTY: HomeSections<StoredEvent> = {
-	endingSoon: [],
-	upcoming: [],
+	byMonth: [],
+	anytime: [],
 	undated: [],
 	past: [],
 };
@@ -29,9 +29,28 @@ function daysLeftNote(days: number): string {
 	return days === 1 ? msg("1 day left") : msg(str`${days} days left`);
 }
 
+/** "December 2026", in the interface's language. */
+function monthTitle(month: Date): string {
+	return new Intl.DateTimeFormat(getLocale(), {
+		month: "long",
+		year: "numeric",
+	}).format(month);
+}
+
+/** A section whose cards sit behind a `wa-details`. */
+interface Fold {
+	id: string;
+	title: string;
+	help: string;
+	summary: string;
+	open: boolean;
+	events: readonly StoredEvent[];
+}
+
 /**
- * Paints the home screen's sections (#777): the next plan in full, then what
- * is ending, what is coming and what has no day yet, without descriptions.
+ * Paints the list's sections (ADR 0044): the next plan in full, then the dated
+ * ones by month, the ones for whenever you like, the ideas and the past,
+ * without descriptions.
  *
  * Lives apart from `events-view` on purpose: that one consumes `Firestore`
  * and `User` through context, so it can't be mounted in a test without
@@ -48,7 +67,7 @@ export class PlanuEventGroups extends LitElement {
 
 	/**
 	 * Whether a search or date range is set. Whoever holds the filters
-	 * decides this; here it's only passed along to `shouldRevealPast`.
+	 * decides this; here it's only passed along to the reveal rules.
 	 */
 	@property({ type: Boolean }) narrowed = false;
 
@@ -66,51 +85,78 @@ export class PlanuEventGroups extends LitElement {
 			: msg(str`Show ${count} past events`);
 	}
 
-	override render() {
-		const { next, endingSoon, upcoming, undated } = this.sections;
+	#ideasSummary(count: number): string {
+		return count === 1 ? msg("Show 1 idea") : msg(str`Show ${count} ideas`);
+	}
 
-		// Past events go last: the folded section is the last thing on the
-		// page, and the undated ones stay in the middle so it stays that way.
+	override render() {
+		const { next, byMonth, anytime } = this.sections;
+
+		// Past events go last: the folded section is the last thing on the page.
 		return html`
-			${
-				next
-					? html`<section class="next">
-							${this.#renderHeading(
-								"next",
-								msg("Next up"),
-								msg("The soonest plan from today on."),
-							)}
-							<div class="grid">
-								<div class="day-group">
-									<div class="day-events">
-										<planu-event-card .event=${next}></planu-event-card>
-									</div>
-								</div>
-							</div>
-						</section>`
-					: nothing
-			}
+			${next ? this.#renderNext(next) : nothing}
+			${byMonth.map((group) => this.#renderMonth(group))}
 			${this.#renderGroup(
-				"ending",
-				msg("Ending soon"),
-				msg(str`Multi-day plans that end within ${ENDING_SOON_DAYS} days.`),
-				endingSoon.map((item) => item.event),
-				endingSoon.map((item) => daysLeftNote(item.daysLeft)),
+				"anytime",
+				msg("Go whenever you like"),
+				msg("Open for several days, with no day chosen yet."),
+				anytime.map((item) => item.event),
+				anytime.map((item) => daysLeftNote(item.daysLeft)),
 			)}
-			${this.#renderGroup(
-				"upcoming",
-				msg("Upcoming"),
-				msg("Everything else that is coming or under way."),
-				upcoming,
-			)}
-			${this.#renderGroup(
-				"undated",
-				msg(str`Not planned yet (${undated.length})`),
-				msg("Plans that have no date yet."),
-				undated,
-			)}
-			${this.#renderPast()}
+			${this.#renderIdeas()} ${this.#renderPast()}
 		`;
+	}
+
+	#renderNext(next: StoredEvent) {
+		return html`<section class="next">
+			${this.#renderHeading(
+				"next",
+				msg("Next up"),
+				msg("The soonest plan from today on."),
+			)}
+			<div class="grid">
+				<div class="day-group">
+					<div class="day-events">
+						<planu-event-card .event=${next}></planu-event-card>
+					</div>
+				</div>
+			</div>
+		</section>`;
+	}
+
+	#renderMonth({ month, events }: MonthGroup<StoredEvent>) {
+		return this.#renderGroup(
+			`month-${month.getFullYear()}-${month.getMonth() + 1}`,
+			monthTitle(month),
+			msg("Plans with a date this month."),
+			events,
+			[],
+			"by-month",
+		);
+	}
+
+	/** Cards in the dated and open sections: all but the ideas and the past. */
+	get #upcomingCount(): number {
+		const { next, byMonth, anytime } = this.sections;
+		const dated = byMonth.reduce((sum, group) => sum + group.events.length, 0);
+		return dated + anytime.length + (next ? 1 : 0);
+	}
+
+	#renderIdeas() {
+		const { undated } = this.sections;
+		if (undated.length === 0) return nothing;
+
+		return this.#renderFold({
+			id: "undated",
+			title: msg("Ideas with no date"),
+			help: msg("Plans that have no date yet."),
+			summary: this.#ideasSummary(undated.length),
+			open: shouldRevealIdeas({
+				upcoming: this.#upcomingCount,
+				narrowed: this.narrowed,
+			}),
+			events: undated,
+		});
 	}
 
 	/**
@@ -131,13 +177,33 @@ export class PlanuEventGroups extends LitElement {
 		help: string,
 		events: readonly StoredEvent[],
 		notes: readonly string[] = [],
+		className = id,
 	) {
 		if (events.length === 0) return nothing;
 
-		return html`<section class=${id}>
+		return html`<section class=${className}>
 			${this.#renderHeading(id, title, help)}
 			${this.#renderGrid(events, notes)}
 		</section>`;
+	}
+
+	#renderPast() {
+		const { past, undated } = this.sections;
+		if (past.length === 0) return nothing;
+
+		return this.#renderFold({
+			id: "past",
+			title: msg("Past"),
+			help: msg("Plans whose date has already gone by."),
+			summary: this.#pastSummary(past.length),
+			open: shouldRevealPast({
+				upcoming: this.#upcomingCount,
+				undated: undated.length,
+				past: past.length,
+				narrowed: this.narrowed,
+			}),
+			events: past,
+		});
 	}
 
 	/**
@@ -148,31 +214,14 @@ export class PlanuEventGroups extends LitElement {
 	 * be, but `wa-details` marks its `<summary>` with `role="button"` and
 	 * ARIA declares a button's children presentational: an `<h2>` there
 	 * exists in the DOM and **not** in the accessibility tree, so heading
-	 * navigation would still never reach the past events. Outside, the
-	 * three groups have the same shape. Axe catches neither issue.
+	 * navigation would never reach the folded groups. Axe catches neither
+	 * issue.
 	 */
-	#renderPast() {
-		const { past, next, endingSoon, upcoming, undated } = this.sections;
-		if (past.length === 0) return nothing;
-
-		const open = shouldRevealPast({
-			upcoming: upcoming.length + endingSoon.length + (next ? 1 : 0),
-			undated: undated.length,
-			past: past.length,
-			narrowed: this.narrowed,
-		});
-
-		return html`<section class="past">
-			${this.#renderHeading(
-				"past",
-				msg("Past"),
-				msg("Plans whose date has already gone by."),
-			)}
-			<wa-details
-				summary=${this.#pastSummary(past.length)}
-				.open=${open}
-			>
-				${this.#renderGrid(past)}
+	#renderFold({ id, title, help, summary, open, events }: Fold) {
+		return html`<section class=${id}>
+			${this.#renderHeading(id, title, help)}
+			<wa-details summary=${summary} .open=${open}>
+				${this.#renderGrid(events)}
 			</wa-details>
 		</section>`;
 	}

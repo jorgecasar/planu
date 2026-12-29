@@ -219,19 +219,11 @@ export class PlanuLoginView extends LitElement {
 								label=${msg("Password")}
 								hint=${msg("At least 6 characters.")}
 								autocomplete="new-password"
+								.passwordToggle=${true}
 								required
 								minlength="6"
 								class=${this.#invalid("signup", "password")}
 							>${this.#errorHint("signup", "password")}</wa-input>
-							<wa-input
-								name="confirmPassword"
-								type="password"
-								label=${msg("Confirm password")}
-								autocomplete="new-password"
-								required
-								minlength="6"
-								class=${this.#invalid("signup", "confirmPassword")}
-							>${this.#errorHint("signup", "confirmPassword")}</wa-input>
 							<wa-button type="submit" variant="brand" ?disabled=${this.busy}>
 								${this.busy ? msg("Creating account…") : msg("Create account")}
 							</wa-button>

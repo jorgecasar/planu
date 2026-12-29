@@ -301,13 +301,18 @@ test("en planu-event-groups sólo la tarjeta de «Next up» lleva la marca y coi
 	) as PlanuEventGroups;
 	groups.sections = {
 		next: makeEvent({ id: "next-1", title: "Siguiente" }),
-		endingSoon: [
+		byMonth: [
+			{
+				month: new Date(2026, 11),
+				events: [makeEvent({ id: "up-1", title: "Próximo" })],
+			},
+		],
+		anytime: [
 			{
 				event: makeEvent({ id: "end-1", title: "Acaba pronto" }),
 				daysLeft: 2,
 			},
 		],
-		upcoming: [makeEvent({ id: "up-1", title: "Próximo" })],
 		undated: [
 			makeEvent({
 				id: "und-1",

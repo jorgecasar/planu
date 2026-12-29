@@ -1,5 +1,5 @@
 import type { PlanuEvent } from "./event.js";
-import { effectiveKind } from "./event-plan.js";
+import { effectiveKind, spansSeveralDays } from "./event-plan.js";
 import {
 	DEFAULT_SORT,
 	type GroupOptions,
@@ -7,24 +7,27 @@ import {
 	sameSortPreference,
 } from "./sort-events.js";
 
-/** How close the end of a period has to be to say it is ending (#777). */
-export const ENDING_SOON_DAYS = 10;
+export interface MonthGroup<T> {
+	/** First day of the month. */
+	month: Date;
+	events: T[];
+}
 
-export interface EndingSoon<T> {
+export interface AnytimePlan<T> {
 	event: T;
 	/** Whole calendar days to its last day: 0 is the last day itself. */
 	daysLeft: number;
 }
 
-/** The home screen, in the order it answers "what do I have?" (#777). */
+/** The plans list, grouped by what the person can do (ADR 0044). */
 export interface HomeSections<T> {
-	/** The next plan, shown first. */
+	/** The next dated plan, shown first. */
 	next?: T | undefined;
-	/** `window` periods with no plan that close within `ENDING_SOON_DAYS`. */
-	endingSoon: EndingSoon<T>[];
-	/** The rest of what is coming or ongoing. */
-	upcoming: T[];
-	/** No date yet: the plans nobody has put a day to. */
+	/** The other dated plans, month by month. */
+	byMonth: MonthGroup<T>[];
+	/** Open periods with no chosen day, what ends first goes first. */
+	anytime: AnytimePlan<T>[];
+	/** Ideas nobody has put a date to. */
 	undated: T[];
 	past: T[];
 }
@@ -38,16 +41,12 @@ export function daysLeft(end: Date, now: Date): number {
 	return Math.round(ms / 86_400_000);
 }
 
-/** A period spans more than one day: a show running for weeks, a fair. */
-function isPeriod(event: PlanuEvent): boolean {
-	const { startDate, endDate } = event;
-	return !!startDate && !!endDate && daysLeft(endDate, startDate) > 0;
-}
-
-/** Only a `window` period with no plan yet can run out (ADR 0032). */
-function canRunOut(event: PlanuEvent): boolean {
+/** A `window` period with no day chosen: any of its days will do (ADR 0032). */
+function isAnytime(event: PlanuEvent): boolean {
 	return (
-		isPeriod(event) && effectiveKind(event) === "window" && !event.plannedAt
+		spansSeveralDays(event) &&
+		effectiveKind(event) === "window" &&
+		!event.plannedAt
 	);
 }
 
@@ -64,46 +63,75 @@ function nextOccurrence(event: PlanuEvent, now: Date): number {
 	return relevant?.getTime() ?? 0;
 }
 
+/** Something that began on an earlier day is already under way, not next. */
+function findNext<T extends PlanuEvent>(
+	byOccurrence: readonly T[],
+	now: Date,
+): T | undefined {
+	const today = startOfDay(now).getTime();
+	return byOccurrence.find((event) => {
+		const day = event.plannedAt ?? event.startDate ?? event.endDate;
+		return (day?.getTime() ?? 0) >= today;
+	});
+}
+
 /**
- * Splits the listing into the home screen's sections. `groupEvents` decides
- * what is past or undated, so the three views still agree on that. With the
- * default order the upcoming ones go by `nextOccurrence`; any other order the
- * person chose is kept as it is. «Next» is always the soonest plan from today
- * on: something that began on an earlier day is already under way, not next.
+ * Months in calendar order; inside each one the events keep their order. A
+ * planned day already gone by files under the current month.
+ */
+function groupByMonth<T extends PlanuEvent>(
+	events: readonly T[],
+	now: Date,
+): MonthGroup<T>[] {
+	const months = new Map<number, T[]>();
+	for (const event of events) {
+		const day = new Date(Math.max(nextOccurrence(event, now), now.getTime()));
+		const time = new Date(day.getFullYear(), day.getMonth()).getTime();
+		months.set(time, [...(months.get(time) ?? []), event]);
+	}
+	return [...months]
+		.sort(([a], [b]) => a - b)
+		.map(([time, group]) => ({ month: new Date(time), events: group }));
+}
+
+function toAnytime<T extends PlanuEvent>(
+	events: readonly T[],
+	now: Date,
+): AnytimePlan<T>[] {
+	return events
+		.map((event) => ({
+			event,
+			daysLeft: daysLeft(event.endDate ?? now, now),
+		}))
+		.sort((a, b) => a.daysLeft - b.daysLeft);
+}
+
+/**
+ * Splits the listing into its sections. `groupEvents` decides what is past or
+ * undated, so both views agree on that. With the default order the dated plans
+ * go by `nextOccurrence`; any other order the person chose is kept inside each
+ * month.
  */
 export function homeSections<T extends PlanuEvent>(
 	events: readonly T[],
 	options: GroupOptions,
 ): HomeSections<T> {
-	const { now } = options;
+	const { now, sort = DEFAULT_SORT } = options;
 	const { upcoming, undated, past } = groupEvents(events, options);
-	const endingSoon: EndingSoon<T>[] = [];
-	const rest: T[] = [];
-
-	for (const event of upcoming) {
-		const left = event.endDate ? daysLeft(event.endDate, now) : Infinity;
-		if (canRunOut(event) && left <= ENDING_SOON_DAYS) {
-			endingSoon.push({ event, daysLeft: left });
-		} else rest.push(event);
-	}
-	endingSoon.sort((a, b) => a.daysLeft - b.daysLeft);
-
-	const byOccurrence = [...rest].sort(
+	const dated = upcoming.filter((event) => !isAnytime(event));
+	const byOccurrence = [...dated].sort(
 		(a, b) => nextOccurrence(a, now) - nextOccurrence(b, now),
 	);
-	const today = startOfDay(now).getTime();
-	const next = byOccurrence.find((event) => {
-		const day = event.plannedAt ?? event.startDate ?? event.endDate;
-		return (day?.getTime() ?? 0) >= today;
-	});
-	const ordered = sameSortPreference(options.sort ?? DEFAULT_SORT, DEFAULT_SORT)
-		? byOccurrence
-		: rest;
+	const next = findNext(byOccurrence, now);
+	const ordered = sameSortPreference(sort, DEFAULT_SORT) ? byOccurrence : dated;
 
 	return {
 		next,
-		endingSoon,
-		upcoming: ordered.filter((event) => event !== next),
+		byMonth: groupByMonth(
+			ordered.filter((event) => event !== next),
+			now,
+		),
+		anytime: toAnytime(upcoming.filter(isAnytime), now),
 		undated,
 		past,
 	};

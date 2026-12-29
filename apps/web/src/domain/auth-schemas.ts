@@ -17,14 +17,6 @@ export const credentialsSchema = () =>
 			.min(6, { message: msg("Password must be at least 6 characters.") }),
 	});
 
-export const signUpSchema = () =>
-	credentialsSchema()
-		.extend({ confirmPassword: z.string() })
-		.refine((values) => values.password === values.confirmPassword, {
-			message: msg("Passwords don't match."),
-			path: ["confirmPassword"],
-		});
-
 /**
  * The new address for an account whose current one is mistyped. Refusing the
  * current address saves a round trip that would only resend the same

@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 const OWN = { event: EVENT, user: USER };
-const ONE = { upcoming: [], undated: [EVENT], past: [] };
+const ONE = { byMonth: [], anytime: [], undated: [EVENT], past: [] };
 /** A `wa-dialog` renders its label in its own shadow root. */
 const DIALOG = "wa-dialog";
 
@@ -89,7 +89,7 @@ const HEADINGS: [string, object, string][] = [
 	["planu-profile-view", { user: USER }, "h2"],
 	["planu-profile-view", { user: USER }, DIALOG],
 	["planu-event-card", OWN, "h3"],
-	["planu-event-groups", { sections: { ...ONE, endingSoon: [] } }, "h2"],
+	["planu-event-groups", { sections: ONE }, "h2"],
 	["planu-calendar-view", { headingLevel: 2 }, "h2"],
 	// The body only exists while the dialog is open (GH-206).
 	["planu-share-dialog", { ...OWN, open: true }, "h3"],

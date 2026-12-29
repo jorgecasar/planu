@@ -24,12 +24,16 @@ const event = (title: string, startDate: Date | null = null): StoredEvent => ({
 const groups = (
 	overrides: Partial<HomeSections<StoredEvent>> = {},
 ): HomeSections<StoredEvent> => ({
-	endingSoon: [],
-	upcoming: [],
+	byMonth: [],
+	anytime: [],
 	undated: [],
 	past: [],
 	...overrides,
 });
+
+const june = (...events: StoredEvent[]) => [
+	{ month: new Date(2026, 5), events },
+];
 
 async function mount(
 	setup: (el: PlanuEventGroups) => void,
@@ -54,10 +58,10 @@ const cards = (el: PlanuEventGroups) =>
 test("los eventos de un mismo día comparten una sola fecha fija a la izquierda", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [
+			byMonth: june(
 				event("Uno", new Date(2026, 5, 12)),
 				event("Dos", new Date(2026, 5, 12)),
-			],
+			),
 		});
 	});
 
@@ -72,10 +76,10 @@ test("los eventos de un mismo día comparten una sola fecha fija a la izquierda"
 test("cada día tiene su propia fecha fija, una por día", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [
+			byMonth: june(
 				event("Doce", new Date(2026, 5, 12)),
 				event("Trece", new Date(2026, 5, 13)),
-			],
+			),
 		});
 	});
 
@@ -94,7 +98,7 @@ test("cada día tiene su propia fecha fija, una por día", async () => {
 test("la columna de fecha se queda fija al desplazarse los eventos del día", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [event("Uno", new Date(2026, 5, 12))],
+			byMonth: june(event("Uno", new Date(2026, 5, 12))),
 		});
 	});
 
@@ -119,13 +123,13 @@ test("un evento sin fecha no tiene columna de fecha", async () => {
 test("mantiene los grupos con su ayuda visible", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [event("Uno", new Date(2026, 5, 12))],
+			byMonth: june(event("Uno", new Date(2026, 5, 12))),
 		});
 	});
 
 	const root = el.shadowRoot as ShadowRoot;
 	const heading = root.querySelector("h2");
-	expect(heading?.textContent?.trim()).toBe("Upcoming");
+	expect(heading?.textContent?.trim()).toBe("June 2026");
 
 	const helpId = heading?.getAttribute("aria-describedby") ?? "";
 	const help = root.getElementById(helpId);
