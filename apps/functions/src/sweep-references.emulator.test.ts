@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sweepReferences } from "./sweep-references.js";
 
 // Runs against the Firestore emulator: `npm run test:emulators`.
-const app = initializeApp({ projectId: "planu-app" }, "sweep-references-test");
+const app = initializeApp({ projectId: "demo-planu" }, "sweep-references-test");
 const firestore = getFirestore(app, "planu");
 
 const GONE = "gone-user";

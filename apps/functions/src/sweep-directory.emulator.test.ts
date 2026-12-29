@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sweepDirectory } from "./sweep-directory.js";
 
 // Runs against the Firestore emulator: `npm run test:emulators`.
-const app = initializeApp({ projectId: "planu-app" }, "sweep-directory-test");
+const app = initializeApp({ projectId: "demo-planu" }, "sweep-directory-test");
 const firestore = getFirestore(app, "planu");
 
 const GONE = "gone-user";
