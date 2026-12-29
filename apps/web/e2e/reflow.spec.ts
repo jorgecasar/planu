@@ -73,6 +73,6 @@ test("Save stays at the bottom of the event form at 320 px", async ({
 test("profile does not scroll sideways at 320 px", async ({ page }) => {
 	await signUpVerified(page);
 	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 	await expectNoHorizontalScroll(page, "profile");
 });

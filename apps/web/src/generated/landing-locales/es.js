@@ -450,7 +450,6 @@ export const templates = {
 	saf7b6785c8312e71: `Borrando…`,
 	sb04e81be80eac6ac: `El servicio no está disponible ahora mismo. Inténtalo más tarde.`,
 	sb060188bb28bfa9f: `Guardando…`,
-	sb061ff5a347a296e: `Perfil`,
 	sb0a56bbfcdf697c6: `1 invitación pendiente`,
 	sb10f8762b4e7987a: `Avisarme`,
 	sb1540752c2eecd9a: `Cuando alguien te invite.`,
