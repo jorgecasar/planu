@@ -105,13 +105,19 @@ test("sin argumento lee del localStorage real, que es como la llama la vista", (
 });
 
 test("la vista elegida se vuelve a leer", () => {
-	// This is what makes it survive a reload, which is an acceptance criterion
-	// of F5: the view is read when the component is constructed.
+	// This is what makes it survive a reload: the view is read when the
+	// component is constructed.
 	const storage = fakeStorage();
 
-	writeViewMode("agenda", storage);
+	writeViewMode("calendar", storage);
 
-	expect(readViewMode(storage)).toBe("agenda");
+	expect(readViewMode(storage)).toBe("calendar");
+});
+
+test("quien tenía agenda guardada ve las tarjetas", () => {
+	const storage = fakeStorage({ "planu.events.view": "agenda" });
+
+	expect(readViewMode(storage)).toBe(DEFAULT_VIEW);
 });
 
 test("sin nada guardado se ven las tarjetas", () => {
@@ -149,9 +155,18 @@ test("sin argumento la vista también sale del localStorage real", () => {
 	// The other tests pass it a fake storage, so removing the
 	// `?? localStorage` would leave the suite green while the view is never
 	// actually remembered.
+	localStorage.setItem("planu.events.view", "calendar");
+	try {
+		expect(readViewMode()).toBe("calendar");
+	} finally {
+		localStorage.removeItem("planu.events.view");
+	}
+});
+
+test("sin argumento una preferencia guardada de agenda cae a tarjetas", () => {
 	localStorage.setItem("planu.events.view", "agenda");
 	try {
-		expect(readViewMode()).toBe("agenda");
+		expect(readViewMode()).toBe(DEFAULT_VIEW);
 	} finally {
 		localStorage.removeItem("planu.events.view");
 	}

@@ -197,7 +197,7 @@ function findSearch(view: ViewProbe): InputHost | null {
 function getActiveListing(view: ViewProbe): HTMLElement | null {
 	return (
 		view.shadowRoot?.querySelector<HTMLElement>(
-			"planu-event-groups, planu-calendar-view, planu-agenda-view",
+			"planu-event-groups, planu-calendar-view",
 		) ?? null
 	);
 }
@@ -293,7 +293,7 @@ async function setSearch(view: ViewProbe, value: string): Promise<void> {
 
 async function selectView(
 	view: ViewProbe,
-	mode: "list" | "calendar" | "agenda",
+	mode: "grid" | "calendar",
 ): Promise<void> {
 	const group = getViewSelector(view);
 	if (!group) throw new Error("View selector not found");
@@ -390,29 +390,27 @@ test("on desktop the view selector sits horizontally in a header row above the r
 			listRect.top + 4,
 		);
 
-		// Horizontal row of three view choices (list / calendar / agenda).
+		// Horizontal row of two view choices (cards / calendar).
 		const radios = getViewRadios(views as RadioGroupHost);
-		expect(radios, `${width}px three view options`).toHaveLength(3);
-		const [r0, r1, r2] = radios.map((r) => r.getBoundingClientRect()) as [
-			DOMRect,
+		expect(radios, `${width}px two view options`).toHaveLength(2);
+		const [r0, r1] = radios.map((r) => r.getBoundingClientRect()) as [
 			DOMRect,
 			DOMRect,
 		];
 		expect(
-			Math.abs(r0.top - r2.top),
+			Math.abs(r0.top - r1.top),
 			`${width}px horizontal view options`,
 		).toBeLessThanOrEqual(6);
 		expect(r1.left, `${width}px option 2 right of 1`).toBeGreaterThan(r0.left);
-		expect(r2.left, `${width}px option 3 right of 2`).toBeGreaterThan(r1.left);
 	}
 });
 
-test("on desktop search and sort sit above list, calendar and agenda beside the rail", async () => {
+test("on desktop search and sort sit above cards and calendar beside the rail", async () => {
 	await setViewport(1280, 800);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
 
-	for (const mode of ["list", "calendar", "agenda"] as const) {
+	for (const mode of ["grid", "calendar"] as const) {
 		await selectView(view, mode);
 		const rail = findFilterRail(view);
 		const views = getViewSelector(view);
@@ -468,7 +466,7 @@ test("on desktop search and sort sit above list, calendar and agenda beside the 
 	}
 
 	// Filtering from the top bar updates both the listing and exported calendar.
-	await selectView(view, "list");
+	await selectView(view, "grid");
 	const exporter = view.shadowRoot?.querySelector<ExportHost>(
 		'planu-calendar-export[mode="agenda"]',
 	);
@@ -559,7 +557,7 @@ test("on a 1920px viewport the content is capped at 1440px and centred", async (
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
 
-	for (const mode of ["list", "calendar"] as const) {
+	for (const mode of ["grid", "calendar"] as const) {
 		await selectView(view, mode);
 		const rail = findFilterRail(view);
 		const views = getViewSelector(view);
@@ -606,7 +604,7 @@ test("on a 1920px viewport the content is capped at 1440px and centred", async (
 	}
 });
 
-test("at 320px there is no horizontal overflow across list, calendar and agenda", async () => {
+test("at 320px there is no horizontal overflow across cards and calendar", async () => {
 	await setViewport(320, 640);
 	const ownerId = uniqueOwnerId();
 	const events = [
@@ -622,7 +620,7 @@ test("at 320px there is no horizontal overflow across list, calendar and agenda"
 	];
 	const view = await mountView(events, ownerId);
 
-	for (const mode of ["list", "calendar", "agenda"] as const) {
+	for (const mode of ["grid", "calendar"] as const) {
 		await selectView(view, mode);
 		expect(
 			document.documentElement.scrollWidth,
@@ -658,7 +656,7 @@ test("resizing across 1023px and 1024px preserves view, sort and search without 
 	expect(otherSort).not.toBe("");
 
 	await openDrawer(view);
-	await selectView(view, "agenda");
+	await selectView(view, "calendar");
 	await selectSort(view, otherSort);
 	await setSearch(view, "MARKER_RESIZE_HU1000");
 
@@ -675,7 +673,7 @@ test("resizing across 1023px and 1024px preserves view, sort and search without 
 	expect(countAcrossRoots(view, 'planu-calendar-export[mode="agenda"]')).toBe(
 		1,
 	);
-	expect(getViewSelector(view)?.value).toBe("agenda");
+	expect(getViewSelector(view)?.value).toBe("calendar");
 	expect(getSortSelect(view)?.value).toBe(otherSort);
 	expect(findSearch(view)?.value).toBe("MARKER_RESIZE_HU1000");
 	expect(
@@ -699,7 +697,7 @@ test("resizing across 1023px and 1024px preserves view, sort and search without 
 	expect(countAcrossRoots(view, "wa-radio-group.views")).toBe(1);
 	expect(countAcrossRoots(view, 'wa-input[type="search"]')).toBe(1);
 	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(1);
-	expect(getViewSelector(view)?.value).toBe("agenda");
+	expect(getViewSelector(view)?.value).toBe("calendar");
 	expect(getSortSelect(view)?.value).toBe(otherSort);
 	expect(findSearch(view)?.value).toBe("MARKER_RESIZE_HU1000");
 });

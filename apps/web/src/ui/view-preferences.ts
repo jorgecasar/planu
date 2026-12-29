@@ -17,7 +17,7 @@ import {
  */
 const SORT_KEY = "planu.events.sort";
 
-/** The chosen view —cards, calendar or agenda—, alongside the sort order's. */
+/** The chosen view —cards or calendar—, alongside the sort order's. */
 const VIEW_KEY = "planu.events.view";
 
 /**

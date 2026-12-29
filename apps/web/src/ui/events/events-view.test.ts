@@ -399,12 +399,17 @@ test("editar desde una tarjeta o elegir un evento sin fecha lleva a su página d
 	}
 });
 
-test("cambiar la vista pinta el calendario o la agenda y la recuerda", async () => {
+test("cambiar la vista ofrece tarjetas y calendario, y agenda cae a tarjetas", async () => {
 	localStorage.removeItem("planu.events.view");
 	const view = await mountView("ready", [stored("a")]);
 	const group = view.shadowRoot?.querySelector(
 		"wa-radio-group",
 	) as HTMLElement & { value: string };
+	const options = [...group.querySelectorAll("wa-radio")].map((radio) =>
+		radio.getAttribute("value"),
+	);
+	expect(options).toEqual(["grid", "calendar"]);
+
 	const choose = async (value: string) => {
 		group.value = value;
 		group.dispatchEvent(new Event("change"));
@@ -417,11 +422,12 @@ test("cambiar la vista pinta el calendario o la agenda y la recuerda", async () 
 	expect(view.shadowRoot?.querySelector("planu-calendar-view")).not.toBeNull();
 	expect(localStorage.getItem("planu.events.view")).toBe("calendar");
 
+	// Retired "agenda" and any unknown value fall back to cards ("grid").
 	await choose("agenda");
-	expect(view.shadowRoot?.querySelector("planu-agenda-view")).not.toBeNull();
-	expect(localStorage.getItem("planu.events.view")).toBe("agenda");
+	expect(view.shadowRoot?.querySelector("planu-agenda-view")).toBeNull();
+	expect(view.shadowRoot?.querySelector("planu-event-groups")).not.toBeNull();
+	expect(localStorage.getItem("planu.events.view")).toBe("grid");
 
-	// A value nobody offers falls back to the default instead of breaking.
 	await choose("nonsense");
 	expect(view.shadowRoot?.querySelector("planu-event-groups")).not.toBeNull();
 	view.remove();

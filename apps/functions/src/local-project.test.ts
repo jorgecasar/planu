@@ -47,6 +47,30 @@ function findAdr0043(): { name: string; content: string } | null {
 	return { name, content: readFileSync(join(ADR_DIR, name), "utf8") };
 }
 
+function listTsFiles(dir: string): string[] {
+	return readdirSync(join(ROOT, dir), { withFileTypes: true })
+		.flatMap((entry) => {
+			const rel = `${dir}/${entry.name}`;
+			if (entry.isDirectory()) return listTsFiles(rel);
+			return entry.isFile() && entry.name.endsWith(".ts") ? [rel] : [];
+		})
+		.sort();
+}
+
+function extractWorkflowJobs(workflow: string): Map<string, string> {
+	const jobsStart = workflow.indexOf("\njobs:\n");
+	if (jobsStart === -1) return new Map();
+	const body = workflow.slice(jobsStart + "\njobs:\n".length);
+	const headers = [...body.matchAll(/^ {2}([a-z0-9_-]+):\s*$/gim)];
+	return new Map(
+		headers.flatMap((h, i) =>
+			h[1] !== undefined && h.index !== undefined
+				? [[h[1], body.slice(h.index, headers[i + 1]?.index ?? body.length)]]
+				: [],
+		),
+	);
+}
+
 describe("HU-1203 local project separation", () => {
 	test(".firebaserc defaults to demo-planu while CI deploy names planu-app explicitly", () => {
 		const firebaserc = JSON.parse(readText(".firebaserc")) as {
@@ -116,5 +140,127 @@ describe("HU-1203 local project separation", () => {
 		expect(adr).not.toBeNull();
 		expect(adr?.content ?? "").toContain(LOCAL_PROJECT);
 		expect(adr?.content ?? "").toContain(PROD_PROJECT);
+	});
+});
+
+describe("HU-1204 rules, e2e, Playwright and CI use demo-planu", () => {
+	test("rules tests setup initializes the test environment on demo-planu", () => {
+		const files = listTsFiles("apps/web/rules");
+		const violations: string[] = [];
+		let demoRefs = 0;
+
+		for (const rel of files) {
+			const code = stripJsComments(readText(rel));
+			if (code.includes(LOCAL_PROJECT)) demoRefs += 1;
+			const ids = [...code.matchAll(/\bprojectId\s*:\s*["'`]([^"'`]+)["'`]/g)];
+			for (const match of ids) {
+				const id = match[1] ?? "";
+				if (!id.startsWith(LOCAL_PROJECT)) {
+					violations.push(
+						`${rel}: projectId "${id}" must start with "${LOCAL_PROJECT}"`,
+					);
+				}
+			}
+			if (
+				code.includes("initializeTestEnvironment") &&
+				ids.length === 0 &&
+				!code.includes(LOCAL_PROJECT) &&
+				!/from\s+["']\.\//.test(code)
+			) {
+				violations.push(`${rel}: missing demo-planu projectId`);
+			}
+		}
+
+		expect(files.length).toBeGreaterThan(0);
+		expect(demoRefs).toBeGreaterThan(0);
+		expect(violations).toEqual([]);
+	});
+
+	test("e2e specs and helpers target demo-planu in emulator calls", () => {
+		const files = listTsFiles("apps/web/e2e");
+		const fixtures = stripJsComments(readText("apps/web/e2e/fixtures.ts"));
+		const landingSpec = readText("apps/web/e2e-landing/landing.spec.ts");
+		const violations: string[] = [];
+		let demoRefs = 0;
+
+		for (const rel of files) {
+			const code = stripJsComments(readText(rel));
+			if (code.includes(LOCAL_PROJECT)) demoRefs += 1;
+			if (/\/projects\/planu-app\b/.test(code)) {
+				violations.push(`${rel}: emulator URL targets ${PROD_PROJECT}`);
+			}
+			if (
+				/\bplanu-app\.(?:firebasestorage\.app|firebaseapp\.com)\b/.test(code)
+			) {
+				violations.push(`${rel}: Firebase host targets ${PROD_PROJECT}`);
+			}
+			if (
+				/\b(?:PROJECT|PROJECT_ID|projectId)\s*[:=]\s*["'`]planu-app["'`]/.test(
+					code,
+				)
+			) {
+				violations.push(`${rel}: project constant targets ${PROD_PROJECT}`);
+			}
+		}
+
+		expect(files.length).toBeGreaterThan(0);
+		expect(demoRefs).toBeGreaterThan(0);
+		expect(fixtures).not.toContain(PROD_PROJECT);
+		expect(violations).toEqual([]);
+		expect(landingSpec).toContain("https://planu-app.web.app");
+	});
+
+	test("every Playwright config uses demo-planu for emulator env", () => {
+		const configs = readdirSync(join(ROOT, "apps/web"))
+			.filter((name) => /^playwright(?:\.[^.]+)?\.config\.ts$/.test(name))
+			.sort()
+			.map((name) => `apps/web/${name}`);
+		const mainConfig = stripJsComments(
+			readText("apps/web/playwright.config.ts"),
+		);
+		const prodRefs = configs.filter((rel) =>
+			stripJsComments(readText(rel)).includes(PROD_PROJECT),
+		);
+
+		expect(configs).toContain("apps/web/playwright.config.ts");
+		expect(mainConfig).toMatch(
+			/VITE_FIREBASE_PROJECT_ID:\s*["'`]demo-planu["'`]/,
+		);
+		expect(mainConfig).toMatch(
+			/VITE_FIREBASE_AUTH_DOMAIN:\s*["'`]demo-planu\.firebaseapp\.com["'`]/,
+		);
+		expect(mainConfig).toMatch(
+			/VITE_FIREBASE_STORAGE_BUCKET:\s*["'`]demo-planu\.firebasestorage\.app["'`]/,
+		);
+		expect(prodRefs).toEqual([]);
+	});
+
+	test("CI emulator steps use demo-planu and only the deploy job names planu-app", () => {
+		const jobs = extractWorkflowJobs(readText(".github/workflows/ci.yml"));
+		const verify = stripHashComments(jobs.get("verify") ?? "");
+		const e2e = stripHashComments(jobs.get("e2e") ?? "");
+		const deploy = stripHashComments(jobs.get("deploy") ?? "");
+		const nonDeployProdJobs = [...jobs.entries()]
+			.filter(
+				([name, body]) =>
+					name !== "deploy" && stripHashComments(body).includes(PROD_PROJECT),
+			)
+			.map(([name]) => name);
+
+		expect(verify).toMatch(
+			/firebase emulators:exec[\s\S]*--project[\s=]+demo-planu\b/,
+		);
+		expect(verify).toMatch(
+			/^\s*VITE_FIREBASE_PROJECT_ID:\s*["']?demo-planu["']?\s*$/m,
+		);
+		expect(e2e).toMatch(
+			/firebase emulators:exec[\s\S]*--project[\s=]+demo-planu\b/,
+		);
+		expect(e2e).toMatch(
+			/^\s*VITE_FIREBASE_PROJECT_ID:\s*["']?demo-planu["']?\s*$/m,
+		);
+		expect(nonDeployProdJobs).toEqual([]);
+		expect(deploy).toContain(PROD_PROJECT);
+		expect(deploy).toContain("https://planu-app.web.app");
 	});
 });

@@ -28,11 +28,11 @@ jobs:
 
     env:
       # Los tests hablan sólo con los emuladores, así que estos valores no
-      # necesitan ser reales; el projectId sí debe coincidir con firebase.json.
+      # necesitan ser reales; el projectId sí debe coincidir con el de los emuladores.
       VITE_FIREBASE_API_KEY: demo-api-key
-      VITE_FIREBASE_AUTH_DOMAIN: planu-app.firebaseapp.com
-      VITE_FIREBASE_PROJECT_ID: planu-app
-      VITE_FIREBASE_STORAGE_BUCKET: planu-app.firebasestorage.app
+      VITE_FIREBASE_AUTH_DOMAIN: demo-planu.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-planu
+      VITE_FIREBASE_STORAGE_BUCKET: demo-planu.firebasestorage.app
       VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
       VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
       VITE_AI_CLOUD_FALLBACK: "false"
@@ -90,7 +90,7 @@ jobs:
           nproc
           vmstat 1 > vmstat.log &
           VMSTAT_PID=$!
-          npx firebase emulators:exec --project planu-app \
+          npx firebase emulators:exec --project demo-planu \
             --only auth,firestore,storage \
             "npm run test:coverage && npm run test:rules"
           kill "$VMSTAT_PID" 2>/dev/null || true
@@ -123,9 +123,9 @@ jobs:
 
     env:
       VITE_FIREBASE_API_KEY: demo-api-key
-      VITE_FIREBASE_AUTH_DOMAIN: planu-app.firebaseapp.com
-      VITE_FIREBASE_PROJECT_ID: planu-app
-      VITE_FIREBASE_STORAGE_BUCKET: planu-app.firebasestorage.app
+      VITE_FIREBASE_AUTH_DOMAIN: demo-planu.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-planu
+      VITE_FIREBASE_STORAGE_BUCKET: demo-planu.firebasestorage.app
       VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
       VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
       VITE_AI_CLOUD_FALLBACK: "false"
@@ -147,7 +147,7 @@ jobs:
       # config (`on-first-retry`) no graba nunca nada.
       - name: Tests e2e con emuladores
         run: |
-          npx firebase emulators:exec --project planu-app \
+          npx firebase emulators:exec --project demo-planu \
             --only auth,firestore,storage \
             "npm run test:e2e --workspace @planu/web -- --trace retain-on-failure --shard=${{ matrix.shard }}/3"
 
@@ -165,9 +165,9 @@ jobs:
 
     env:
       VITE_FIREBASE_API_KEY: demo-api-key
-      VITE_FIREBASE_AUTH_DOMAIN: planu-app.firebaseapp.com
-      VITE_FIREBASE_PROJECT_ID: planu-app
-      VITE_FIREBASE_STORAGE_BUCKET: planu-app.firebasestorage.app
+      VITE_FIREBASE_AUTH_DOMAIN: demo-planu.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-planu
+      VITE_FIREBASE_STORAGE_BUCKET: demo-planu.firebasestorage.app
       VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
       VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
       VITE_AI_CLOUD_FALLBACK: "false"

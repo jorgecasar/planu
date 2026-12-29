@@ -53,7 +53,7 @@ let env: RulesTestEnvironment;
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-owner-cleanup-test",
+		projectId: "demo-planu-owner-cleanup-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

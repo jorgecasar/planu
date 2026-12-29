@@ -27,7 +27,6 @@ los datos reales.
 - Cada `.env.local` existente hay que actualizarlo desde `.env.example`, y los
   datos guardados de los emuladores bajo `planu-app` (`.emulator-data/` o el
   volumen de Docker) no se ven desde `demo-planu`.
-- La configuración de Playwright, los e2e y los jobs de emuladores de CI siguen
-  con `planu-app`. Para lanzar los e2e en local, los emuladores se arrancan con
-  `npx firebase emulators:exec --project planu-app`, no con
-  `npm run emulators`.
+- Los tests de reglas, los e2e, la configuración de Playwright y los jobs de
+  emuladores de CI usan también `demo-planu`, así que los e2e en local funcionan
+  con `npm run emulators`.
