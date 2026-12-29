@@ -380,3 +380,59 @@ test("generateEventFromText conserva kind válido en varios días y lo omite si 
 	expect(singleDay).not.toHaveProperty("kind");
 	expect(invalidKind).not.toHaveProperty("kind");
 });
+
+// ── Opening hours: shifts and closedDays (HU-1046) ──────────────────────────
+
+test("el prompt de texto instruye al modelo a proponer shifts y closedDays", () => {
+	const prompt = textExtractionPrompt(HOY);
+
+	expect(prompt).toContain("shifts");
+	expect(prompt).toContain("closedDays");
+	expect(prompt).toContain("weekdays");
+	expect(prompt).toContain("opens");
+	expect(prompt).toContain("closes");
+});
+
+test("generateEventFromText conserva shifts y closedDays válidos y descarta los inválidos", async () => {
+	const result = await generateEventFromText(
+		answering(
+			JSON.stringify({
+				title: "Exposición de fotografía",
+				startDate: "2026-06-01",
+				endDate: "2026-06-30",
+				kind: "window",
+				shifts: [
+					{
+						startDate: "2026-06-01",
+						endDate: "2026-06-30",
+						weekdays: [2, 3, 4, 5],
+						opens: "10:00",
+						closes: "14:00",
+					},
+					{
+						startDate: "2026-06-01",
+						endDate: "2026-06-30",
+						weekdays: [6],
+						opens: "20:00",
+						closes: "10:00",
+					},
+				],
+				closedDays: ["2026-06-08", "todos los lunes"],
+			}),
+		),
+		"Exposición de fotografía en junio, de martes a viernes de 10:00 a 14:00. Cerrado el 8 de junio.",
+	);
+
+	expect((result as { shifts?: unknown }).shifts).toEqual([
+		{
+			startDate: new Date(2026, 5, 1),
+			endDate: new Date(2026, 5, 30),
+			weekdays: [2, 3, 4, 5],
+			opens: "10:00",
+			closes: "14:00",
+		},
+	]);
+	expect((result as { closedDays?: unknown }).closedDays).toEqual([
+		new Date(2026, 5, 8),
+	]);
+});

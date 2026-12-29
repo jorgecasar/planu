@@ -319,11 +319,13 @@ test("acepta JSON envuelto en un bloque de código", () => {
 test("el esquema para la IA del navegador exige los campos con contenido", () => {
 	expect(RESPONSE_JSON_SCHEMA.required).toContain("title");
 	expect(Object.keys(RESPONSE_JSON_SCHEMA.properties).sort()).toEqual([
+		"closedDays",
 		"description",
 		"endDate",
 		"infoUrl",
 		"kind",
 		"location",
+		"shifts",
 		"startDate",
 		"tags",
 		"title",
@@ -711,4 +713,36 @@ test("generateEventFromImage conserva kind válido en varios días y lo omite en
 
 	expect((multiDay as { kind?: unknown }).kind).toBe("window");
 	expect(singleDay).not.toHaveProperty("kind");
+});
+
+// ── Opening hours: shifts and closedDays (HU-1046) ──────────────────────────
+
+test("el esquema de respuesta declara shifts y closedDays como opcionales", () => {
+	type JsonSchemaNode = {
+		type?: string;
+		items?: JsonSchemaNode;
+		properties?: Record<string, JsonSchemaNode | undefined>;
+	};
+	const properties = RESPONSE_JSON_SCHEMA.properties as Record<
+		string,
+		JsonSchemaNode | undefined
+	>;
+	const shiftsSchema = properties["shifts"];
+	const shiftProps = shiftsSchema?.items?.properties;
+	const closedDaysSchema = properties["closedDays"];
+
+	expect(RESPONSE_JSON_SCHEMA.required).not.toContain("shifts");
+	expect(RESPONSE_JSON_SCHEMA.required).not.toContain("closedDays");
+	expect(shiftsSchema?.type).toBe("array");
+	expect(shiftsSchema?.items?.type).toBe("object");
+	expect(shiftProps?.["startDate"]?.type).toBe("string");
+	expect(shiftProps?.["endDate"]?.type).toBe("string");
+	expect(shiftProps?.["weekdays"]?.type).toBe("array");
+	expect(["integer", "number"]).toContain(
+		shiftProps?.["weekdays"]?.items?.type,
+	);
+	expect(shiftProps?.["opens"]?.type).toBe("string");
+	expect(shiftProps?.["closes"]?.type).toBe("string");
+	expect(closedDaysSchema?.type).toBe("array");
+	expect(closedDaysSchema?.items?.type).toBe("string");
 });

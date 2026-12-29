@@ -6,7 +6,7 @@ import { sweepOwnedData } from "./sweep-owned-data.js";
 
 // Runs against the Firestore and Storage emulators: `npm run test:emulators`.
 const app = initializeApp(
-	{ projectId: "planu-app", storageBucket: "planu-app.firebasestorage.app" },
+	{ projectId: "demo-planu", storageBucket: "demo-planu.firebasestorage.app" },
 	"sweep-owned-data-test",
 );
 const firestore = getFirestore(app, "planu");

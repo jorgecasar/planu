@@ -3,9 +3,14 @@ import { z } from "zod";
 import { isHttpUrl, MAX_URL_LENGTH } from "../domain/linkify.js";
 import { normalizeTags } from "../domain/tags.js";
 import { coverFocusSchema } from "./cover-focus.js";
-import { MAX_DESCRIPTION_BYTES } from "./event-from-links.js";
-import { shiftSchema } from "./opening-hours.js";
+import { MAX_CLOSED_DAYS, MAX_SHIFTS, shiftSchema } from "./opening-hours.js";
 import { utf8ByteLength } from "./utf8.js";
+
+/**
+ * The longest description an event stores, in UTF-8 bytes. Defined here so the
+ * event schema does not pull the extraction code into its chunk.
+ */
+export const MAX_DESCRIPTION_BYTES = 5000;
 
 /**
  * Factory and not a constant: validation messages are interface and must be
@@ -95,8 +100,8 @@ export const eventSchema = () =>
 			 * Opening hours (ADR 0041). The rules only bound the list sizes, so
 			 * each element is validated here; the caps are the rules' own.
 			 */
-			shifts: z.array(shiftSchema).max(10).optional(),
-			closedDays: z.array(z.date()).max(100).optional(),
+			shifts: z.array(shiftSchema).max(MAX_SHIFTS).optional(),
+			closedDays: z.array(z.date()).max(MAX_CLOSED_DAYS).optional(),
 			/**
 			 * Free-form tags, normalized by `domain/tags.ts`.
 			 *

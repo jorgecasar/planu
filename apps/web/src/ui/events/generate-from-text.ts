@@ -7,6 +7,7 @@
  */
 
 import { toInputDate } from "../../domain/format-dates.js";
+import { HOURS_RULE } from "../../domain/generated-hours.js";
 import {
 	dateRules,
 	type GenerateContent,
@@ -74,6 +75,7 @@ ${MULTI_EVENT_RULE}
 ${TAG_RULE}
 ${INFO_URL_RULE}
 ${KIND_RULE}
+${HOURS_RULE}
 ${dateRules(today)}
 
 ${examples(today)}`;
