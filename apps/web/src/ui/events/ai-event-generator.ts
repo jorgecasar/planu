@@ -392,11 +392,12 @@ export class PlanuAiEventGenerator extends LitElement {
 
 				${this.mode === "link" ? this.#renderLink(noNetwork) : nothing}
 
-				<!-- A single place for the status, and the text is decided by the
-				     input that triggered it. It used to live inside the image
-				     block, so generating from text would announce that a photo
-				     was being read. -->
-				${this.#renderWorking()}
+				${
+					// A single place for the status, and the text is decided by the
+					// input that triggered it: inside the image block, generating from
+					// text would announce that a photo was being read.
+					this.#renderWorking()
+				}
 
 				<wa-button type="button" appearance="outlined" @click=${this.#dismiss}>
 					${msg("Write it by hand")}
@@ -443,13 +444,13 @@ export class PlanuAiEventGenerator extends LitElement {
 				</div>`;
 	}
 
+	/**
+	 * No `maxlength` on the textarea, on purpose: the native attribute trims the
+	 * paste without saying anything, the silent truncation this limit prevents.
+	 * Whoever pastes too much sees it written out and decides what to remove.
+	 */
 	#renderText(noNetwork: boolean) {
 		return html`<div class="paste">
-					<!-- No \`maxlength\`, and it's not an oversight: the native
-					     attribute **trims the paste** without saying anything, which
-					     is exactly the silent truncation this limit exists to
-					     prevent. Whoever pastes too much sees it written out and
-					     decides what to remove. -->
 					<wa-textarea
 						label=${msg("Paste the text of an invitation, email, message or announcement")}
 						hint=${
