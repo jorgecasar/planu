@@ -138,7 +138,7 @@ export default defineConfig(({ mode, command }) => {
 						groups: [
 							{
 								name: "domain",
-								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|download-file|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing))\.ts$/,
+								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|download-file|pending-share-link|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing))\.ts$/,
 							},
 						],
 					},

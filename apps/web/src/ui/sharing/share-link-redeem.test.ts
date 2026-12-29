@@ -31,6 +31,7 @@ import "../app-shell.js";
 import type { PlanuApp } from "../app-shell.js";
 import {
 	eventPath,
+	HOME_PATH,
 	LOGIN_PATH,
 	PROFILE_PATH,
 	SHARE_PATH,
@@ -295,9 +296,19 @@ function mountApp(options: {
 const settle = (ms = 80) =>
 	new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+function clearInMemoryShareSlots(): void {
+	const slots = globalThis as Record<symbol, unknown>;
+	delete slots[Symbol.for("planu.share-link")];
+	delete slots[Symbol.for("planu.share-link-held")];
+}
+
 afterEach(() => {
+	vi.useRealTimers();
 	document.body.replaceChildren();
 	takeShareLink();
+	clearInMemoryShareSlots();
 	localStorage.clear();
 	sessionStorage.clear();
 	window.history.replaceState({}, "", LOGIN_PATH);
@@ -331,7 +342,6 @@ test("after opening a share link, signing up, and verifying email, the link is r
 		expect(findSignUpLink(mounted.app)).not.toBeNull();
 	});
 	expect(window.location.href).not.toContain(MARKER_LINK_VALUE);
-	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
 	expect(document.cookie).not.toContain(MARKER_LINK_VALUE);
 
 	// Step 1: visitor leaves the preview for the sign-up screen.
@@ -350,7 +360,6 @@ test("after opening a share link, signing up, and verifying email, the link is r
 	});
 	expect(window.location.pathname).toBe(LOGIN_PATH);
 	expect(window.location.href).not.toContain(MARKER_LINK_VALUE);
-	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
 	expect(document.cookie).not.toContain(MARKER_LINK_VALUE);
 
 	// Step 2: account is created, still unverified -> redirected to profile.
@@ -365,7 +374,6 @@ test("after opening a share link, signing up, and verifying email, the link is r
 	expect(window.location.pathname).toBe(PROFILE_PATH);
 	expect(redeemShareLink).not.toHaveBeenCalled();
 	expect(window.location.href).not.toContain(MARKER_LINK_VALUE);
-	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
 	expect(document.cookie).not.toContain(MARKER_LINK_VALUE);
 
 	// Step 3: email is verified -> link is redeemed and event opens as reader.
@@ -693,6 +701,200 @@ test("a consumed share link is not replayed when a different verified account si
 	mounted.setUser(null);
 	await settle();
 	mounted.setUser(OTHER_VERIFIED_USER);
+	await settle();
+
+	expect(redeemShareLink).toHaveBeenCalledTimes(1);
+});
+
+test("redeems a pending share link and opens the event after reloading or verifying email in another tab", async () => {
+	window.history.replaceState(
+		{},
+		"",
+		`${SHARE_PATH}${shareFragment(MARKER_EVENT_ID, MARKER_LINK_VALUE)}`,
+	);
+	captureShareLink(window.location, window.history);
+
+	const firstTab = mountApp({ user: null });
+	await vi.waitFor(() => {
+		expect(findSignUpLink(firstTab.app)).not.toBeNull();
+	});
+	findSignUpLink(firstTab.app)?.dispatchEvent(
+		new MouseEvent("click", {
+			bubbles: true,
+			composed: true,
+			cancelable: true,
+		}),
+	);
+	await vi.waitFor(() => {
+		expect(
+			firstTab.app.shadowRoot?.querySelector("planu-login-view"),
+		).not.toBeNull();
+	});
+	firstTab.setUser(UNVERIFIED_USER);
+	await vi.waitFor(() => {
+		expect(
+			firstTab.app.shadowRoot?.querySelector("planu-profile-view"),
+		).not.toBeNull();
+	});
+
+	// Simulate reloading or opening another tab of the same browser after verifying email.
+	document.body.replaceChildren();
+	clearInMemoryShareSlots();
+	sessionStorage.clear();
+	window.history.replaceState({}, "", HOME_PATH);
+
+	let secondTab!: MountedApp;
+	const redeemShareLink = vi.fn<RedeemFn>(async () => {
+		secondTab.setEvents({
+			status: "ready",
+			events: [sharedEventFor(VERIFIED_USER.uid)],
+		});
+		return { role: "reader" };
+	});
+
+	secondTab = mountApp({
+		user: VERIFIED_USER,
+		sharing: fakeSharing(redeemShareLink),
+	});
+
+	await vi.waitFor(() => {
+		expect(redeemShareLink).toHaveBeenCalledWith(
+			MARKER_EVENT_ID,
+			MARKER_LINK_VALUE,
+		);
+	});
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe(eventPath(MARKER_EVENT_ID));
+	});
+	await vi.waitFor(() => {
+		const eventPage = queryDeep(secondTab.app, "planu-event-page")[0];
+		expect(eventPage).toBeDefined();
+		expect(renderedText(eventPage as Element)).toContain(MARKER_TITLE);
+	});
+
+	expect(redeemShareLink).toHaveBeenCalledTimes(1);
+	expect(window.location.href).not.toContain(MARKER_LINK_VALUE);
+	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
+	expect(storageContains(sessionStorage, MARKER_LINK_VALUE)).toBe(false);
+	expect(document.cookie).not.toContain(MARKER_LINK_VALUE);
+});
+
+test("drops a pending share link after 1 hour so reloading does not redeem it", async () => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	const start = new Date("2026-07-04T12:00:00.000Z");
+	vi.setSystemTime(start);
+
+	window.history.replaceState(
+		{},
+		"",
+		`${SHARE_PATH}${shareFragment(MARKER_EVENT_ID, MARKER_LINK_VALUE)}`,
+	);
+	captureShareLink(window.location, window.history);
+
+	const firstTab = mountApp({ user: UNVERIFIED_USER });
+	await vi.waitFor(() => {
+		expect(
+			firstTab.app.shadowRoot?.querySelector("planu-profile-view"),
+		).not.toBeNull();
+	});
+
+	document.body.replaceChildren();
+	clearInMemoryShareSlots();
+	sessionStorage.clear();
+	window.history.replaceState({}, "", HOME_PATH);
+	vi.setSystemTime(new Date(start.getTime() + ONE_HOUR_MS + 1));
+
+	const redeemShareLink = vi.fn<RedeemFn>(async () => ({ role: "reader" }));
+	mountApp({
+		user: VERIFIED_USER,
+		sharing: fakeSharing(redeemShareLink),
+	});
+	await settle();
+
+	expect(redeemShareLink).not.toHaveBeenCalled();
+	expect(window.location.pathname).not.toBe(eventPath(MARKER_EVENT_ID));
+	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
+	expect(storageContains(sessionStorage, MARKER_LINK_VALUE)).toBe(false);
+});
+
+test("clears a pending share link on sign-out so another account signing in later does not redeem it", async () => {
+	window.history.replaceState(
+		{},
+		"",
+		`${SHARE_PATH}${shareFragment(MARKER_EVENT_ID, MARKER_LINK_VALUE)}`,
+	);
+	captureShareLink(window.location, window.history);
+
+	const redeemShareLink = vi.fn<RedeemFn>(async () => ({ role: "reader" }));
+	const mounted = mountApp({
+		user: UNVERIFIED_USER,
+		sharing: fakeSharing(redeemShareLink),
+	});
+
+	await vi.waitFor(() => {
+		expect(
+			mounted.app.shadowRoot?.querySelector("planu-profile-view"),
+		).not.toBeNull();
+	});
+
+	// Signed-in user signs out before verifying.
+	mounted.setUser(null);
+	await settle();
+
+	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
+	expect(storageContains(sessionStorage, MARKER_LINK_VALUE)).toBe(false);
+
+	// Another verified user signs in after a reload.
+	document.body.replaceChildren();
+	clearInMemoryShareSlots();
+	sessionStorage.clear();
+	window.history.replaceState({}, "", HOME_PATH);
+
+	mountApp({
+		user: OTHER_VERIFIED_USER,
+		sharing: fakeSharing(redeemShareLink),
+	});
+	await settle();
+
+	expect(redeemShareLink).not.toHaveBeenCalled();
+});
+
+test("does not retry a failed share link after reloading the page", async () => {
+	window.history.replaceState(
+		{},
+		"",
+		`${SHARE_PATH}${shareFragment(MARKER_EVENT_ID, MARKER_LINK_VALUE)}`,
+	);
+	captureShareLink(window.location, window.history);
+
+	const redeemShareLink = vi.fn<RedeemFn>(async () => {
+		throw Object.assign(new Error("Link not available"), {
+			code: "functions/not-found",
+		});
+	});
+
+	const firstTab = mountApp({
+		user: VERIFIED_USER,
+		sharing: fakeSharing(redeemShareLink),
+	});
+
+	await vi.waitFor(() => {
+		expect(redeemShareLink).toHaveBeenCalledTimes(1);
+	});
+	await vi.waitFor(() => {
+		expect(alertMessages(firstTab.app).length).toBeGreaterThan(0);
+	});
+	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
+
+	document.body.replaceChildren();
+	clearInMemoryShareSlots();
+	sessionStorage.clear();
+	window.history.replaceState({}, "", HOME_PATH);
+
+	mountApp({
+		user: VERIFIED_USER,
+		sharing: fakeSharing(redeemShareLink),
+	});
 	await settle();
 
 	expect(redeemShareLink).toHaveBeenCalledTimes(1);

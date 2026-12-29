@@ -6,9 +6,16 @@ import axe from "axe-core";
 import { LitElement } from "lit";
 import { afterEach, expect, test, vi } from "vitest";
 import { userContext } from "../../application/context.js";
+import type { SessionUser } from "../../application/ports/session.js";
+import {
+	type SharingPort,
+	sharingContext,
+} from "../../application/ports/sharing.js";
 import "../app-shell.js";
 import type { PlanuApp } from "../app-shell.js";
 import { guardRedirect, LOGIN_PATH } from "../auth/guard.js";
+import { holdShareLink } from "../share-link-fragment.js";
+import "./share-link-redeem.js";
 
 document.documentElement.classList.add("wa-theme-planu", "wa-light");
 
@@ -175,6 +182,7 @@ function mountShellHost(
 
 afterEach(() => {
 	document.body.replaceChildren();
+	localStorage.clear();
 	window.history.replaceState({}, "", LOGIN_PATH);
 	vi.restoreAllMocks();
 });
@@ -685,4 +693,79 @@ test("planu-share-preview-page clears the fragment and reloads when a second sha
 	});
 	expect(visibleText(pageRoot(page))).toContain(MARKER_SECOND_OWNER);
 	expect(pageRoot(page).innerHTML).not.toContain(MARKER_SECOND_LINK_VALUE);
+});
+
+function account(uid: string, emailVerified: boolean): SessionUser {
+	return {
+		uid,
+		email: `${uid}@example.invalid`,
+		displayName: null,
+		photoURL: null,
+		emailVerified,
+		provider: "password",
+	};
+}
+
+function mountRedeem(user: SessionUser, sharing?: SharingPort): LitElement {
+	class RedeemHost extends LitElement {
+		protected override createRenderRoot() {
+			return this;
+		}
+		constructor() {
+			super();
+			new ContextProvider(this, {
+				context: sharingContext,
+				initialValue: sharing,
+			});
+		}
+	}
+	const hostTag = `planu-redeem-uid-host-${Math.random().toString(36).slice(2, 8)}`;
+	customElements.define(hostTag, RedeemHost);
+	const host = document.createElement(hostTag);
+	const redeem = document.createElement("planu-share-redeem");
+	redeem.user = user;
+	host.append(redeem);
+	document.body.append(host);
+	return redeem;
+}
+
+test("a link held by one account is dropped, not redeemed, when another signs in after the app was closed", async () => {
+	holdShareLink({ eventId: MARKER_EVENT_ID, token: MARKER_LINK_VALUE });
+	await mountRedeem(account("MARKER_UID_FIRST", false)).updateComplete;
+	// Closed, and the session ended meanwhile: nothing saw the sign-out.
+	document.body.replaceChildren();
+
+	const redeemShareLink = vi.fn(async () => ({ role: "reader" }));
+	const sharing = { redeemShareLink } as unknown as SharingPort;
+	await mountRedeem(account("MARKER_UID_SECOND", true), sharing).updateComplete;
+
+	expect(redeemShareLink).not.toHaveBeenCalled();
+	expect(JSON.stringify({ ...localStorage })).not.toContain(MARKER_LINK_VALUE);
+});
+
+test("after a reload the preview page shows the pending link without consuming or renewing it", async () => {
+	const { shareLinkPreviewContext } = (await import(
+		/* @vite-ignore */ PORT_MODULE
+	)) as PortModule;
+	holdShareLink({ eventId: MARKER_EVENT_ID, token: MARKER_LINK_VALUE });
+	const held = JSON.stringify({ ...localStorage });
+	const later = Date.now() + 30 * 60 * 1000;
+	vi.spyOn(Date, "now").mockReturnValue(later);
+	window.history.replaceState({}, "", SHARE_PATH);
+
+	const preview = vi.fn(
+		async (): Promise<ShareLinkPreview> => ({
+			title: MARKER_TITLE,
+			startsAt: null,
+			endsAt: null,
+			ownerName: null,
+		}),
+	);
+	const { page } = mountPageHost(shareLinkPreviewContext, { preview });
+
+	await vi.waitFor(() => {
+		expect(visibleText(pageRoot(page))).toContain(MARKER_TITLE);
+	});
+	expect(preview).toHaveBeenCalledWith(MARKER_EVENT_ID, MARKER_LINK_VALUE);
+	expect(JSON.stringify({ ...localStorage })).toBe(held);
 });
