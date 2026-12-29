@@ -240,13 +240,13 @@ async function chooseKind(
 	await settleRadioGroup(control.container);
 }
 
-function findButton(
-	el: PlanuEventEditor,
-	label: string,
-): HTMLElement | undefined {
+function findClearButton(el: PlanuEventEditor): HTMLElement | undefined {
+	const whenFieldset = el.shadowRoot?.querySelector(
+		"form fieldset:not(fieldset fieldset)",
+	);
 	return [
-		...(el.shadowRoot?.querySelectorAll<HTMLElement>("wa-button") ?? []),
-	].find((button) => normalizedText(button) === label);
+		...(whenFieldset?.querySelectorAll<HTMLElement>("wa-button") ?? []),
+	].find((button) => /^clear\b/i.test(normalizedText(button)));
 }
 
 test("un borrador de varios días con kind multiDay muestra la pregunta, lo preselecciona y lo guarda", async () => {
@@ -367,14 +367,15 @@ test("al escribir fechas de varios días a mano aparece la pregunta y guarda la 
 
 	await fillTitle(el, "Art exhibition");
 	await typeField(el, "startDate", "2026-07-07");
-	// followStart sets endDate to the same day: still 1 day, so option 1 stays selected.
+	// Still 1 day: no endDate field, and option 1 stays selected.
 	expect((await readKindControl(el))?.oneDay.checked).toBe(true);
-
-	await typeField(el, "endDate", "2026-07-10");
-	const shown = await readKindControl(el);
-	expect(shown?.window.checked).toBe(true);
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 
 	await chooseKind(el, "multiDay");
+	await typeField(el, "endDate", "2026-07-10");
+	const shown = await readKindControl(el);
+	expect(shown?.multiDay.checked).toBe(true);
+
 	await submitAndWaitForClose(el);
 	expect(repository.calls).toHaveLength(1);
 	expect(repository.calls[0]?.values).toMatchObject({ kind: "multiDay" });
@@ -383,15 +384,15 @@ test("al escribir fechas de varios días a mano aparece la pregunta y guarda la 
 	await el.updateComplete;
 
 	await fillTitle(el, "Book fair");
+	await chooseKind(el, "window");
 	await typeField(el, "startDate", "2026-07-07");
 	await typeField(el, "endDate", "2026-07-10");
-	await chooseKind(el, "window");
 	await submitAndWaitForClose(el);
 	expect(repository.calls).toHaveLength(2);
 	expect(repository.calls[1]?.values).toMatchObject({ kind: "window" });
 });
 
-test("un evento con hora que cruza la medianoche local también muestra la pregunta y guarda kind", async () => {
+test("un evento con hora que cruza la medianoche local abre en Un día pero permite elegir y guardar kind", async () => {
 	const repository = fakeRepository();
 	const el = await mount((editor) => {
 		setState(editor, "eventRepository", repository);
@@ -407,6 +408,7 @@ test("un evento con hora que cruza la medianoche local también muestra la pregu
 
 	const kind = await readKindControl(el);
 	expect(kind).not.toBeNull();
+	expect(kind?.oneDay.checked).toBe(true);
 
 	await chooseKind(el, "multiDay");
 	await submitAndWaitForClose(el);
@@ -488,7 +490,7 @@ test("elegir un día en un evento de varios días iguala el fin al inicio y guar
 	expect((await readKindControl(el))?.window.checked).toBe(true);
 
 	await chooseKind(el, "oneDay");
-	const clearStart = findButton(el, "Clear start");
+	const clearStart = findClearButton(el);
 	expect(clearStart).toBeDefined();
 	clearStart?.click();
 	await el.updateComplete;

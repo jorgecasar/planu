@@ -243,8 +243,8 @@ test("una imagen con hora llega al editor con la hora puesta", async ({
 	// `allDay`'s computation in `parseGeneratedEvent`, `draft.allDay` arrived
 	// `undefined` and the template treated it as all-day — the time fields
 	// looked empty even though `startDate` carried the real hour.
-	await expect(page.getByLabel("Start time")).toHaveValue("21:00");
-	await expect(page.getByLabel("End time")).toHaveValue("23:30");
+	await expect(page.getByLabel("Starts", { exact: true })).toHaveValue("21:00");
+	await expect(page.getByLabel("Ends", { exact: true })).toHaveValue("23:30");
 });
 
 test("una imagen sin hora deja los campos de hora vacíos, no en 00:00", async ({

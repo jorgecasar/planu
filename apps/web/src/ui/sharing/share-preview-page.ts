@@ -156,6 +156,13 @@ export class PlanuSharePreviewPage extends LitElement {
 				${msg("Save it to my plans")}
 			</a>
 			${
+				this.user === null
+					? html`<a href=${LOGIN_PATH} style="align-self: center">
+							${msg("I already have an account: sign in")}
+						</a>`
+					: nothing
+			}
+			${
 				plan.start || plan.end
 					? html`<button
 							type="button"

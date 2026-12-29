@@ -2430,6 +2430,22 @@
   <source>Plans</source>
   <target>Planes</target>
 </trans-unit>
+<trans-unit id="s9b2ffa813c8d2064">
+  <source>Starts</source>
+  <target>Empieza</target>
+</trans-unit>
+<trans-unit id="sbbb2bd6c5f007e7b">
+  <source>Ends</source>
+  <target>Termina</target>
+</trans-unit>
+<trans-unit id="s7f0505e948edb9f3">
+  <source>Ends the next day.</source>
+  <target>Termina al día siguiente.</target>
+</trans-unit>
+<trans-unit id="s61657191fa4a1e92">
+  <source>Clear date</source>
+  <target>Borrar fecha</target>
+</trans-unit>
 <trans-unit id="sc3164461346f3643">
   <source>We couldn't open the shared plan. The link may have expired or been turned off, or the plan may be full.</source>
   <target>No hemos podido abrir el plan compartido. Puede que el enlace haya caducado o esté desactivado, o que el plan esté completo.</target>
@@ -2445,6 +2461,10 @@
 <trans-unit id="s1c73672b90cc87a3">
   <source>Add only to my calendar</source>
   <target>Añadir solo a mi calendario</target>
+</trans-unit>
+<trans-unit id="s2aad7561ee048a18">
+  <source>I already have an account: sign in</source>
+  <target>Ya tengo cuenta: entrar</target>
 </trans-unit>
 </body>
 </file>

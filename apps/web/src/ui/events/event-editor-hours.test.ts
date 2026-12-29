@@ -481,7 +481,7 @@ test("en eventos multiDay, de un solo día o sin periodo no se ofrecen horarios"
 	expect(hoursSection(undated.el)).toBeNull();
 });
 
-test("al escribir fechas de varios días en un alta nueva aparecen los horarios y acortar a un día los oculta", async () => {
+test("al elegir periodo en un alta nueva aparecen los horarios y volver a un día los oculta", async () => {
 	const { el } = await mount(() => {});
 
 	expect(hoursSection(el)).toBeNull();
@@ -489,11 +489,19 @@ test("al escribir fechas de varios días en un alta nueva aparecen los horarios 
 	await fillTitle(el, "Photo fair");
 	await setNamedField(el, "startDate", "2027-01-04");
 	expect(hoursSection(el)).toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 
+	await chooseKind(el, "window");
 	await setNamedField(el, "endDate", "2027-01-10");
 	expect(hoursSection(el)).not.toBeNull();
 
-	await setNamedField(el, "endDate", "2027-01-04");
+	const oneDayRadio = el.shadowRoot?.querySelector<FieldControl>(
+		'wa-radio[value="single"], input[type="radio"][value="single"]',
+	);
+	oneDayRadio?.click();
+	await oneDayRadio?.closest<FieldControl>("wa-radio-group")?.updateComplete;
+	await Promise.resolve();
+	await settle(el);
 	expect(hoursSection(el)).toBeNull();
 });
 
@@ -503,9 +511,9 @@ test("en un evento periodo nuevo se añaden varios turnos y se guardan al crear"
 	const { el, repository } = await mount(() => {});
 
 	await fillTitle(el, "Design festival");
+	await chooseKind(el, "window");
 	await setNamedField(el, "startDate", "2027-01-04");
 	await setNamedField(el, "endDate", "2027-01-15");
-	await chooseKind(el, "window");
 	await openHours(el);
 
 	const addShift = addShiftButton(el);

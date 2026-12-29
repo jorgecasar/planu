@@ -418,13 +418,34 @@ test("cambiar de evento con el editor abierto renueva las etiquetas", async () =
 	el.remove();
 });
 
+async function chooseHow(
+	el: PlanuEventEditor,
+	value: "single" | "multiDay" | "window",
+): Promise<void> {
+	const radio = el.shadowRoot?.querySelector<InputHost>(
+		`wa-radio[value="${value}"], input[type="radio"][value="${value}"]`,
+	);
+	if (!radio) throw new Error(`Option "${value}" is not in the DOM`);
+	radio.click();
+	await radio.closest<InputHost>("wa-radio-group")?.updateComplete;
+	await radio.updateComplete;
+	await Promise.resolve();
+	await el.updateComplete;
+}
+
 // --- Dates and time (T48) ---------------------------------------------------
 
-test("cuatro campos: fecha y hora de inicio, fecha y hora de fin", async () => {
+test("tres campos en Un día (sin fecha de fin) y cuatro en varios días", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
 
+	expect(field(el, "startDate").getAttribute("type")).toBe("date");
+	expect(field(el, "startTime").getAttribute("type")).toBe("time");
+	expect(field(el, "endTime").getAttribute("type")).toBe("time");
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
+
+	await chooseHow(el, "multiDay");
 	expect(field(el, "startDate").getAttribute("type")).toBe("date");
 	expect(field(el, "startTime").getAttribute("type")).toBe("time");
 	expect(field(el, "endDate").getAttribute("type")).toBe("date");
@@ -453,7 +474,7 @@ test("reabrir con horas guardadas las muestra en sus campos", async () => {
 
 	expect(field(el, "startDate").value).toBe("2026-07-04");
 	expect(field(el, "startTime").value).toBe("19:30");
-	expect(field(el, "endDate").value).toBe("2026-07-04");
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 	expect(field(el, "endTime").value).toBe("23:00");
 
 	el.remove();
@@ -516,7 +537,8 @@ test("escribir sólo una hora de fin también guarda el evento con allDay: false
 	});
 
 	await fillTitle(el, "Cena de prueba");
-	await setField(el, "endDate", "2026-07-04");
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
+	await setField(el, "startDate", "2026-07-04");
 	await setField(el, "endTime", "23:00");
 	await submitAndWaitForClose(el);
 
@@ -567,7 +589,7 @@ test("un evento heredado con solo inicio se abre con el fin completado", async (
 	});
 
 	expect(field(el, "startTime").value).toBe("09:00");
-	expect(field(el, "endDate").value).toBe("2026-07-04");
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 	expect(field(el, "endTime").value).toBe("10:00");
 
 	el.remove();
@@ -727,6 +749,7 @@ test("de día completo, las fechas se guardan al comienzo del día local", async
 	});
 
 	await fillTitle(el, "Vacaciones");
+	await chooseHow(el, "multiDay");
 	await setField(el, "startDate", "2026-08-01");
 	await setField(el, "endDate", "2026-08-15");
 	await submitAndWaitForClose(el);
@@ -759,6 +782,7 @@ test("una hora de fin sin su propia fecha no inventa una, y solo inicio no se gu
 	});
 
 	await fillTitle(el, "Turno de guardia");
+	await chooseHow(el, "window");
 	await setField(el, "startDate", "2026-07-04");
 	await setField(el, "startTime", "09:00");
 	await setField(el, "endTime", "17:00");
@@ -1421,6 +1445,7 @@ test("el selector de fin no admite fechas anteriores al inicio, y viceversa", as
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 	const attr = (name: string, attribute: string) =>
 		field(el, name).getAttribute(attribute);
 
@@ -1445,6 +1470,7 @@ test("un fin escrito antes del inicio se ajusta al inicio, y al revés", async (
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "endDate", "2026-07-01");
@@ -1472,10 +1498,11 @@ test("los límites parten de las fechas guardadas del evento", async () => {
 	el.remove();
 });
 
-test("el mismo día, la hora de fin no puede ser anterior a la de inicio", async () => {
+test("el mismo día en varios días, la hora de fin no puede ser anterior a la de inicio", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "endDate", "2026-07-04");
@@ -1492,10 +1519,11 @@ test("el mismo día, la hora de fin no puede ser anterior a la de inicio", async
 	el.remove();
 });
 
-test("mover el inicio después del fin, el mismo día, arrastra la hora de fin", async () => {
+test("mover el inicio después del fin, el mismo día en varios días, arrastra la hora de fin", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "endDate", "2026-07-04");
@@ -1512,6 +1540,7 @@ test("igualar las fechas con una hora de fin anterior arrastra la hora de fin", 
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "endDate", "2026-07-05");
@@ -1531,6 +1560,7 @@ test("poner la fecha de inicio pone la de fin ese mismo día", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 
 	await typeField(el, "startDate", "2026-07-04");
 	expect(field(el, "endDate").value).toBe("2026-07-04");
@@ -1546,7 +1576,7 @@ test("poner la hora de inicio pone la de fin una hora después", async () => {
 
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "startTime", "19:30");
-	expect(field(el, "endDate").value).toBe("2026-07-04");
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 	expect(field(el, "endTime").value).toBe("20:30");
 
 	el.remove();
@@ -1556,6 +1586,7 @@ test("mover el inicio arrastra el fin automático, conservando la duración", as
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "startTime", "19:30");
@@ -1574,6 +1605,7 @@ test("un fin que la persona cambió no se pisa al mover el inicio", async () => 
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
+	await chooseHow(el, "multiDay");
 
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "endDate", "2026-07-15");
@@ -1614,6 +1646,7 @@ test("vaciar el fin y guardar con inicio avisa y no guarda", async () => {
 	});
 
 	await fillTitle(el, "Cena");
+	await chooseHow(el, "multiDay");
 	await typeField(el, "startDate", "2026-07-04");
 	await typeField(el, "endDate", "");
 	submit(el);
@@ -1820,11 +1853,10 @@ test("arriba quedan título, fechas y lugar; el resto, plegado", async () => {
 		...(el.shadowRoot?.querySelectorAll("form [name], form details") ?? []),
 	].map((n) => n.getAttribute("data-field") ?? n.getAttribute("name"));
 
-	expect(order.slice(0, 9)).toEqual([
+	expect(order.slice(0, 8)).toEqual([
 		"title",
 		"startDate",
 		"startTime",
-		"endDate",
 		"endTime",
 		"kind",
 		"location",
@@ -1962,6 +1994,23 @@ test("en inglés el bloque «Cuándo» usa leyendas y etiquetas en inglés, no c
 	const whenLocator = page.getByRole("group", { name: "When", exact: true });
 	expect(whenLocator.query()).toBe(whenFieldset);
 
+	const labelOf = (container: Element | null, name: string) => {
+		const input = container?.querySelector(`[name="${name}"]`);
+		return (
+			input?.getAttribute("label")?.trim() ||
+			input?.querySelector('[slot="label"]')?.textContent?.trim() ||
+			""
+		);
+	};
+
+	// One day: Day, Starts, Ends, and no endDate.
+	expect(whenFieldset?.querySelector('[name="endDate"]')).toBeNull();
+	expect(labelOf(whenFieldset, "startDate")).toBe("Day");
+	expect(labelOf(whenFieldset, "startTime")).toBe("Starts");
+	expect(labelOf(whenFieldset, "endTime")).toBe("Ends");
+
+	// Multi-day: Starts (optional) and Ends (optional) with 4 inputs.
+	await chooseHow(el, "multiDay");
 	const startGroup = whenLocator
 		.getByRole("group", { name: /starts?.*optional/i })
 		.query();
@@ -1976,15 +2025,6 @@ test("en inglés el bloque «Cuándo» usa leyendas y etiquetas en inglés, no c
 	expect(endGroup?.querySelector(":scope > legend")?.textContent?.trim()).toBe(
 		"Ends (optional)",
 	);
-
-	const labelOf = (container: Element | null, name: string) => {
-		const input = container?.querySelector(`[name="${name}"]`);
-		return (
-			input?.getAttribute("label")?.trim() ||
-			input?.querySelector('[slot="label"]')?.textContent?.trim() ||
-			""
-		);
-	};
 	expect(labelOf(startGroup, "startDate")).toMatch(/date/i);
 	expect(labelOf(startGroup, "startTime")).toMatch(/time/i);
 	expect(labelOf(endGroup, "endDate")).toMatch(/date/i);
@@ -2003,8 +2043,9 @@ test("en móvil se pueden vaciar inicio y fin ya introducidos (incluida la hora)
 			id: "1",
 			title: "Cena",
 			startDate: new Date(2026, 6, 4, 19, 30),
-			endDate: new Date(2026, 6, 4, 23, 0),
+			endDate: new Date(2026, 6, 6, 23, 0),
 			allDay: false,
+			kind: "multiDay",
 			isPublic: false,
 			memberIds: ["abc"],
 			roles: {},
@@ -2071,8 +2112,9 @@ test("al guardar, la fecha vaciada desaparece en un evento ya existente y no vue
 		id: "1",
 		title: "Cena",
 		startDate: new Date(2026, 6, 4, 19, 30),
-		endDate: new Date(2026, 6, 4, 23, 0),
+		endDate: new Date(2026, 6, 6, 23, 0),
 		allDay: false,
+		kind: "window" as const,
 		isPublic: false,
 		memberIds: ["abc"],
 		roles: {},
@@ -2121,7 +2163,7 @@ test("al guardar, la fecha vaciada desaparece en un evento ya existente y no vue
 		expect(repository.calls[0]?.id).toBe("1");
 		expect(repository.calls[0]?.values).toMatchObject({
 			startDate: null,
-			endDate: new Date(2026, 6, 4, 23, 0),
+			endDate: new Date(2026, 6, 6, 23, 0),
 			allDay: false,
 		});
 
@@ -2141,7 +2183,7 @@ test("al guardar, la fecha vaciada desaparece en un evento ya existente y no vue
 		);
 		expect(field(el, "startDate").value).toBe("");
 		expect(field(el, "startTime").value).toBe("");
-		expect(field(el, "endDate").value).toBe("2026-07-04");
+		expect(field(el, "endDate").value).toBe("2026-07-06");
 		expect(field(el, "endTime").value).toBe("23:00");
 
 		const endButtons = when
@@ -2192,6 +2234,7 @@ test("con inicio puesto no se ofrece vaciar el fin; vaciar el inicio conserva el
 	});
 
 	try {
+		await chooseHow(el, "window");
 		await typeField(el, "startDate", "2026-07-04");
 		await typeField(el, "startTime", "19:30");
 		await Promise.all(
@@ -2220,8 +2263,9 @@ test("con inicio puesto no se ofrece vaciar el fin; vaciar el inicio conserva el
 			id: "1",
 			title: "Cena",
 			startDate: new Date(2026, 6, 4, 19, 30),
-			endDate: new Date(2026, 6, 4, 23, 0),
+			endDate: new Date(2026, 6, 6, 23, 0),
 			allDay: false,
+			kind: "window",
 			isPublic: false,
 			memberIds: ["abc"],
 			roles: {},
@@ -2260,7 +2304,7 @@ test("con inicio puesto no se ofrece vaciar el fin; vaciar el inicio conserva el
 
 		expect(field(el, "startDate").value).toBe("");
 		expect(field(el, "startTime").value).toBe("");
-		expect(field(el, "endDate").value).toBe("2026-07-04");
+		expect(field(el, "endDate").value).toBe("2026-07-06");
 		expect(field(el, "endTime").value).toBe("23:00");
 
 		// Without a start, "Clear end" is offered and clears the end.

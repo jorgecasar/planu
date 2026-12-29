@@ -165,12 +165,27 @@ async function tabOrderAcrossWhen(el: PlanuEventEditor): Promise<string[]> {
 	return visited;
 }
 
-test("un único bloque «Cuándo» (fieldset con legend) agrupa «Empieza (opcional)» y «Termina (opcional)» en español", async () => {
+async function chooseHow(
+	el: PlanuEventEditor,
+	value: "single" | "multiDay" | "window",
+): Promise<void> {
+	const radio = el.shadowRoot?.querySelector<InputHost>(
+		`wa-radio[value="${value}"], input[type="radio"][value="${value}"]`,
+	);
+	if (!radio) throw new Error(`Option "${value}" is not in the DOM`);
+	radio.click();
+	await radio.closest<InputHost>("wa-radio-group")?.updateComplete;
+	await radio.updateComplete;
+	await Promise.resolve();
+	await el.updateComplete;
+}
+
+test("un único bloque «Cuándo» (fieldset con legend) muestra Día, Empieza y Termina en «Un día», y agrupa «Empieza (opcional)» y «Termina (opcional)» en varios días", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
 
-	const { topFieldsets, whenGroup, startGroup, endGroup } = queryWhenGroups(el);
+	const { topFieldsets, whenGroup } = queryWhenGroups(el);
 	expect(topFieldsets).toHaveLength(1);
 
 	const whenFieldset = topFieldsets[0] ?? null;
@@ -178,6 +193,18 @@ test("un único bloque «Cuándo» (fieldset con legend) agrupa «Empieza (opcio
 	expect(legend?.textContent?.trim()).toBe("Cuándo");
 	expect(whenGroup).toBe(whenFieldset);
 
+	// In "Un día": Día, Empieza, Termina without endDate.
+	expect(inputIn(whenFieldset, "endDate")).toBeNull();
+	expect(inputIn(whenFieldset, "startDate")?.getAttribute("type")).toBe("date");
+	expect(inputIn(whenFieldset, "startTime")?.getAttribute("type")).toBe("time");
+	expect(inputIn(whenFieldset, "endTime")?.getAttribute("type")).toBe("time");
+	expect(fieldLabel(inputIn(whenFieldset, "startDate"))).toBe("Día");
+	expect(fieldLabel(inputIn(whenFieldset, "startTime"))).toBe("Empieza");
+	expect(fieldLabel(inputIn(whenFieldset, "endTime"))).toBe("Termina");
+
+	// In multi-day: "Empieza (opcional)" and "Termina (opcional)" with 4 fields.
+	await chooseHow(el, "multiDay");
+	const { startGroup, endGroup } = queryWhenGroups(el);
 	expect(startGroup).not.toBeNull();
 	expect(endGroup).not.toBeNull();
 	expect(
@@ -220,16 +247,28 @@ test("el bloque «Cuándo» sigue un orden de tabulación natural de inicio a fi
 		editor.open = true;
 	});
 
-	const { whenGroup, startGroup, endGroup } = queryWhenGroups(el);
+	const { whenGroup } = queryWhenGroups(el);
 	expect(whenGroup).not.toBeNull();
-	expect(startGroup).not.toBeNull();
-	expect(endGroup).not.toBeNull();
 
 	// No positive tabindex overrides natural document order.
 	const positiveTabIndexes = [
 		...(whenGroup?.querySelectorAll("[tabindex]") ?? []),
 	].filter((node) => Number(node.getAttribute("tabindex")) > 0);
 	expect(positiveTabIndexes).toEqual([]);
+
+	const visitedOneDay = await tabOrderAcrossWhen(el);
+	expect(visitedOneDay).toEqual([
+		"title",
+		"startDate",
+		"startTime",
+		"endTime",
+		"location",
+	]);
+
+	await chooseHow(el, "multiDay");
+	const { startGroup, endGroup } = queryWhenGroups(el);
+	expect(startGroup).not.toBeNull();
+	expect(endGroup).not.toBeNull();
 
 	// DOM order and visual order both place "Empieza (opcional)" before "Termina".
 	const followsInDom = Boolean(
@@ -250,8 +289,8 @@ test("el bloque «Cuándo» sigue un orden de tabulación natural de inicio a fi
 	);
 	expect(visuallyBefore).toBe(true);
 
-	const visited = await tabOrderAcrossWhen(el);
-	expect(visited).toEqual([
+	const visitedMultiDay = await tabOrderAcrossWhen(el);
+	expect(visitedMultiDay).toEqual([
 		"title",
 		"startDate",
 		"startTime",
@@ -269,11 +308,10 @@ test("desde el bloque «Cuándo» vacío permite guardar un evento sin fecha", a
 		editor.open = true;
 	});
 
-	const { startGroup, endGroup } = queryWhenGroups(el);
-	expect(startGroup).not.toBeNull();
-	expect(endGroup).not.toBeNull();
-	expect(inputIn(startGroup, "startDate")?.value).toBe("");
-	expect(inputIn(endGroup, "endDate")?.value).toBe("");
+	const { whenGroup } = queryWhenGroups(el);
+	expect(whenGroup).not.toBeNull();
+	expect(inputIn(whenGroup, "startDate")?.value).toBe("");
+	expect(inputIn(whenGroup, "endDate")).toBeNull();
 
 	await fillTitle(el, "Plan sin fecha");
 	await submitAndWaitForClose(el);
@@ -294,6 +332,7 @@ test("permite guardar solo con «Termina», tanto día completo como con hora", 
 		editor.open = true;
 	});
 
+	await chooseHow(el, "window");
 	const first = queryWhenGroups(el);
 	expect(first.startGroup).not.toBeNull();
 	expect(first.endGroup).not.toBeNull();
@@ -312,6 +351,7 @@ test("permite guardar solo con «Termina», tanto día completo como con hora", 
 	el.open = true;
 	await el.updateComplete;
 
+	await chooseHow(el, "window");
 	const second = queryWhenGroups(el);
 	expect(second.endGroup).not.toBeNull();
 
@@ -336,18 +376,17 @@ test("rellenar «Empieza (opcional)» actualiza «Termina» (followStart) y guar
 		editor.open = true;
 	});
 
-	const { startGroup, endGroup } = queryWhenGroups(el);
-	expect(startGroup).not.toBeNull();
-	expect(endGroup).not.toBeNull();
+	const { whenGroup } = queryWhenGroups(el);
+	expect(whenGroup).not.toBeNull();
 
 	await fillTitle(el, "Cena de verano");
-	await typeInto(el, inputIn(startGroup, "startDate"), "2026-07-04");
-	expect(inputIn(endGroup, "endDate")?.value).toBe("2026-07-04");
-	expect(inputIn(endGroup, "endTime")?.value).toBe("");
+	await typeInto(el, inputIn(whenGroup, "startDate"), "2026-07-04");
+	expect(inputIn(whenGroup, "endDate")).toBeNull();
+	expect(inputIn(whenGroup, "endTime")?.value).toBe("");
 
-	await typeInto(el, inputIn(startGroup, "startTime"), "19:30");
-	expect(inputIn(endGroup, "endDate")?.value).toBe("2026-07-04");
-	expect(inputIn(endGroup, "endTime")?.value).toBe("20:30");
+	await typeInto(el, inputIn(whenGroup, "startTime"), "19:30");
+	expect(inputIn(whenGroup, "endDate")).toBeNull();
+	expect(inputIn(whenGroup, "endTime")?.value).toBe("20:30");
 
 	await submitAndWaitForClose(el);
 
@@ -367,6 +406,7 @@ test("nunca guarda solo «Empieza (opcional)» sin fecha en «Termina» (HU-786)
 		editor.open = true;
 	});
 
+	await chooseHow(el, "multiDay");
 	const { startGroup, endGroup } = queryWhenGroups(el);
 	expect(startGroup).not.toBeNull();
 	expect(endGroup).not.toBeNull();
@@ -403,16 +443,14 @@ test("a 320 px de ancho en español el bloque «Cuándo» no provoca desbordamie
 		editor.open = true;
 	});
 
-	const { whenGroup, startGroup, endGroup } = queryWhenGroups(el);
+	const { whenGroup } = queryWhenGroups(el);
 	expect(whenGroup).not.toBeNull();
-	expect(startGroup).not.toBeNull();
-	expect(endGroup).not.toBeNull();
+	expect(inputIn(whenGroup, "endDate")).toBeNull();
 
 	const inputs = [
-		inputIn(startGroup, "startDate"),
-		inputIn(startGroup, "startTime"),
-		inputIn(endGroup, "endDate"),
-		inputIn(endGroup, "endTime"),
+		inputIn(whenGroup, "startDate"),
+		inputIn(whenGroup, "startTime"),
+		inputIn(whenGroup, "endTime"),
 	];
 	await Promise.all(inputs.map((input) => input?.updateComplete));
 	await new Promise((resolve) => requestAnimationFrame(resolve));

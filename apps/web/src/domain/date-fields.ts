@@ -70,6 +70,23 @@ export function fromDateFields(fields: DateFields): EventPeriod {
 	};
 }
 
+/** Whether a one-day end time falls on the day after. */
+export function isNextDayEnd({ startTime, endTime }: DateFields): boolean {
+	return startTime !== "" && endTime !== "" && endTime < startTime;
+}
+
+/**
+ * The end date of a one-day event, which the form doesn't ask for. Without a
+ * day there is nothing to derive from, so the end it already had is kept.
+ */
+export function oneDayEndDate(fields: DateFields): string {
+	if (fields.startDate === "") return fields.endDate;
+	if (!isNextDayEnd(fields)) return fields.startDate;
+	const day = new Date(`${fields.startDate}T00:00:00`);
+	day.setDate(day.getDate() + 1);
+	return toInputDate(day);
+}
+
 /**
  * The end the four inputs show once the start changes (HU-786: an event
  * never has only a start).
