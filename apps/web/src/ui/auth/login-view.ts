@@ -137,6 +137,7 @@ export class PlanuLoginView extends LitElement {
 	/** Field the error belongs to; none leaves it a notice above the form. */
 	@state() private errorAt: { form: FormName; field: AuthField } | null = null;
 
+	// The landing is outside the application: its link is plain, a full load.
 	override render() {
 		return html`
 			<wa-card>
@@ -247,7 +248,6 @@ export class PlanuLoginView extends LitElement {
 						${msg("Continue with Google")}
 					</wa-button>
 				</div>
-				<!-- The landing is outside the application: a plain link, a full load. -->
 				<a slot="footer" data-test="back-to-landing" href=${landingPathFor(getLocale())}>${msg("Back to the home page")}</a>
 			</wa-card>
 		`;

@@ -1,5 +1,7 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
+// For the event page: in a chunk of its own it grows the shell's preload map.
+import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome/dist/components/option/option.js";
 import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome/dist/components/radio/radio.js";
@@ -73,15 +75,20 @@ import {
 	sharingContext,
 } from "../../application/ports/sharing.js";
 import { INBOX_PATH } from "../../domain/inbox-path.js";
+import type { Neighbours } from "../../domain/neighbour-ids.js";
 import { editEventPath, isVerified, NEW_EVENT_PATH } from "../auth/guard.js";
 import type { NavigateRequest } from "../navigation.js";
 import { ReceivedInvitesController } from "../sharing/received-invites-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import type { PlanuEventCard } from "./event-card.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
 import styles from "./events-view.css?inline";
 import {
 	captureNeighbours,
 	focusNeighbour,
+	type Opened,
+	rememberOpened,
+	takeOpened,
 	untilDialogsClosed,
 	untilRemoved,
 } from "./focus-after-removal.js";
@@ -158,15 +165,41 @@ export class PlanuEventsView extends LitElement {
 		if (!(await untilRemoved(this.renderRoot, id))) return;
 		if (!(await untilDialogsClosed(this.renderRoot))) return;
 		if (token !== this.#removalToken) return;
+		this.#focusBeside(neighbours);
+	};
+
+	/** The event whose page was opened from this list, until it is checked. */
+	#opened: Opened | undefined;
+
+	readonly #onNavigate = (e: Event): void => {
+		const origin = e.composedPath()[0] as Element;
+		if (origin.localName !== "planu-event-card") return;
+		rememberOpened(this.renderRoot, (origin as PlanuEventCard).event.id);
+	};
+
+	/** Back from a page where the event was deleted or left: nothing has focus. */
+	protected override updated(): void {
+		const opened = this.#opened;
+		const snapshot = this.eventsSnapshot;
+		if (!opened || snapshot?.status !== "ready") return;
+		this.#opened = undefined;
+		if (snapshot.events.some((event) => event.id === opened.id)) return;
+		// After a frame: the cards are painted and the shell has focused `main`.
+		requestAnimationFrame(() => this.#focusBeside(opened.neighbours));
+	}
+
+	#focusBeside(neighbours: Neighbours): void {
 		focusNeighbour(this.renderRoot, neighbours, () => {
 			this.renderRoot
 				.querySelector<PlanuEventFilters>("planu-event-filters")
 				?.focusSearch();
 		});
-	};
+	}
 
 	override connectedCallback(): void {
 		super.connectedCallback();
+		this.#opened = takeOpened();
+		this.addEventListener("planu-navigate", this.#onNavigate);
 		this.addEventListener("planu-event-removing", this.#onRemoving);
 		// Opens the live subscription behind `eventsContext` — see that
 		// context's doc comment in `context.ts` for why this view has to say
@@ -199,6 +232,7 @@ export class PlanuEventsView extends LitElement {
 	 */
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
+		this.removeEventListener("planu-navigate", this.#onNavigate);
 		this.removeEventListener("planu-event-removing", this.#onRemoving);
 		this.setEventsInterest?.(false);
 	}

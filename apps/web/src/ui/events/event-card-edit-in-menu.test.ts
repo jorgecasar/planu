@@ -3,7 +3,6 @@ import { afterEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { userContext } from "../../application/context.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import type { Connectivity } from "../../domain/connectivity.js";
 import type { StoredEvent } from "../../domain/event.js";
 import "./event-card.js";
 import "./event-groups.js";
@@ -12,9 +11,9 @@ import type { PlanuEventCard } from "./event-card.js";
 import type { PlanuEventGroups } from "./event-groups.js";
 import type { PlanuEventPage } from "./event-page.js";
 
-// HU-969: the listing card shows no standalone Edit button at any viewport
-// width; Edit lives inside the card menu (including in "Next up"). View-only
-// members have no Edit option. The event page keeps its own Edit button.
+// HU-1141: the listing card has no Edit action at any viewport width (neither
+// standalone button, native button, nor menu item). The event page keeps its
+// own standalone Edit button for users who can edit.
 
 const { innerWidth, innerHeight } = window;
 
@@ -50,57 +49,34 @@ const event = (overrides: Partial<StoredEvent> = {}): StoredEvent => ({
 	...overrides,
 });
 
-const offline: Connectivity = {
-	online: () => false,
-	subscribe: () => () => {},
-};
-
 const text = (node: Element | null | undefined): string =>
 	node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 
-/** Standalone Edit button in the card, if rendered. */
-function standaloneEditButton(el: PlanuEventCard): HTMLElement | null {
-	return (
-		[...(el.shadowRoot?.querySelectorAll<HTMLElement>("wa-button") ?? [])].find(
-			(button) => /^Edit\b/.test(text(button)),
-		) ?? null
-	);
-}
-
-/** Edit item inside the card's «⋯» dropdown menu, if rendered. */
-function menuEditItem(el: PlanuEventCard): HTMLElement | null {
+/** Any Edit button or menu item in the card, including native `<button>`. */
+function cardEditControl(el: PlanuEventCard): Element | null {
 	return (
 		[
-			...(el.shadowRoot?.querySelectorAll<HTMLElement>(
-				"wa-dropdown > wa-dropdown-item",
+			...(el.shadowRoot?.querySelectorAll(
+				'button, wa-button, wa-dropdown-item, [role="button"], [role="menuitem"]',
 			) ?? []),
-		].find((item) => text(item) === "Edit") ?? null
+		].find(
+			(node) =>
+				!node.hasAttribute("data-info-url") &&
+				(/\b(edit|editar)\b/i.test(text(node)) ||
+					/\b(edit|editar)\b/i.test(node.getAttribute("aria-label") ?? "") ||
+					node.getAttribute("value") === "edit"),
+		) ?? null
 	);
-}
-
-/** Picks a dropdown item the way `wa-dropdown` dispatches selection. */
-async function selectMenuItem(
-	el: PlanuEventCard,
-	item: HTMLElement | null,
-): Promise<void> {
-	el.shadowRoot
-		?.querySelector("wa-dropdown")
-		?.dispatchEvent(
-			new CustomEvent("wa-select", { detail: { item }, bubbles: true }),
-		);
-	await el.updateComplete;
 }
 
 async function mountCard(
 	stored: StoredEvent,
 	uid: string | null,
 	compact: boolean,
-	connectivity?: Connectivity,
 ): Promise<PlanuEventCard> {
 	const el = document.createElement("planu-event-card") as PlanuEventCard;
 	el.compact = compact;
 	el.event = stored;
-	if (connectivity) el.connectivity = connectivity;
 	(el as unknown as { user: unknown }).user = uid ? sessionUser(uid) : null;
 	document.body.append(el);
 	await el.updateComplete;
@@ -144,7 +120,7 @@ async function mountEventPage(
 	return el;
 }
 
-// ── No standalone Edit button at any width; Edit lives in the card menu ──────
+// ── No Edit control anywhere on the listing card at any width ────────────────
 
 test.each([
 	["móvil", 390, 844],
@@ -152,49 +128,23 @@ test.each([
 	["escritorio", 1280, 800],
 	["pantalla ancha", 1600, 900],
 ] as const)(
-	"en %s (%ipx), ni la tarjeta compacta ni la completa muestran botón Editar; va en el menú",
+	"en %s (%ipx), ni la tarjeta compacta ni la completa muestran Editar",
 	async (_label, width, height) => {
 		await page.viewport(width, height);
 
 		const compact = await mountCard(event(), "u1", true);
-		expect(standaloneEditButton(compact)).toBeNull();
-		expect(text(menuEditItem(compact))).toBe("Edit");
-		expect(menuEditItem(compact)?.hasAttribute("slot")).toBe(false);
+		expect(cardEditControl(compact)).toBeNull();
+		expect(compact.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
 		compact.remove();
 
 		const full = await mountCard(event(), "u1", false);
-		expect(standaloneEditButton(full)).toBeNull();
-		expect(text(menuEditItem(full))).toBe("Edit");
-		expect(menuEditItem(full)?.hasAttribute("slot")).toBe(false);
+		expect(cardEditControl(full)).toBeNull();
+		expect(full.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
 		full.remove();
 	},
 );
 
-test("elegir Editar en el menú abre la edición tanto en tarjeta completa como compacta", async () => {
-	await page.viewport(1280, 800);
-
-	for (const compact of [false, true]) {
-		const stored = event({ id: compact ? "e-compact" : "e-full" });
-		const card = await mountCard(stored, "u1", compact);
-		const edits: unknown[] = [];
-		card.addEventListener("planu-edit-event", (e) =>
-			edits.push((e as CustomEvent).detail),
-		);
-
-		const item = menuEditItem(card);
-		expect(standaloneEditButton(card)).toBeNull();
-		expect(item).not.toBeNull();
-
-		await selectMenuItem(card, item);
-
-		expect(edits).toEqual([stored]);
-		card.remove();
-	}
-});
-
-// ── «Lo próximo» (Next up) inside planu-event-groups ─────────────────────────
-
-test("en «Lo próximo», Editar tampoco tiene botón propio y se abre desde el menú en escritorio y móvil", async () => {
+test("en «Lo próximo» y en el resto de grupos, ninguna tarjeta tiene botón ni menú de Editar", async () => {
 	const nextEvent = event({
 		id: "next-1",
 		title: "Concierto próximo",
@@ -229,113 +179,11 @@ test("en «Lo próximo», Editar tampoco tiene botón propio y se abre desde el 
 		expect(nextCard?.hasAttribute("compact")).toBe(false);
 		expect(upcomingCard?.hasAttribute("compact")).toBe(true);
 
-		expect(nextCard ? standaloneEditButton(nextCard) : undefined).toBeNull();
-		expect(text(nextCard ? menuEditItem(nextCard) : null)).toBe("Edit");
-		expect(
-			upcomingCard ? standaloneEditButton(upcomingCard) : undefined,
-		).toBeNull();
-		expect(text(upcomingCard ? menuEditItem(upcomingCard) : null)).toBe("Edit");
-
-		const edits: unknown[] = [];
-		groups.addEventListener("planu-edit-event", (e) =>
-			edits.push((e as CustomEvent).detail),
-		);
-		if (nextCard) {
-			await selectMenuItem(nextCard, menuEditItem(nextCard));
-		}
-		expect(edits).toEqual([nextEvent]);
+		expect(nextCard ? cardEditControl(nextCard) : undefined).toBeNull();
+		expect(nextCard?.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
+		expect(upcomingCard ? cardEditControl(upcomingCard) : undefined).toBeNull();
+		expect(upcomingCard?.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
 		host.remove();
-	}
-});
-
-// ── Permissions: viewers have no Edit option; editors have Edit in the menu ──
-
-test("quien sólo puede ver no tiene la opción Editar en ningún ancho ni en Lo próximo", async () => {
-	const sharedForViewer = event({
-		memberIds: ["u1", "u2"],
-		roles: { u2: "viewer" },
-	});
-
-	for (const [width, height] of [
-		[1280, 800],
-		[390, 844],
-	] as const) {
-		await page.viewport(width, height);
-		for (const compact of [false, true]) {
-			const card = await mountCard(sharedForViewer, "u2", compact);
-			expect(standaloneEditButton(card)).toBeNull();
-			expect(menuEditItem(card)).toBeNull();
-			expect(
-				card.shadowRoot?.querySelector('wa-dropdown-item[value="leave"]'),
-			).not.toBeNull();
-			card.remove();
-		}
-	}
-
-	const unauthenticated = await mountCard(event(), null, false);
-	expect(standaloneEditButton(unauthenticated)).toBeNull();
-	expect(menuEditItem(unauthenticated)).toBeNull();
-	unauthenticated.remove();
-});
-
-test("un invitado editor tiene Editar en el menú de la tarjeta, nunca como botón propio", async () => {
-	const sharedForEditor = event({
-		memberIds: ["u1", "u2"],
-		roles: { u2: "editor" },
-	});
-
-	for (const [width, height] of [
-		[1280, 800],
-		[390, 844],
-	] as const) {
-		await page.viewport(width, height);
-		for (const compact of [false, true]) {
-			const card = await mountCard(sharedForEditor, "u2", compact);
-			const edits: unknown[] = [];
-			card.addEventListener("planu-edit-event", (e) =>
-				edits.push((e as CustomEvent).detail),
-			);
-
-			const item = menuEditItem(card);
-			expect(standaloneEditButton(card)).toBeNull();
-			expect(text(item)).toBe("Edit");
-			expect(
-				card.shadowRoot?.querySelector('wa-dropdown-item[value="leave"]'),
-			).not.toBeNull();
-
-			await selectMenuItem(card, item);
-			expect(edits).toEqual([sharedForEditor]);
-			card.remove();
-		}
-	}
-});
-
-// ── Offline: Edit stays enabled in the menu ──────────────────────────────────
-
-test("sin conexión, Editar sigue habilitado en el menú tanto en tarjeta completa como compacta", async () => {
-	await page.viewport(1280, 800);
-	const planned = event({
-		startDate: new Date(2026, 5, 12, 21, 30),
-		allDay: false,
-	});
-
-	for (const compact of [false, true]) {
-		const card = await mountCard(planned, "u1", compact, offline);
-		const item = menuEditItem(card);
-		expect(standaloneEditButton(card)).toBeNull();
-		expect(item).not.toBeNull();
-		expect(item?.hasAttribute("disabled")).toBe(false);
-		expect(
-			card.shadowRoot
-				?.querySelector('wa-dropdown-item[value="share"]')
-				?.hasAttribute("disabled"),
-		).toBe(true);
-		expect(
-			card.shadowRoot
-				?.querySelector('wa-dropdown-item[value="delete"]')
-				?.hasAttribute("disabled"),
-		).toBe(true);
-		card.remove();
 	}
 });
 

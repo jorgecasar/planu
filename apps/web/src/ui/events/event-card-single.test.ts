@@ -276,8 +276,7 @@ function classifyColumn(
 interface BodyStructure {
 	complete: boolean;
 	dateLeftOfTitle: boolean;
-	triggerRightOfTitle: boolean;
-	triggerInHeaderRow: boolean;
+	hasActionsMenu: boolean;
 	whenBelowTitle: boolean;
 	locationBelowTitle: boolean;
 	whenNotRightColumn: boolean;
@@ -295,18 +294,16 @@ function measureBodyStructure(
 	const root = card.shadowRoot;
 	const dateBlock = root?.querySelector<HTMLElement>(".date-block") ?? null;
 	const h3 = root?.querySelector<HTMLElement>("h3") ?? null;
-	const trigger =
-		root?.querySelector<HTMLElement>('wa-dropdown [slot="trigger"]') ?? null;
 	const whenEl = findTextElement(root, yearMarker);
 	const locEl = findTextElement(root, locationMarker);
 	const tagsList = root?.querySelector<HTMLElement>("ul") ?? null;
+	const hasActionsMenu = root?.querySelector("wa-dropdown") !== null;
 
-	if (!dateBlock || !h3 || !trigger || !whenEl || !locEl || !tagsList) {
+	if (!dateBlock || !h3 || !whenEl || !locEl || !tagsList) {
 		return {
 			complete: false,
 			dateLeftOfTitle: false,
-			triggerRightOfTitle: false,
-			triggerInHeaderRow: false,
+			hasActionsMenu,
 			whenBelowTitle: false,
 			locationBelowTitle: false,
 			whenNotRightColumn: false,
@@ -319,7 +316,6 @@ function measureBodyStructure(
 
 	const dateRect = dateBlock.getBoundingClientRect();
 	const titleRect = h3.getBoundingClientRect();
-	const triggerRect = trigger.getBoundingClientRect();
 	const whenRect = whenEl.getBoundingClientRect();
 	const locRect = locEl.getBoundingClientRect();
 	const tagsRect = tagsList.getBoundingClientRect();
@@ -327,8 +323,7 @@ function measureBodyStructure(
 	return {
 		complete: true,
 		dateLeftOfTitle: dateRect.right <= titleRect.left + 1,
-		triggerRightOfTitle: triggerRect.left >= titleRect.right - 1,
-		triggerInHeaderRow: triggerRect.top < titleRect.bottom,
+		hasActionsMenu,
 		whenBelowTitle: whenRect.top >= titleRect.bottom - 2,
 		locationBelowTitle: locRect.top >= titleRect.bottom - 2,
 		whenNotRightColumn: whenRect.left < titleRect.right,
@@ -531,10 +526,8 @@ test("con y sin portada mantienen la misma estructura interna a 340 px, 560 px y
 
 		expect(a.dateLeftOfTitle, `with cover ${width}px`).toBe(true);
 		expect(b.dateLeftOfTitle, `without cover ${width}px`).toBe(true);
-		expect(a.triggerRightOfTitle, `with cover ${width}px`).toBe(true);
-		expect(b.triggerRightOfTitle, `without cover ${width}px`).toBe(true);
-		expect(a.triggerInHeaderRow, `with cover ${width}px`).toBe(true);
-		expect(b.triggerInHeaderRow, `without cover ${width}px`).toBe(true);
+		expect(a.hasActionsMenu, `with cover ${width}px`).toBe(false);
+		expect(b.hasActionsMenu, `without cover ${width}px`).toBe(false);
 
 		// Metadata stays below the title — never split into a 4-column row when wide.
 		expect(a.whenBelowTitle, `with cover ${width}px`).toBe(true);
@@ -765,10 +758,8 @@ test("en «Lo próximo», la tarjeta mantiene la misma estructura con y sin port
 		expect(b.complete, `without cover ${width}px`).toBe(true);
 		expect(a.dateLeftOfTitle, `with cover ${width}px`).toBe(true);
 		expect(b.dateLeftOfTitle, `without cover ${width}px`).toBe(true);
-		expect(a.triggerRightOfTitle, `with cover ${width}px`).toBe(true);
-		expect(b.triggerRightOfTitle, `without cover ${width}px`).toBe(true);
-		expect(a.triggerInHeaderRow, `with cover ${width}px`).toBe(true);
-		expect(b.triggerInHeaderRow, `without cover ${width}px`).toBe(true);
+		expect(a.hasActionsMenu, `with cover ${width}px`).toBe(false);
+		expect(b.hasActionsMenu, `without cover ${width}px`).toBe(false);
 		expect(a.whenBelowTitle, `with cover ${width}px`).toBe(true);
 		expect(b.whenBelowTitle, `without cover ${width}px`).toBe(true);
 		expect(a.whenNotRightColumn, `with cover ${width}px`).toBe(true);
@@ -967,9 +958,9 @@ test("a 320 px, una ubicación larga se recorta a dos líneas sin desbordar la t
 	}
 });
 
-// ── 5. Preserved interactions across widths: whole card opens & actions menu ─
+// ── 5. Preserved interaction across widths: whole card opens, no menu ────────
 
-test("la tarjeta entera abre el evento y el menú de acciones responde a 320 px, 560 px y 900 px", async () => {
+test("la tarjeta entera abre el evento sin botones de acción a 320 px, 560 px y 900 px", async () => {
 	const stored = makeEvent({
 		id: "e-open",
 		location: "MARKER_LOC_CLICK",
@@ -1002,31 +993,13 @@ test("la tarjeta entera abre el evento y el menú de acciones responde a 320 px,
 			{ path: "/app/events/e-open" },
 		]);
 
-		// The «⋯» menu trigger sits above the stretched link and keeps Edit inside it.
-		const trigger = card.shadowRoot?.querySelector<HTMLElement>(
-			'wa-dropdown [slot="trigger"]',
-		);
-		const hitTrigger = hitInsideCard(card, trigger);
-		expect(hitTrigger?.closest("wa-button"), `trigger hit at ${width}px`).toBe(
-			trigger,
-		);
-
-		const edits: unknown[] = [];
-		const onEdit = (e: Event) => edits.push((e as CustomEvent).detail);
-		card.addEventListener("planu-edit-event", onEdit);
-		const editItem = card.shadowRoot?.querySelector<HTMLElement>(
-			'wa-dropdown > wa-dropdown-item[value="edit"]',
-		);
-		expect(editItem, `edit in menu at ${width}px`).not.toBeNull();
-		card.shadowRoot?.querySelector("wa-dropdown")?.dispatchEvent(
-			new CustomEvent("wa-select", {
-				detail: { item: editItem },
-				bubbles: true,
-			}),
-		);
-		await card.updateComplete;
-		card.removeEventListener("planu-edit-event", onEdit);
-
-		expect(edits, `edit event at ${width}px`).toEqual([stored]);
+		expect(
+			card.shadowRoot?.querySelector("wa-dropdown"),
+			`no menu at ${width}px`,
+		).toBeNull();
+		expect(
+			card.shadowRoot?.querySelectorAll("wa-button, button").length ?? 0,
+			`no action buttons at ${width}px`,
+		).toBe(0);
 	}
 });

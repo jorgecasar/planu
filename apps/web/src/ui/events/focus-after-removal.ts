@@ -10,6 +10,26 @@ export function captureNeighbours(root: ParentNode, id: string): Neighbours {
 	return neighbourIds(ids, id);
 }
 
+/** The card whose page was opened, and the cards that were beside it. */
+export type Opened = { id: string; neighbours: Neighbours };
+
+let opened: Opened | undefined;
+
+/**
+ * An event can be deleted on its own page, where no list is on screen: its
+ * neighbours are noted as the list is left.
+ */
+export function rememberOpened(root: ParentNode, id: string): void {
+	opened = { id, neighbours: captureNeighbours(root, id) };
+}
+
+/** What the last visit noted, handed out once. */
+export function takeOpened(): Opened | undefined {
+	const taken = opened;
+	opened = undefined;
+	return taken;
+}
+
 /**
  * Resolves true once no card with `id` is on screen, false if it is still there
  * after `frames` repaints (the delete failed, or is slow). The card is gone

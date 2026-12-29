@@ -578,9 +578,9 @@ test("sin portada, la tarjeta destacada mantiene énfasis, marca, descripción y
 	}
 });
 
-// ── 5. Shared typography, actions menu and keyboard usability ────────────────
+// ── 5. Shared typography, no actions menu and keyboard usability ─────────────
 
-test("la tarjeta destacada comparte tipografía y menú de acciones con la compacta y es usable con teclado", async () => {
+test("la tarjeta destacada comparte tipografía con la compacta, no tiene menú de acciones y es usable con teclado", async () => {
 	const container = createContainer(560);
 	const stored = makeEvent({ imageUrl: COVER_SVG });
 	const featured = await mountCard(container, stored, false);
@@ -598,27 +598,23 @@ test("la tarjeta destacada comparte tipografía y menú de acciones con la compa
 		cBody ? getComputedStyle(cBody).fontFamily : "",
 	);
 
-	// Edit stays inside the actions menu with accessible trigger name.
+	// Neither featured nor compact cards show action buttons or a dropdown menu (HU-1141).
 	expect(standaloneEditButton(featured)).toBeNull();
 	expect(standaloneEditButton(compact)).toBeNull();
-	expect(normalizedText(menuEditItem(featured))).toBe("Edit");
-	expect(normalizedText(menuEditItem(compact))).toBe("Edit");
+	expect(menuEditItem(featured)).toBeNull();
+	expect(menuEditItem(compact)).toBeNull();
+	expect(menuTrigger(featured)).toBeNull();
+	expect(menuTrigger(compact)).toBeNull();
+	expect(featured.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
+	expect(compact.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
+	expect(featured.shadowRoot?.querySelectorAll("button").length ?? 0).toBe(0);
+	expect(compact.shadowRoot?.querySelectorAll("button").length ?? 0).toBe(0);
 
-	const fTrigger = menuTrigger(featured);
-	const cTrigger = menuTrigger(compact);
-	expect(normalizedText(fTrigger)).toBe(
-		"More actions for “Concierto acústico al atardecer”",
-	);
-	expect(normalizedText(fTrigger)).toBe(normalizedText(cTrigger));
-
-	// Keyboard focus reaches the primary link and the actions menu trigger.
+	// Keyboard focus reaches the primary link.
 	const openLink =
 		featured.shadowRoot?.querySelector<HTMLAnchorElement>("a.open");
 	openLink?.focus();
 	expect(featured.shadowRoot?.activeElement).toBe(openLink);
-
-	featured.focusEntry();
-	expect(featured.shadowRoot?.activeElement).toBe(fTrigger);
 });
 
 // ── 6. Axe WCAG 2.1 AA in light and dark themes ──────────────────────────────

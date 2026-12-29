@@ -5,7 +5,7 @@ import type { PlanuEventCard } from "./event-card.js";
 
 // HU-1149: `planu-event-card` accepts boolean `datedOutside` (false by
 // default); when true it omits its date block, when false it paints it as
-// today, and the card's actions menu stays untouched.
+// today, and the card stays without action buttons (HU-1141).
 
 type DatedOutsideCard = PlanuEventCard & { datedOutside: boolean };
 
@@ -54,12 +54,6 @@ async function mountCard(
 
 const normalizedText = (node: Element | null | undefined): string =>
 	node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-
-const menuValues = (card: PlanuEventCard): (string | null)[] =>
-	[
-		...(card.shadowRoot?.querySelectorAll("wa-dropdown > wa-dropdown-item") ??
-			[]),
-	].map((item) => item.getAttribute("value"));
 
 test("datedOutside es false por defecto y pinta el bloque de fecha como hoy", async () => {
 	const card = await mountCard(makeEvent());
@@ -229,7 +223,7 @@ test("al ocultar el bloque de fecha, el título ocupa el borde inicial de la cab
 	).toBeLessThanOrEqual(2);
 });
 
-test("datedOutside en true no altera el menú de acciones de la tarjeta", async () => {
+test("datedOutside en true sigue abriendo la página del evento sin botones de acción", async () => {
 	const planned = makeEvent({
 		startDate: new Date(2026, 5, 12, 21, 30),
 		allDay: false,
@@ -240,36 +234,20 @@ test("datedOutside en true no altera el menú de acciones de la tarjeta", async 
 	expect(withBlock.shadowRoot?.querySelector(".date-block")).not.toBeNull();
 	expect(withoutBlock.shadowRoot?.querySelector(".date-block")).toBeNull();
 
-	const expectedMenu = ["edit", "ics", "google", "remind", "share", "delete"];
-	expect(menuValues(withBlock)).toEqual(expectedMenu);
-	expect(menuValues(withoutBlock)).toEqual(expectedMenu);
-	expect(
-		normalizedText(
-			withoutBlock.shadowRoot?.querySelector('wa-dropdown [slot="trigger"]'),
-		),
-	).toBe("More actions for “Concierto de verano”");
+	for (const card of [withBlock, withoutBlock]) {
+		expect(card.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
+		expect(
+			card.shadowRoot?.querySelectorAll("wa-button, button, wa-dropdown-item")
+				.length ?? 0,
+		).toBe(0);
+	}
 
-	const edits: unknown[] = [];
-	withoutBlock.addEventListener("planu-edit-event", (e) =>
-		edits.push((e as CustomEvent).detail),
+	const navigations: unknown[] = [];
+	withoutBlock.addEventListener("planu-navigate", (e) =>
+		navigations.push((e as CustomEvent).detail),
 	);
-	const editItem = withoutBlock.shadowRoot?.querySelector(
-		'wa-dropdown-item[value="edit"]',
-	);
-	withoutBlock.shadowRoot?.querySelector("wa-dropdown")?.dispatchEvent(
-		new CustomEvent("wa-select", {
-			detail: { item: editItem },
-			bubbles: true,
-		}),
-	);
-	await withoutBlock.updateComplete;
-	expect(edits).toEqual([planned]);
-
-	withoutBlock.focusEntry();
-	const trigger = withoutBlock.shadowRoot?.querySelector(
-		'wa-dropdown [slot="trigger"]',
-	);
-	expect(withoutBlock.shadowRoot?.activeElement).toBe(trigger);
+	withoutBlock.shadowRoot?.querySelector<HTMLElement>("a.open")?.click();
+	expect(navigations).toEqual([{ path: "/app/events/e1" }]);
 
 	const sharedViewer = makeEvent({
 		memberIds: ["u1", "u2"],
@@ -279,5 +257,10 @@ test("datedOutside en true no altera el menú de acciones de la tarjeta", async 
 		uid: "u2",
 		datedOutside: true,
 	});
-	expect(menuValues(viewerCard).sort()).toEqual(["leave", "remind"]);
+	expect(viewerCard.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
+	expect(
+		viewerCard.shadowRoot?.querySelectorAll(
+			"wa-button, button, wa-dropdown-item",
+		).length ?? 0,
+	).toBe(0);
 });
