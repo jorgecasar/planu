@@ -49,7 +49,6 @@ import {
 	progressMessage,
 	type WorkingOn,
 } from "../../domain/ai-progress.js";
-import { busyGuard } from "../../domain/busy-guard.js";
 import {
 	appConnectivity,
 	type Connectivity,
@@ -63,11 +62,10 @@ import {
 import {
 	completeHttpUrl,
 	extractHttpUrls,
-	isHttpUrl,
 	isOnlyUrl,
-	MAX_URL_LENGTH,
+	isReadableUrl,
 } from "../../domain/linkify.js";
-import { utf8ByteLength } from "../../domain/utf8.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { aiEventGeneratorStyles } from "./ai-event-generator-styles.js";
@@ -225,12 +223,16 @@ export class PlanuAiEventGenerator extends LitElement {
 	initialImage: File | undefined;
 
 	/**
-	 * A text or link that already arrived (shared to the app, #764): written
-	 * into its field on mount and never analysed by itself. The person reviews it
-	 * and asks for the analysis, offline included (the notice explains).
+	 * A text or link that already arrived: written into its field on mount.
+	 * Shared to the app (#764), the person reviews it and asks for the
+	 * analysis, offline included (the notice explains).
 	 */
 	@property({ attribute: false })
 	initialText: string | undefined;
+
+	/** The person already asked to fill it in: analyse `initialText` on mount. */
+	@property({ attribute: false })
+	autoAnalyze = false;
 
 	/**
 	 * One per component instance: rebuilding it on every open would repeat the
@@ -263,6 +265,13 @@ export class PlanuAiEventGenerator extends LitElement {
 		// model here rather than on clicking generate, so the download
 		// happens while the user picks the photo instead of after.
 		void this.#warmUp().then(() => this.#useInitialImage());
+		if (this.autoAnalyze) void this.#analyzeInitialText();
+	}
+
+	#analyzeInitialText(): Promise<void> {
+		return this.mode === "link"
+			? this.#onAnalyzeLink()
+			: this.#onGenerateText();
 	}
 
 	/**
@@ -282,23 +291,17 @@ export class PlanuAiEventGenerator extends LitElement {
 		await this.#fromImage(file);
 	}
 
-	#releaseBusy: (() => void) | undefined;
+	#busyHold = new BusyHoldController(this);
 
 	/** A picture waiting, text typed or an analysis running: do not reload. */
 	override willUpdate(): void {
-		const working =
-			this.running || this.preview !== "" || this.text.trim() !== "";
-		if (working && !this.#releaseBusy) this.#releaseBusy = busyGuard.hold();
-		if (!working && this.#releaseBusy) {
-			this.#releaseBusy();
-			this.#releaseBusy = undefined;
-		}
+		this.#busyHold.set(
+			this.running || this.preview !== "" || this.text.trim() !== "",
+		);
 	}
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
-		this.#releaseBusy?.();
-		this.#releaseBusy = undefined;
 		this.#disposed = true;
 		this.#revokePreview();
 	}
@@ -672,9 +675,7 @@ export class PlanuAiEventGenerator extends LitElement {
 	/** The link to read, `https://` added if missing; `undefined` if it can't be. */
 	get #readableUrl(): string | undefined {
 		const url = completeHttpUrl(this.text);
-		return isHttpUrl(url) && utf8ByteLength(url) <= MAX_URL_LENGTH
-			? url
-			: undefined;
+		return isReadableUrl(url) ? url : undefined;
 	}
 
 	async #onAnalyzeLink(): Promise<void> {

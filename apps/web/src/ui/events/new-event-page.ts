@@ -1,5 +1,6 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
+import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
 import "./event-editor.js";
 
 import { consume } from "@lit/context";
@@ -31,10 +32,11 @@ import {
 } from "../../domain/connectivity.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import type { FailedPageRead } from "../../domain/event-from-links.js";
-import { isOnlyUrl } from "../../domain/linkify.js";
+import { classifyPasteInput } from "../../domain/linkify.js";
 import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
 import { HOME_PATH, NEW_EVENT_PATH } from "../auth/guard.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
 import type { NavigateRequest } from "../navigation.js";
@@ -42,11 +44,11 @@ import { claimShared } from "../shared-image-inbox.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import type { GeneratedDraft, GeneratedField } from "./ai-event-generator.js";
 import { cloudReachable } from "./ai-model-session.js";
-import { AI_MODES, type AiMode, modeTitle } from "./ai-modes.js";
+import { AI_MODES, type AiMode } from "./ai-modes.js";
 
 /**
  * The ways to create an event, as the `mode` query parameter spells them:
- * the AI ones (`AI_MODES`, in the order they are offered), then by hand;
+ * the AI ones (`AI_MODES`), then by hand;
  * `sample` is the empty listing's example, not offered here.
  */
 export type NewEventMode = AiMode | "manual" | "sample";
@@ -66,8 +68,8 @@ export function parseNewEventMode(search: string): NewEventMode | undefined {
 }
 
 /**
- * "New event" as a page of its own (`/app/events/new`, #761): first the
- * ways to create it, each a separate option, then the chosen one. The mode
+ * "New plan" as a page of its own (`/app/events/new`, #761): first one field
+ * for a link or a text, a poster photo or by hand, then the chosen one. The mode
  * lives in the address (`?mode=`), so Back returns to the options and a link
  * can open one directly. The editor opens from here once there is something
  * to review, or straight away to write it by hand.
@@ -134,8 +136,13 @@ export class PlanuNewEventPage extends LitElement {
 	 * being read the generator waits, so it mounts with it.
 	 */
 	@state() private sharedImage: File | undefined;
-	@state() private sharedText: string | undefined;
+	/** What the generator starts with: shared to the app or pasted here. */
+	@state() private generatorText: string | undefined;
+	@state() private autoAnalyze = false;
 	@state() private readingShare = false;
+	@state() private pasted = "";
+
+	#busyHold = new BusyHoldController(this);
 
 	readonly #onPopState = (): void => {
 		this.#readMode();
@@ -174,7 +181,8 @@ export class PlanuNewEventPage extends LitElement {
 		this.failedUrls = [];
 		this.failedPageReads = [];
 		this.sharedImage = undefined;
-		this.sharedText = undefined;
+		this.generatorText = undefined;
+		this.autoAnalyze = false;
 	}
 
 	/** The shared item decides the mode: the address only guessed it. */
@@ -187,17 +195,30 @@ export class PlanuNewEventPage extends LitElement {
 			this.sharedImage = item;
 			return;
 		}
-		// A lone link is read as a page; anything around it makes it a text.
-		const link = isOnlyUrl(item);
-		const mode = link ? "link" : "text";
+		const input = classifyPasteInput(item);
+		const mode = input.kind === "link" ? "link" : "text";
 		if (this.mode !== mode) this.#choose(mode, true);
-		this.sharedText = link ? item.trim() : item;
+		this.generatorText = input.kind === "link" ? input.url : item;
 	}
 
 	/** A lone link pasted as text: same field value, now as a link. */
 	#onLinkPasted(domEvent: CustomEvent<string>): void {
 		this.#choose("link", true);
-		this.sharedText = domEvent.detail;
+		this.generatorText = domEvent.detail;
+	}
+
+	/** «Fill it in for me»: the value itself says which generator reads it. */
+	#fill(): void {
+		const input = classifyPasteInput(this.pasted);
+		if (input.kind === "empty") return;
+		this.#choose(input.kind);
+		this.generatorText = input.kind === "link" ? input.url : input.text;
+		this.autoAnalyze = true;
+	}
+
+	/** Text waiting in the field would be lost by an automatic reload. */
+	override willUpdate(): void {
+		this.#busyHold.set(this.mode === undefined && this.pasted.trim() !== "");
 	}
 
 	/** Same check as the listing's: a button that always fails is worse than none. */
@@ -230,7 +251,7 @@ export class PlanuNewEventPage extends LitElement {
 	override render() {
 		const all = this.eventsSnapshot?.events ?? [];
 		return html`
-			<h2>${msg("New event")}</h2>
+			<h2>${msg("New plan")}</h2>
 			${this.mode === undefined ? this.#renderOptions() : nothing}
 			${
 				isAiMode(this.mode)
@@ -249,7 +270,8 @@ export class PlanuNewEventPage extends LitElement {
 					? html`<planu-ai-event-generator
 							.mode=${this.mode}
 							.initialImage=${this.sharedImage}
-							.initialText=${this.sharedText}
+							.initialText=${this.generatorText}
+							.autoAnalyze=${this.autoAnalyze}
 							@planu-event-field=${this.#onField}
 							@planu-event-generated=${this.#onGenerated}
 							@planu-generator-link=${this.#onLinkPasted}
@@ -275,31 +297,55 @@ export class PlanuNewEventPage extends LitElement {
 
 	#renderOptions() {
 		const offered = this.#aiOffered;
-		// Without the AI, writing by hand is the main action.
-		const manualFirst = !offered && !this.checkingAi;
-		return html`<p>${msg("How do you want to create it?")}</p>
-			<div class="options">
-				${AI_MODES.map(
-					(mode, index) => html`<wa-button
-						data-mode=${mode}
-						variant="brand"
-						appearance=${offered && index === 0 ? "accent" : "outlined"}
-						?disabled=${!offered}
-						@click=${() => this.#choose(mode)}
-					>
-						${modeTitle(mode)}
-					</wa-button>`,
-				)}
-				${this.#renderAiStatus(offered)}
-				<wa-button
-					data-mode="manual"
-					variant=${manualFirst ? "brand" : "neutral"}
-					appearance=${manualFirst ? "accent" : "outlined"}
-					@click=${() => this.#choose("manual")}
-				>
-					${msg("Write it by hand")}
-				</wa-button>
-			</div>`;
+		return html`<div class="options">
+			${this.checkingAi ? nothing : this.#renderPaste(offered)}
+			${this.#renderAiStatus(offered)}
+			<wa-button
+				data-mode="image"
+				variant="brand"
+				appearance="outlined"
+				?disabled=${!offered}
+				@click=${() => this.#choose("image")}
+			>
+				${msg("Upload a photo of a poster")}
+			</wa-button>
+			${this.#renderManual(!offered && !this.checkingAi)}
+		</div>`;
+	}
+
+	#renderPaste(offered: boolean) {
+		return html`<wa-textarea
+				label=${msg("Paste a link or a text")}
+				rows="4"
+				?disabled=${!offered}
+				.value=${this.pasted}
+				@input=${this.#onPaste}
+			></wa-textarea>
+			<wa-button
+				data-fill
+				variant="brand"
+				appearance=${offered ? "accent" : "outlined"}
+				?disabled=${!offered || this.pasted.trim() === ""}
+				@click=${this.#fill}
+			>
+				${msg("Fill it in for me")}
+			</wa-button>`;
+	}
+
+	/** Without the AI, writing it yourself is the main action. */
+	#renderManual(primary: boolean) {
+		return html`<wa-button
+			data-mode="manual"
+			variant=${primary ? "brand" : "neutral"}
+			appearance=${primary ? "accent" : "outlined"}
+			@click=${() => this.#choose("manual")}
+		>
+			${msg("I'll write it myself")}
+		</wa-button>`;
+	}
+
+	#onPaste(event: Event): void {
+		this.pasted = (event.target as HTMLTextAreaElement).value;
 	}
 
 	/** While checking, a loading indicator; without the AI, the reason. */
@@ -316,10 +362,10 @@ export class PlanuNewEventPage extends LitElement {
 			${
 				this.aiAvailable
 					? msg(
-							"You are offline and the AI needs a connection. You can write the event by hand.",
+							"You are offline and the AI needs a connection. You can write the plan yourself.",
 						)
 					: msg(
-							"The AI is not available in this browser or device. You can write the event by hand.",
+							"The AI is not available in this browser or device. You can write the plan yourself.",
 						)
 			}
 		</p>`;

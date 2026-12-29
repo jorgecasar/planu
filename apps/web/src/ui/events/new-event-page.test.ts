@@ -66,30 +66,39 @@ const generatorShown = (el: PlanuNewEventPage) =>
 const option = (el: PlanuNewEventPage, mode: string) =>
 	el.shadowRoot?.querySelector<HTMLElement>(`[data-mode="${mode}"]`) ?? null;
 
-test("sin modo, ofrece tres opciones separadas: imagen, texto y a mano", async () => {
+const pasteField = (el: PlanuNewEventPage) =>
+	el.shadowRoot?.querySelector<HTMLElement & { value: string }>(
+		"wa-textarea",
+	) ?? null;
+
+const fillButton = (el: PlanuNewEventPage) =>
+	el.shadowRoot?.querySelector<HTMLElement>("[data-fill]") ?? null;
+
+test("sin modo, ofrece la foto de un cartel, un campo para pegar y a mano", async () => {
 	setAvailability("available");
 	const el = await mount();
 
 	await vi.waitFor(() =>
 		expect(option(el, "image")?.hasAttribute("disabled")).toBe(false),
 	);
-	expect(option(el, "text")).not.toBeNull();
+	expect(pasteField(el)).not.toBeNull();
 	expect(option(el, "manual")).not.toBeNull();
 	expect(el.shadowRoot?.querySelector("planu-ai-event-generator")).toBeNull();
 });
 
-test("cada opción se nombra por lo que la persona aporta: cartel o folleto, texto, a mano", async () => {
+test("cada vía se nombra por lo que la persona hace: cartel, enlace o texto, escribirlo", async () => {
 	setAvailability("available");
 	const el = await mount();
+	await vi.waitFor(() => expect(pasteField(el)).not.toBeNull());
 
-	expect(el.shadowRoot?.querySelector("p")?.textContent?.trim()).toBe(
-		"How do you want to create it?",
-	);
+	expect(pasteField(el)?.getAttribute("label")).toBe("Paste a link or a text");
+	expect(fillButton(el)?.textContent?.trim()).toBe("Fill it in for me");
 	expect(option(el, "image")?.textContent?.trim()).toBe(
-		"From a poster or flyer",
+		"Upload a photo of a poster",
 	);
-	expect(option(el, "text")?.textContent?.trim()).toBe("From a text");
-	expect(option(el, "manual")?.textContent?.trim()).toBe("Write it by hand");
+	expect(option(el, "manual")?.textContent?.trim()).toBe(
+		"I'll write it myself",
+	);
 });
 
 test("sin conexión y sin modelo local, sólo se ofrece escribirlo a mano", async () => {
@@ -103,7 +112,8 @@ test("sin conexión y sin modelo local, sólo se ofrece escribirlo a mano", asyn
 
 	expect(option(el, "manual")).not.toBeNull();
 	expect(option(el, "image")?.hasAttribute("disabled")).toBe(true);
-	expect(option(el, "text")?.hasAttribute("disabled")).toBe(true);
+	expect(pasteField(el)?.hasAttribute("disabled")).toBe(true);
+	expect(fillButton(el)?.hasAttribute("disabled")).toBe(true);
 	expect(el.shadowRoot?.querySelector("[data-ai-unavailable]")).not.toBeNull();
 });
 
@@ -115,14 +125,19 @@ test("elegida una opción de IA, se puede volver a las opciones y elegir otra", 
 	);
 	option(el, "image")?.click();
 	await el.updateComplete;
-	expect(option(el, "text")).toBeNull();
+	expect(pasteField(el)).toBeNull();
 
 	el.shadowRoot?.querySelector<HTMLElement>("[data-change-option]")?.click();
 	await el.updateComplete;
 
 	expect(window.location.search).toBe("");
-	expect(option(el, "text")).not.toBeNull();
-	option(el, "text")?.click();
+	const field = pasteField(el);
+	expect(field).not.toBeNull();
+	if (!field) return;
+	field.value = "Cena el viernes";
+	field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+	await el.updateComplete;
+	fillButton(el)?.click();
 	await el.updateComplete;
 	expect(window.location.search).toBe("?mode=text");
 });
@@ -487,13 +502,13 @@ const buttonWithText = (root: ParentNode | null | undefined, label: string) =>
 		btn.textContent?.includes(label),
 	) ?? null;
 
-test("ofrece la opción «From a link», que se desactiva sin red ni modelo local", async () => {
+test("el enlace no es una opción aparte: el campo único se desactiva sin red ni modelo local", async () => {
 	setAvailability("available");
 	const el = await mount();
 	await vi.waitFor(() =>
-		expect(option(el, "link")?.hasAttribute("disabled")).toBe(false),
+		expect(pasteField(el)?.hasAttribute("disabled")).toBe(false),
 	);
-	expect(option(el, "link")?.textContent?.trim()).toBe("From a link");
+	expect(option(el, "link")).toBeNull();
 
 	const modes = (await import("./ai-modes.js")) as {
 		AI_MODES: readonly string[];
@@ -512,7 +527,7 @@ test("ofrece la opción «From a link», que se desactiva sin red ni modelo loca
 	});
 	await new Promise((resolve) => setTimeout(resolve, 50));
 	await offlineEl.updateComplete;
-	expect(option(offlineEl, "link")?.hasAttribute("disabled")).toBe(true);
+	expect(pasteField(offlineEl)?.hasAttribute("disabled")).toBe(true);
 });
 
 test("?mode=link abre el generador en modo enlace", async () => {
