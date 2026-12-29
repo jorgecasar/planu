@@ -45,6 +45,7 @@ import {
 } from "../../domain/email-offer-expiry.js";
 import type { EventRole } from "../../domain/event.js";
 import type { InviteEventDetails } from "../../domain/invite-event-details.js";
+import { buildShareUrl } from "../../domain/share-link-url.js";
 import { APP_CHECK_SITE_KEY } from "../config.js";
 import {
 	INVITES_COLLECTION,
@@ -81,12 +82,15 @@ async function callShareLink<Result>(
 }
 
 /** The function names the secret `token`. */
-function toCreatedShareLink(data: {
-	token?: string;
-	value?: string;
-	expiresAt: string;
-}): CreatedShareLink {
-	const { token, value = token, expiresAt } = data;
+function toCreatedShareLink(
+	eventId: string,
+	data: { token?: string; value?: string; expiresAt: string },
+): CreatedShareLink {
+	const { token, expiresAt } = data;
+	// The callable returns the bare token; what gets shared is the address.
+	const value = token
+		? buildShareUrl(window.location.origin, eventId, token)
+		: data.value;
 	if (!value) throw new Error("createShareLink returned no link");
 	return { value, expiresAt };
 }
@@ -99,7 +103,10 @@ function shareLinkMethods(
 > {
 	return {
 		createShareLink: async (eventId) =>
-			toCreatedShareLink(await callShareLink(app, "createShareLink", eventId)),
+			toCreatedShareLink(
+				eventId,
+				await callShareLink(app, "createShareLink", eventId),
+			),
 		getShareLinkStatus: (eventId) =>
 			callShareLink<ShareLinkStatus>(app, "getShareLinkStatus", eventId),
 		revokeShareLink: (eventId) =>

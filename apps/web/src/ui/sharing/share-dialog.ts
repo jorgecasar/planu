@@ -39,6 +39,7 @@ import { AccessList, type Person } from "./access-list.js";
 import { accessRowStyles, renderOwner, renderPerson } from "./access-rows.js";
 import { buildInvitationLink } from "./invitation-link.js";
 import { canManageMembers } from "./permissions.js";
+import type { ShareLinkSection } from "./share-link-section.js";
 
 /** Matches the cap in firestore.rules. */
 const MAX_GUESTS = 20;
@@ -113,6 +114,10 @@ export class PlanuShareDialog extends LitElement {
 		.actions {
 			margin-block-end: var(--wa-space-l);
 		}
+
+		.link-value {
+			overflow-wrap: anywhere;
+		}
 	`,
 		accessRowStyles,
 	];
@@ -139,6 +144,9 @@ export class PlanuShareDialog extends LitElement {
 		getEvent: () => this.event,
 		getUser: () => this.user,
 	});
+
+	/** Loaded on first open: it keeps this chunk, fetched per card, in budget. */
+	#link: ShareLinkSection | undefined;
 
 	@state() private busy = false;
 	@state() private error = "";
@@ -197,6 +205,7 @@ export class PlanuShareDialog extends LitElement {
 			this.#access.reset();
 			void this.#access.load();
 			this.confirmingKey = undefined;
+			void this.#syncLink(changed.has("open"));
 		}
 		// Not on `event`: the snapshot of the removal itself must not silence it.
 		if (changed.has("open")) {
@@ -205,6 +214,22 @@ export class PlanuShareDialog extends LitElement {
 			this.reinvite = undefined;
 			this.undoCancel = undefined;
 		}
+	}
+
+	async #syncLink(reopened: boolean): Promise<void> {
+		const { ShareLinkSection } = await import("./share-link-section.js");
+		this.#link ??= new ShareLinkSection(this, {
+			reportError: (error, context) =>
+				this.errorReporter.report(error, context),
+			getSharing: () => this.sharing,
+			getEventId: () => {
+				const { event, user } = this;
+				return event && user && canManageMembers(event, user.uid)
+					? event.id
+					: undefined;
+			},
+		});
+		this.#link.sync(reopened);
 	}
 
 	override updated(): void {
@@ -317,7 +342,6 @@ export class PlanuShareDialog extends LitElement {
 					</wa-button>
 				</form>
 				${this.#renderHandoff()}
-
 				<h3 tabindex="-1">${msg("People with access")}</h3>
 				<ul class="wa-list-plain">
 					${renderOwner(user)}
@@ -387,6 +411,7 @@ export class PlanuShareDialog extends LitElement {
 							</wa-callout>`
 						: nothing
 				}
+				${this.#link?.render(this.#network.online)}
 				${this.offerPush ? html`<planu-push-ask-card></planu-push-ask-card>` : nothing}
 		`;
 	}

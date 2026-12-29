@@ -2206,6 +2206,42 @@
   <source>Your answer could not be saved. Please try again.</source>
   <target>No se ha guardado. Inténtalo de nuevo.</target>
 </trans-unit>
+<trans-unit id="s1ede01492c47cb34">
+  <source>The link could not be activated.</source>
+  <target>No se pudo activar el enlace.</target>
+</trans-unit>
+<trans-unit id="saaf5ffb04fd3444f">
+  <source>The link could not be revoked.</source>
+  <target>No se pudo revocar el enlace.</target>
+</trans-unit>
+<trans-unit id="s541fc84f87f472b3">
+  <source>Share by link</source>
+  <target>Compartir por enlace</target>
+</trans-unit>
+<trans-unit id="s403fa611896a5790">
+  <source>Revoking the link won't remove people who already joined.</source>
+  <target>Revocar el enlace no quita a quienes ya entraron.</target>
+</trans-unit>
+<trans-unit id="s004778dcbf7dbc60">
+  <source>Activate link</source>
+  <target>Activar enlace</target>
+</trans-unit>
+<trans-unit id="sfec0f0a4b0d6450d">
+  <source>The link is active. It is only shown when created: regenerate it to get a new one.</source>
+  <target>El enlace está activo. Sólo se muestra al crearlo: regenéralo para obtener uno nuevo.</target>
+</trans-unit>
+<trans-unit id="s2407f4cd9cbe0741">
+  <source>Regenerate link</source>
+  <target>Regenerar enlace</target>
+</trans-unit>
+<trans-unit id="sace009997cd3e3fd">
+  <source>Revoke link</source>
+  <target>Revocar enlace</target>
+</trans-unit>
+<trans-unit id="s5b41c27abd7f53d2">
+  <source>The link status could not be loaded. Close and reopen to try again.</source>
+  <target>No se pudo cargar el estado del enlace. Cierra y vuelve a abrir para reintentarlo.</target>
+</trans-unit>
 <trans-unit id="s78bb40199628159f">
   <source>Outside opening hours.</source>
   <target>Fuera del horario de apertura.</target>
