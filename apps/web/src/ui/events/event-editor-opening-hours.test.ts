@@ -94,19 +94,16 @@ async function fillTimedEvent(
 	{
 		startDate,
 		startTime,
-		endDate,
 		endTime,
 	}: {
 		startDate: string;
 		startTime: string;
-		endDate: string;
 		endTime: string;
 	},
 ): Promise<void> {
 	await fillTitle(el, "Cena");
 	await typeField(el, "startDate", startDate);
 	await typeField(el, "startTime", startTime);
-	await typeField(el, "endDate", endDate);
 	await typeField(el, "endTime", endTime);
 }
 
@@ -119,10 +116,10 @@ test("fuera de los turnos avisa sin impedir guardar", async () => {
 		editor.open = true;
 	});
 
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 	await fillTimedEvent(el, {
 		startDate: "2027-01-04",
 		startTime: "09:00",
-		endDate: "2027-01-04",
 		endTime: "10:00",
 	});
 
@@ -146,10 +143,10 @@ test("dentro de los turnos no avisa y guarda", async () => {
 		editor.open = true;
 	});
 
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 	await fillTimedEvent(el, {
 		startDate: "2027-01-04",
 		startTime: "12:00",
-		endDate: "2027-01-04",
 		endTime: "13:00",
 	});
 
@@ -172,10 +169,10 @@ test("día cerrado avisa sin impedir guardar", async () => {
 		editor.open = true;
 	});
 
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 	await fillTimedEvent(el, {
 		startDate: "2027-01-04",
 		startTime: "12:00",
-		endDate: "2027-01-04",
 		endTime: "13:00",
 	});
 
@@ -197,10 +194,10 @@ test("sin horarios configurados no avisa y guarda", async () => {
 		editor.open = true;
 	});
 
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 	await fillTimedEvent(el, {
 		startDate: "2027-01-04",
 		startTime: "12:00",
-		endDate: "2027-01-04",
 		endTime: "13:00",
 	});
 

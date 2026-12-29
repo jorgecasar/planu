@@ -19,7 +19,8 @@ async function createEvent(
 		await page.locator("summary", { hasText: "Description" }).click();
 		await page.getByLabel("Description").fill(extra.description);
 	}
-	if (extra.start) await page.getByLabel("Start date").fill(extra.start);
+	if (extra.start)
+		await page.getByLabel("Day", { exact: true }).fill(extra.start);
 	if (extra.tags) await page.locator("summary", { hasText: "Tags" }).click();
 	for (const tag of extra.tags ?? []) {
 		await page.getByRole("textbox", { name: "Tags" }).fill(tag);

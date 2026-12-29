@@ -37,11 +37,18 @@ async function createEvent(
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
 	if (dates) {
-		await page.getByLabel("Start date").fill(dates.start);
+		// Only an end on another day needs "Several days in a row".
+		const several = dates.end !== undefined && dates.end !== dates.start;
+		if (several) {
+			await page.getByRole("radio", { name: /^Several days in a row/ }).click();
+		}
+		const field = (oneDay: string, severalDays: string) =>
+			page.getByLabel(several ? severalDays : oneDay, { exact: true });
+		await field("Day", "Start date").fill(dates.start);
 		if (dates.startTime)
-			await page.getByLabel("Start time").fill(dates.startTime);
-		if (dates.end) await page.getByLabel("End date").fill(dates.end);
-		if (dates.endTime) await page.getByLabel("End time").fill(dates.endTime);
+			await field("Starts", "Start time").fill(dates.startTime);
+		if (several && dates.end) await page.getByLabel("End date").fill(dates.end);
+		if (dates.endTime) await field("Ends", "End time").fill(dates.endTime);
 	}
 	await page.getByRole("button", { name: "Save event" }).click();
 

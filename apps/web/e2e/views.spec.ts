@@ -53,8 +53,7 @@ async function createDatedEvent(
 ): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByLabel("Start date").fill(dayFromToday(offset));
-	await page.getByLabel("End date").fill(dayFromToday(offset));
+	await page.getByLabel("Day", { exact: true }).fill(dayFromToday(offset));
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 }
@@ -68,10 +67,9 @@ async function createEventTodayWithTime(
 ): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByLabel("Start date").fill(dayFromToday(0));
-	await page.getByLabel("Start time").fill(startTime);
-	await page.getByLabel("End date").fill(dayFromToday(0));
-	await page.getByLabel("End time").fill(endTime);
+	await page.getByLabel("Day", { exact: true }).fill(dayFromToday(0));
+	await page.getByLabel("Starts", { exact: true }).fill(startTime);
+	await page.getByLabel("Ends", { exact: true }).fill(endTime);
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 }

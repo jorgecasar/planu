@@ -321,12 +321,20 @@ test("el editor muestra siempre una sola pregunta 'What is it like?' con tres op
 	expect(how.window.checked).toBe(false);
 });
 
-test("los cuatro campos de inicio y fin siguen visibles en las tres opciones (paso 1)", async () => {
+test("en 'Un día' se ven Día, Empieza y Termina sin fecha de fin; en las otras dos siguen los cuatro campos", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
 
-	for (const choice of ["oneDay", "multiDay", "window"] as const) {
+	await pickOption(el, "oneDay");
+	for (const name of ["startDate", "startTime", "endTime"]) {
+		const input = el.shadowRoot?.querySelector<HTMLElement>(`[name="${name}"]`);
+		expect(input).not.toBeNull();
+		if (input) expect(isVisible(input)).toBe(true);
+	}
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
+
+	for (const choice of ["multiDay", "window"] as const) {
 		await pickOption(el, choice);
 		for (const name of ["startDate", "startTime", "endDate", "endTime"]) {
 			const input = el.shadowRoot?.querySelector<HTMLElement>(
@@ -387,7 +395,7 @@ test("la selección inicial sigue las reglas de kind y fechas", async () => {
 	expect((await readHowControl(noKindMultiDay))?.window.checked).toBe(true);
 });
 
-test("si las fechas pasan a abarcar varios días con 'Un día' marcado, la selección pasa a 'Elijo qué día voy'", async () => {
+test("elegir un tipo de varios días muestra la fecha de fin y mantiene la opción elegida al alargar el periodo", async () => {
 	const el = await mount((editor) => {
 		editor.open = true;
 	});
@@ -396,7 +404,9 @@ test("si las fechas pasan a abarcar varios días con 'Un día' marcado, la selec
 
 	await typeField(el, "startDate", "2026-07-07");
 	expect((await readHowControl(el))?.oneDay.checked).toBe(true);
+	expect(el.shadowRoot?.querySelector('[name="endDate"]')).toBeNull();
 
+	await pickOption(el, "window");
 	await typeField(el, "endDate", "2026-07-10");
 	const afterSpan = await readHowControl(el);
 	expect(afterSpan?.window.checked).toBe(true);
@@ -426,7 +436,7 @@ test("elegir 'Un día' con un periodo de varios días iguala el fin al inicio, a
 
 	await pickOption(el, "oneDay");
 
-	expect(fieldValue(el, "endDate")).toBe("2026-07-07");
+	expect(fieldValue(el, "endDate")).toBeNull();
 	const newNotices = visibleNoticeTexts(el).filter(
 		(text) => !noticesBefore.includes(text),
 	);
@@ -566,18 +576,18 @@ test("las tres opciones se guardan con el kind correspondiente (sin kind, multiD
 	el.open = true;
 	await el.updateComplete;
 	await fillTitle(el, "Multi day plan");
+	await pickOption(el, "multiDay");
 	await typeField(el, "startDate", "2026-07-07");
 	await typeField(el, "endDate", "2026-07-10");
-	await pickOption(el, "multiDay");
 	await submitAndWaitForClose(el);
 	expect(repository.calls[1]?.values.kind).toBe("multiDay");
 
 	el.open = true;
 	await el.updateComplete;
 	await fillTitle(el, "Window plan");
+	await pickOption(el, "window");
 	await typeField(el, "startDate", "2026-07-07");
 	await typeField(el, "endDate", "2026-07-10");
-	await pickOption(el, "window");
 	await submitAndWaitForClose(el);
 	expect(repository.calls[2]?.values.kind).toBe("window");
 });

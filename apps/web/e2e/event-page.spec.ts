@@ -21,10 +21,9 @@ async function createPlannedEvent(
 	await page.locator("summary", { hasText: "Tags" }).click();
 	await page.getByRole("textbox", { name: "Tags" }).fill("música");
 	await page.getByRole("textbox", { name: "Tags" }).press("Enter");
-	await page.getByLabel("Start date").fill("2030-06-12");
-	await page.getByLabel("Start time").fill("20:00");
-	await page.getByLabel("End date").fill("2030-06-12");
-	await page.getByLabel("End time").fill("22:00");
+	await page.getByLabel("Day", { exact: true }).fill("2030-06-12");
+	await page.getByLabel("Starts", { exact: true }).fill("20:00");
+	await page.getByLabel("Ends", { exact: true }).fill("22:00");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
