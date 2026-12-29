@@ -43,7 +43,6 @@ import {
 	describeInferenceSource,
 	type InferenceSourceName,
 } from "../../domain/ai-policy.js";
-import { busyGuard } from "../../domain/busy-guard.js";
 import {
 	appConnectivity,
 	type Connectivity,
@@ -70,6 +69,7 @@ import {
 } from "../../domain/page-read-error.js";
 import { normalizeTags } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
@@ -303,7 +303,7 @@ export class PlanuEventEditor extends LitElement {
 	/** The person has typed or picked something in this form. */
 	#touched = false;
 
-	#releaseBusy: (() => void) | undefined;
+	#busyHold = new BusyHoldController(this);
 
 	/** Not private: nothing reads it, and `tsc` rejects an unread private. */
 	readonly pinnedActions = new PinnedActions(this);
@@ -311,24 +311,12 @@ export class PlanuEventEditor extends LitElement {
 	override connectedCallback(): void {
 		super.connectedCallback();
 		// Reconnected with the form still open: it holds the update back again.
-		if (this.open && !this.#releaseBusy) this.#releaseBusy = busyGuard.hold();
-	}
-
-	override disconnectedCallback(): void {
-		super.disconnectedCallback();
-		this.#releaseBusy?.();
-		this.#releaseBusy = undefined;
+		this.#busyHold.set(this.open);
 	}
 
 	override willUpdate(changed: Map<string, unknown>): void {
 		// An open form holds an update back: it would reload under the person.
-		if (changed.has("open")) {
-			if (this.open && !this.#releaseBusy) this.#releaseBusy = busyGuard.hold();
-			if (!this.open && this.#releaseBusy) {
-				this.#releaseBusy();
-				this.#releaseBusy = undefined;
-			}
-		}
+		if (changed.has("open")) this.#busyHold.set(this.open);
 		// A new form (reopened, other event, new draft) starts from its own
 		// dates, not from what was typed into the previous one.
 		if (changed.has("open") || changed.has("event") || changed.has("draft")) {

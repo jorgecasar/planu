@@ -13,7 +13,7 @@ import {
 } from "./verified-account.js";
 
 const FIRESTORE_EMULATOR =
-	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents";
+	"http://127.0.0.1:8181/v1/projects/demo-planu/databases/planu/documents";
 
 /**
  * Verificada, no sólo creada: ADR 0011 exige un email verificado para usar
@@ -39,7 +39,7 @@ test("la navegación lleva de verdad a /app/profile", async ({ page }) => {
 	await page.getByRole("link", { name: "My account" }).click();
 
 	await expect(page).toHaveURL(/\/app\/profile$/);
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 });
 
 test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
@@ -47,7 +47,7 @@ test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
 }) => {
 	await signUp(page);
 	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 
 	await page.getByRole("link", { name: "Back to my plans" }).click();
 	await expect(page).toHaveURL(/\/app$/);
@@ -156,7 +156,7 @@ test("descargar mis datos entrega un JSON con el evento propio (HU-448)", async 
 test("el perfil no tiene violaciones de accesibilidad", async ({ page }) => {
 	await signUp(page);
 	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 
 	const results = await axeBuilder(page).analyze();
 	expect(results.violations).toEqual([]);

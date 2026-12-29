@@ -9,9 +9,6 @@ import { afterEach, beforeAll, expect, test } from "vitest";
 import { userContext } from "../../application/context.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
-import { buildAgenda } from "../calendar/agenda-days.js";
-import "../calendar/agenda-view.js";
-import type { PlanuAgendaView } from "../calendar/agenda-view.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "./event-card.js";
 import type { PlanuEventCard } from "./event-card.js";
@@ -773,66 +770,9 @@ test("en «Lo próximo», la tarjeta mantiene la misma estructura con y sin port
 	}
 });
 
-test("en la vista agenda ninguna tarjeta muestra descripción en ningún ancho", async () => {
-	const now = new Date(2026, 4, 10, 10, 0);
-	const upcoming = makeEvent({
-		id: "ag-up",
-		title: "Agenda futuro",
-		description: "MARKER_DESC_AGENDA_UPCOMING",
-		startDate: new Date(2026, 4, 20, 19, 0),
-		endDate: new Date(2026, 4, 20, 21, 0),
-		imageUrl: COVER_SVG,
-		tags: ["cine"],
-	});
-	const undated = makeEvent({
-		id: "ag-undated",
-		title: "Agenda sin fecha",
-		description: "MARKER_DESC_AGENDA_UNDATED",
-		startDate: null,
-		endDate: null,
-		imageUrl: COVER_SVG,
-		tags: ["ideas"],
-	});
-	const past = makeEvent({
-		id: "ag-past",
-		title: "Agenda pasado",
-		description: "MARKER_DESC_AGENDA_PAST",
-		startDate: new Date(2026, 4, 1, 18, 0),
-		endDate: new Date(2026, 4, 1, 20, 0),
-		imageUrl: COVER_SVG,
-		tags: ["archivo"],
-	});
-
-	const container = createContainer(340);
-	new ContextProvider(container, { context: userContext, initialValue: OWNER });
-	const agendaView = document.createElement(
-		"planu-agenda-view",
-	) as PlanuAgendaView;
-	agendaView.agenda = buildAgenda([upcoming, undated, past], {
-		now,
-		locale: "es",
-	});
-	agendaView.narrowed = true;
-	container.append(agendaView);
-	await agendaView.updateComplete;
-	const cards = [
-		...(agendaView.shadowRoot?.querySelectorAll<PlanuEventCard>(
-			"planu-event-card",
-		) ?? []),
-	];
-	await Promise.all(cards.map((card) => settleCard(card)));
-
-	expect(cards).toHaveLength(3);
-
-	for (const width of [340, 560, 900]) {
-		await resizeContainer(container, width, cards);
-		expect(
-			cards.map((card) =>
-				findVisibleDescription(card, card.event.description ?? ""),
-			),
-			`agenda descriptions at ${width}px`,
-		).toEqual([null, null, null]);
-	}
+test("cuando la vista guardada era agenda, se cargan las tarjetas sin planos de agenda", async () => {
+	await import("./events-view.js");
+	expect(customElements.get("planu-agenda-view")).toBeUndefined();
 });
 
 // ── 4. Long title & location clamp to 2 lines without overflowing at 320 px ──

@@ -329,7 +329,7 @@ describe(".github/workflows/ci.yml e2e sharding (HU-962)", () => {
 
 		expect(e2eRunSteps).toHaveLength(1);
 		expect(command).toMatch(
-			/\bfirebase emulators:exec\b.*--project planu-app\b.*--only auth,firestore,storage\b/,
+			/\bfirebase emulators:exec\b.*--project demo-planu\b.*--only auth,firestore,storage\b/,
 		);
 		expect(command).toMatch(
 			/\bnpm run test:e2e --workspace @planu\/web --\s+(?=[^"]*--trace retain-on-failure)(?=[^"]*--shard=\$\{\{\s*matrix\.shard\s*\}\}\/3\b)/,

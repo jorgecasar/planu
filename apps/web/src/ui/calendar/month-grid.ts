@@ -354,7 +354,7 @@ export interface MonthGrid<T> {
  * with a bare date it barely showed, but with an hour, two events on the
  * same day came out in whatever order Firestore happened to return, which
  * is an unordered list of times. It's a property of the grid, same as
- * `groupEvents` and `buildAgenda` already do; the caller doesn't have to
+ * `groupEvents` already does; the caller doesn't have to
  * sort beforehand.
  */
 export function buildMonthGrid<T extends PlanuEvent>(

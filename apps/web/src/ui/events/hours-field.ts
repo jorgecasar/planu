@@ -1,13 +1,16 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
+import "@awesome.me/webawesome/dist/components/tag/tag.js";
 
+import type WaTag from "@awesome.me/webawesome/dist/components/tag/tag.js";
 import { msg, str } from "@lit/localize";
 import { css, html, type ReactiveControllerHost } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { PlanuEvent } from "../../domain/event.js";
-import { toInputDate } from "../../domain/format-dates.js";
+import { formatEventDates, toInputDate } from "../../domain/format-dates.js";
 import { type Shift, shiftSchema } from "../../domain/opening-hours.js";
 import { getLocale } from "../../i18n/localization.js";
+import { formatWeekdays, openingSentence } from "./opening-hours-section.js";
 
 /** The caps of ADR 0041, the same as the schema's and the rules'. */
 const MAX_SHIFTS = 10;
@@ -52,24 +55,17 @@ function toDate(day: string): Date {
 	return new Date(`${day}T00:00:00`);
 }
 
-/** 1 January 2023 was a Sunday, day 0. */
-function weekdayName(day: number): string {
-	return new Intl.DateTimeFormat(getLocale(), { weekday: "short" }).format(
-		new Date(2023, 0, 1 + day),
-	);
-}
-
 function shiftError(field: PropertyKey | undefined): string {
 	if (field === "weekdays") return msg("Choose at least one day of the week.");
-	if (field === "endDate") return msg("A shift cannot end before it starts.");
-	if (field === "closes") return msg("A shift must close after it opens.");
-	return msg("Check the shifts.");
+	if (field === "endDate") return msg("It cannot end before it starts.");
+	if (field === "closes") return msg("It must close after it opens.");
+	return msg("Check the hours.");
 }
 
 function parseShift(row: ShiftRow): Shift | string {
 	const { startDate, endDate, weekdays, opens, closes } = row;
 	if (!startDate || !endDate || !opens || !closes) {
-		return msg("Fill in every date and time of each shift.");
+		return msg("Fill in dates and times.");
 	}
 	const parsed = shiftSchema.safeParse({
 		startDate: toDate(startDate),
@@ -93,6 +89,8 @@ export class HoursField {
 	#shown: Rows | undefined;
 	#source: Hours | undefined;
 	#nextId = 0;
+	/** Rows showing their fields; the rest read as a sentence or a tag. */
+	readonly #editing = new Set<number>();
 
 	constructor(
 		private readonly host: ReactiveControllerHost & {
@@ -121,7 +119,7 @@ export class HoursField {
 			shifts.push(shift);
 		}
 		if (rows.closedDays.some(({ date }) => !date)) {
-			return { error: msg("Fill in or remove the empty closed day.") };
+			return { error: msg("Fill in the closed day.") };
 		}
 		const closedDays = rows.closedDays.map(({ date }) => toDate(date));
 		return {
@@ -134,24 +132,33 @@ export class HoursField {
 
 	render(initial: Hours) {
 		const { shifts, closedDays } = this.#rows(initial);
+		void this.#nameTags();
 		return html`<div class="wa-stack">
 			${repeat(
 				shifts,
 				(row) => row.id,
-				(row, index) => this.#renderShift(row, index),
+				(row, index) =>
+					this.#editing.has(row.id)
+						? this.#renderShift(row, index)
+						: this.#renderSummary(row),
 			)}
 			<wa-button
 				appearance="outlined"
 				data-add-shift
 				?disabled=${shifts.length >= MAX_SHIFTS}
 				@click=${this.#addShift}
-				>${msg("Add shift")}</wa-button
+				>${msg("Add hours")}</wa-button
 			>
-			${repeat(
-				closedDays,
-				(row) => row.id,
-				(row) => this.#renderClosedDay(row),
-			)}
+			<div class="wa-cluster">
+				${repeat(
+					closedDays,
+					(row) => row.id,
+					(row) =>
+						this.#editing.has(row.id)
+							? this.#renderClosedDay(row)
+							: this.#renderClosedTag(row),
+				)}
+			</div>
 			<wa-button
 				appearance="outlined"
 				data-add-closed-day
@@ -190,6 +197,20 @@ export class HoursField {
 		};
 	}
 
+	#renderSummary(row: ShiftRow) {
+		const startDate = toDate(row.startDate);
+		const endDate = toDate(row.endDate);
+		const shift = { ...row, startDate, endDate };
+		return html`<div class="wa-cluster" data-shift=${row.id}>
+			<span>${openingSentence(shift, getLocale())}</span>
+			<wa-button
+				appearance="plain"
+				@click=${() => this.#toggleEditing(row.id, `[data-shift="${row.id}"] wa-input`)}
+				>${msg("Change")}</wa-button
+			>
+		</div>`;
+	}
+
 	#renderShift(row: ShiftRow, index: number) {
 		const input = (
 			key: ShiftText,
@@ -199,7 +220,7 @@ export class HoursField {
 		) => {
 			const onType = (event: Event) => {
 				const { value } = event.target as HTMLInputElement;
-				this.#patchShift(row.id, { [key]: value ?? "" });
+				this.#patch(row.id, { [key]: value ?? "" });
 			};
 			return html`<wa-input
 				type=${type}
@@ -210,8 +231,8 @@ export class HoursField {
 				@change=${onType}
 			></wa-input>`;
 		};
-		return html`<fieldset class="dates" data-shift>
-			<legend>${msg(str`Shift ${index + 1}`)}</legend>
+		return html`<fieldset class="dates" data-shift=${row.id}>
+			<legend>${msg(str`Hours ${index + 1}`)}</legend>
 			${input("startDate", "date", "shiftStartDate", msg("First day"))}
 			${input("endDate", "date", "shiftEndDate", msg("Last day"))}
 			${this.#renderWeekdays(row)}
@@ -219,16 +240,18 @@ export class HoursField {
 			${input("closes", "time", "shiftCloses", msg("Closing time"))}
 			<wa-button
 				appearance="plain"
-				data-remove-shift
-				@click=${() => this.#removeShift(row.id)}
-				>${msg("Remove shift")}</wa-button
+				@click=${() => this.#remove(row.id, "[data-add-shift]")}
+				>${msg("Remove hours")}</wa-button
 			>
 		</fieldset>`;
 	}
 
 	#renderWeekdays(row: ShiftRow) {
-		const onToggle = (day: number) => (event: Event) =>
-			this.#toggleDay(row.id, day, (event.target as HTMLInputElement).checked);
+		const onToggle = (day: number) => (event: Event) => {
+			const { checked } = event.target as HTMLInputElement;
+			const others = row.weekdays.filter((other) => other !== day);
+			this.#patch(row.id, { weekdays: checked ? [...others, day] : others });
+		};
 		return html`<fieldset class="weekdays">
 			<legend>${msg("Days of the week")}</legend>
 			<div class="wa-cluster">
@@ -240,17 +263,27 @@ export class HoursField {
 							.checked=${row.weekdays.includes(day)}
 							@change=${onToggle(day)}
 						/>
-						${weekdayName(day)}
+						${formatWeekdays([day], getLocale())}
 					</label>`,
 				)}
 			</div>
 		</fieldset>`;
 	}
 
+	#renderClosedTag(row: ClosedDayRow) {
+		const day = toDate(row.date);
+		return html`<wa-tag
+			.withRemove=${true}
+			data-closed-day
+			@wa-remove=${() => this.#remove(row.id, "[data-add-closed-day]")}
+			>${formatEventDates(day, day, true, getLocale())}</wa-tag
+		>`;
+	}
+
 	#renderClosedDay(row: ClosedDayRow) {
 		const onType = (event: Event) => {
 			const { value } = event.target as HTMLInputElement;
-			this.#setClosedDay(row.id, value ?? "");
+			this.#patch(row.id, { date: value ?? "" });
 		};
 		return html`<div class="wa-cluster wa-align-items-end" data-closed-day>
 			<wa-input
@@ -262,10 +295,15 @@ export class HoursField {
 				@change=${onType}
 			></wa-input>
 			<wa-button
+				appearance="outlined"
+				?disabled=${!row.date}
+				@click=${() => this.#toggleEditing(row.id, "[data-add-closed-day]")}
+				>${msg("Add")}</wa-button
+			>
+			<wa-button
 				appearance="plain"
-				data-remove-closed-day
-				@click=${() => this.#removeClosedDay(row.id)}
-				>${msg("Remove closed day")}</wa-button
+				@click=${() => this.#remove(row.id, "[data-add-closed-day]")}
+				>${msg("Cancel")}</wa-button
 			>
 		</div>`;
 	}
@@ -276,60 +314,76 @@ export class HoursField {
 		this.host.requestUpdate();
 	}
 
-	#patchShift(id: number, patch: Partial<ShiftRow>): void {
-		this.#update(({ shifts }) => ({
-			shifts: shifts.map((row) => (row.id === id ? { ...row, ...patch } : row)),
+	/** Ids are unique across both lists: only the row's own list changes. */
+	#patch(id: number, patch: Partial<ShiftRow & ClosedDayRow>): void {
+		const apply = <Row extends { id: number }>(row: Row): Row =>
+			row.id === id ? { ...row, ...patch } : row;
+		this.#update(({ shifts, closedDays }) => ({
+			shifts: shifts.map(apply),
+			closedDays: closedDays.map(apply),
 		}));
 	}
 
-	#toggleDay(id: number, day: number, checked: boolean): void {
-		this.#update(({ shifts }) => ({
-			shifts: shifts.map((row) => {
-				if (row.id !== id) return row;
-				const others = row.weekdays.filter((other) => other !== day);
-				return { ...row, weekdays: checked ? [...others, day] : others };
-			}),
-		}));
+	#toggleEditing(id: number, focus: string): void {
+		if (!this.#editing.delete(id)) this.#editing.add(id);
+		this.host.requestUpdate();
+		void this.#focus(focus);
 	}
 
-	#setClosedDay(id: number, date: string): void {
-		this.#update(({ closedDays }) => ({
-			closedDays: closedDays.map((row) => (row.id === id ? { id, date } : row)),
-		}));
+	/** Complete rows read as sentences again: one thing is edited at a time. */
+	#foldShifts(): void {
+		for (const row of (this.#typed ?? this.#shown)?.shifts ?? []) {
+			if (typeof parseShift(row) !== "string") this.#editing.delete(row.id);
+		}
+	}
+
+	/**
+	 * `wa-tag` names every remove button just "Remove" and offers no way to
+	 * change it: name each one after its day.
+	 */
+	async #nameTags(): Promise<void> {
+		await this.host.updateComplete;
+		const tags = this.host.renderRoot.querySelectorAll<WaTag>("wa-tag");
+		for (const tag of tags) {
+			await tag.updateComplete;
+			const button = tag.shadowRoot?.querySelector("wa-button");
+			const name = msg(str`Remove ${tag.textContent}`);
+			button?.setAttribute("aria-label", name);
+			button?.querySelector("wa-icon")?.setAttribute("label", name);
+		}
 	}
 
 	readonly #addShift = (): void => {
+		const id = this.#nextId++;
 		const empty = { startDate: "", endDate: "", opens: "", closes: "" };
+		this.#editing.add(id);
 		this.#update(({ shifts }) => ({
-			shifts: [...shifts, { ...empty, id: this.#nextId++, weekdays: [] }],
+			shifts: [...shifts, { ...empty, id, weekdays: [] }],
 		}));
 		this.options.onEdit();
 	};
 
 	readonly #addClosedDay = (): void => {
+		this.#foldShifts();
+		const id = this.#nextId++;
+		this.#editing.add(id);
 		this.#update(({ closedDays }) => ({
-			closedDays: [...closedDays, { id: this.#nextId++, date: "" }],
+			closedDays: [...closedDays, { id, date: "" }],
 		}));
 		this.options.onEdit();
 	};
 
-	#removeShift(id: number): void {
-		this.#update(({ shifts }) => ({
+	/** The button goes away with its row: keep the focus in the section. */
+	#remove(id: number, focus: string): void {
+		this.#update(({ shifts, closedDays }) => ({
 			shifts: shifts.filter((row) => row.id !== id),
-		}));
-		void this.#afterRemoval("[data-add-shift]");
-	}
-
-	#removeClosedDay(id: number): void {
-		this.#update(({ closedDays }) => ({
 			closedDays: closedDays.filter((row) => row.id !== id),
 		}));
-		void this.#afterRemoval("[data-add-closed-day]");
+		this.options.onEdit();
+		void this.#focus(focus);
 	}
 
-	/** The button goes away with its row: keep the focus in the section. */
-	async #afterRemoval(selector: string): Promise<void> {
-		this.options.onEdit();
+	async #focus(selector: string): Promise<void> {
 		await this.host.updateComplete;
 		this.host.renderRoot.querySelector<HTMLElement>(selector)?.focus();
 	}

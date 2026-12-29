@@ -27,12 +27,7 @@ import type { GenerateContent } from "./generate-event.js";
 /** At most three, so as not to turn saving into a whole new form. */
 export const MAX_SUGGESTIONS = 3;
 
-/** Flat JSON schema for `responseConstraint`: a single key, an array of text. */
-export const TAG_SUGGESTION_SCHEMA = {
-	type: "object",
-	properties: { tags: { type: "array", items: { type: "string" } } },
-	required: ["tags"],
-} as const;
+export { TAG_SUGGESTION_SCHEMA } from "./tag-suggestion-schema.js";
 
 export interface SuggestTagsInput {
 	title: string;

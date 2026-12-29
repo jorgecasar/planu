@@ -24,7 +24,7 @@ const comoPng = { contentType: "image/png" };
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-storage-test",
+		projectId: "demo-planu-storage-test",
 		storage: {
 			host: "localhost",
 			port: 9199,
