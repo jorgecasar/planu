@@ -2,15 +2,12 @@ import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/divider/divider.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
-import "@awesome.me/webawesome/dist/components/radio/radio.js";
-import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { cache } from "lit/directives/cache.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
 	eventRepositoryContext,
@@ -76,6 +73,12 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
 import { type Hours, HoursField, hoursFieldStyles } from "./hours-field.js";
+import {
+	type How,
+	howQuestionStyles,
+	renderHowQuestion,
+	selectHow,
+} from "./how-question.js";
 import { LeaveGuard } from "./leave-guard.js";
 import { PinnedActions, pinnedActionsStyles } from "./pinned-actions.js";
 import { PlanField } from "./plan-field.js";
@@ -90,6 +93,7 @@ export class PlanuEventEditor extends LitElement {
 		coverFieldStyles,
 		pinnedActionsStyles,
 		hoursFieldStyles,
+		howQuestionStyles,
 		css`
 		:host {
 			display: block;
@@ -231,8 +235,11 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	#endIsAuto = true;
 
-	/** The answer to the kind question, once the person gives one. */
-	@state() private chosenKind: string | undefined;
+	/** The answer to "What is it like?", once the person gives one. */
+	@state() private chosenHow: How | undefined;
+
+	/** Picking one day moved the end date: said under the question. */
+	@state() private endMatched = false;
 
 	private readonly planField = new PlanField(this, {
 		onEdit: () => this.#onEdit(),
@@ -335,7 +342,8 @@ export class PlanuEventEditor extends LitElement {
 		if (changed.has("open") || changed.has("draft") || otherEvent) {
 			this.#touched = false;
 			this.leaveGuard.arm();
-			this.chosenKind = undefined;
+			this.chosenHow = undefined;
+			this.endMatched = false;
 			this.planField.reset();
 			this.hoursField.reset();
 		}
@@ -499,7 +507,11 @@ export class PlanuEventEditor extends LitElement {
 					></wa-input>
 
 					${this.#renderWhen(dates, live, sameDay)}
-					${this.#renderKind(initial, live)}
+					${renderHowQuestion(
+						this.#selectedHow(initial, live),
+						this.endMatched,
+						this.#onHowChange,
+					)}
 					${this.#renderPlan(initial, live)}
 					${this.#renderHours(initial, live)}
 					${this.#renderHoursWarning(initial, live)}
@@ -642,41 +654,22 @@ export class PlanuEventEditor extends LitElement {
 		</fieldset>`;
 	}
 
-	/**
-	 * ADR 0032: asked only over several days. `cache` keeps the answer while a
-	 * change of dates takes the question away.
-	 */
-	#renderKind(initial: Partial<PlanuEvent>, live: DateFields) {
-		return cache(
-			isMultiDaySpan(fromDateFields(live))
-				? html`<wa-radio-group
-						name="kind"
-						label=${msg("Does it last all those days, or can you go any day?")}
-						.value=${initial.kind ?? null}
-						@change=${this.#onKindChange}
-					>
-						<wa-radio value="multiDay">${msg("Lasts all those days")}</wa-radio>
-						<wa-radio value="window">${msg("Any day in the period")}</wa-radio>
-					</wa-radio-group>`
-				: nothing,
+	#selectedHow(initial: Partial<PlanuEvent>, dates: DateFields): How {
+		return selectHow(
+			this.chosenHow ?? initial.kind,
+			isMultiDaySpan(fromDateFields(dates)),
 		);
 	}
 
-	/** A `multiDay` event has no planned day: all of its days are the plan. */
+	/** Only "I pick which day I go" has a planned day. */
 	#renderPlan(initial: Partial<PlanuEvent>, live: DateFields) {
-		const kind = this.chosenKind ?? initial.kind;
-		if (kind === "multiDay" || !isMultiDaySpan(fromDateFields(live))) {
-			return nothing;
-		}
+		if (this.#selectedHow(initial, live) !== "window") return nothing;
 		return this.planField.render(initial, live);
 	}
 
 	/** ADR 0041: only a period event has shifts and closed days. */
 	#renderHours(initial: Partial<PlanuEvent>, live: DateFields) {
-		const kind = this.chosenKind ?? initial.kind;
-		if (kind === "multiDay" || !isMultiDaySpan(fromDateFields(live))) {
-			return nothing;
-		}
+		if (this.#selectedHow(initial, live) !== "window") return nothing;
 		return this.#renderSection(
 			"hours",
 			msg("Opening hours"),
@@ -689,25 +682,49 @@ export class PlanuEventEditor extends LitElement {
 	 * A `multiDay` event drops its hours (ADR 0041). Without the fields on
 	 * screen, the stored ones are carried so an edit doesn't delete them.
 	 */
-	#readHours(
-		kind: string | undefined,
-		period: Parameters<typeof isMultiDaySpan>[0],
-	): { hours: Hours } | { error: string } {
-		if (kind === "multiDay") return { hours: {} };
+	#readHours(how: How): { hours: Hours } | { error: string } {
+		if (how === "multiDay") return { hours: {} };
 		const stored: Partial<PlanuEvent> = { ...this.event, ...this.draft };
-		if (isMultiDaySpan(period)) return this.hoursField.read(stored);
+		if (how === "window") return this.hoursField.read(stored);
 		const { shifts, closedDays } = stored;
 		return { hours: { shifts, closedDays } };
 	}
 
+	/**
+	 * A saved event nobody answered for, still showing what it opened with,
+	 * keeps its `kind`, set or not.
+	 */
+	#kindToSave(how: How): PlanuEvent["kind"] {
+		if (how === "single") return undefined;
+		const saved = this.event;
+		const untouched =
+			saved !== undefined &&
+			this.chosenHow === undefined &&
+			how === selectHow(saved.kind, isMultiDaySpan(saved));
+		return untouched ? saved.kind : how;
+	}
+
+	/** Without plan fields, an untouched one-day event keeps its stored plan. */
+	#readPlan(how: How, data: FormData) {
+		const untouched =
+			this.chosenHow === undefined && Object.keys(this.typedDates).length === 0;
+		const { plannedAt, plannedDurationMin } = this.event ?? {};
+		if (how === "single" && untouched && plannedAt) {
+			return { plannedAt, plannedDurationMin };
+		}
+		return this.planField.read(data);
+	}
+
 	/** Informs only: saving is never blocked (HU-1044). */
 	#renderHoursWarning(initial: Partial<PlanuEvent>, live: DateFields) {
-		const spansDays = isMultiDaySpan(fromDateFields(live));
-		const at = spansDays
-			? this.planField.moment(initial)
-			: this.#startMoment(live);
-		const kind = spansDays ? (this.chosenKind ?? initial.kind) : undefined;
-		const event = { kind: kind as PlanuEvent["kind"] };
+		const how = this.#selectedHow(initial, live);
+		const planned =
+			how === "window" ? this.planField.moment(initial) : undefined;
+		// A period has no moment until the plan names one.
+		const at = isMultiDaySpan(fromDateFields(live))
+			? planned
+			: (planned ?? this.#startMoment(live));
+		const event = { kind: how === "single" ? undefined : how };
 		if (!at || !shouldWarnOutsideHours(event, this.openingHours, at)) {
 			return nothing;
 		}
@@ -722,12 +739,31 @@ export class PlanuEventEditor extends LitElement {
 		return fromDateFields(live).startDate ?? undefined;
 	}
 
-	#onKindChange(domEvent: Event): void {
-		this.chosenKind = (domEvent.target as HTMLInputElement).value;
+	readonly #onHowChange = (domEvent: Event): void => {
+		this.chosenHow = (domEvent.target as HTMLInputElement).value as How;
+		this.endMatched = false;
+		if (this.chosenHow === "single") this.#matchEndToStart();
 		// Removed, not hidden: going back to `window` must not revive it.
-		if (this.chosenKind !== "multiDay") return;
+		if (this.chosenHow !== "multiDay") return;
 		this.planField.clear();
 		this.hoursField.clear();
+	};
+
+	/** One day: a period of several ends on the day it starts. */
+	#matchEndToStart(): void {
+		const now = this.#currentDates();
+		if (!isMultiDaySpan(fromDateFields(now))) return;
+		const endsBeforeStart = now.endTime !== "" && now.endTime < now.startTime;
+		const next = {
+			...now,
+			endDate: now.startDate,
+			endTime: endsBeforeStart ? now.startTime : now.endTime,
+		};
+		// Without an end time of its own, the end keeps following the start.
+		this.#endIsAuto = !next.endTime;
+		this.#writeDates(next);
+		this.typedDates = next;
+		this.endMatched = true;
 	}
 
 	/**
@@ -756,6 +792,7 @@ export class PlanuEventEditor extends LitElement {
 		this.#endIsAuto = !Object.values(next).join("");
 		this.#writeDates(next);
 		this.typedDates = next;
+		this.endMatched = false;
 		this.#onEdit();
 		// The button goes away with the value: keep the focus in its group.
 		this.renderRoot.querySelector<HTMLElement>(`[name="${edge}Date"]`)?.focus();
@@ -855,6 +892,7 @@ export class PlanuEventEditor extends LitElement {
 				value = now.startTime;
 		}
 		if (host.value !== value) host.value = value;
+		this.endMatched = false;
 		let next: DateFields = { ...now, [name]: value };
 		if (name.startsWith("start")) next = followStart(next, auto);
 		else this.#endIsAuto = !next.endDate && !next.endTime;
@@ -917,14 +955,14 @@ export class PlanuEventEditor extends LitElement {
 			endTime: text("endTime"),
 		});
 
-		const plan = this.planField.read(data);
+		const how = (text("kind") || "single") as How;
+		const plan = this.#readPlan(how, data);
 		if (!plan) {
 			this.error = msg("Choose both a day and a time for your plan.");
 			return;
 		}
 
-		const kind = text("kind") || undefined;
-		const read = this.#readHours(kind, { startDate, endDate });
+		const read = this.#readHours(how);
 		if ("error" in read) {
 			this.error = read.error;
 			this.#reveal("hours");
@@ -940,7 +978,7 @@ export class PlanuEventEditor extends LitElement {
 			startDate,
 			endDate,
 			allDay,
-			kind,
+			kind: this.#kindToSave(how),
 			imageUrl: this.coverField.imageUrl,
 			coverFocus: this.coverField.coverFocus,
 			infoUrl: text("infoUrl"),

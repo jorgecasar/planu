@@ -46,6 +46,7 @@ function createHarness(
 		title: "Festival Page",
 		text: "MARKER_PAGE_BODY: Music festival on July 10.",
 	}),
+	answerOverrides: Record<string, unknown> = {},
 ) {
 	const generateContent = vi.fn(async () => ({
 		response: {
@@ -56,6 +57,7 @@ function createHarness(
 					location: "Central Park",
 					startDate: "2027-07-10",
 					endDate: "2027-07-10",
+					...answerOverrides,
 				}),
 			inferenceSource: "on_device",
 		},
@@ -365,4 +367,56 @@ test("en modo enlace un error genérico no se reintenta ni filtra detalles inter
 	expect(
 		el.shadowRoot?.querySelector('[role="alert"]')?.textContent,
 	).not.toContain("MARKER_PLAIN_ERROR");
+});
+
+test("en modo enlace el borrador incluye shifts y closedDays válidos y descarta los inválidos", async () => {
+	setAvailability("available");
+	const url = "https://example.com/MARKER_HOURS_LINK";
+	const harness = createHarness(
+		async (target) => ({
+			url: target,
+			title: "Exhibition",
+			text: "MARKER_HOURS_PAGE: Open Tue-Sun 10:00-14:00, closed July 12.",
+		}),
+		{
+			title: "MARKER_HOURS_LINK_TITLE",
+			startDate: "2027-07-10",
+			endDate: "2027-07-20",
+			kind: "window",
+			shifts: [
+				{
+					startDate: "2027-07-10",
+					endDate: "2027-07-20",
+					weekdays: [2, 3, 4, 5, 6, 0],
+					opens: "10:00",
+					closes: "14:00",
+				},
+				{
+					startDate: "2027-07-10",
+					endDate: "2027-07-20",
+					weekdays: [1],
+					opens: "18:00",
+					closes: "10:00",
+				},
+			],
+			closedDays: ["2027-07-12", "not-a-date"],
+		},
+	);
+	const { el, drafts } = await mountLinkGenerator(harness, {
+		initialText: url,
+	});
+
+	buttonOf(el, "Analyze")?.click();
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+
+	expect(drafts[0]?.event.shifts).toEqual([
+		{
+			startDate: new Date(2027, 6, 10),
+			endDate: new Date(2027, 6, 20),
+			weekdays: [2, 3, 4, 5, 6, 0],
+			opens: "10:00",
+			closes: "14:00",
+		},
+	]);
+	expect(drafts[0]?.event.closedDays).toEqual([new Date(2027, 6, 12)]);
 });

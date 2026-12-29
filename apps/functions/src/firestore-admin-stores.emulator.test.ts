@@ -7,7 +7,7 @@ import {
 } from "./firestore-admin-stores.js";
 
 // Runs against the Firestore emulator: `npm run test:emulators`.
-const app = initializeApp({ projectId: "planu-app" }, "admin-stores-test");
+const app = initializeApp({ projectId: "demo-planu" }, "admin-stores-test");
 const firestore = getFirestore(app, "planu");
 
 async function wipe(name: string): Promise<void> {

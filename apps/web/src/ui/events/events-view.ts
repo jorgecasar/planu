@@ -10,7 +10,7 @@ import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
-import { html, LitElement, nothing, unsafeCSS } from "lit";
+import { html, LitElement, unsafeCSS } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
@@ -363,11 +363,9 @@ export class PlanuEventsView extends LitElement {
         ${msg(
 					"Your events could not be loaded. Check your connection and reload.",
 				)}
-        ${
-					this.eventsSnapshot?.errorCode
-						? html`<small>(${this.eventsSnapshot.errorCode})</small>`
-						: nothing
-				}
+        <wa-button @click=${() => window.location.reload()}>
+          ${msg("Reload")}
+        </wa-button>
       </wa-callout>`;
 		}
 		if (state === "loading") return this.#renderSkeletons();

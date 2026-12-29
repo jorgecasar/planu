@@ -1820,12 +1820,13 @@ test("arriba quedan título, fechas y lugar; el resto, plegado", async () => {
 		...(el.shadowRoot?.querySelectorAll("form [name], form details") ?? []),
 	].map((n) => n.getAttribute("data-field") ?? n.getAttribute("name"));
 
-	expect(order.slice(0, 8)).toEqual([
+	expect(order.slice(0, 9)).toEqual([
 		"title",
 		"startDate",
 		"startTime",
 		"endDate",
 		"endTime",
+		"kind",
 		"location",
 		"description",
 		"description",
