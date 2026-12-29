@@ -55,10 +55,22 @@ test("groupByDay usa la fecha de fin cuando no hay inicio y empareja notas", () 
 });
 
 test("groupByDay deja cada evento sin fecha en su propio grupo", () => {
-	const events = [event("a", null), event("b", null), event("c", new Date(2026, 5, 1))];
+	const events = [
+		event("a", null),
+		event("b", null),
+		event("c", new Date(2026, 5, 1)),
+	];
 
 	const groups = groupByDay(events);
 
-	expect(groups.map((group) => group.date)).toEqual([null, null, new Date(2026, 5, 1)]);
-	expect(groups.map((group) => group.items[0]?.event.id)).toEqual(["a", "b", "c"]);
+	expect(groups.map((group) => group.date)).toEqual([
+		null,
+		null,
+		new Date(2026, 5, 1),
+	]);
+	expect(groups.map((group) => group.items[0]?.event.id)).toEqual([
+		"a",
+		"b",
+		"c",
+	]);
 });
