@@ -475,8 +475,7 @@ async function createTaggedDatedEvent(
 ): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByLabel("Start date").fill(dayFromToday(offset));
-	await page.getByLabel("End date").fill(dayFromToday(offset));
+	await page.getByLabel("Day", { exact: true }).fill(dayFromToday(offset));
 	await page.locator("summary", { hasText: "Tags" }).click();
 	const campo = page.getByRole("textbox", { name: "Tags" });
 	await campo.fill(tag);
@@ -492,8 +491,7 @@ async function createDatedEvent(
 ): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByLabel("Start date").fill(dayFromToday(offset));
-	await page.getByLabel("End date").fill(dayFromToday(offset));
+	await page.getByLabel("Day", { exact: true }).fill(dayFromToday(offset));
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 }
@@ -658,10 +656,9 @@ test("crear un evento con hora, reabrirlo y ver la hora puesta", async ({
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Cena de fin de curso");
-	await page.getByLabel("Start date").fill("2026-07-04");
-	await page.getByLabel("Start time").fill("19:30");
-	await page.getByLabel("End date").fill("2026-07-04");
-	await page.getByLabel("End time").fill("23:00");
+	await page.getByLabel("Day", { exact: true }).fill("2026-07-04");
+	await page.getByLabel("Starts", { exact: true }).fill("19:30");
+	await page.getByLabel("Ends", { exact: true }).fill("23:00");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 
@@ -669,8 +666,8 @@ test("crear un evento con hora, reabrirlo y ver la hora puesta", async ({
 	await expect(page.getByText("Jul 4, 2026, 7:30 PM – 11:00 PM")).toBeVisible();
 
 	await openEditorOfEvent(page);
-	await expect(page.getByLabel("Start time")).toHaveValue("19:30");
-	await expect(page.getByLabel("End time")).toHaveValue("23:00");
+	await expect(page.getByLabel("Starts", { exact: true })).toHaveValue("19:30");
+	await expect(page.getByLabel("Ends", { exact: true })).toHaveValue("23:00");
 });
 
 test("crear un evento sin hora no muestra ninguna al reabrirlo", async ({
@@ -679,6 +676,7 @@ test("crear un evento sin hora no muestra ninguna al reabrirlo", async ({
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Vacaciones");
+	await page.getByRole("radio", { name: /^Several days in a row/ }).click();
 	await page.getByLabel("Start date").fill("2026-08-01");
 	await page.getByLabel("End date").fill("2026-08-15");
 	await page.getByRole("button", { name: "Save event" }).click();
@@ -698,6 +696,8 @@ test("poner inicio rellena el fin: el mismo día y, con hora, una hora después 
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Cena con hora");
+	// Only a plan of several days shows the end date this test checks.
+	await page.getByRole("radio", { name: /^Several days in a row/ }).click();
 	await page.getByLabel("Start date").fill("2026-07-04");
 	await expect(page.getByLabel("End date")).toHaveValue("2026-07-04");
 	await page.getByLabel("Start time").fill("19:30");
@@ -769,6 +769,7 @@ test("un evento heredado sin el campo allDay se muestra como día completo", asy
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Evento heredado");
+	await page.getByRole("radio", { name: /^Several days in a row/ }).click();
 	await page.getByLabel("Start date").fill("2026-09-01");
 	await page.getByLabel("End date").fill("2026-09-03");
 	await page.getByRole("button", { name: "Save event" }).click();
@@ -787,16 +788,15 @@ test("borrar las dos horas devuelve el evento a día completo", async ({
 	await signUp(page);
 	await openEditor(page);
 	await page.getByLabel("Title").fill("Cena");
-	await page.getByLabel("Start date").fill("2026-07-04");
-	await page.getByLabel("Start time").fill("19:30");
-	await page.getByLabel("End date").fill("2026-07-04");
-	await page.getByLabel("End time").fill("23:00");
+	await page.getByLabel("Day", { exact: true }).fill("2026-07-04");
+	await page.getByLabel("Starts", { exact: true }).fill("19:30");
+	await page.getByLabel("Ends", { exact: true }).fill("23:00");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
 
 	await openEditorOfEvent(page);
-	await page.getByLabel("Start time").fill("");
-	await page.getByLabel("End time").fill("");
+	await page.getByLabel("Starts", { exact: true }).fill("");
+	await page.getByLabel("Ends", { exact: true }).fill("");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await backToListFromEvent(page);
 
