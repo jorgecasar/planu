@@ -2282,10 +2282,6 @@
   <source>This link can't be opened. It may have expired or been turned off. Try opening it again in a few minutes.</source>
   <target>No se puede abrir este enlace. Puede que haya caducado o que se haya desactivado. Prueba a abrirlo de nuevo dentro de unos minutos.</target>
 </trans-unit>
-<trans-unit id="s5bad20259ad760f2">
-  <source>An event shared with you</source>
-  <target>Un evento compartido contigo</target>
-</trans-unit>
 <trans-unit id="sd5082a992cbd731f">
   <source>Shared by <x id="0" equiv-text="${ownerName}"/></source>
   <target>Compartido por <x id="0" equiv-text="${ownerName}"/></target>
@@ -2361,10 +2357,6 @@
 <trans-unit id="seae685356b4c9e64">
   <source>Opening hours</source>
   <target>Horario</target>
-</trans-unit>
-<trans-unit id="sa51e9417c225cbc3">
-  <source>We couldn't open the shared event. The link may have expired or been turned off, or the event may be full.</source>
-  <target>No hemos podido abrir el evento compartido. Puede que el enlace haya caducado o se haya desactivado, o que el evento esté completo.</target>
 </trans-unit>
 <trans-unit id="saf18935ca6a4f792">
   <source>You joined “<x id="0" equiv-text="${title}"/>”.</source>
@@ -2449,6 +2441,22 @@
 <trans-unit id="s61657191fa4a1e92">
   <source>Clear date</source>
   <target>Borrar fecha</target>
+</trans-unit>
+<trans-unit id="sc3164461346f3643">
+  <source>We couldn't open the shared plan. The link may have expired or been turned off, or the plan may be full.</source>
+  <target>No hemos podido abrir el plan compartido. Puede que el enlace haya caducado o esté desactivado, o que el plan esté completo.</target>
+</trans-unit>
+<trans-unit id="sc1447d8e971fd4cf">
+  <source>A plan shared with you</source>
+  <target>Un plan compartido contigo</target>
+</trans-unit>
+<trans-unit id="saccf8b8b716e99b0">
+  <source>Save it to my plans</source>
+  <target>Guardarlo en mis planes</target>
+</trans-unit>
+<trans-unit id="s1c73672b90cc87a3">
+  <source>Add only to my calendar</source>
+  <target>Añadir solo a mi calendario</target>
 </trans-unit>
 </body>
 </file>
