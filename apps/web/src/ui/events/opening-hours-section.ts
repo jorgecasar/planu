@@ -1,4 +1,4 @@
-import { msg } from "@lit/localize";
+import { msg, str } from "@lit/localize";
 import { html, nothing } from "lit";
 import type { StoredEvent } from "../../domain/event.js";
 import {
@@ -15,7 +15,10 @@ function formatClock(time: string, locale: string): string {
 }
 
 /** Monday first; 2023-01-01 was a Sunday, so day `1 + n` is weekday `n`. */
-function formatWeekdays(weekdays: readonly number[], locale: string): string {
+export function formatWeekdays(
+	weekdays: readonly number[],
+	locale: string,
+): string {
 	const format = new Intl.DateTimeFormat(locale, { weekday: "short" });
 	return [...weekdays]
 		.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
@@ -23,14 +26,16 @@ function formatWeekdays(weekdays: readonly number[], locale: string): string {
 		.join(", ");
 }
 
-function renderShift(shift: Shift, locale: string) {
-	const period = formatEventDates(shift.startDate, shift.endDate, true, locale);
+/** E.g. "Mon, Wed from 10:00 to 14:00 (4 Jan – 15 Jan)". */
+export function openingSentence(
+	shift: Omit<Shift, "weekdays"> & { weekdays: readonly number[] },
+	locale: string,
+) {
+	const days = formatWeekdays(shift.weekdays, locale);
 	const opens = formatClock(shift.opens, locale);
 	const closes = formatClock(shift.closes, locale);
-	return html`<li>
-		<div>${period}</div>
-		<div>${formatWeekdays(shift.weekdays, locale)} · ${opens} – ${closes}</div>
-	</li>`;
+	const period = formatEventDates(shift.startDate, shift.endDate, true, locale);
+	return msg(str`${days} from ${opens} to ${closes} (${period})`);
 }
 
 function renderClosedDays(closedDays: readonly Date[], locale: string) {
@@ -51,7 +56,7 @@ export function renderOpeningHours(event: StoredEvent) {
 	return html`<section data-opening-hours>
 		<h3>${msg("Opening hours")}</h3>
 		<ul class="wa-list-plain wa-stack wa-gap-xs">
-			${shifts.map((shift) => renderShift(shift, locale))}
+			${shifts.map((shift) => html`<li>${openingSentence(shift, locale)}</li>`)}
 		</ul>
 		${renderClosedDays(closedDays, locale)}
 	</section>`;

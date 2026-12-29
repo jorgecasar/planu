@@ -105,7 +105,7 @@ function storedEvent(overrides: Partial<StoredEvent> = {}): StoredEvent {
 async function settle(el: PlanuEventEditor): Promise<void> {
 	await el.updateComplete;
 	const controls = el.shadowRoot?.querySelectorAll<FieldControl>(
-		"wa-input, wa-button, wa-checkbox, wa-radio, wa-radio-group",
+		"wa-input, wa-button, wa-checkbox, wa-radio, wa-radio-group, wa-tag",
 	);
 	for (const node of controls ?? []) {
 		await node.updateComplete;
@@ -166,7 +166,10 @@ function addShiftButton(el: PlanuEventEditor): FieldControl | null {
 	return (
 		section.querySelector<FieldControl>("[data-add-shift]") ??
 		[...section.querySelectorAll<FieldControl>("wa-button, button")].find(
-			(button) => /add shift|a[ñn]adir turno/i.test(normalizedText(button)),
+			(button) =>
+				/add (?:opening )?hours|add shift|a[ñn]adir (?:horario|turno)/i.test(
+					normalizedText(button),
+				),
 		) ??
 		null
 	);
@@ -179,7 +182,7 @@ function addClosedDayButton(el: PlanuEventEditor): FieldControl | null {
 		section.querySelector<FieldControl>("[data-add-closed-day]") ??
 		[...section.querySelectorAll<FieldControl>("wa-button, button")].find(
 			(button) =>
-				/add closed day|a[ñn]adir d[ií]a cerrado/i.test(normalizedText(button)),
+				/add clos(?:ed|ing) day|a[ñn]adir d[ií]a/i.test(normalizedText(button)),
 		) ??
 		null
 	);
@@ -331,6 +334,34 @@ function readShiftRow(row: HTMLElement) {
 	};
 }
 
+function changeShiftButton(row: HTMLElement): FieldControl | null {
+	return (
+		row.querySelector<FieldControl>("[data-edit-shift]") ??
+		[...row.querySelectorAll<FieldControl>("wa-button, button")].find(
+			(button) =>
+				/\b(change|cambiar)\b/i.test(
+					`${normalizedText(button)} ${button.getAttribute("aria-label") ?? ""}`,
+				),
+		) ??
+		null
+	);
+}
+
+async function revealShift(
+	el: PlanuEventEditor,
+	index: number,
+): Promise<HTMLElement | undefined> {
+	const row = shiftRows(el)[index];
+	if (!row) return undefined;
+	if (shiftField(row, "startDate")) return row;
+	const edit = changeShiftButton(row);
+	if (edit) {
+		edit.click();
+		await settle(el);
+	}
+	return shiftRows(el)[index];
+}
+
 function removeShiftButton(row: HTMLElement): FieldControl | null {
 	return (
 		row.querySelector<FieldControl>("[data-remove-shift]") ??
@@ -344,22 +375,24 @@ function removeShiftButton(row: HTMLElement): FieldControl | null {
 	);
 }
 
-function closedDayInput(row: HTMLElement): FieldControl | null {
-	return row.querySelector<FieldControl>(
-		'[data-closed-day-date], [name="closedDay"], wa-input[type="date"], input[type="date"]',
-	);
-}
-
 function removeClosedDayButton(row: HTMLElement): FieldControl | null {
+	const explicit = row.querySelector<FieldControl>("[data-remove-closed-day]");
+	if (explicit) return explicit;
+	const tag =
+		row.tagName === "WA-TAG"
+			? (row as FieldControl)
+			: row.querySelector<FieldControl>("wa-tag");
+	const tagRemove = tag?.shadowRoot?.querySelector<FieldControl>(
+		'[part="remove-button"], wa-button, button',
+	);
+	if (tagRemove) return tagRemove;
 	return (
-		row.querySelector<FieldControl>("[data-remove-closed-day]") ??
 		[...row.querySelectorAll<FieldControl>("wa-button, button")].find(
 			(button) =>
 				/remove|quitar/i.test(
 					`${normalizedText(button)} ${button.getAttribute("aria-label") ?? ""}`,
 				),
-		) ??
-		null
+		) ?? null
 	);
 }
 
@@ -580,14 +613,20 @@ test("al editar un evento con turnos y días cerrados los muestra y los conserva
 	expect(closed).toHaveLength(1);
 	if (!rows[0] || !closed[0]) return;
 
-	expect(readShiftRow(rows[0])).toEqual({
+	const expanded = await revealShift(el, 0);
+	expect(expanded).toBeDefined();
+	if (!expanded) return;
+
+	expect(readShiftRow(expanded)).toEqual({
 		startDate: "2027-01-04",
 		endDate: "2027-01-15",
 		weekdays: [1, 3, 5],
 		opens: "10:00",
 		closes: "14:00",
 	});
-	expect(String(closedDayInput(closed[0])?.value ?? "")).toBe("2027-01-06");
+	expect(normalizedText(closed[0])).toMatch(
+		/\b(?:Jan|January)\s+0?6\b|\b0?6\s+(?:Jan|January)\b/i,
+	);
 
 	await submit(el);
 
@@ -616,8 +655,10 @@ test("se puede editar un turno existente, quitar otro y guardar los cambios", as
 
 	const initialRows = shiftRows(el);
 	expect(initialRows).toHaveLength(2);
-	const [first, second] = initialRows;
-	if (!first || !second) return;
+
+	const first = await revealShift(el, 0);
+	expect(first).toBeDefined();
+	if (!first) return;
 
 	const removeFirst = removeShiftButton(first);
 	expect(removeFirst).not.toBeNull();
@@ -627,9 +668,12 @@ test("se puede editar un turno existente, quitar otro y guardar los cambios", as
 
 	const remaining = shiftRows(el);
 	expect(remaining).toHaveLength(1);
-	if (!remaining[0]) return;
 
-	await fillShift(el, remaining[0], {
+	const secondExpanded = await revealShift(el, 0);
+	expect(secondExpanded).toBeDefined();
+	if (!secondExpanded) return;
+
+	await fillShift(el, secondExpanded, {
 		startDate: "2027-01-05",
 		endDate: "2027-01-14",
 		weekdays: [2, 4, 6],
@@ -656,7 +700,7 @@ test("quitar todos los turnos guarda sin turnos", async () => {
 		editor.event = storedEvent({ shifts: [SAMPLE_SHIFT] });
 	});
 
-	const [row] = shiftRows(el);
+	const row = await revealShift(el, 0);
 	expect(row).toBeDefined();
 	if (!row) return;
 
@@ -690,15 +734,35 @@ test("se añaden y quitan días cerrados y se guardan al actualizar", async () =
 	addClosed.click();
 	await settle(el);
 
-	const rows = closedDayRows(el);
-	expect(rows).toHaveLength(2);
-	const [first, second] = rows;
-	if (!first || !second) return;
-
-	const secondInput = closedDayInput(second);
+	const section = hoursSection(el);
+	const secondInput =
+		section?.querySelector<FieldControl>(
+			'[data-closed-day-date], [name="closedDay"], wa-input[type="date"], input[type="date"]',
+		) ?? null;
 	expect(secondInput).not.toBeNull();
 	if (!secondInput) return;
 	await setControlValue(el, secondInput, "2027-01-11");
+
+	const picker = secondInput.closest("[data-closed-day], .wa-cluster, div");
+	const confirmBtn = [
+		...(picker?.querySelectorAll<FieldControl>("wa-button, button") ?? []),
+	].find(
+		(button) =>
+			button !== addClosed &&
+			!button.hasAttribute("data-add-closed-day") &&
+			!button.hasAttribute("data-add-shift") &&
+			!button.hasAttribute("data-remove-closed-day") &&
+			!/remove|cancel|quitar|cancelar/i.test(normalizedText(button)),
+	);
+	if (confirmBtn) {
+		confirmBtn.click();
+		await settle(el);
+	}
+
+	const rows = closedDayRows(el);
+	expect(rows).toHaveLength(2);
+	const [first] = rows;
+	if (!first) return;
 
 	const removeFirst = removeClosedDayButton(first);
 	expect(removeFirst).not.toBeNull();
@@ -962,7 +1026,7 @@ test("todos los controles de horarios tienen nombre accesible y la sección pasa
 	expect(section).not.toBeNull();
 	if (!root || !section) return;
 
-	const [shiftRow] = shiftRows(el);
+	const shiftRow = await revealShift(el, 0);
 	const [closedRow] = closedDayRows(el);
 	expect(shiftRow).toBeDefined();
 	expect(closedRow).toBeDefined();
@@ -976,7 +1040,6 @@ test("todos los controles de horarios tienen nombre accesible y la sección pasa
 		...weekdayCheckboxes(shiftRow),
 		removeShiftButton(shiftRow),
 		addShiftButton(el),
-		closedDayInput(closedRow),
 		removeClosedDayButton(closedRow),
 		addClosedDayButton(el),
 	];

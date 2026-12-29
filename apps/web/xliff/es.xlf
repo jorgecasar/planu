@@ -2274,37 +2274,9 @@
   <source>Choose at least one day of the week.</source>
   <target>Elige al menos un día de la semana.</target>
 </trans-unit>
-<trans-unit id="s3ebc9f685a46bde7">
-  <source>A shift cannot end before it starts.</source>
-  <target>Un turno no puede terminar antes de empezar.</target>
-</trans-unit>
-<trans-unit id="s89ab491cfb8b7771">
-  <source>A shift must close after it opens.</source>
-  <target>Un turno debe cerrar después de abrir.</target>
-</trans-unit>
-<trans-unit id="s9e5d6fd11c46bda5">
-  <source>Check the shifts.</source>
-  <target>Revisa los turnos.</target>
-</trans-unit>
-<trans-unit id="s0514de68a5ecb3be">
-  <source>Fill in every date and time of each shift.</source>
-  <target>Rellena todas las fechas y horas de cada turno.</target>
-</trans-unit>
-<trans-unit id="s0c3cc88a417babea">
-  <source>Fill in or remove the empty closed day.</source>
-  <target>Rellena o quita el día cerrado vacío.</target>
-</trans-unit>
-<trans-unit id="sf65308e9b8e22618">
-  <source>Add shift</source>
-  <target>Añadir turno</target>
-</trans-unit>
 <trans-unit id="s60eef2c1c806cb3e">
   <source>Add closed day</source>
   <target>Añadir día cerrado</target>
-</trans-unit>
-<trans-unit id="s98491a4b2870e441">
-  <source>Shift <x id="0" equiv-text="${index + 1}"/></source>
-  <target>Turno <x id="0" equiv-text="${index + 1}"/></target>
 </trans-unit>
 <trans-unit id="s3364c06b1e41fa5f">
   <source>First day</source>
@@ -2318,10 +2290,6 @@
   <source>Closing time</source>
   <target>Hora de cierre</target>
 </trans-unit>
-<trans-unit id="s890d02c71701ba4d">
-  <source>Remove shift</source>
-  <target>Quitar turno</target>
-</trans-unit>
 <trans-unit id="se36e61d83eb94be0">
   <source>Days of the week</source>
   <target>Días de la semana</target>
@@ -2329,10 +2297,6 @@
 <trans-unit id="s27f0f1f534d8523a">
   <source>Closed on</source>
   <target>Cerrado el</target>
-</trans-unit>
-<trans-unit id="s74e100bea24722b9">
-  <source>Remove closed day</source>
-  <target>Quitar día cerrado</target>
 </trans-unit>
 <trans-unit id="s2233e62ae4185338">
   <source>Closed days</source>
@@ -2457,6 +2421,54 @@
 <trans-unit id="sa0660d33c3019fc5">
   <source>To open these links in the app, allow it in your device's settings for planu.</source>
   <target>Para abrir estos enlaces en la aplicación, actívalo en los ajustes de planu de tu dispositivo.</target>
+</trans-unit>
+<trans-unit id="s31a5ddb6e76d485d">
+  <source><x id="0" equiv-text="${days}"/> from <x id="1" equiv-text="${opens}"/> to <x id="2" equiv-text="${closes}"/> (<x id="3" equiv-text="${period}"/>)</source>
+  <target><x id="0" equiv-text="${days}"/> de <x id="1" equiv-text="${opens}"/> a <x id="2" equiv-text="${closes}"/> (<x id="3" equiv-text="${period}"/>)</target>
+</trans-unit>
+<trans-unit id="s2f64461723d3df5d">
+  <source>Change</source>
+  <target>Cambiar</target>
+</trans-unit>
+<trans-unit id="s79fac04ceb7e7b66">
+  <source>Hours <x id="0" equiv-text="${index + 1}"/></source>
+  <target>Horario <x id="0" equiv-text="${index + 1}"/></target>
+</trans-unit>
+<trans-unit id="sf9aee319a006c9b4">
+  <source>Add</source>
+  <target>Añadir</target>
+</trans-unit>
+<trans-unit id="s2fa05f91c1baa29b">
+  <source>Remove <x id="0" equiv-text="${tag.textContent}"/></source>
+  <target>Quitar <x id="0" equiv-text="${tag.textContent ?? &quot;&quot;}"/></target>
+</trans-unit>
+<trans-unit id="s7dd06b5604c826e7">
+  <source>It cannot end before it starts.</source>
+  <target>El horario no puede terminar antes de empezar.</target>
+</trans-unit>
+<trans-unit id="s7f594ba5423fb871">
+  <source>It must close after it opens.</source>
+  <target>La hora de cierre debe ser posterior a la de apertura.</target>
+</trans-unit>
+<trans-unit id="s517b3d663b71f22f">
+  <source>Check the hours.</source>
+  <target>Revisa el horario.</target>
+</trans-unit>
+<trans-unit id="s80c0f7dd14d9e5e6">
+  <source>Remove hours</source>
+  <target>Quitar horario</target>
+</trans-unit>
+<trans-unit id="s5db7a3b5246c5973">
+  <source>Add hours</source>
+  <target>Añadir horario</target>
+</trans-unit>
+<trans-unit id="s20bf1bd21d2b0028">
+  <source>Fill in the closed day.</source>
+  <target>Rellena el día cerrado.</target>
+</trans-unit>
+<trans-unit id="s28f0b6aa06559fbd">
+  <source>Fill in dates and times.</source>
+  <target>Rellena las fechas y horas.</target>
 </trans-unit>
 </body>
 </file>

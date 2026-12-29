@@ -128,13 +128,18 @@ test("en español, el editor traduce la sección, botones y etiquetas de turnos 
 		...section.querySelectorAll<FieldControl>("wa-button, button"),
 	].map((button) => accessibleName(root, button));
 
-	expect(buttonNames.some((name) => /a[ñn]adir turno/i.test(name))).toBe(true);
-	expect(buttonNames.some((name) => /quitar|eliminar/i.test(name))).toBe(true);
+	expect(buttonNames.some((name) => /a[ñn]adir.*horario/i.test(name))).toBe(
+		true,
+	);
+	expect(buttonNames.some((name) => /cambiar/i.test(name))).toBe(true);
+	expect(buttonNames.some((name) => /a[ñn]adir.*d[ií]a/i.test(name))).toBe(
+		true,
+	);
+	expect(buttonNames.some((name) => /\bturnos?\b/i.test(name))).toBe(false);
 	expect(
-		buttonNames.some((name) => /a[ñn]adir d[ií]a cerrado/i.test(name)),
-	).toBe(true);
-	expect(
-		buttonNames.some((name) => /\b(add|remove|shift|closed day)\b/i.test(name)),
+		buttonNames.some((name) =>
+			/\b(add|remove|change|shift|closed day)\b/i.test(name),
+		),
 	).toBe(false);
 
 	const shiftRow = section.querySelector<HTMLElement>("[data-shift]");
@@ -143,14 +148,37 @@ test("en español, el editor traduce la sección, botones y etiquetas de turnos 
 	expect(closedRow).not.toBeNull();
 	if (!shiftRow || !closedRow) return;
 
+	expect(normalizedText(closedRow)).toMatch(
+		/\b0?6(?:\s+de)?\s+(?:ene|enero)\b/i,
+	);
+
+	const changeButton =
+		shiftRow.querySelector<FieldControl>("[data-edit-shift]") ??
+		[...shiftRow.querySelectorAll<FieldControl>("wa-button, button")].find(
+			(button) => /cambiar/i.test(accessibleName(root, button)),
+		) ??
+		null;
+	expect(changeButton).not.toBeNull();
+	changeButton?.click();
+	await el.updateComplete;
+
+	const expandedShift = section.querySelector<HTMLElement>("[data-shift]");
+	expect(expandedShift).not.toBeNull();
+	if (!expandedShift) return;
+
+	const expandedButtons = [
+		...expandedShift.querySelectorAll<FieldControl>("wa-button, button"),
+	].map((button) => accessibleName(root, button));
+	expect(expandedButtons.some((name) => /quitar|eliminar/i.test(name))).toBe(
+		true,
+	);
+	expect(expandedButtons.some((name) => /\bturnos?\b/i.test(name))).toBe(false);
+
 	const fieldNames = [
-		shiftRow.querySelector('[data-shift-start], [name="shiftStartDate"]'),
-		shiftRow.querySelector('[data-shift-end], [name="shiftEndDate"]'),
-		shiftRow.querySelector('[data-shift-opens], [name="shiftOpens"]'),
-		shiftRow.querySelector('[data-shift-closes], [name="shiftCloses"]'),
-		closedRow.querySelector(
-			'[data-closed-day-date], [name="closedDay"], wa-input[type="date"], input[type="date"]',
-		),
+		expandedShift.querySelector('[data-shift-start], [name="shiftStartDate"]'),
+		expandedShift.querySelector('[data-shift-end], [name="shiftEndDate"]'),
+		expandedShift.querySelector('[data-shift-opens], [name="shiftOpens"]'),
+		expandedShift.querySelector('[data-shift-closes], [name="shiftCloses"]'),
 	].map((control) => (control ? accessibleName(root, control) : ""));
 
 	expect(fieldNames).not.toContain("");
@@ -161,7 +189,7 @@ test("en español, el editor traduce la sección, botones y etiquetas de turnos 
 	).toBe(false);
 
 	const weekdayBoxes = [
-		...shiftRow.querySelectorAll<FieldControl>(
+		...expandedShift.querySelectorAll<FieldControl>(
 			'input[type="checkbox"], wa-checkbox',
 		),
 	];
