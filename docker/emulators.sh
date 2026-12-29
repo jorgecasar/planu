@@ -14,7 +14,7 @@ require("fs").writeFileSync("/tmp/firebase.docker.json", JSON.stringify(c, null,
 '
 cp /tmp/firebase.docker.json /app/firebase.docker.json
 
-ARGS="emulators:start --only auth,firestore,storage,ui --config firebase.docker.json --project planu-app --export-on-exit /home/node/data"
+ARGS="emulators:start --only auth,firestore,storage,ui --config firebase.docker.json --project demo-planu --export-on-exit /home/node/data"
 if [ -f /home/node/data/firebase-export-metadata.json ]; then
   ARGS="$ARGS --import /home/node/data"
 else

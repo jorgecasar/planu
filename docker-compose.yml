@@ -39,8 +39,8 @@ services:
       # Dummy values: the app talks to the emulators, which accept any key.
       VITE_FIREBASE_API_KEY: demo-local-key
       VITE_FIREBASE_AUTH_DOMAIN: localhost
-      VITE_FIREBASE_PROJECT_ID: planu-app
-      VITE_FIREBASE_STORAGE_BUCKET: planu-app.appspot.com
+      VITE_FIREBASE_PROJECT_ID: demo-planu
+      VITE_FIREBASE_STORAGE_BUCKET: demo-planu.firebasestorage.app
       VITE_FIREBASE_MESSAGING_SENDER_ID: "0"
       VITE_FIREBASE_APP_ID: 1:0:web:local
 

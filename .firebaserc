@@ -1,8 +1,13 @@
 {
 	"projects": {
-		"default": "planu-app"
+		"default": "demo-planu"
 	},
 	"targets": {
+		"demo-planu": {
+			"storage": {
+				"main": ["demo-planu.firebasestorage.app"]
+			}
+		},
 		"planu-app": {
 			"storage": {
 				"main": ["planu-app.firebasestorage.app"]

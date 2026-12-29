@@ -22,7 +22,7 @@ import {
 import { openVerifiedSession } from "./seed-session.js";
 
 const FIRESTORE =
-	"http://localhost:8181/v1/projects/planu-app/databases/planu/documents";
+	"http://localhost:8181/v1/projects/demo-planu/databases/planu/documents";
 
 const at = (days, hour) => {
 	const d = new Date();
