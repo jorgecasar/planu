@@ -1,7 +1,24 @@
 import { defineConfig, devices } from "@playwright/test";
+import firebaseE2e from "../../firebase.e2e.json" with { type: "json" };
 import { API_KEY } from "./e2e/verified-account.js";
 
+// Not the dev server's 3000: the suite starts its own app and emulators.
+const APP_PORT = Number(process.env["PORT"]) || 3200;
 const OFFLINE_PORT = 4174;
+
+const { emulators } = firebaseE2e;
+const APP_ENV = {
+	VITE_EMULATOR_AUTH_PORT: String(emulators.auth.port),
+	VITE_EMULATOR_FIRESTORE_PORT: String(emulators.firestore.port),
+	VITE_EMULATOR_STORAGE_PORT: String(emulators.storage.port),
+	VITE_FIREBASE_API_KEY: API_KEY,
+	VITE_FIREBASE_AUTH_DOMAIN: "demo-planu.firebaseapp.com",
+	VITE_FIREBASE_PROJECT_ID: "demo-planu",
+	VITE_FIREBASE_STORAGE_BUCKET: "demo-planu.firebasestorage.app",
+	VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000",
+	VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000",
+	VITE_AI_CLOUD_FALLBACK: "false",
+};
 
 export default defineConfig({
 	testDir: "./e2e",
@@ -32,7 +49,7 @@ export default defineConfig({
 	// evidence in docs/spec-ci-e2e-reliability.md rather than guessing again.
 	reporter: "list",
 	use: {
-		baseURL: `http://localhost:${process.env["PORT"] || 3000}`,
+		baseURL: `http://localhost:${APP_PORT}`,
 		trace: "on-first-retry",
 	},
 	projects: [
@@ -54,12 +71,25 @@ export default defineConfig({
 	],
 	webServer: [
 		{
+			// First, because the app servers below need them. No URL to probe: only
+			// this line says all three are up. A busy port makes it exit, so a
+			// running emulator is never reused (and never wiped).
+			command:
+				"firebase emulators:start --config ../../firebase.e2e.json --project demo-planu --only auth,firestore,storage",
+			wait: { stdout: /All emulators ready/ },
+			// SIGINT lets the CLI stop its Java children; a kill would orphan them.
+			gracefulShutdown: { signal: "SIGINT", timeout: 10_000 },
+			timeout: 120_000,
+		},
+		{
 			command: "npm run dev",
 			// Not the root: that is reserved for the landing and serves nothing yet,
 			// so Playwright would wait for a 404 until it timed out and report it as
 			// "the server never started".
-			url: `http://localhost:${process.env["PORT"] || 3000}/app`,
-			reuseExistingServer: !process.env["CI"],
+			url: `http://localhost:${APP_PORT}/app`,
+			// Never a running `npm run dev`: it talks to the manual-testing emulators.
+			reuseExistingServer: false,
+			env: { ...APP_ENV, PORT: String(APP_PORT) },
 		},
 		{
 			// A production build wired to the emulators, served as it is deployed
@@ -67,18 +97,9 @@ export default defineConfig({
 			// only ever set here: an arch test keeps it out of the deploy.
 			command: `npx vite build --outDir dist/e2e-offline && DIST_DIR=dist/e2e-offline node ../../scripts/serve-dist.js ${OFFLINE_PORT}`,
 			url: `http://localhost:${OFFLINE_PORT}/app`,
-			reuseExistingServer: !process.env["CI"],
+			reuseExistingServer: false,
 			timeout: 240_000,
-			env: {
-				VITE_USE_EMULATORS: "true",
-				VITE_FIREBASE_API_KEY: API_KEY,
-				VITE_FIREBASE_AUTH_DOMAIN: "demo-planu.firebaseapp.com",
-				VITE_FIREBASE_PROJECT_ID: "demo-planu",
-				VITE_FIREBASE_STORAGE_BUCKET: "demo-planu.firebasestorage.app",
-				VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000",
-				VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000",
-				VITE_AI_CLOUD_FALLBACK: "false",
-			},
+			env: { ...APP_ENV, VITE_USE_EMULATORS: "true" },
 		},
 	],
 });

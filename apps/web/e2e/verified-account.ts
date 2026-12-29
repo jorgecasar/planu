@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 export const AUTH_EMULATOR =
-	"http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1";
+	"http://127.0.0.1:9909/identitytoolkit.googleapis.com/v1";
 export const API_KEY = "demo-api-key";
 
 /** Unique email per run: the emulator keeps accounts between runs. */
@@ -38,7 +38,7 @@ export async function createVerifiedAccount(
 
 	// The emulator stores the mail it would send instead of sending it.
 	const inbox = await page.request.get(
-		"http://127.0.0.1:9099/emulator/v1/projects/demo-planu/oobCodes",
+		"http://127.0.0.1:9909/emulator/v1/projects/demo-planu/oobCodes",
 	);
 	const { oobCodes } = (await inbox.json()) as {
 		oobCodes: { email: string; oobCode: string; requestType: string }[];

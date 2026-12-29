@@ -153,7 +153,7 @@ test("Escape does not interrupt a deletion in progress", async ({ page }) => {
 	const gate = new Promise<void>((resolve) => {
 		release = resolve;
 	});
-	await page.route(/:8181\//, async (route) => {
+	await page.route(/:8981\//, async (route) => {
 		await gate;
 		await route.continue();
 	});
