@@ -28,6 +28,8 @@ async function createEvent(
 	}
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
+	// HU-1201: here an undated plan lands in the folded ideas group.
+	if (!extra.start) await page.locator(".undated wa-details summary").click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
 
