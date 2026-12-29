@@ -313,3 +313,14 @@ export function shouldRevealPast(counts: PastDisclosure): boolean {
 	if (counts.upcoming === 0 && counts.undated === 0) return true;
 	return counts.narrowed;
 }
+
+/**
+ * Whether the undated ideas come out unfolded: when nothing dated is left to
+ * look at, or when the person asked for something specific.
+ */
+export function shouldRevealIdeas(counts: {
+	upcoming: number;
+	narrowed: boolean;
+}): boolean {
+	return counts.upcoming === 0 || counts.narrowed;
+}
