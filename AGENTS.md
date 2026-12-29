@@ -107,11 +107,13 @@ Los ADR se numeran `NNNN-titulo-en-kebab-case.md`.
 `/parallel`. Al escribir en él:
 
 - Una casilla se marca sólo con la evidencia al lado (comando y código de
-  salida, o fichero y línea). Lo que no se puede demostrar no se marca.
+  salida, o fichero y línea). Lo que no se puede demostrar no se marca: se dice
+  qué falta y de quién depende.
 - **Un agente nunca cierra** la revisión humana de las reglas, abrir un `.ics`
   en una aplicación real ni lo que viva en `firebase.json`.
 - Lo obsoleto se tacha, no se borra.
-- El checkpoint lo evalúa la tarea que cierra la fase, en el mismo commit.
+- El checkpoint lo evalúa la tarea que cierra la fase, en el mismo commit. Las
+  demás dejan su evidencia en `todo.md` y no tocan `plan.md`.
 
 Las PR entran con squash: el título queda como mensaje en `main`, así que se
 escribe como un commit convencional. Por eso `git branch --merged` miente: si
@@ -181,8 +183,9 @@ Saltarse `/spec` y `/plan` es el error caro ([ADR 0005](docs/adr/0005-sin-entorn
   no quede ninguno; entonces se abre la PR.
 - Con seguridad o reglas de Firestore, además `security-auditor`.
 - Seguridad, reglas, migraciones, facturación y todo lo de radio de impacto
-  grande, con una persona delante. Sin ella, sólo si la comprobación es un
-  oráculo binario y difícil de falsear (tests, axe, umbrales).
+  grande: **siempre** con una persona delante. Lo demás puede ir sin ella sólo
+  si la comprobación es un oráculo binario y difícil de falsear (tests, axe,
+  umbrales).
 - Bucles cortos, de tres a diez pasos.
 - CI exige el veredicto publicado de otra IA (`kj review`) y rechaza la
   atribución a una IA en commits, título y descripción.
