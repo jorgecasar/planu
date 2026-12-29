@@ -7,7 +7,9 @@
 import { completeEnd, defaultEnd } from "./event-period.js";
 import { type EventKind, isMultiDaySpan } from "./event-plan.js";
 import { toInputDate } from "./format-dates.js";
+import { generatedHoursOf, parseIsoDay } from "./generated-hours.js";
 import { isHttpUrl, MAX_URL_LENGTH } from "./linkify.js";
+import type { Shift } from "./opening-hours.js";
 import { stripCodeFence } from "./strip-code-fence.js";
 import { normalizeTags } from "./tags.js";
 
@@ -36,6 +38,9 @@ export interface GeneratedEvent {
 	infoUrl?: string;
 	/** The proposed kind (ADR 0032), only on events that span several days. */
 	kind?: EventKind;
+	/** Proposed opening hours, only valid ones and only on period events. */
+	shifts?: Shift[];
+	closedDays?: Date[];
 }
 
 /**
@@ -88,7 +93,6 @@ export const KIND_RULE = `- Add "kind" only when startDate and endDate fall on d
 - kind "multiDay": the plan takes all those days, such as a festival, a conference, a camp, a course or a trip.
 - kind "window": any one day of the period will do, such as a circus, an exhibition, a fair, a market or a theatre season.`;
 
-const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_INSTANT =
 	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/;
 
@@ -116,22 +120,8 @@ function toDate(value: unknown): { date: Date; hasTime: boolean } | null {
 	if (typeof value !== "string") return null;
 	const text = value.trim();
 
-	const day = ISO_DAY.exec(text);
-	if (day) {
-		const [year, month, date] = [
-			Number(day[1]),
-			Number(day[2]),
-			Number(day[3]),
-		];
-		const local = new Date(year, month - 1, date);
-		// `new Date(26, …)` is **1926**: the constructor maps two-digit years
-		// to the 20th century, and the check below would consider it valid.
-		local.setFullYear(year);
-		// `new Date(2026, 5, 32)` silently overflows into July.
-		return local.getMonth() === month - 1 && local.getDate() === date
-			? { date: local, hasTime: false }
-			: null;
-	}
+	const day = parseIsoDay(text);
+	if (day) return { date: day, hasTime: false };
 
 	if (!ISO_INSTANT.test(text)) return null;
 	// The prompt asks for local clock time, so a "Z" or an offset is the
@@ -277,7 +267,8 @@ function eventOf(raw: unknown): GeneratedEvent {
 		allDay: !(start?.hasTime || end?.hasTime),
 		...infoUrlOf(asText("infoUrl").trim()),
 	});
-	return { ...event, ...kindOf(record["kind"], event) };
+	const planned = { ...event, ...kindOf(record["kind"], event) };
+	return { ...planned, ...generatedHoursOf(record, planned) };
 }
 
 /** A known kind, and only where the question makes sense: several days. */

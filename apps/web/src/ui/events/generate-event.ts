@@ -81,6 +81,21 @@ export const RESPONSE_JSON_SCHEMA = {
 		tags: { type: "array", items: { type: "string" } },
 		infoUrl: { type: "string" },
 		kind: { type: "string", enum: ["multiDay", "window"] },
+		shifts: {
+			type: "array",
+			items: {
+				type: "object",
+				properties: {
+					startDate: { type: "string" },
+					endDate: { type: "string" },
+					weekdays: { type: "array", items: { type: "integer" } },
+					opens: { type: "string" },
+					closes: { type: "string" },
+				},
+				required: ["startDate", "endDate", "weekdays", "opens", "closes"],
+			},
+		},
+		closedDays: { type: "array", items: { type: "string" } },
 	},
 	required: ["title", "description", "location"],
 } as const;

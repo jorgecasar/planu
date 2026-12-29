@@ -511,4 +511,89 @@ describe("extractEventFromLinks", () => {
 		expect(singleDay).not.toHaveProperty("kind");
 		expect(invalidKind).not.toHaveProperty("kind");
 	});
+
+	test("el prompt de enlaces instruye al modelo a proponer shifts y closedDays", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		let sentPrompt = "";
+		await extract({
+			text: "Exposición en el museo.",
+			urls: ["https://museo.example/expo"],
+			today,
+			readPage: async (url) =>
+				pageOf(
+					url,
+					"Expo",
+					"De martes a domingo de 10:00 a 14:00. Lunes cerrado.",
+				),
+			generate: async (parts) => {
+				sentPrompt = parts[0]?.text ?? "";
+				return eventAnswer({ kind: "window" });
+			},
+		});
+
+		expect(sentPrompt).toContain("shifts");
+		expect(sentPrompt).toContain("closedDays");
+		expect(sentPrompt).toContain("weekdays");
+		expect(sentPrompt).toContain("opens");
+		expect(sentPrompt).toContain("closes");
+	});
+
+	test("conserva shifts y closedDays válidos de la web y descarta los inválidos", async () => {
+		const mod = await loadEventFromLinks();
+		const extract = mod.extractEventFromLinks;
+		expect(extract).toBeDefined();
+		if (!extract) return;
+
+		const result = await extract({
+			text: "Exposición del 10 al 20 de julio.",
+			urls: ["https://museo.example/expo"],
+			today,
+			readPage: async (url) =>
+				pageOf(
+					url,
+					"Expo",
+					"Abierto de 10:00 a 14:00. Cerrado el 13 de julio.",
+				),
+			generate: async () =>
+				eventAnswer({
+					startDate: "2026-07-10",
+					endDate: "2026-07-20",
+					kind: "window",
+					shifts: [
+						{
+							startDate: "2026-07-10",
+							endDate: "2026-07-20",
+							weekdays: [2, 3, 4, 5, 6, 0],
+							opens: "10:00",
+							closes: "14:00",
+						},
+						{
+							startDate: "2026-07-10",
+							endDate: "2026-07-20",
+							weekdays: [],
+							opens: "16:00",
+							closes: "20:00",
+						},
+					],
+					closedDays: ["2026-07-13", "2026-02-30", "lunes"],
+				}),
+		});
+
+		expect((result as { shifts?: unknown }).shifts).toEqual([
+			{
+				startDate: new Date(2026, 6, 10),
+				endDate: new Date(2026, 6, 20),
+				weekdays: [2, 3, 4, 5, 6, 0],
+				opens: "10:00",
+				closes: "14:00",
+			},
+		]);
+		expect((result as { closedDays?: unknown }).closedDays).toEqual([
+			new Date(2026, 6, 13),
+		]);
+	});
 });
