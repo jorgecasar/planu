@@ -111,7 +111,7 @@
         <target>Borrar evento</target>
 </trans-unit>
 <trans-unit id="s4b4bb32d2b4b5425">
-  <source>This permanently deletes “<x id="0" equiv-text="${event.title}"/>”. It cannot be undone.</source>
+  <source>This permanently deletes “<x id="0" equiv-text="${title}"/>”. It cannot be undone.</source>
         <target>Esto borra “<x id="0" equiv-text="${event.title}"/>” de forma permanente. No se puede deshacer.</target>
 </trans-unit>
 <trans-unit id="s2ceb11be2290bb1b">
@@ -371,7 +371,7 @@
         <target>Salir del evento</target>
 </trans-unit>
 <trans-unit id="sa65856bad8c04ba9">
-  <source>You will stop seeing “<x id="0" equiv-text="${event.title}"/>”. Its owner would have to invite you again.</source>
+  <source>You will stop seeing “<x id="0" equiv-text="${title}"/>”. Its owner would have to invite you again.</source>
         <target>Dejarás de ver “<x id="0" equiv-text="${event.title}"/>”. Su propietario tendría que volver a invitarte.</target>
 </trans-unit>
 <trans-unit id="s936fc0d142fbfd27">
@@ -965,10 +965,6 @@
 <trans-unit id="sdf307a83f805c045">
   <source>Filters (<x id="0" equiv-text="${count}"/>)</source>
         <target>Filtros (<x id="0" equiv-text="${count}"/>)</target>
-</trans-unit>
-<trans-unit id="sd69ee7093aa45c85">
-  <source>More actions for “<x id="0" equiv-text="${event.title}"/>”</source>
-        <target>Más acciones para “<x id="0" equiv-text="${event.title}"/>”</target>
 </trans-unit>
 <trans-unit id="s4d08216177182931">
   <source>Viewer: can see the event. Editor: can also change its details. Neither can invite, remove people or delete the event.</source>

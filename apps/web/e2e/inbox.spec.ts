@@ -35,6 +35,9 @@ async function invite(page: Page, title: string, guest: string): Promise<void> {
 	await page.getByRole("button", { name: "Invite", exact: true }).click();
 	await expect(page.getByText("Invitation sent.")).toBeVisible();
 	await page.keyboard.press("Escape");
+	// Sharing happens on the event's page: the next step starts from the list.
+	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await expectBackOnList(page);
 }
 
 /** A second person, in their own context: separate session and storage. */

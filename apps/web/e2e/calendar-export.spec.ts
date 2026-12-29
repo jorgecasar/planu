@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
-import { openCardMenu } from "./tests/card-actions.js";
+import { openEventPage } from "./tests/card-actions.js";
 import { openFilters } from "./tests/filters.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
@@ -58,10 +58,9 @@ async function exportar(
 ): Promise<{ nombre: string; contenido: string }> {
 	const descarga = page.waitForEvent("download");
 	if (trigger === "Add to calendar (.ics)") {
-		// GH-770: a planned event's card offers the download straight from its
-		// «⋯» menu, with no submenu.
-		await openCardMenu(page);
-		await page.getByRole("menuitem", { name: trigger }).click();
+		// A planned event's page offers the download straight away.
+		await openEventPage(page);
+		await page.getByRole("button", { name: trigger }).click();
 	} else {
 		// The listing's export lives in the «Filters» drawer since #777.
 		await openFilters(page);
@@ -121,15 +120,15 @@ test("el .ics de la agenda respeta los filtros activos", async ({ page }) => {
 test("un evento sin fechas no ofrece añadirlo al calendario", async ({
 	page,
 }) => {
-	// Before GH-188 the card offered it and then warned there was nothing to
-	// export. Now the offer is not made.
+	// Before GH-188 it was offered and then warned there was nothing to export.
+	// Now the offer is not made.
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
-	await openCardMenu(page, "Concierto de verano");
-	await expect(page.getByRole("menuitem", { name: "Share" })).toBeVisible();
+	await openEventPage(page, "Concierto de verano");
+	await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
 	await expect(
-		page.getByRole("menuitem", { name: "Add to calendar" }),
+		page.getByRole("button", { name: /Add to .*calendar/i }),
 	).toHaveCount(0);
 });
 

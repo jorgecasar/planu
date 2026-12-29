@@ -1,27 +1,14 @@
 import "@awesome.me/webawesome/dist/components/badge/badge.js";
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/card/card.js";
-import "@awesome.me/webawesome/dist/components/callout/callout.js";
-import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-import "@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js";
-import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome/dist/components/tag/tag.js";
 import { consume } from "@lit/context";
-import { msg, str } from "@lit/localize";
+import { msg } from "@lit/localize";
 import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import {
-	eventRepositoryContext,
-	userContext,
-} from "../../application/context.js";
-import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
+import { userContext } from "../../application/context.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import { hasPlannedTime } from "../../domain/build-ics.js";
-import {
-	appConnectivity,
-	type Connectivity,
-} from "../../domain/connectivity.js";
 import { focusPosition } from "../../domain/cover-focus.js";
 import type { StoredEvent } from "../../domain/event.js";
 import {
@@ -32,38 +19,18 @@ import {
 import { tagHue } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
 import { eventPath } from "../auth/guard.js";
-import { ConnectivityController } from "../connectivity-controller.js";
-import { loadDialog } from "../load-dialog.js";
-import {
-	canDelete,
-	canEdit,
-	canLeave,
-	canManageMembers,
-	roleFor,
-} from "../sharing/permissions.js";
+import { roleFor } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
 import { renderDescription } from "./description.js";
 import dateBlockStyles from "./event-card-date-block.css?inline";
 import layoutStyles from "./event-card-layout.css?inline";
 import { renderPlanLine } from "./plan-line.js";
 import { tagChipStyles } from "./tag-styles.js";
 
-/** Font Awesome Free 6 «ellipsis» (CC BY 4.0), inline for the same reason
- * `landing.ts` gives: `<wa-icon>` fetches from an origin the CSP blocks. */
-const ELLIPSIS_PATH =
-	"M8 256a56 56 0 1 1 112 0A56 56 0 1 1 8 256zm160 0a56 56 0 1 1 112 0 56 56 0 1 1 -112 0zm216-56a56 56 0 1 1 0 112 56 56 0 1 1 0-112z";
-
 /** The card whose page was opened last, to take the focus back to it. */
 let returnFocusTo: string | undefined;
 
-/** The share dialog's chunk loads when someone first opens it. */
-const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
-const loadReminder = loadDialog(
-	() => import("../notifications/event-reminder.js"),
-);
-
-/** Card for an event, with edit and delete actions. */
+/** Card for an event: it opens the event's page, where its actions live. */
 @customElement("planu-event-card")
 export class PlanuEventCard extends LitElement {
 	// The title is an h3, not an h2: since T19 the card always lives inside a
@@ -149,29 +116,11 @@ export class PlanuEventCard extends LitElement {
 	/** A line of status under the dates, such as "3 days left" (#777). */
 	@property({ attribute: false }) note = "";
 
-	@consume({ context: eventRepositoryContext, subscribe: true })
-	private eventRepository: EventRepositoryPort | undefined;
-
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
-	@state() private confirming = false;
-	@state() private deleting = false;
-	@state() private sharing = false;
-	@state() private reminding = false;
-	@state() private leaving = false;
-	@state() private confirmingLeave = false;
-	@state() private error = "";
 	/** The cover URL that failed to load; a new URL is tried again. */
 	@state() private failedCover = "";
-
-	/**
-	 * Kept apart from `error`, which is only ever painted inside the delete
-	 * dialog. Leaving reported its failures into that same field, where nothing
-	 * renders them unless the delete dialog happens to be open — so a failed
-	 * leave was completely silent.
-	 */
-	@state() private leaveError = "";
 
 	/** With no session there are no permissions; `roleFor` returns `null`. */
 	get #uid(): string {
@@ -181,8 +130,7 @@ export class PlanuEventCard extends LitElement {
 	/**
 	 * Whose event this is, when it is not the viewer's.
 	 *
-	 * Without it, a shared event looks like your own and its missing Delete
-	 * button reads as a bug.
+	 * Without it, a shared event looks like your own.
 	 */
 	#renderRoleBadge() {
 		const role = roleFor(this.event, this.#uid);
@@ -244,118 +192,6 @@ export class PlanuEventCard extends LitElement {
 		return html`<span class="date-block is-range" aria-hidden="true">
 			${content}
 		</span>`;
-	}
-
-	/** Injected so tests can use their own; the app-wide one by default. */
-	@property({ attribute: false })
-	connectivity: Connectivity = appConnectivity();
-
-	#network = new ConnectivityController(this, () => this.connectivity);
-
-	/** Every action behind one «⋯» menu named after the event (GH-188,
-	 * HU-969): «Edit» is an item of it at every viewport width, in full and
-	 * compact cards alike. There is no standalone Edit button any more. */
-	#renderActions(editInMenu: boolean) {
-		const { event } = this;
-		const uid = this.#uid;
-		const online = this.#network.online;
-		const items = [
-			// Kept enabled offline, like the standalone Edit button on desktop.
-			editInMenu
-				? html`<wa-dropdown-item value="edit">
-						${msg("Edit")}
-					</wa-dropdown-item>`
-				: nothing,
-			// Only a plan —a day and a time— goes to the calendar (ADR 0032),
-			// and at the top of the menu, not in a submenu (GH-770).
-			...(hasPlannedTime(event)
-				? [
-						html`<wa-dropdown-item value="ics">
-							${msg("Add to calendar (.ics)")}
-						</wa-dropdown-item>`,
-						html`<wa-dropdown-item value="google" ?disabled=${!online}>
-							${msg("Add to Google Calendar")}
-						</wa-dropdown-item>`,
-					]
-				: []),
-			// Every member, readers included.
-			roleFor(event, uid)
-				? html`<wa-dropdown-item value="remind">
-						${msg("Notify me")}
-					</wa-dropdown-item>`
-				: nothing,
-			canManageMembers(event, uid)
-				? html`<wa-dropdown-item value="share" ?disabled=${!online}>
-						${msg("Share")}
-					</wa-dropdown-item>`
-				: nothing,
-			canLeave(event, uid)
-				? html`<wa-dropdown-item value="leave" ?disabled=${this.leaving || !online}>
-						${msg("Leave")}
-					</wa-dropdown-item>`
-				: nothing,
-			canDelete(event, uid)
-				? html`<wa-dropdown-item value="delete" variant="danger" ?disabled=${!online}>
-						${msg("Delete")}
-					</wa-dropdown-item>`
-				: nothing,
-		].filter((item) => item !== nothing);
-		if (items.length === 0) return nothing;
-
-		return html`<wa-dropdown
-			placement="bottom-end"
-			@wa-select=${this.#onAction}
-		>
-			<wa-button slot="trigger" appearance="plain">
-				<svg width="1em" height="1em" fill="currentColor" viewBox="0 0 448 512" aria-hidden="true">
-					<path d=${ELLIPSIS_PATH}></path>
-				</svg>
-				<span class="wa-visually-hidden">
-					${msg(str`More actions for “${event.title}”`)}
-				</span>
-			</wa-button>
-			${
-				online
-					? nothing
-					: html`<wa-dropdown-item data-offline disabled>
-							${msg("Some actions need a connection")}
-						</wa-dropdown-item>`
-			}
-			${items}
-		</wa-dropdown>`;
-	}
-
-	#onAction(domEvent: Event): void {
-		const { value } = (domEvent as CustomEvent<{ item: { value: string } }>)
-			.detail.item;
-		if (value === "edit") this.#onEdit();
-		else if (value === "ics") downloadEventFile(this.event);
-		else if (value === "google") openInGoogleCalendar(this.event);
-		else if (value === "remind") this.#openReminder();
-		else if (value === "share") this.#openShare();
-		else if (value === "leave") this.#askLeave();
-		else if (value === "delete") this.#askDelete();
-	}
-
-	#renderReminderDialog() {
-		if (!roleFor(this.event, this.#uid)) return nothing;
-		return html`<wa-dialog
-			label=${msg("Notify me")}
-			.open=${this.reminding}
-			@wa-hide=${this.#closeReminder}
-		>
-			${this.reminding ? html`<planu-event-reminder .event=${this.event}></planu-event-reminder>` : nothing}
-		</wa-dialog>`;
-	}
-
-	#openReminder(): void {
-		void loadReminder();
-		this.reminding = true;
-	}
-
-	/** The lead time list inside fires `wa-hide` too: only the dialog's counts. */
-	#closeReminder(event: Event): void {
-		if (event.target === event.currentTarget) this.reminding = false;
 	}
 
 	/** Why the hash only decides the hue, in `tag-styles.ts`. */
@@ -437,9 +273,6 @@ export class PlanuEventCard extends LitElement {
 						${this.#renderFeaturedMark()}
 						<h3><a class="open" href=${eventPath(event.id)} @click=${this.#onOpen}>${event.title}</a></h3>
 					</div>
-					<div class="actions">
-						${this.#renderActions(canEdit(event, this.#uid))}
-					</div>
 				</div>
 
 				<div class="meta">
@@ -457,89 +290,8 @@ export class PlanuEventCard extends LitElement {
 				<div class="extras wa-cluster wa-gap-xs">
 					${this.#renderRoleBadge()} ${this.#renderInfoLink()}
 				</div>
-
-				${
-					this.leaveError
-						? html`<wa-callout variant="danger" role="alert">
-								${this.leaveError}
-							</wa-callout>`
-						: nothing
-				}
 			</wa-card>
-
-			${this.#renderReminderDialog()}
-
-			<wa-dialog
-				label=${msg("Leave event")}
-				.open=${this.confirmingLeave}
-				@wa-hide=${this.#cancelLeave}
-			>
-				<p>
-					${msg(str`You will stop seeing “${event.title}”. Its owner would have to invite you again.`)}
-				</p>
-				<wa-button slot="footer" appearance="outlined" @click=${this.#cancelLeave}>
-					${msg("Cancel")}
-				</wa-button>
-				<wa-button
-					slot="footer"
-					variant="danger"
-					?disabled=${this.leaving}
-					@click=${this.#leave}
-				>
-					${this.leaving ? msg("Leaving…") : msg("Leave")}
-				</wa-button>
-			</wa-dialog>
-
-			${
-				canManageMembers(event, this.#uid)
-					? html`<planu-share-dialog
-							.event=${event}
-							.open=${this.sharing}
-							@planu-share-close=${this.#closeShare}
-						></planu-share-dialog>`
-					: nothing
-			}
-
-			<wa-dialog
-				label=${msg("Delete event")}
-				.open=${this.confirming}
-				@wa-hide=${this.#cancelDelete}
-			>
-				<p>${msg(str`This permanently deletes “${event.title}”. It cannot be undone.`)}</p>
-				${
-					this.error
-						? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
-						: nothing
-				}
-				<wa-button slot="footer" appearance="outlined" @click=${this.#cancelDelete}>
-					${msg("Cancel")}
-				</wa-button>
-				<wa-button
-					slot="footer"
-					variant="danger"
-					?disabled=${this.deleting}
-					@click=${this.#confirmDelete}
-				>
-					${this.deleting ? msg("Deleting…") : msg("Delete")}
-				</wa-button>
-			</wa-dialog>
 		`;
-	}
-
-	/**
-	 * Tells the list this card may be about to go: sent before the write, while
-	 * the card is still in its place. The card disappears with the button that
-	 * held the focus, so the list reads the neighbours now and puts the focus
-	 * on one of them once the card is gone. If the write fails, nothing moves.
-	 */
-	#announceRemoving(): void {
-		this.dispatchEvent(
-			new CustomEvent("planu-event-removing", {
-				detail: { id: this.event.id },
-				bubbles: true,
-				composed: true,
-			}),
-		);
 	}
 
 	/**
@@ -549,9 +301,7 @@ export class PlanuEventCard extends LitElement {
 	protected override firstUpdated(): void {
 		if (returnFocusTo !== this.event.id) return;
 		returnFocusTo = undefined;
-		requestAnimationFrame(() =>
-			this.renderRoot.querySelector<HTMLElement>(".open")?.focus(),
-		);
+		requestAnimationFrame(() => this.focusEntry());
 	}
 
 	/** The event's own page (#805), in the app unless a new tab is asked for. */
@@ -569,88 +319,9 @@ export class PlanuEventCard extends LitElement {
 		);
 	}
 
-	/** Puts the keyboard focus on the first button of the card's actions. */
+	/** Puts the keyboard focus on the card's link. */
 	focusEntry(): void {
-		this.renderRoot.querySelector<HTMLElement>(".actions wa-button")?.focus();
-	}
-
-	#onEdit(): void {
-		this.dispatchEvent(
-			new CustomEvent("planu-edit-event", {
-				detail: this.event,
-				bubbles: true,
-				composed: true,
-			}),
-		);
-	}
-
-	#openShare(): void {
-		void loadShareDialog();
-		this.sharing = true;
-	}
-
-	#closeShare(): void {
-		this.sharing = false;
-	}
-
-	/**
-	 * Remove yourself from someone else's event.
-	 *
-	 * The write sends exactly what the rule expects from a leaver: their uid
-	 * out of `memberIds` and `roles`, and nothing else. See ADR 0006.
-	 */
-	#askLeave(): void {
-		this.confirmingLeave = true;
-	}
-
-	#cancelLeave(): void {
-		this.confirmingLeave = false;
-	}
-
-	async #leave(): Promise<void> {
-		const { eventRepository, event } = this;
-		if (!eventRepository || this.leaving) return;
-
-		this.leaveError = "";
-		this.leaving = true;
-		this.#announceRemoving();
-		try {
-			await eventRepository.leave(event.id, this.#uid);
-			this.confirmingLeave = false;
-		} catch {
-			// The user sees the failure and can try again.
-			this.leaveError = msg("You could not be removed from this event.");
-			this.confirmingLeave = false;
-		} finally {
-			this.leaving = false;
-		}
-	}
-
-	#askDelete(): void {
-		this.confirming = true;
-	}
-
-	#cancelDelete(): void {
-		this.confirming = false;
-	}
-
-	async #confirmDelete(): Promise<void> {
-		if (!this.eventRepository) return;
-
-		this.deleting = true;
-		this.error = "";
-		this.#announceRemoving();
-		try {
-			await this.eventRepository.delete(this.event.id, this.#uid);
-			this.confirming = false;
-		} catch {
-			// Without this catch the promise was rejected unhandled: the dialog
-			// stayed open, the spinner stopped, and the user had no idea why
-			// nothing was happening.
-			this.error = msg("The event could not be deleted. Please try again.");
-		} finally {
-			this.deleting = false;
-		}
+		this.renderRoot.querySelector<HTMLElement>(".open")?.focus();
 	}
 }
 

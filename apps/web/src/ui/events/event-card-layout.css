@@ -6,7 +6,7 @@
 
 /* The whole card opens the event's page without nesting controls: the
    title is the one link, and its ::after stretches over the card. The
-   footer's own controls sit above that layer and keep their clicks. */
+   info link sits above that layer and keeps its clicks. */
 wa-card {
 	position: relative;
 	flex: 1;
@@ -33,22 +33,10 @@ wa-card {
 	outline-offset: var(--wa-focus-ring-offset);
 }
 
-/* Lifts the controls above the title's stretched link. */
-.actions,
-.extras {
+/* Lifts the one other link above the title's stretched link. */
+[data-info-url] {
 	position: relative;
 	z-index: 1;
-}
-
-/* The dots sit at the card's edge and leave the title the width. */
-.actions {
-	flex: none;
-	margin-inline-end: calc(-1 * var(--wa-space-xs));
-}
-
-.actions wa-button::part(base) {
-	min-inline-size: 2.5rem;
-	padding-inline: var(--wa-space-xs);
 }
 
 .extras {

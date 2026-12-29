@@ -400,7 +400,6 @@ export const templates = {
 	sd5082a992cbd731f: str`Compartido por ${0}`,
 	sd5b6130b4937488c: `Recargar`,
 	sd65b60acf9c74f68: `Un evento de varios días no puede tener horario de apertura.`,
-	sd69ee7093aa45c85: str`Más acciones para “${0}”`,
 	sd6ea2733f48f925c: `Fecha, lo más próximo primero`,
 	sd6f1a8eb3384687f: str`Portada de “${0}”`,
 	sd73e5c5a869717b2: `Correo o contraseña incorrectos.`,
