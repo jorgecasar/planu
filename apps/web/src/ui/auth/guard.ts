@@ -12,6 +12,8 @@ import { INBOX_PATH } from "../../domain/inbox-path.js";
 export const APP_BASE = "/app";
 export const LOGIN_PATH = `${APP_BASE}/login`;
 export const HOME_PATH = APP_BASE;
+/** Where a share link lands (ADR 0038): open without an account. */
+export const SHARE_PATH = `${APP_BASE}/share`;
 export const PROFILE_PATH = `${APP_BASE}/profile`;
 export const ADMIN_PATH = `${APP_BASE}/admin`;
 /** Pending invitations, answered from their own page (GH-804). */
@@ -56,7 +58,8 @@ export function guardRedirect(
 	if (user === undefined) return null;
 
 	if (user === null) {
-		return pathname === LOGIN_PATH ? null : LOGIN_PATH;
+		const open = pathname === LOGIN_PATH || pathname === SHARE_PATH;
+		return open ? null : LOGIN_PATH;
 	}
 
 	// Without an email they're left alone rather than sent into a redirect
