@@ -25,11 +25,9 @@ async function signUp(page: Page): Promise<void> {
 	await signUpVerified(page);
 }
 
-test("el menú de la cabecera lleva de verdad a /app/profile", async ({
-	page,
-}) => {
+test("la navegación lleva de verdad a /app/profile", async ({ page }) => {
 	// Reproduce el bug tal cual se reportó: clic en el menú, no `page.goto()`
-	// directo a la ruta. `#onMenuSelect` navegaba a `/profile`, que sólo
+	// directo a la ruta. El menú de entonces navegaba a `/profile`, que sólo
 	// existe como redirect 301 en `firebase.json` — Hosting lo aplica, pero
 	// `@lit-labs/router` no la reconoce, así que el clic no navegaba a
 	// ningún sitio. Sólo un refresco, que sí pasa por Hosting, disimulaba el
@@ -38,8 +36,7 @@ test("el menú de la cabecera lleva de verdad a /app/profile", async ({
 	await signUp(page);
 	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
-	await page.getByRole("banner").getByRole("button", { name: "Menu" }).click();
-	await page.getByRole("menuitem", { name: "My account" }).click();
+	await page.getByRole("link", { name: "My account" }).click();
 
 	await expect(page).toHaveURL(/\/app\/profile$/);
 	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
@@ -57,8 +54,7 @@ test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
 	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
 	// El logo de la cabecera también lleva a la lista.
-	await page.getByRole("banner").getByRole("button", { name: "Menu" }).click();
-	await page.getByRole("menuitem", { name: "My account" }).click();
+	await page.getByRole("link", { name: "My account" }).click();
 	await expect(page).toHaveURL(/\/app\/profile$/);
 	await page.getByRole("banner").getByRole("link", { name: "planu" }).click();
 	await expect(page).toHaveURL(/\/app$/);

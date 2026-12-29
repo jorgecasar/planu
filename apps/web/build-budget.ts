@@ -137,6 +137,11 @@ const KiB = 1024;
  *                             it with `import()` was measured: it splits Lit
  *                             into a new chunk and puts two other budgets over.
  *
+ * Raised on 2026-12-29 (HU-1179, bottom navigation replaces the header menu):
+ *   dropdown     18.1 -> 25.0 (the shell no longer imports it, so it left
+ *                             startup; now lazy only, rolldown folded into it
+ *                             modules other lazy pages share. Measured 24830 B)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -153,7 +158,7 @@ export const BUDGET: BudgetConfig = {
 		"event-route": Math.round(22.4 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
-		dropdown: Math.round(18.1 * KiB),
+		dropdown: Math.round(25.0 * KiB),
 		schemas: Math.round(26.3 * KiB),
 		"events-view": Math.round(31.0 * KiB),
 		"web-awesome": Math.round(10.6 * KiB),

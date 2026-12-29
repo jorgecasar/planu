@@ -1,8 +1,5 @@
-import "@awesome.me/webawesome/dist/components/avatar/avatar.js";
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
-import "@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js";
-import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
 import "./auth/login-view.js";
 import "./consent/consent-banner.js";
@@ -16,15 +13,15 @@ import { msg } from "@lit/localize";
 import { Router } from "@lit-labs/router";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { sessionContext, userContext } from "../application/context.js";
+import { ifDefined } from "lit/directives/if-defined.js";
+import { userContext } from "../application/context.js";
 import {
 	type ErrorReporterPort,
 	errorReporterContext,
 	noopErrorReporter,
 } from "../application/ports/error-reporter.js";
-import type { SessionPort, SessionUser } from "../application/ports/session.js";
+import type { SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
-import { getLocale } from "../i18n/localization.js";
 import { canonicalAppPath } from "./app-path.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
@@ -39,7 +36,6 @@ import {
 	PROFILE_PATH,
 	SHARE_PATH,
 } from "./auth/guard.js";
-import { signOutToLanding } from "./auth/landing-path.js";
 import { loginNoticeState } from "./auth/login-notice.js";
 import type { InboxChange } from "./inbox/inbox-link.js";
 import type { NavigateRequest } from "./navigation.js";
@@ -87,6 +83,10 @@ export class PlanuApp extends LitElement {
 		webAwesomeStyles,
 		css`
 		:host {
+			/* Height of the bottom bar, safe area included. */
+			--planu-bar-size: calc(
+				3.5rem + var(--wa-border-width-s) + env(safe-area-inset-bottom, 0px)
+			);
 			display: flex;
 			flex-direction: column;
 			min-block-size: 100dvh;
@@ -118,22 +118,68 @@ export class PlanuApp extends LitElement {
 			block-size: 40px;
 		}
 
-		.identity {
-			max-inline-size: 18rem;
-			padding: var(--wa-space-xs) var(--wa-space-s);
-			overflow-wrap: anywhere;
+		.sections {
+			display: flex;
+			gap: var(--wa-space-2xs);
 		}
 
-		wa-dropdown hr {
-			margin: var(--wa-space-2xs) 0;
-		}
-
-		[slot="trigger"]::part(button) {
+		.sections a {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: var(--wa-space-2xs);
 			min-inline-size: 44px;
 			min-block-size: 44px;
+			padding-inline: var(--wa-space-s);
+			border-block-end: solid var(--wa-border-width-l) transparent;
+			color: var(--wa-color-text-quiet);
+			text-align: center;
+			text-decoration: none;
+		}
+
+		.sections a[aria-current] {
+			border-block-end-color: currentColor;
+			color: var(--wa-color-brand-on-quiet);
+			font-weight: var(--wa-font-weight-semibold);
+		}
+
+		.bar-space {
+			display: none;
+		}
+
+		@media (max-width: 40rem) {
+			.sections {
+				position: fixed;
+				inset-inline: 0;
+				inset-block-end: 0;
+				z-index: 5;
+				padding: 0 env(safe-area-inset-right, 0px)
+					env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+				border-block-start: solid var(--wa-border-width-s)
+					var(--wa-color-surface-border);
+				background: var(--wa-color-surface-default);
+			}
+
+			.sections a {
+				flex: 1;
+				min-block-size: 3.5rem;
+				font-size: var(--wa-font-size-s);
+			}
+
+			/* The banner sticks above the bar, and the page ends above it. */
+			header ~ planu-consent-banner {
+				bottom: var(--planu-bar-size);
+			}
+
+			.bar-space {
+				display: block;
+				flex: none;
+				block-size: var(--planu-bar-size);
+			}
 		}
 
 		h1 a:focus-visible,
+		.sections a:focus-visible,
 		.back-link:focus-visible {
 			outline: var(--wa-focus-ring);
 			outline-offset: var(--wa-focus-ring-offset);
@@ -191,19 +237,16 @@ export class PlanuApp extends LitElement {
 	/** The ID token carries the `admin` claim: only decides what is shown. */
 	@state() private isAdmin = false;
 
-	/** As `planu-inbox-link` last told it, for outside the closed menu. */
-	@state() private inbox: InboxChange = { pending: "", status: "" };
+	/** What `planu-inbox-link` last had to announce. */
+	@state() private inboxStatus = "";
 
-	/** The account `inbox` belongs to. */
+	/** The account `inboxStatus` belongs to. */
 	#inboxUid: string | undefined;
 
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
 	@consume({ context: errorReporterContext, subscribe: true })
 	private errorReporter: ErrorReporterPort = noopErrorReporter;
-
-	@consume({ context: sessionContext, subscribe: true })
-	private session: SessionPort | undefined;
 
 	/**
 	 * Held here, above the route, so an account deletion outlives the profile
@@ -271,7 +314,8 @@ export class PlanuApp extends LitElement {
 		{
 			path: PROFILE_PATH,
 			enter: () => this.enterPrivate(() => import("./profile/profile-view.js")),
-			render: () => html`<planu-profile-view></planu-profile-view>`,
+			render: () =>
+				html`<planu-profile-view .isAdmin=${this.isAdmin}></planu-profile-view>`,
 		},
 		{
 			// The listing's chunk imports the inbox's (`inbox/inbox.ts`).
@@ -354,7 +398,7 @@ export class PlanuApp extends LitElement {
 		);
 	}
 
-	/** Reads the claim for the header menu, ignoring answers for a past session. */
+	/** Reads the claim for My account, ignoring answers for a past session. */
 	async #loadAdminClaim(user: SessionUser | null): Promise<void> {
 		const admin = await this.#hasAdminClaim(user);
 		if ((this.user?.uid ?? null) === (user?.uid ?? null)) this.isAdmin = admin;
@@ -411,7 +455,7 @@ export class PlanuApp extends LitElement {
 	#resetInboxOnAccountChange(): void {
 		if (this.user?.uid === this.#inboxUid) return;
 		this.#inboxUid = this.user?.uid;
-		this.inbox = { pending: "", status: "" };
+		this.inboxStatus = "";
 	}
 
 	override willUpdate(): void {
@@ -471,15 +515,16 @@ export class PlanuApp extends LitElement {
 	 */
 	async #resolveRoute(path: string): Promise<void> {
 		this.navigating = true;
+		const asked = window.location.pathname;
 		try {
 			await this.#router.goto(path);
 		} finally {
 			this.navigating = false;
 		}
-	}
-
-	#onSignOut(): void {
-		if (this.session) void signOutToLanding(this.session, getLocale());
+		// The router keeps whichever load ends last: if the person moved on
+		// meanwhile, this one has just covered the page they asked for.
+		const now = window.location.pathname;
+		if (now !== asked) await this.#resolveRoute(now);
 	}
 
 	override render() {
@@ -529,6 +574,7 @@ export class PlanuApp extends LitElement {
 			</main>
 			<planu-consent-banner></planu-consent-banner>
 			<planu-install-toast></planu-install-toast><planu-tz></planu-tz>
+			${this.user ? html`<div class="bar-space"></div>` : nothing}
 		`;
 	}
 
@@ -545,14 +591,14 @@ export class PlanuApp extends LitElement {
 	/** Signed in, every page but the list has no other way back to it. */
 	#renderBackLink() {
 		if (!this.user || window.location.pathname === HOME_PATH) return nothing;
-		return html`<a class="back-link" href=${HOME_PATH} @click=${this.#onPlansLink}>
+		return html`<a class="back-link" href=${HOME_PATH} @click=${this.#onBackClick}>
 			<svg viewBox="0 0 448 512" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d=${ARROW_LEFT_PATH}></path></svg>
 			${msg("Back to my plans")}
 		</a>`;
 	}
 
 	/** Client-side navigation unless the click asks for a new tab or window. */
-	#onPlansLink(event: MouseEvent): void {
+	async #followLink(event: MouseEvent, path: string): Promise<boolean> {
 		if (
 			event.defaultPrevented ||
 			event.button !== 0 ||
@@ -561,96 +607,66 @@ export class PlanuApp extends LitElement {
 			event.shiftKey ||
 			event.altKey
 		) {
-			return;
+			return false;
 		}
 		event.preventDefault();
-		void this.#navigate(HOME_PATH).then(() =>
-			this.renderRoot.querySelector<HTMLElement>("main")?.focus(),
-		);
+		await this.#navigate(path);
+		return true;
 	}
 
-	/**
-	 * Named by its hidden text: `wa-button` keeps `aria-label` to itself. The
-	 * look of `.mark` comes with the count, from `inbox-link.ts`.
-	 */
-	#renderMenuButton() {
-		const { pending } = this.inbox;
-		return html`<wa-button slot="trigger" appearance="plain">
-			<svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 5h18v2H3zM3 11h18v2H3zM3 17h18v2H3z"></path></svg>
-			<span class="wa-visually-hidden">${msg("Menu")} ${pending}</span>
-			${pending && html`<span class="mark" aria-hidden="true"></span>`}
-		</wa-button>`;
+	/** The back link goes away with the page: focus moves to `main`. */
+	async #onBackClick(event: MouseEvent): Promise<void> {
+		if (await this.#followLink(event, HOME_PATH)) {
+			this.renderRoot.querySelector<HTMLElement>("main")?.focus();
+		}
+	}
+
+	#renderSectionLink(path: string, current: boolean, content: unknown) {
+		return html`<a
+			href=${path}
+			aria-current=${ifDefined(current ? "page" : undefined)}
+			@click=${(event: MouseEvent) => this.#followLink(event, path)}
+			>${content}</a
+		>`;
+	}
+
+	/** Bottom bar on narrow screens, inside the header on wide ones. */
+	#renderSections(user: SessionUser) {
+		const here = window.location.pathname;
+		const inPlans = here === HOME_PATH || here.startsWith(`${EVENTS_PATH}/`);
+		const inAccount = [PROFILE_PATH, NOTIFICATIONS_PATH, ADMIN_PATH].includes(
+			here,
+		);
+		return html`<nav class="sections" aria-label=${msg("Main")}>
+			${this.#renderSectionLink(HOME_PATH, inPlans, msg("Plans"))}
+			${
+				isVerified(user)
+					? this.#renderSectionLink(
+							INBOX_PATH,
+							here === INBOX_PATH,
+							html`${msg("Inbox")}<planu-inbox-link @planu-inbox-change=${this.#onInboxChange}></planu-inbox-link>`,
+						)
+					: nothing
+			}
+			${this.#renderSectionLink(PROFILE_PATH, inAccount, msg("My account"))}
+		</nav>`;
 	}
 
 	#renderHeader(user: SessionUser) {
 		return html`
 			<header>
-				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
+				<h1><a href=${HOME_PATH} @click=${this.#onBackClick}>
 					<img src="/logo.svg" alt="planu" width="40" height="40" />
 				</a></h1>
+				${this.#renderSections(user)}
 				<planu-new-plan-link></planu-new-plan-link>
-				<wa-dropdown @wa-select=${this.#onMenuSelect}>
-					${this.#renderMenuButton()}
-					<div class="identity wa-cluster wa-gap-s wa-flex-nowrap">
-						<div aria-hidden="true"><wa-avatar
-							initials=${(user.email?.[0] ?? "?").toUpperCase()}
-							image=${user.photoURL ?? ""}
-						></wa-avatar></div>
-						<div class="wa-stack wa-gap-0">
-							${user.displayName ? html`<strong>${user.displayName}</strong>` : nothing}
-							<span>${user.email}</span>
-						</div>
-					</div>
-					${
-						isVerified(user)
-							? html`<wa-dropdown-item value="inbox">
-									${msg("Inbox")}
-									<planu-inbox-link slot="details" @planu-inbox-change=${this.#onInboxChange}></planu-inbox-link>
-								</wa-dropdown-item>`
-							: nothing
-					}
-					<wa-dropdown-item value="profile">${msg("My account")}</wa-dropdown-item>
-					${
-						isVerified(user)
-							? html`<wa-dropdown-item value="notifications">${msg("Notifications")}</wa-dropdown-item>`
-							: nothing
-					}
-					${
-						this.isAdmin
-							? html`<wa-dropdown-item value="admin">${msg("Admin")}</wa-dropdown-item>`
-							: nothing
-					}
-					<hr />
-					<wa-dropdown-item value="signout">${msg("Sign out")}</wa-dropdown-item>
-					<wa-dropdown-item value="privacy" href=${msg("/privacy.html")} target="_blank" rel="noopener">${msg("Privacy")}</wa-dropdown-item>
-				</wa-dropdown>
-				<span class="wa-visually-hidden" role="status">${this.inbox.status}</span>
+				<span class="wa-visually-hidden" role="status">${this.inboxStatus}</span>
 			</header>
 		`;
 	}
 
 	#onInboxChange(event: CustomEvent<InboxChange>): void {
-		this.inbox = event.detail;
-	}
-
-	#onMenuSelect(event: Event): void {
-		const item = (event as CustomEvent<{ item: { value: string } }>).detail
-			.item;
-		// `/app/profile`, no `/profile`: la ruta corta sólo existe como
-		// redirect 301 en `firebase.json`, que Hosting aplica pero
-		// `@lit-labs/router` no conoce. El clic no hacía nada porque `goto()`
-		// no encontraba esa ruta; sólo un refresco —que sí pasa por Hosting—
-		// disimulaba el fallo.
-		// Same treatment as the guard redirect: a failed route load has no UI
-		// to recover in, and the rejection reaches Sentry's global
-		// unhandledrejection handler.
-		if (item.value === "inbox") void this.#navigate(INBOX_PATH);
-		if (item.value === "profile") void this.#navigate(PROFILE_PATH);
-		if (item.value === "notifications") {
-			void this.#navigate(NOTIFICATIONS_PATH);
-		}
-		if (item.value === "admin") void this.#navigate(ADMIN_PATH);
-		if (item.value === "signout") this.#onSignOut();
+		this.inboxStatus = event.detail.status;
 	}
 }
 

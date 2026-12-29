@@ -21,11 +21,11 @@ const pendingText = (count: number): string =>
 	msg(str`Pending invitations: ${count}`);
 
 /**
- * How many invitations wait, inside the inbox's entry in the header menu
- * (GH-804, HU-864). The entry navigates: a link here would nest two controls.
+ * How many invitations wait, inside the shell's Inbox link (GH-804, HU-1179).
+ * The link navigates: another one here would nest two controls.
  *
- * That menu is closed most of the time, so each change also goes to the shell
- * (`planu-inbox-change`), which marks the menu button and announces it.
+ * Each change also goes to the shell (`planu-inbox-change`), which announces
+ * it from its live region.
  *
  * Lazy, with the page, in the chunk of `inbox.ts`.
  *
@@ -92,21 +92,6 @@ export class PlanuInboxLink extends LitElement {
 					font-size: var(--wa-font-size-xs);
 					font-weight: var(--wa-font-weight-semibold);
 					text-align: center;
-				}
-				/* The shell's mark, on the corner of the menu icon. The border keeps
-				   it visible in forced colours, which drop the background. */
-				[slot="trigger"] {
-					position: relative;
-				}
-				.mark {
-					position: absolute;
-					inset-block-start: calc(50% - 1.1em);
-					inset-inline-end: calc(50% - 1.1em);
-					inline-size: 0.8em;
-					block-size: 0.8em;
-					border: solid 2px var(--wa-color-surface-default);
-					border-radius: 50%;
-					background: var(--wa-color-brand-fill-loud);
 				}
 			</style>
 			<span class="count" aria-hidden="true">${this.count}</span>

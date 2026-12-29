@@ -112,12 +112,15 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	expect(box?.width).toBeGreaterThanOrEqual(44);
 	expect(box?.height).toBeGreaterThanOrEqual(44);
 
-	// HU-864: menu button in the header, at least 44px.
-	const menu = page.getByRole("banner").getByRole("button", { name: "Menu" });
-	expect(await inViewport(page, menu)).toBe(true);
-	const menuBox = await menu.boundingBox();
-	expect(menuBox?.width).toBeGreaterThanOrEqual(44);
-	expect(menuBox?.height).toBeGreaterThanOrEqual(44);
+	// HU-1179: the bottom bar's links, each at least 44px.
+	const sections = page.getByRole("navigation", { name: "Main" });
+	for (const name of ["Plans", "Inbox", "My account"]) {
+		const link = sections.getByRole("link", { name });
+		expect(await inViewport(page, link)).toBe(true);
+		const linkBox = await link.boundingBox();
+		expect(linkBox?.width).toBeGreaterThanOrEqual(44);
+		expect(linkBox?.height).toBeGreaterThanOrEqual(44);
+	}
 	const consent = page.getByRole("region", { name: "Your privacy choices" });
 	if ((await consent.count()) > 0) {
 		await consent

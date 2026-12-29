@@ -30,6 +30,7 @@ import {
 	type DeletionGuard,
 	deletionGuardContext,
 } from "../auth/deletion-guard.js";
+import { ADMIN_PATH, NOTIFICATIONS_PATH } from "../auth/guard.js";
 import { signOutToLanding } from "../auth/landing-path.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "./change-email-form.js";
@@ -89,6 +90,17 @@ export class PlanuProfileView extends LitElement {
 			display: block;
 		}
 
+		.pages {
+			margin-block-start: var(--wa-space-m);
+		}
+
+		.pages a {
+			display: inline-flex;
+			align-items: center;
+			min-inline-size: 44px;
+			min-block-size: 44px;
+		}
+
 		.change-email {
 			margin-block-start: var(--wa-space-s);
 		}
@@ -104,6 +116,9 @@ export class PlanuProfileView extends LitElement {
 
 	@consume({ context: sessionContext, subscribe: true })
 	private session: SessionPort | undefined;
+
+	/** Told by the shell, which already reads the `admin` claim. */
+	@property({ attribute: false }) isAdmin = false;
 
 	@state() private sending = false;
 	/** Whole seconds left before the verification email can be resent. */
@@ -159,6 +174,13 @@ export class PlanuProfileView extends LitElement {
 
 				${this.#renderVerificationNotice(user)}
 
+				<div aria-hidden="true">
+					<wa-avatar
+						initials=${(user.email?.[0] ?? "?").toUpperCase()}
+						image=${user.photoURL ?? ""}
+					></wa-avatar>
+				</div>
+
 				<dl>
 					<dt>${msg("Name")}</dt>
 					<dd>${user.displayName ?? msg("Not set")}</dd>
@@ -174,6 +196,8 @@ export class PlanuProfileView extends LitElement {
 				></planu-display-name-form>
 
 				<planu-export-data-button></planu-export-data-button>
+
+				${this.#renderPages(user)}
 
 				<div
 					slot="footer"
@@ -215,6 +239,21 @@ export class PlanuProfileView extends LitElement {
 
 			${this.#renderDeleteDialog(user)}
 		`;
+	}
+
+	/** Pages reached only from here; the server still guards the admin one. */
+	#renderPages(user: SessionUser) {
+		if (!user.emailVerified && !this.isAdmin) return nothing;
+		return html`<div class="pages wa-cluster wa-gap-s">
+			${
+				user.emailVerified
+					? html`<a href=${NOTIFICATIONS_PATH}>${msg("Notifications")}</a>`
+					: nothing
+			}
+			${
+				this.isAdmin ? html`<a href=${ADMIN_PATH}>${msg("Admin")}</a>` : nothing
+			}
+		</div>`;
 	}
 
 	/**
