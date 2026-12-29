@@ -18,7 +18,7 @@ function endOfDay(date: Date): Date {
 
 /**
  * When an event stops being ongoing: the project's single answer, shared by
- * the listing, the agenda, the calendar and the filters. `null` only for an
+ * the listing, the calendar and the filters. `null` only for an
  * event with no dates.
  *
  * - **Start and end**: the end (all-day: the end of its local day). An end

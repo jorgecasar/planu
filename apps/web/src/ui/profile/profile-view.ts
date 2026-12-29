@@ -170,7 +170,7 @@ export class PlanuProfileView extends LitElement {
 
 		return html`
 			<wa-card>
-				<h2 slot="header">${msg("Profile")}</h2>
+				<h2 slot="header">${msg("My account")}</h2>
 
 				${this.#renderVerificationNotice(user)}
 

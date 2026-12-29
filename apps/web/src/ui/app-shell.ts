@@ -15,20 +15,15 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
-	eventRepositoryContext,
 	pendingEventDeletionContext,
 	userContext,
 } from "../application/context.js";
-import type {
-	PendingDeletion,
-	PendingEventDeletion,
-} from "../application/delete-event.js";
+import type { PendingDeletion } from "../application/delete-event.js";
 import {
 	type ErrorReporterPort,
 	errorReporterContext,
 	noopErrorReporter,
 } from "../application/ports/error-reporter.js";
-import type { EventRepositoryPort } from "../application/ports/event-repository.js";
 import type { SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
 import { canonicalAppPath } from "./app-path.js";
@@ -50,6 +45,7 @@ import type { InboxChange } from "./inbox/inbox-link.js";
 import type { NavigateRequest } from "./navigation.js";
 import { reloadOnceOnStaleChunk } from "./reload-on-stale-chunk.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
+import type { PlanuUndoDelete } from "./undo-delete-toast.js";
 
 /**
  * `userContext` normally resolves within a few hundred milliseconds.
@@ -254,12 +250,6 @@ export class PlanuApp extends LitElement {
 
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
-	@consume({ context: eventRepositoryContext, subscribe: true })
-	private eventRepository: EventRepositoryPort | undefined;
-
-	/** Held above the pages: the undo outlives the one that asked for it. */
-	private undoable: PendingEventDeletion | undefined;
-
 	@provide({ context: pendingEventDeletionContext })
 	@state()
 	protected hiddenPlans: { isHidden(id: string): boolean } | undefined;
@@ -299,15 +289,14 @@ export class PlanuApp extends LitElement {
 
 	/** A lost chunk rejects, loudly, before anything is written. */
 	async #onDeleteRequest(event: CustomEvent<PendingDeletion>): Promise<void> {
-		const { scheduleDeletion } = await loadDeferred();
-		this.undoable = scheduleDeletion(
-			this.undoable,
-			this.eventRepository,
-			event.detail,
-			(plans) => {
-				this.hiddenPlans = plans;
-			},
-		);
+		await loadDeferred();
+		(
+			this.renderRoot.querySelector("planu-undo-delete") as PlanuUndoDelete
+		).schedule(event.detail);
+	}
+
+	#onHiddenPlans(event: CustomEvent): void {
+		this.hiddenPlans = event.detail;
 	}
 
 	/** A rename or a verification fires no auth event: the profile says so. */
@@ -483,18 +472,16 @@ export class PlanuApp extends LitElement {
 	 */
 	#seenUid: string | null | undefined;
 
-	/** Nothing of one account carries over to another. */
-	#resetOnAccountChange(): void {
+	/** One account's invitations never show in another's header. */
+	#resetInboxOnAccountChange(): void {
 		if (this.user?.uid === this.#inboxUid) return;
 		this.#inboxUid = this.user?.uid;
 		this.inboxStatus = "";
-		// Another session cannot delete it: the plan stays.
-		this.undoable?.dispose();
 	}
 
 	override willUpdate(): void {
 		this.#watchSessionCheck();
-		this.#resetOnAccountChange();
+		this.#resetInboxOnAccountChange();
 		// Not even the session ending moves us: the deletion decides first.
 		if (this.deletion.running) return;
 
@@ -608,7 +595,7 @@ export class PlanuApp extends LitElement {
 			</main>
 			<planu-consent-banner></planu-consent-banner>
 			<planu-install-toast></planu-install-toast><planu-tz></planu-tz>
-			<planu-undo-delete .deletion=${this.undoable}></planu-undo-delete>
+			<planu-undo-delete @planu-hidden-plans=${this.#onHiddenPlans}></planu-undo-delete>
 			${this.user ? html`<div class="bar-space"></div>` : nothing}
 		`;
 	}

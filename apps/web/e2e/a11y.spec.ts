@@ -42,7 +42,7 @@ test("events list, empty and with an event, passes on desktop and mobile", async
 test("profile passes on desktop and mobile", async ({ page }) => {
 	await signUpVerified(page);
 	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 
 	await atEachViewport(page, (name) =>
 		expectNoViolations(page, `profile ${name}`),

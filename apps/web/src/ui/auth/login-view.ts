@@ -26,6 +26,7 @@ import {
 	authErrorField,
 	authErrorMessage,
 } from "../../domain/auth-errors.js";
+import { SessionError } from "../../domain/session-error.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { landingPathFor } from "./landing-path.js";
@@ -399,6 +400,10 @@ export class PlanuLoginView extends LitElement {
 
 		signInWithGoogle(session)
 			.catch((cause: unknown) => {
+				// Closing the window is the person's choice, not a failure.
+				if (cause instanceof SessionError && cause.code === "popup-closed") {
+					return;
+				}
 				this.error = authErrorMessage(cause);
 			})
 			.finally(() => {

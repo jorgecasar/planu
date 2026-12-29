@@ -5,13 +5,7 @@ import "./sharing/share-link-redeem.js";
 import "./sharing/share-preview-page.js";
 import "./undo-delete-toast.js";
 
-import {
-	createPendingEventDeletion,
-	type PendingDeletion,
-	type PendingEventDeletion,
-} from "../application/delete-event.js";
 import { hasAdminClaim } from "../application/is-admin.js";
-import type { EventRepositoryPort } from "../application/ports/event-repository.js";
 import type { SessionUser } from "../application/ports/session.js";
 import { getLocale } from "../i18n/localization.js";
 import {
@@ -69,25 +63,6 @@ export function onSession(
 ): Promise<boolean> {
 	if (user) import("./inbox/inbox.js").catch(() => {});
 	return hasAdminClaim(user);
-}
-
-/**
- * Holds a plan's deletion so it can be undone (#1181), creating the holder the
- * first time. `publish` gets what pages must hide, every time it changes.
- */
-export function scheduleDeletion(
-	current: PendingEventDeletion | undefined,
-	repository: EventRepositoryPort | undefined,
-	{ id, ownerUid }: PendingDeletion,
-	publish: (plans: Pick<PendingEventDeletion, "isHidden">) => void,
-): PendingEventDeletion | undefined {
-	if (!repository) return current;
-	const deletion = current ?? createPendingEventDeletion(repository);
-	if (!current) {
-		deletion.subscribe(() => publish({ isHidden: deletion.isHidden }));
-	}
-	deletion.schedule(id, ownerUid);
-	return deletion;
 }
 
 /** Pages few people open: their `import()` weighs here and not in the shell. */

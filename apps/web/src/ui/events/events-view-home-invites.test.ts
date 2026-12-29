@@ -248,7 +248,7 @@ test("home does not render the invitations block in calendar view", async () => 
 	expect(view.shadowRoot?.textContent ?? "").not.toContain("invited you to");
 });
 
-test("home does not render the invitations block in agenda view", async () => {
+test("home falls back to cards and does not render invitations when stored view is agenda", async () => {
 	const sharing = fakeSharing();
 	const { view } = mountEventsView({
 		snapshot: { status: "ready", events: [makeEvent("MARKER_EVENT_AGENDA")] },
@@ -259,7 +259,8 @@ test("home does not render the invitations block in agenda view", async () => {
 	sharing.push([makeInvite("MARKER_INV_AGENDA")]);
 	await view.updateComplete;
 
-	expect(view.shadowRoot?.querySelector("planu-agenda-view")).not.toBeNull();
+	expect(view.shadowRoot?.querySelector("planu-agenda-view")).toBeNull();
+	expect(view.shadowRoot?.querySelector("planu-event-groups")).not.toBeNull();
 	expect(view.shadowRoot?.querySelector("planu-invitations-inbox")).toBeNull();
 	expect(view.shadowRoot?.textContent ?? "").not.toContain("MARKER_INV_AGENDA");
 	expect(view.shadowRoot?.textContent ?? "").not.toContain("invited you to");

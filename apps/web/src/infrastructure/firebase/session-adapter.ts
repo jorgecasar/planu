@@ -75,6 +75,8 @@ const CODIGOS: Record<string, SessionErrorCode> = {
 	"auth/email-already-in-use": "email-already-in-use",
 	"auth/weak-password": "weak-password",
 	"auth/popup-closed-by-user": "popup-closed",
+	// Declining on Google's consent screen is the same choice.
+	"auth/user-cancelled": "popup-closed",
 	"auth/popup-blocked": "popup-blocked",
 	"auth/network-request-failed": "network-error",
 	"auth/too-many-requests": "too-many-requests",

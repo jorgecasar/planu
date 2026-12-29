@@ -79,7 +79,9 @@ export function createPendingEventDeletion(
 		},
 		undo,
 		flush,
+		/** Listeners go first: whoever disposes hears nothing more from it. */
 		dispose(): void {
+			listeners.clear();
 			undo();
 		},
 		subscribe(listener: () => void): () => void {

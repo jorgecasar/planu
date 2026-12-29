@@ -38,7 +38,7 @@ export async function createVerifiedAccount(
 
 	// The emulator stores the mail it would send instead of sending it.
 	const inbox = await page.request.get(
-		"http://127.0.0.1:9099/emulator/v1/projects/planu-app/oobCodes",
+		"http://127.0.0.1:9099/emulator/v1/projects/demo-planu/oobCodes",
 	);
 	const { oobCodes } = (await inbox.json()) as {
 		oobCodes: { email: string; oobCode: string; requestType: string }[];

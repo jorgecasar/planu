@@ -10,8 +10,8 @@ import {
 import type { AiModelPort } from "../../application/ports/ai-model.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { createAiModelSession, type TokenClaims } from "./ai-model-session.js";
-import { suggestTagsWithAi, TAG_SUGGESTION_SCHEMA } from "./suggest-tags.js";
 import { renderTagList } from "./tag-list.js";
+import { TAG_SUGGESTION_SCHEMA } from "./tag-suggestion-schema.js";
 
 /** What the model is shown, read at the moment it's about to be asked. */
 export interface TagSuggestionInput {
@@ -140,6 +140,7 @@ export class TagSuggestionController implements ReactiveController {
 			this.#downloading = false;
 			this.#host.requestUpdate();
 
+			const { suggestTagsWithAi } = await import("./suggest-tags.js");
 			const suggestions = await suggestTagsWithAi(
 				(parts) =>
 					this.#tagSession(aiModel)
@@ -151,8 +152,8 @@ export class TagSuggestionController implements ReactiveController {
 			if (!current()) return;
 			this.suggested = suggestions;
 		} catch {
-			// Only a failed `warmUp()` (an interrupted download) lands here;
-			// silence, as in `suggestTagsWithAi()`: nobody asked beyond "try it".
+			// A failed `warmUp()` (an interrupted download) or chunk load lands
+			// here; silence, as in `suggestTagsWithAi()`: nobody asked beyond "try it".
 		} finally {
 			if (current()) {
 				this.#suggesting = false;

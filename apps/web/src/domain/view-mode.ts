@@ -1,14 +1,14 @@
 import { msg } from "@lit/localize";
 
 /**
- * The three ways of looking at the same events.
+ * The two ways of looking at the same events.
  *
- * They're a **presentation**, not a filter: all three receive exactly the
- * same list, the one `filterEvents` returns. If a view ever had to query
+ * They're a **presentation**, not a filter: both receive exactly the same
+ * list, the one `filterEvents` returns. If a view ever had to query
  * something else, it would stop being a view mode and become a different
  * screen.
  */
-export type ViewMode = "grid" | "calendar" | "agenda";
+export type ViewMode = "grid" | "calendar";
 
 /**
  * The card grid: it's the one that existed before the switcher, so anyone
@@ -28,7 +28,6 @@ export const DEFAULT_VIEW = "grid" as const satisfies ViewMode;
 const OFFERED = [
 	{ value: "grid", label: () => msg("Cards") },
 	{ value: "calendar", label: () => msg("Calendar") },
-	{ value: "agenda", label: () => msg("Agenda") },
 ] as const satisfies readonly { value: ViewMode; label: () => string }[];
 
 export const OFFERED_VIEWS: readonly ViewMode[] = OFFERED.map(
