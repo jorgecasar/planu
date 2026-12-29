@@ -1634,10 +1634,6 @@
   <source>Creating an event needs a connection.</source>
   <target>Crear un evento necesita conexión.</target>
 </trans-unit>
-<trans-unit id="s3a7a749c56ee724b">
-  <source>You are offline. You can still see and edit your events; the changes are sent when the connection returns.</source>
-  <target>Estás sin conexión. Puedes seguir viendo y editando tus eventos; los cambios se envían cuando vuelva la conexión.</target>
-</trans-unit>
 <trans-unit id="s84f9d24dab994101">
   <source>Deleting your account needs a connection. Try again when you are back online.</source>
   <target>Borrar tu cuenta necesita conexión. Vuelve a intentarlo cuando tengas red.</target>
@@ -2373,6 +2369,10 @@
 <trans-unit id="sa51e9417c225cbc3">
   <source>We couldn't open the shared event. The link may have expired or been turned off, or the event may be full.</source>
   <target>No hemos podido abrir el evento compartido. Puede que el enlace haya caducado o se haya desactivado, o que el evento esté completo.</target>
+</trans-unit>
+<trans-unit id="s95633436a1c878f0">
+  <source>You are offline. You cannot create events; changes are sent later.</source>
+  <target>Estás sin conexión. No puedes crear eventos; los cambios se envían cuando vuelva la conexión.</target>
 </trans-unit>
 <trans-unit id="sbcdfe7517bdde3e6">
   <source>That link can't be read. Use a web address such as https://example.com/event.</source>
