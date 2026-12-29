@@ -143,6 +143,9 @@ export class PlanuEventCard extends LitElement {
 	 * which wait on the event's page. */
 	@property({ type: Boolean, reflect: true }) compact = false;
 
+	/** The date is already shown around the card, so its date block is omitted. */
+	@property({ type: Boolean }) datedOutside = false;
+
 	/** A line of status under the dates, such as "3 days left" (#777). */
 	@property({ attribute: false }) note = "";
 
@@ -429,7 +432,7 @@ export class PlanuEventCard extends LitElement {
 				${this.#renderCover()}
 
 				<div class="heading">
-					${this.#renderDateBlock()}
+					${this.datedOutside ? nothing : this.#renderDateBlock()}
 					<div class="title-block">
 						${this.#renderFeaturedMark()}
 						<h3><a class="open" href=${eventPath(event.id)} @click=${this.#onOpen}>${event.title}</a></h3>
