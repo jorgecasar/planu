@@ -31,9 +31,6 @@ export class PlanuUndoDelete extends LitElement {
 			z-index: 11;
 		}
 		div:not(:empty) {
-			display: flex;
-			align-items: center;
-			gap: var(--wa-space-m);
 			padding: var(--wa-space-s) var(--wa-space-l);
 			background: var(--wa-color-surface-raised);
 			border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
@@ -42,10 +39,6 @@ export class PlanuUndoDelete extends LitElement {
 		}
 		button {
 			min-block-size: 44px;
-			font: inherit;
-			background: none;
-			border: none;
-			color: inherit;
 			text-decoration: underline;
 		}
 	`,
@@ -94,16 +87,19 @@ export class PlanuUndoDelete extends LitElement {
 		this.#deletion = undefined;
 	}
 
-	/** Both regions stay in the page: one added with its text is often mute. */
+	/**
+	 * Both regions stay in the page: one added with its text is often mute. The
+	 * failure's takes no `alert` role, or every page would have an empty alert.
+	 */
 	override render() {
 		const deletion = this.#deletion;
-		return html`<div role="status">${
+		return html`<div role="status" class="wa-cluster">${
 			deletion?.pending
-				? html`<span>${msg("Plan deleted")}</span><button type="button" @click=${() => deletion.undo()}>${msg("Undo")}</button>`
+				? html`<span>${msg("Plan deleted")}</span><button type="button" class="wa-plain" @click=${() => deletion.undo()}>${msg("Undo")}</button>`
 				: nothing
-		}</div><div role="alert">${
+		}</div><div aria-live="assertive" class="wa-cluster">${
 			deletion?.failed
-				? html`<span>${msg("The plan could not be deleted. Please try again.")}</span><button type="button" @click=${() => deletion.clearError()}>${msg("Close")}</button>`
+				? html`<span>${msg("The plan could not be deleted. Please try again.")}</span><button type="button" class="wa-plain" @click=${() => deletion.clearError()}>${msg("Close")}</button>`
 				: nothing
 		}</div>`;
 	}
