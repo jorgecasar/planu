@@ -72,7 +72,7 @@ export interface ShareLinkCall {
 	data: unknown;
 }
 
-function requireVerified(auth: CallerAuth | undefined): string {
+export function requireVerified(auth: CallerAuth | undefined): string {
 	if (!auth) throw new HttpsError("unauthenticated", "Sign in first");
 	if (auth.token["email_verified"] !== true) {
 		throw new HttpsError("permission-denied", "Verified accounts only");
@@ -102,7 +102,7 @@ async function requireOwnedEvent(
 }
 
 /** The window is the UTC calendar day. */
-function dailyWindow(now: Date): { day: string; dayEnd: Date } {
+export function dailyWindow(now: Date): { day: string; dayEnd: Date } {
 	const day = now.toISOString().slice(0, 10);
 	return { day, dayEnd: new Date(Date.parse(day) + DAY_MS) };
 }
