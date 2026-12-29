@@ -2302,6 +2302,10 @@
   <source>Shared by <x id="0" equiv-text="${ownerName}"/></source>
   <target>Compartido por <x id="0" equiv-text="${ownerName}"/></target>
 </trans-unit>
+<trans-unit id="sa51e9417c225cbc3">
+  <source>We couldn't open the shared event. The link may have expired or been turned off, or the event may be full.</source>
+  <target>No hemos podido abrir el evento compartido. Puede que el enlace haya caducado o se haya desactivado, o que el evento esté completo.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

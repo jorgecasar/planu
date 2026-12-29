@@ -18,6 +18,17 @@ const asShift = (value: unknown) => {
 	};
 };
 
+/** The share link functions write `reader`: the domain calls it `viewer`. */
+const asRoles = (value: unknown) =>
+	typeof value === "object" && value !== null && !Array.isArray(value)
+		? Object.fromEntries(
+				Object.entries(value).map(([uid, role]) => [
+					uid,
+					role === "reader" ? "viewer" : role,
+				]),
+			)
+		: value;
+
 /**
  * Converts a Firestore document into an event, validating it.
  *
@@ -42,7 +53,7 @@ export function toStoredEvent(
 		infoUrl: document["infoUrl"],
 		userId: document["userId"],
 		memberIds: document["memberIds"],
-		roles: document["roles"],
+		roles: asRoles(document["roles"]),
 		startDate: asDate(document["startDate"]),
 		endDate: asDate(document["endDate"]),
 		createdAt: asDate(document["createdAt"]),

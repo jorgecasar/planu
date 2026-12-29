@@ -58,3 +58,18 @@ export function takeShareLink(): ShareLink | null {
 	slot[CAPTURED] = null;
 	return link;
 }
+
+const HELD = Symbol.for("planu.share-link-held");
+const held = globalThis as { [HELD]?: ShareLink | null };
+
+/** Keeps a previewed link, in memory, until there is an account to redeem it. */
+export function holdShareLink(link: ShareLink): void {
+	held[HELD] = link;
+}
+
+/** The link still to be redeemed, once: a newly captured one wins. */
+export function takeLinkToRedeem(): ShareLink | null {
+	const link = takeShareLink() ?? held[HELD] ?? null;
+	held[HELD] = null;
+	return link;
+}
