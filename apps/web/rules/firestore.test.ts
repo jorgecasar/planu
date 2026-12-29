@@ -88,7 +88,7 @@ const sharedEvent = (extra: Record<string, unknown> = {}) =>
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-rules-test",
+		projectId: "demo-planu-rules-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

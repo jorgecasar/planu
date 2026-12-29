@@ -117,7 +117,7 @@ const seedEvent = (id: string, data: Record<string, unknown>) =>
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-event-plan-test",
+		projectId: "demo-planu-event-plan-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

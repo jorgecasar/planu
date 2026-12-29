@@ -13,9 +13,9 @@ import {
 } from "./verified-account.js";
 
 const FIRESTORE_EMULATOR =
-	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents";
+	"http://127.0.0.1:8181/v1/projects/demo-planu/databases/planu/documents";
 const STORAGE_EMULATOR = "http://127.0.0.1:9199/v0/b";
-const STORAGE_BUCKET = "planu-app.firebasestorage.app";
+const STORAGE_BUCKET = "demo-planu.firebasestorage.app";
 const ADMIN = { Authorization: "Bearer owner" };
 
 /** PNG de 1x1 píxel, suficiente para ejercitar la subida a Storage. */
