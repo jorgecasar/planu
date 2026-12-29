@@ -1,0 +1,30 @@
+{
+	"firestore": [
+		{
+			"database": "planu",
+			"rules": "firestore.rules",
+			"indexes": "firestore.indexes.json"
+		}
+	],
+	"storage": [
+		{
+			"target": "main",
+			"rules": "storage.rules"
+		}
+	],
+	"emulators": {
+		"auth": {
+			"port": 9909
+		},
+		"firestore": {
+			"port": 8981
+		},
+		"storage": {
+			"port": 9919
+		},
+		"ui": {
+			"enabled": false
+		},
+		"singleProjectMode": true
+	}
+}

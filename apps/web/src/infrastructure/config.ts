@@ -57,17 +57,30 @@ export const firebaseConfig: FirebaseClientConfig = {
 		: {}),
 };
 
+function emulatorPort(value: unknown, fallback: number): number {
+	if (value === undefined || value === "") return fallback;
+	const port = Number(value);
+	if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+		throw new Error(`Invalid emulator port: ${String(value)}`);
+	}
+	return port;
+}
+
 /**
- * Emulator ports. Must match firebase.json.
+ * Emulator ports. The defaults must match firebase.json; the end-to-end tests
+ * override them with the ones in firebase.e2e.json.
  *
  * Firestore does not use the default 8080, nor Hosting the default 5000: on
  * macOS 5000 is taken by the system's AirPlay receiver, and 8080 is usually
  * taken too.
  */
 export const EMULATORS = {
-	auth: 9099,
-	firestore: 8181,
-	storage: 9199,
+	auth: emulatorPort(import.meta.env["VITE_EMULATOR_AUTH_PORT"], 9099),
+	firestore: emulatorPort(
+		import.meta.env["VITE_EMULATOR_FIRESTORE_PORT"],
+		8181,
+	),
+	storage: emulatorPort(import.meta.env["VITE_EMULATOR_STORAGE_PORT"], 9199),
 } as const;
 
 /**

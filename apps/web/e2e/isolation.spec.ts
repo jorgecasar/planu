@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures.js";
 import { API_KEY, AUTH_EMULATOR } from "./verified-account.js";
 
 const FIRESTORE =
-	"http://127.0.0.1:8181/v1/projects/demo-planu/databases/planu/documents";
+	"http://127.0.0.1:8981/v1/projects/demo-planu/databases/planu/documents";
 const email = "left-behind@example.com";
 // Throwaway credential for a local emulator, built at run time on purpose.
 const password = `pw-${crypto.randomUUID()}`;

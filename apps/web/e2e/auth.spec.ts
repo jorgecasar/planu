@@ -151,7 +151,7 @@ test("confirmar el correo con el enlace y pulsar «I have verified it» abre los
 
 	// El emulador guarda el correo que enviaría: el enlace es este código.
 	const inbox = await page.request.get(
-		"http://127.0.0.1:9099/emulator/v1/projects/demo-planu/oobCodes",
+		"http://127.0.0.1:9909/emulator/v1/projects/demo-planu/oobCodes",
 	);
 	const { oobCodes } = (await inbox.json()) as {
 		oobCodes: { email: string; oobCode: string; requestType: string }[];
