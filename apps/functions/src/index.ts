@@ -28,6 +28,7 @@ import {
 import { createFirestoreShareLinkStore } from "./firestore-share-link-store.js";
 import { createFirestoreSuggestedInfoStore } from "./firestore-suggested-info-store.js";
 import { createFirestoreUsageStore } from "./firestore-usage-store.js";
+import { createFirestoreUsernameStore } from "./firestore-username-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { logDeletedUser } from "./log-deleted-user.js";
@@ -39,6 +40,7 @@ import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
+import { handleReserveUsername } from "./reserve-username.js";
 import {
 	handleEventWritten,
 	handleReminderWritten,
@@ -345,6 +347,19 @@ export const previewShareLink = onCall(
 export const redeemShareLink = onCall(
 	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
 	(request) => handleRedeemShareLink(request, shareLinkDeps()),
+);
+
+/**
+ * Claims a unique username (HU-1128). App Check enforced; verification, the
+ * name rules and the daily limit are checked in `handleReserveUsername`.
+ */
+export const reserveUsername = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) =>
+		handleReserveUsername(request, {
+			store: createFirestoreUsernameStore(getFirestore(app, "planu")),
+			now: new Date(),
+		}),
 );
 
 /** Claims of an account as they are NOW, not as the token says (ADR 0025). */

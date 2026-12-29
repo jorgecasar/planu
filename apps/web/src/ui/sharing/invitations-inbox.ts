@@ -15,6 +15,7 @@ import {
 } from "../../application/ports/sharing.js";
 import { formatEventDates } from "../../domain/format-dates.js";
 import { neighbourIds } from "../../domain/neighbour-ids.js";
+import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "../notifications/push-ask-card.js";
 import { ReceivedInvitesController } from "./received-invites-controller.js";
@@ -22,6 +23,9 @@ import { ReceivedInvitesController } from "./received-invites-controller.js";
 /** Undated ones (older, or not yet stamped by the server) go last. */
 const newestFirst = (a: ReceivedInvite, b: ReceivedInvite): number =>
 	(b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
+
+/** The last answer given here, and what can still be done about it. */
+type Outcome = { invite: ReceivedInvite; accepted: boolean };
 
 /**
  * Invitations waiting on this person: above their own events, and as the list
@@ -74,6 +78,10 @@ export class PlanuInvitationsInbox extends LitElement {
 			border-width: var(--wa-border-width-l);
 		}
 
+		.outcome {
+			margin-block-end: var(--wa-space-l);
+		}
+
 		.actions {
 			display: flex;
 			gap: var(--wa-space-xs);
@@ -93,6 +101,7 @@ export class PlanuInvitationsInbox extends LitElement {
 	@state() private busyWith = "";
 	@state() private error = "";
 	@state() private offerPush = false;
+	@state() private outcome: Outcome | undefined;
 	@state() private invites: ReceivedInvite[] = [];
 
 	/** The watch has answered for this session: an empty list is then a fact. */
@@ -107,6 +116,11 @@ export class PlanuInvitationsInbox extends LitElement {
 			() => [this.sharing, this.user],
 			(invites) => {
 				this.#answered = invites !== undefined;
+				// Another account, or none: the last answer was not theirs.
+				if (!this.#answered) {
+					this.outcome = undefined;
+					this.error = "";
+				}
 				this.invites = [...(invites ?? [])].sort(newestFirst);
 			},
 		);
@@ -153,21 +167,68 @@ export class PlanuInvitationsInbox extends LitElement {
 		const { invites } = this;
 		return html`
 			${
+				this.error
+					? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
+					: nothing
+			}
+			${this.#renderOutcome()}
+			${
 				invites.length > 0
-					? html`
-						${
-							this.error
-								? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
-								: nothing
-						}
-						<ul class="wa-list-plain">
+					? html`<ul class="wa-list-plain">
 							${invites.map((invite) => this.#renderInvite(invite))}
-						</ul>
-					`
+						</ul>`
 					: nothing
 			}
 			${this.#offerPushCard() ? html`<planu-push-ask-card></planu-push-ask-card>` : nothing}
 		`;
+	}
+
+	#renderOutcome() {
+		const { outcome } = this;
+		if (!outcome) return nothing;
+		const { invite, accepted } = outcome;
+		const title = invite.eventTitle;
+
+		return html`<div class="outcome wa-cluster">
+			<span role="status">
+				${accepted ? msg(str`You joined “${title}”.`) : msg(str`You declined “${title}”.`)}
+			</span>
+			<wa-button
+				size="s"
+				appearance="outlined"
+				?disabled=${this.busyWith !== ""}
+				@click=${() => (accepted ? this.#openEvent(invite) : this.#undoDecline(invite))}
+			>
+				${accepted ? msg("Open event") : msg("Undo")}
+			</wa-button>
+		</div>`;
+	}
+
+	#openEvent(invite: ReceivedInvite): void {
+		this.dispatchEvent(
+			new CustomEvent<NavigateRequest>("planu-navigate", {
+				detail: { path: `/app/events/${encodeURIComponent(invite.eventId)}` },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
+
+	async #undoDecline(invite: ReceivedInvite): Promise<void> {
+		const { sharing } = this;
+		if (!sharing || this.busyWith) return;
+
+		this.error = "";
+		this.busyWith = invite.id;
+		try {
+			await sharing.undoDeclineInvite(invite.id);
+			this.outcome = undefined;
+		} catch {
+			// The user sees the failure and can try again.
+			this.error = msg("That did not work. Please try again.");
+		} finally {
+			this.busyWith = "";
+		}
 	}
 
 	// The inbox page has no shadow root and already carries the card, so the
@@ -247,11 +308,16 @@ export class PlanuInvitationsInbox extends LitElement {
 		const accepted = await this.#run(invite, (sharing) =>
 			sharing.acceptInvite(invite, email),
 		);
-		if (accepted) this.offerPush = true;
+		if (!accepted) return;
+		this.offerPush = true;
+		this.outcome = { invite, accepted: true };
 	}
 
 	async #decline(invite: ReceivedInvite): Promise<void> {
-		await this.#run(invite, (sharing) => sharing.declineInvite(invite.id));
+		const declined = await this.#run(invite, (sharing) =>
+			sharing.declineInvite(invite.id),
+		);
+		if (declined) this.outcome = { invite, accepted: false };
 	}
 
 	async #run(

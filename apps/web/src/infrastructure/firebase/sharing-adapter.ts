@@ -547,6 +547,13 @@ export function createSharingAdapter(
 			});
 		},
 
+		async undoDeclineInvite(id: string): Promise<void> {
+			await updateDoc(doc(firestore, INVITES_COLLECTION, id), {
+				status: "pending",
+				decidedAt: null,
+			});
+		},
+
 		async updateEventMembership(
 			eventId: string,
 			membership: { memberIds: string[]; roles: Record<string, EventRole> },
