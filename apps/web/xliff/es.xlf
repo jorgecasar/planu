@@ -2418,6 +2418,22 @@
   <source>The AI is not available in this browser or device. You can write the event by hand.</source>
   <target>La IA no está disponible en este navegador o dispositivo. Puedes escribir el evento a mano.</target>
 </trans-unit>
+<trans-unit id="s9b2ffa813c8d2064">
+  <source>Starts</source>
+  <target>Empieza</target>
+</trans-unit>
+<trans-unit id="sbbb2bd6c5f007e7b">
+  <source>Ends</source>
+  <target>Termina</target>
+</trans-unit>
+<trans-unit id="s7f0505e948edb9f3">
+  <source>Ends the next day.</source>
+  <target>Termina al día siguiente.</target>
+</trans-unit>
+<trans-unit id="s61657191fa4a1e92">
+  <source>Clear date</source>
+  <target>Borrar fecha</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

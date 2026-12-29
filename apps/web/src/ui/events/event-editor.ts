@@ -52,12 +52,14 @@ import {
 	type DateFields,
 	followStart,
 	fromDateFields,
+	isNextDayEnd,
+	oneDayEndDate,
 	toDateFields,
 } from "../../domain/date-fields.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import type { FailedPageRead } from "../../domain/event-from-links.js";
 import { writableEventSchema } from "../../domain/event-period.js";
-import { isMultiDaySpan } from "../../domain/event-plan.js";
+import { spansSeveralDays } from "../../domain/event-plan.js";
 import {
 	type OpeningHours,
 	shouldWarnOutsideHours,
@@ -491,9 +493,7 @@ export class PlanuEventEditor extends LitElement {
 	#renderForm(initial: Partial<PlanuEvent>) {
 		const dates = this.#shownDates();
 		const live = { ...dates, ...this.typedDates };
-		// Same day: the end can't come before the start. Only when both
-		// times exist, otherwise the event is all-day and times don't apply.
-		const sameDay = live.startDate !== "" && live.startDate === live.endDate;
+		const how = this.#selectedHow(initial, live);
 		return html`
 			<form id="event-form" @submit=${this.#onSubmit} @invalid=${this.#onInvalid}
 				@input=${this.#onEdit} @change=${this.#onEdit}>
@@ -506,12 +506,8 @@ export class PlanuEventEditor extends LitElement {
 						.value=${initial.title ?? ""}
 					></wa-input>
 
-					${this.#renderWhen(dates, live, sameDay)}
-					${renderHowQuestion(
-						this.#selectedHow(initial, live),
-						this.endMatched,
-						this.#onHowChange,
-					)}
+					${this.#renderWhen(dates, live, how === "single")}
+					${renderHowQuestion(how, this.endMatched, this.#onHowChange)}
 					${this.#renderPlan(initial, live)}
 					${this.#renderHours(initial, live)}
 					${this.#renderHoursWarning(initial, live)}
@@ -612,52 +608,81 @@ export class PlanuEventEditor extends LitElement {
 		</div>`;
 	}
 
-	#renderWhen(dates: DateFields, live: DateFields, sameDay: boolean) {
+	/** One day asks for no end date, so its groups need no legend. */
+	#renderWhen(dates: DateFields, live: DateFields, oneDay: boolean) {
 		return html`<fieldset class="wa-stack" @change=${this.#onDateChange}>
 			<legend>${msg("When")}</legend>
 			<fieldset class="dates">
-				<legend>${msg("Starts (optional)")}</legend>
+				${oneDay ? nothing : html`<legend>${msg("Starts (optional)")}</legend>`}
 				<wa-input
 					type="date"
 					name="startDate"
-					label=${msg("Start date")}
-					max=${ifDefined(live.endDate || undefined)}
+					label=${oneDay ? msg("Day") : msg("Start date")}
+					max=${ifDefined((!oneDay && live.endDate) || undefined)}
 					.value=${dates.startDate}
 				></wa-input>
 				<wa-input
 					type="time"
 					name="startTime"
-					label=${msg("Start time")}
+					label=${oneDay ? msg("Starts") : msg("Start time")}
 					.value=${dates.startTime}
 				></wa-input>
-				${this.#renderClear("start", msg("Clear start"), live)}
+				${oneDay ? nothing : this.#renderClear("start", msg("Clear start"), live)}
 			</fieldset>
 			<fieldset class="dates">
-				<legend>${msg("Ends (optional)")}</legend>
-				<wa-input
-					type="date"
-					name="endDate"
-					label=${msg("End date")}
-					min=${ifDefined(live.startDate || undefined)}
-					.value=${dates.endDate}
-				></wa-input>
-				<wa-input
-					type="time"
-					name="endTime"
-					label=${msg("End time")}
-					min=${ifDefined((sameDay && live.startTime) || undefined)}
-					enterkeyhint="done"
-					.value=${dates.endTime}
-				></wa-input>
-				${this.#renderClear("end", msg("Clear end"), live)}
+				${oneDay ? nothing : html`<legend>${msg("Ends (optional)")}</legend>`}
+				${oneDay ? nothing : this.#renderEndDate(live)}
+				${this.#renderEndTime(dates, live, oneDay)}
+				${
+					oneDay
+						? this.#renderClearDay(live)
+						: this.#renderClear("end", msg("Clear end"), live)
+				}
 			</fieldset>
 		</fieldset>`;
+	}
+
+	/** Bound to `live`: the field is created again after "One day". */
+	#renderEndDate(live: DateFields) {
+		return html`<wa-input
+			type="date"
+			name="endDate"
+			label=${msg("End date")}
+			min=${ifDefined(live.startDate || undefined)}
+			.value=${live.endDate}
+		></wa-input>`;
+	}
+
+	#renderEndTime(dates: DateFields, live: DateFields, oneDay: boolean) {
+		// Same day: the end can't come before the start. In "One day" an
+		// earlier end means the next day instead.
+		const sameDay = live.startDate !== "" && live.startDate === live.endDate;
+		const min = (!oneDay && sameDay && live.startTime) || undefined;
+		const nextDay = oneDay && isNextDayEnd(live);
+		return html`<wa-input
+			type="time"
+			name="endTime"
+			label=${oneDay ? msg("Ends") : msg("End time")}
+			hint=${ifDefined(nextDay ? msg("Ends the next day.") : undefined)}
+			min=${ifDefined(min)}
+			enterkeyhint="done"
+			.value=${dates.endTime}
+		></wa-input>`;
+	}
+
+	#renderClearDay(live: DateFields) {
+		if (!Object.values(live).join("")) return nothing;
+		return html`<wa-button
+			appearance="plain"
+			@click=${() => this.#clear("start", "end")}
+			>${msg("Clear date")}</wa-button
+		>`;
 	}
 
 	#selectedHow(initial: Partial<PlanuEvent>, dates: DateFields): How {
 		return selectHow(
 			this.chosenHow ?? initial.kind,
-			isMultiDaySpan(fromDateFields(dates)),
+			spansSeveralDays(fromDateFields(dates)),
 		);
 	}
 
@@ -700,7 +725,7 @@ export class PlanuEventEditor extends LitElement {
 		const untouched =
 			saved !== undefined &&
 			this.chosenHow === undefined &&
-			how === selectHow(saved.kind, isMultiDaySpan(saved));
+			how === selectHow(saved.kind, spansSeveralDays(saved));
 		return untouched ? saved.kind : how;
 	}
 
@@ -721,7 +746,7 @@ export class PlanuEventEditor extends LitElement {
 		const planned =
 			how === "window" ? this.planField.moment(initial) : undefined;
 		// A period has no moment until the plan names one.
-		const at = isMultiDaySpan(fromDateFields(live))
+		const at = spansSeveralDays(fromDateFields(live))
 			? planned
 			: (planned ?? this.#startMoment(live));
 		const event = { kind: how === "single" ? undefined : how };
@@ -752,7 +777,7 @@ export class PlanuEventEditor extends LitElement {
 	/** One day: a period of several ends on the day it starts. */
 	#matchEndToStart(): void {
 		const now = this.#currentDates();
-		if (!isMultiDaySpan(fromDateFields(now))) return;
+		if (!spansSeveralDays(fromDateFields(now))) return;
 		const endsBeforeStart = now.endTime !== "" && now.endTime < now.startTime;
 		const next = {
 			...now,
@@ -783,19 +808,21 @@ export class PlanuEventEditor extends LitElement {
 	 * Empties one edge and leaves the other as it is; only a form with no dates
 	 * left goes back to an automatic end.
 	 */
-	#clear(edge: "start" | "end"): void {
-		const next: DateFields = {
-			...this.#currentDates(),
-			[`${edge}Date`]: "",
-			[`${edge}Time`]: "",
-		};
+	#clear(...edges: ("start" | "end")[]): void {
+		const next = this.#currentDates();
+		for (const edge of edges) {
+			next[`${edge}Date`] = "";
+			next[`${edge}Time`] = "";
+		}
 		this.#endIsAuto = !Object.values(next).join("");
 		this.#writeDates(next);
 		this.typedDates = next;
 		this.endMatched = false;
 		this.#onEdit();
 		// The button goes away with the value: keep the focus in its group.
-		this.renderRoot.querySelector<HTMLElement>(`[name="${edge}Date"]`)?.focus();
+		this.renderRoot
+			.querySelector<HTMLElement>(`[name="${edges[0]}Date"]`)
+			?.focus();
 	}
 
 	/** What the four fields hold now. */
@@ -875,8 +902,10 @@ export class PlanuEventEditor extends LitElement {
 		const now = this.#currentDates();
 		if (!name || !(name in now)) return;
 		const auto = this.#endIsAuto;
+		const initial = { ...this.event, ...this.draft };
+		const oneDay = this.#selectedHow(initial, now) === "single";
 		let value = host.value ?? "";
-		if (value) {
+		if (value && !oneDay) {
 			if (name === "endDate" && now.startDate && value < now.startDate)
 				value = now.startDate;
 			// An automatic end moves with the start instead of holding it back.
@@ -895,10 +924,13 @@ export class PlanuEventEditor extends LitElement {
 		this.endMatched = false;
 		let next: DateFields = { ...now, [name]: value };
 		if (name.startsWith("start")) next = followStart(next, auto);
-		else this.#endIsAuto = !next.endDate && !next.endTime;
+		if (oneDay) next.endDate = this.#derivedEndDate(name, next);
+		if (!name.startsWith("start"))
+			this.#endIsAuto = !next.endDate && !next.endTime;
 		// Moving the start, or making both dates the same day, can leave an
 		// end time that is now earlier than the start: pull it up too.
 		if (
+			!oneDay &&
 			name !== "endTime" &&
 			next.startDate !== "" &&
 			next.startDate === next.endDate &&
@@ -910,6 +942,27 @@ export class PlanuEventEditor extends LitElement {
 		}
 		this.#writeDates(next);
 		this.typedDates = next;
+	}
+
+	/** Emptying the day takes the end date with it: it can't be seen. */
+	#derivedEndDate(changed: keyof DateFields, next: DateFields): string {
+		if (changed === "startDate" && !next.startDate) return "";
+		return oneDayEndDate(next);
+	}
+
+	/** The period the form holds; "One day" has no end date field to read. */
+	#readPeriod(how: How, text: (key: string) => string) {
+		const fields: DateFields = {
+			startDate: text("startDate"),
+			startTime: text("startTime"),
+			endDate: text("endDate"),
+			endTime: text("endTime"),
+		};
+		if (how === "single") {
+			const { endDate } = this.#currentDates();
+			fields.endDate = oneDayEndDate({ ...fields, endDate });
+		}
+		return fromDateFields(fields);
 	}
 
 	/** A `wa-input` can only take the focus once it has rendered its own input. */
@@ -948,14 +1001,8 @@ export class PlanuEventEditor extends LitElement {
 
 		const data = new FormData(domEvent.target as HTMLFormElement);
 		const text = (key: string) => String(data.get(key) ?? "").trim();
-		const { startDate, endDate, allDay } = fromDateFields({
-			startDate: text("startDate"),
-			startTime: text("startTime"),
-			endDate: text("endDate"),
-			endTime: text("endTime"),
-		});
-
 		const how = (text("kind") || "single") as How;
+		const { startDate, endDate, allDay } = this.#readPeriod(how, text);
 		const plan = this.#readPlan(how, data);
 		if (!plan) {
 			this.error = msg("Choose both a day and a time for your plan.");

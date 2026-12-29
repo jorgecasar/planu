@@ -36,6 +36,23 @@ export function isMultiDaySpan(event: EventPlanInput): boolean {
 	);
 }
 
+/** A night out: it ends the next day, at an earlier hour than it started. */
+function endsNextMorning({ startDate, endDate }: EventPlanInput): boolean {
+	if (!isValidDate(startDate) || !isValidDate(endDate)) return false;
+	const nextDay = new Date(startDate);
+	nextDay.setDate(nextDay.getDate() + 1);
+	const minutes = (date: Date) => date.getHours() * 60 + date.getMinutes();
+	return (
+		endDate.toDateString() === nextDay.toDateString() &&
+		minutes(endDate) < minutes(startDate)
+	);
+}
+
+/** Whether the period is more than what the editor calls "One day". */
+export function spansSeveralDays(event: EventPlanInput): boolean {
+	return isMultiDaySpan(event) && !endsNextMorning(event);
+}
+
 /** The explicit `kind`, or `window` when it is missing (ADR 0032). */
 export function effectiveKind(event: EventPlanInput): EventKind {
 	return event.kind ?? "window";
