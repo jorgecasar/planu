@@ -32,7 +32,6 @@ async function openEditor(page: Page): Promise<void> {
 async function createEvent(page: Page, title: string): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
-	await page.locator("summary", { hasText: "Description" }).click();
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();

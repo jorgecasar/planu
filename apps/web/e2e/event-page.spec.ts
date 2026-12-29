@@ -13,7 +13,6 @@ async function createPlannedEvent(
 ): Promise<void> {
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
-	await page.locator("summary", { hasText: "Description" }).click();
 	await page
 		.getByLabel("Description")
 		.fill("Tickets at https://example.com/tickets");

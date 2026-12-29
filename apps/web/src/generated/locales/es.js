@@ -237,6 +237,7 @@ export const templates = {
 	s70b4765cad7bc7cf: `Lector`,
 	s716a6024e3fe999c: `Ver`,
 	s71ed91595dc89270: `Los eventos sin fechas se han quedado fuera del fichero.`,
+	s72e585aa2e31b24c: `Imagen, enlace y abierto a cualquiera`,
 	s736157452e7fc7af: `Algo ha ido mal. Inténtalo de nuevo.`,
 	s73bbcecafd90ea4d: `Ninguno de estos eventos tiene fechas, así que no hay nada que exportar.`,
 	s740187a1971de927: `Enlace copiado.`,

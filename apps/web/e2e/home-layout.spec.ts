@@ -16,7 +16,6 @@ async function createEvent(
 	await expect(page.getByLabel("Title")).toBeVisible();
 	await page.getByLabel("Title").fill(title);
 	if (extra.description) {
-		await page.locator("summary", { hasText: "Description" }).click();
 		await page.getByLabel("Description").fill(extra.description);
 	}
 	if (extra.start)
