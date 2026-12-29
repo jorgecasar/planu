@@ -2302,6 +2302,70 @@
   <source>Shared by <x id="0" equiv-text="${ownerName}"/></source>
   <target>Compartido por <x id="0" equiv-text="${ownerName}"/></target>
 </trans-unit>
+<trans-unit id="s6c4e36c338e3a61e">
+  <source>Choose at least one day of the week.</source>
+  <target>Elige al menos un día de la semana.</target>
+</trans-unit>
+<trans-unit id="s3ebc9f685a46bde7">
+  <source>A shift cannot end before it starts.</source>
+  <target>Un turno no puede terminar antes de empezar.</target>
+</trans-unit>
+<trans-unit id="s89ab491cfb8b7771">
+  <source>A shift must close after it opens.</source>
+  <target>Un turno debe cerrar después de abrir.</target>
+</trans-unit>
+<trans-unit id="s9e5d6fd11c46bda5">
+  <source>Check the shifts.</source>
+  <target>Revisa los turnos.</target>
+</trans-unit>
+<trans-unit id="s0514de68a5ecb3be">
+  <source>Fill in every date and time of each shift.</source>
+  <target>Rellena todas las fechas y horas de cada turno.</target>
+</trans-unit>
+<trans-unit id="s0c3cc88a417babea">
+  <source>Fill in or remove the empty closed day.</source>
+  <target>Rellena o quita el día cerrado vacío.</target>
+</trans-unit>
+<trans-unit id="sf65308e9b8e22618">
+  <source>Add shift</source>
+  <target>Añadir turno</target>
+</trans-unit>
+<trans-unit id="s60eef2c1c806cb3e">
+  <source>Add closed day</source>
+  <target>Añadir día cerrado</target>
+</trans-unit>
+<trans-unit id="s98491a4b2870e441">
+  <source>Shift <x id="0" equiv-text="${index + 1}"/></source>
+  <target>Turno <x id="0" equiv-text="${index + 1}"/></target>
+</trans-unit>
+<trans-unit id="s3364c06b1e41fa5f">
+  <source>First day</source>
+  <target>Primer día</target>
+</trans-unit>
+<trans-unit id="s1c068e189fa77514">
+  <source>Opening time</source>
+  <target>Hora de apertura</target>
+</trans-unit>
+<trans-unit id="s10acfd376219aaed">
+  <source>Closing time</source>
+  <target>Hora de cierre</target>
+</trans-unit>
+<trans-unit id="s890d02c71701ba4d">
+  <source>Remove shift</source>
+  <target>Quitar turno</target>
+</trans-unit>
+<trans-unit id="se36e61d83eb94be0">
+  <source>Days of the week</source>
+  <target>Días de la semana</target>
+</trans-unit>
+<trans-unit id="s27f0f1f534d8523a">
+  <source>Closed on</source>
+  <target>Cerrado el</target>
+</trans-unit>
+<trans-unit id="s74e100bea24722b9">
+  <source>Remove closed day</source>
+  <target>Quitar día cerrado</target>
+</trans-unit>
 <trans-unit id="s2233e62ae4185338">
   <source>Closed days</source>
   <target>Días cerrados</target>

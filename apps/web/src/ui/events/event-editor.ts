@@ -75,6 +75,7 @@ import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
+import { type Hours, HoursField, hoursFieldStyles } from "./hours-field.js";
 import { LeaveGuard } from "./leave-guard.js";
 import { PinnedActions, pinnedActionsStyles } from "./pinned-actions.js";
 import { PlanField } from "./plan-field.js";
@@ -88,6 +89,7 @@ export class PlanuEventEditor extends LitElement {
 		tagFieldStyles,
 		coverFieldStyles,
 		pinnedActionsStyles,
+		hoursFieldStyles,
 		css`
 		:host {
 			display: block;
@@ -236,6 +238,10 @@ export class PlanuEventEditor extends LitElement {
 		onEdit: () => this.#onEdit(),
 	});
 
+	private readonly hoursField = new HoursField(this, {
+		onEdit: () => this.#onEdit(),
+	});
+
 	@state() private saving = false;
 
 	/** Injected so tests can use their own; the app-wide one by default. */
@@ -331,6 +337,7 @@ export class PlanuEventEditor extends LitElement {
 			this.leaveGuard.arm();
 			this.chosenKind = undefined;
 			this.planField.reset();
+			this.hoursField.reset();
 		}
 		// On opening, the form starts from what's being edited or from what
 		// the AI proposed. Without this the form would keep the previous
@@ -494,6 +501,7 @@ export class PlanuEventEditor extends LitElement {
 					${this.#renderWhen(dates, live, sameDay)}
 					${this.#renderKind(initial, live)}
 					${this.#renderPlan(initial, live)}
+					${this.#renderHours(initial, live)}
 					${this.#renderHoursWarning(initial, live)}
 
 					<wa-input
@@ -663,14 +671,33 @@ export class PlanuEventEditor extends LitElement {
 		return this.planField.render(initial, live);
 	}
 
+	/** ADR 0041: only a period event has shifts and closed days. */
+	#renderHours(initial: Partial<PlanuEvent>, live: DateFields) {
+		const kind = this.chosenKind ?? initial.kind;
+		if (kind === "multiDay" || !isMultiDaySpan(fromDateFields(live))) {
+			return nothing;
+		}
+		return this.#renderSection(
+			"hours",
+			msg("Opening hours"),
+			Boolean(initial.shifts?.length || initial.closedDays?.length),
+			this.hoursField.render(initial),
+		);
+	}
+
 	/**
-	 * The form has no hours fields yet: without carrying the stored ones, any
-	 * edit would delete them. A `multiDay` event drops them (ADR 0041).
+	 * A `multiDay` event drops its hours (ADR 0041). Without the fields on
+	 * screen, the stored ones are carried so an edit doesn't delete them.
 	 */
-	#keptHours(kind: string | undefined) {
-		if (kind === "multiDay") return {};
-		const { shifts, closedDays } = this.event ?? {};
-		return { shifts, closedDays };
+	#readHours(
+		kind: string | undefined,
+		period: Parameters<typeof isMultiDaySpan>[0],
+	): { hours: Hours } | { error: string } {
+		if (kind === "multiDay") return { hours: {} };
+		const stored: Partial<PlanuEvent> = { ...this.event, ...this.draft };
+		if (isMultiDaySpan(period)) return this.hoursField.read(stored);
+		const { shifts, closedDays } = stored;
+		return { hours: { shifts, closedDays } };
 	}
 
 	/** Informs only: saving is never blocked (HU-1044). */
@@ -698,7 +725,9 @@ export class PlanuEventEditor extends LitElement {
 	#onKindChange(domEvent: Event): void {
 		this.chosenKind = (domEvent.target as HTMLInputElement).value;
 		// Removed, not hidden: going back to `window` must not revive it.
-		if (this.chosenKind === "multiDay") this.planField.clear();
+		if (this.chosenKind !== "multiDay") return;
+		this.planField.clear();
+		this.hoursField.clear();
 	}
 
 	/**
@@ -895,9 +924,16 @@ export class PlanuEventEditor extends LitElement {
 		}
 
 		const kind = text("kind") || undefined;
+		const read = this.#readHours(kind, { startDate, endDate });
+		if ("error" in read) {
+			this.error = read.error;
+			this.#reveal("hours");
+			return;
+		}
+
 		const parsed = writableEventSchema().safeParse({
 			...plan,
-			...this.#keptHours(kind),
+			...read.hours,
 			title: text("title"),
 			description: text("description"),
 			location: text("location"),
