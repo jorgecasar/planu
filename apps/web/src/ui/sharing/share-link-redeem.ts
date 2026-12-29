@@ -14,7 +14,12 @@ import {
 } from "../../application/ports/sharing.js";
 import { eventPath, HOME_PATH, isVerified, SHARE_PATH } from "../auth/guard.js";
 import type { NavigateRequest } from "../navigation.js";
-import { type ShareLink, takeLinkToRedeem } from "../share-link-fragment.js";
+import { claimPendingShareLink } from "../pending-share-link.js";
+import {
+	dropShareLink,
+	type ShareLink,
+	takeLinkToRedeem,
+} from "../share-link-fragment.js";
 
 /**
  * Redeems a pending share link once there is a verified account, then asks the
@@ -42,10 +47,14 @@ export class PlanuShareRedeem extends LitElement {
 	override willUpdate(): void {
 		// One account's failure never shows to another.
 		if (this.user?.uid !== this.#uid) {
+			// The session ended: the next account must not get its link.
+			if (this.#uid) dropShareLink();
 			this.#uid = this.user?.uid;
 			this.failed = false;
 		}
 		const { sharing, user } = this;
+		// Before the gate: an unverified session holds the link too.
+		if (user) claimPendingShareLink(user.uid);
 		if (!sharing || !user || !isVerified(user)) return;
 		// Taking the link before the call is what makes it redeem only once.
 		const link = takeLinkToRedeem();

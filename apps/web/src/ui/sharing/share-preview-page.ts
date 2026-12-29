@@ -21,6 +21,7 @@ import { isStandalone } from "../../domain/install-state.js";
 import { getLocale } from "../../i18n/localization.js";
 import { isVerified, LOGIN_PATH } from "../auth/guard.js";
 import { downloadTextFile } from "../download-file.js";
+import { readPendingShareLink } from "../pending-share-link.js";
 import {
 	captureShareLink,
 	holdShareLink,
@@ -87,9 +88,11 @@ export class PlanuSharePreviewPage extends LitElement {
 	// `main.ts` has usually captured it already; this covers the rest.
 	#takeLink = (): void => {
 		captureShareLink(location, history);
-		const link = takeShareLink();
+		const fresh = takeShareLink();
+		if (fresh) holdShareLink(fresh, this.user?.uid);
+		// A reload empties the slot: show the held link, leaving it as it is.
+		const link = fresh ?? (this.#link ? null : readPendingShareLink());
 		if (!link) return;
-		holdShareLink(link);
 		this.#link = link;
 		this.preview = undefined;
 		// `preview` may already be `undefined`, which would not schedule one.
