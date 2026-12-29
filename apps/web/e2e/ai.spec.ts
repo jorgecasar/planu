@@ -4,6 +4,7 @@ import { axeBuilder } from "./tests/axe.js";
 import {
 	chooseNewEventMode,
 	expectBackOnList,
+	fillItInFor,
 	openNewEventPage,
 } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
@@ -24,7 +25,7 @@ async function signUp(page: Page): Promise<void> {
 	await signUpVerified(page);
 }
 
-test("con IA disponible, «New event» ofrece imagen, texto y a mano en su página, sin menú", async ({
+test("con IA disponible, «New plan» ofrece cartel, pegar y escribirlo en su página, sin menú", async ({
 	page,
 }) => {
 	await page.addInitScript(() => {
@@ -36,19 +37,19 @@ test("con IA disponible, «New event» ofrece imagen, texto y a mano en su pági
 	await signUp(page);
 	await openNewEventPage(page);
 
-	// Tres opciones separadas, ninguna a ciegas dentro de un menú.
+	// Todo a la vista, nada a ciegas dentro de un menú.
 	await expect(page.getByRole("menuitem")).toHaveCount(0);
 	await expect(
-		page.getByRole("button", { name: "From a poster or flyer" }),
+		page.getByRole("button", { name: "Upload a photo of a poster" }),
 	).toBeVisible();
-	await expect(page.getByRole("button", { name: "From a text" })).toBeVisible();
+	await expect(page.getByLabel("Paste a link or a text")).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Write it by hand" }),
+		page.getByRole("button", { name: "I'll write it myself" }),
 	).toBeVisible();
 	await expect(page.getByLabel("Title")).toBeHidden();
 
 	// A mano abre el editor, ya sin el bloque de IA dentro.
-	await chooseNewEventMode(page, "Write it by hand");
+	await chooseNewEventMode(page, "I'll write it myself");
 	await expect(page).toHaveURL(/\/app\/events\/new\?mode=manual$/);
 	await expect(page.getByLabel("Title")).toBeVisible();
 	await expect(
@@ -67,35 +68,28 @@ test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", 
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From a text");
-	await expect(page).toHaveURL(/\/app\/events\/new\?mode=text$/);
-
-	// Cada vía es una opción propia: en la del texto no hay selector de imagen.
-	await expect(
-		page.getByLabel("Choose a photo or screenshot of the poster or flyer"),
-	).toBeHidden();
-
-	const generar = page.getByRole("button", { name: "Analyze" });
 	// Sin texto no hay nada que generar: el botón lo dice en vez de fallar luego.
-	await expect(generar).toBeDisabled();
-
-	// El contador hace visible el tope antes de chocar con él. Se escapó de la
-	// revisión: `?withCount` pone un atributo que no existe, así que el campo se
-	// veía bien y no contaba nada.
-	await expect(page.getByText("0 / 2000")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Fill it in for me" }),
+	).toBeDisabled();
 
 	// Un texto que de verdad no describe ningún evento, y no una invitación
 	// perfectamente válida: con la segunda, la aserción de abajo sólo era cierta
 	// porque aquí no hay IA, y se habría roto el día que la generación funcione.
 	// Medido contra Gemini Nano, éste es además el texto que hace que el modelo
 	// lance un error en vez de contestar.
-	await page
-		.getByLabel(
-			"Paste the text of an invitation, email, message or announcement",
-		)
-		.fill("Recuerda comprar leche y pilas.");
-	await expect(generar).toBeEnabled();
-	await generar.click();
+	await fillItInFor(page, "Recuerda comprar leche y pilas.");
+	await expect(page).toHaveURL(/\/app\/events\/new\?mode=text$/);
+
+	// The counter shows the limit before it is hit. It once slipped past review:
+	// `?withCount` sets an attribute that does not exist, so the field looked
+	// fine and counted nothing.
+	await expect(page.getByText("31 / 2000")).toBeVisible();
+
+	// Cada vía es una opción propia: en la del texto no hay selector de imagen.
+	await expect(
+		page.getByLabel("Choose a photo or screenshot of the poster or flyer"),
+	).toBeHidden();
 
 	// El navegador dice tener el modelo listo y aun así no sale nada: la culpa
 	// se le echa al texto, no a la IA, y se ofrece salida.
@@ -127,12 +121,11 @@ test("pasarse del tope se explica, en vez de recortar el pegado en silencio", as
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From a text");
+	await fillItInFor(page, "a".repeat(2500));
 
 	const campo = page.getByLabel(
 		"Paste the text of an invitation, email, message or announcement",
 	);
-	await campo.fill("a".repeat(2500));
 
 	// Nada se ha perdido por el camino…
 	await expect(campo).toHaveValue("a".repeat(2500));
@@ -160,7 +153,7 @@ test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From a poster or flyer");
+	await chooseNewEventMode(page, "Upload a photo of a poster");
 
 	// Y se avisa de la descarga antes de empezar, no después.
 	await expect(
@@ -227,7 +220,7 @@ test("una imagen con hora llega al editor con la hora puesta", async ({
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From a poster or flyer");
+	await chooseNewEventMode(page, "Upload a photo of a poster");
 
 	await page
 		.getByLabel("Choose a photo or screenshot of the poster or flyer")
@@ -257,7 +250,7 @@ test("una imagen sin hora deja los campos de hora vacíos, no en 00:00", async (
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "From a poster or flyer");
+	await chooseNewEventMode(page, "Upload a photo of a poster");
 
 	await page
 		.getByLabel("Choose a photo or screenshot of the poster or flyer")
@@ -279,7 +272,7 @@ test("una imagen sin hora deja los campos de hora vacíos, no en 00:00", async (
 // rama tiene su propia estructura DOM (fieldset, leyenda, controles propios) y
 // necesita su propio escaneo — uno no cubre al otro.
 
-test("la página «New event» con las tres opciones no tiene violaciones de accesibilidad", async ({
+test("la página «New plan» con sus vías no tiene violaciones de accesibilidad", async ({
 	page,
 }) => {
 	await page.addInitScript(() => {
@@ -290,9 +283,7 @@ test("la página «New event» con las tres opciones no tiene violaciones de acc
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await expect(
-		page.getByRole("button", { name: "From a poster or flyer" }),
-	).toBeVisible();
+	await expect(page.getByLabel("Paste a link or a text")).toBeVisible();
 
 	const resultados = await axeBuilder(page)
 		.include([["planu-app", "planu-new-event-page"]])
@@ -312,17 +303,17 @@ test("el bloque de IA de la página, con imagen y con texto, no tiene violacione
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	for (const [option, field] of [
+	for (const [open, field] of [
 		[
-			"From a poster or flyer",
+			() => chooseNewEventMode(page, "Upload a photo of a poster"),
 			"Choose a photo or screenshot of the poster or flyer",
 		],
 		[
-			"From a text",
+			() => fillItInFor(page, "Recuerda comprar leche y pilas."),
 			"Paste the text of an invitation, email, message or announcement",
 		],
 	] as const) {
-		await chooseNewEventMode(page, option);
+		await open();
 		await expect(page.getByLabel(field)).toBeVisible();
 
 		const resultados = await axeBuilder(page)
@@ -330,10 +321,10 @@ test("el bloque de IA de la página, con imagen y con texto, no tiene violacione
 			.analyze();
 		expect(resultados.violations).toEqual([]);
 		expect(resultados.passes.length).toBeGreaterThan(0);
-		// Back returns to the three options (the mode lives in the address).
+		// Back returns to the options (the mode lives in the address).
 		await page.goBack();
 		await expect(
-			page.getByRole("button", { name: "From a poster or flyer" }),
+			page.getByRole("button", { name: "Upload a photo of a poster" }),
 		).toBeVisible();
 	}
 });
@@ -349,7 +340,7 @@ test("el editor de la página «New event» no tiene violaciones de accesibilida
 	});
 	await signUp(page);
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "Write it by hand");
+	await chooseNewEventMode(page, "I'll write it myself");
 	await expect(page.getByLabel("Title")).toBeVisible();
 
 	const resultados = await axeBuilder(page)

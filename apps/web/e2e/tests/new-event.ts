@@ -2,33 +2,39 @@ import { expect, type Page } from "@playwright/test";
 import { cardAction } from "./card-actions.js";
 
 /** `/app/events/new`, with or without its `?mode=` query. */
-const NEW_EVENT_URL = /\/app\/events\/new(\?mode=(image|text|manual))?$/;
+const NEW_EVENT_URL = /\/app\/events\/new(\?mode=(image|text|link|manual))?$/;
 
 /** The listing: where saving or cancelling the editor leaves the person. */
 const HOME_URL = /\/app\/?$/;
 
 /**
- * Since #761, «New event» is a page of its own with three options (from an
- * image, from a text, write it by hand), not a dialog over the list.
+ * Since #761, «New plan» is a page of its own (one field for a link or a text,
+ * a poster photo, write it myself), not a dialog over the list.
  */
 export async function openNewEventPage(page: Page): Promise<void> {
 	await page.getByRole("link", { name: "New plan" }).click();
 	await expect(page).toHaveURL(NEW_EVENT_URL);
-	await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible();
 }
 
 /** Picks one of the page's options; the AI ones only exist when the AI does. */
 export async function chooseNewEventMode(
 	page: Page,
-	option: "From a poster or flyer" | "From a text" | "Write it by hand",
+	option: "Upload a photo of a poster" | "I'll write it myself",
 ): Promise<void> {
 	await page.getByRole("button", { name: option }).click();
 }
 
-/** Opens the event editor the by-hand way: «New event», «Write it by hand». */
+/** Pastes into the single field and asks for it to be filled in. */
+export async function fillItInFor(page: Page, value: string): Promise<void> {
+	await page.getByLabel("Paste a link or a text").fill(value);
+	await page.getByRole("button", { name: "Fill it in for me" }).click();
+}
+
+/** Opens the event editor the by-hand way: «New plan», «I'll write it myself». */
 export async function openEditorByHand(page: Page): Promise<void> {
 	await openNewEventPage(page);
-	await chooseNewEventMode(page, "Write it by hand");
+	await chooseNewEventMode(page, "I'll write it myself");
 	await expect(page).toHaveURL(/\/app\/events\/new\?mode=manual$/);
 	await expect(page.getByLabel("Title")).toBeVisible();
 }
