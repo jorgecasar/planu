@@ -63,9 +63,9 @@ export class PlanuCalendarView extends LitElement {
 	@property() locale = "";
 
 	/**
-	 * How to sort within each cell. The same criterion as the agenda and the
+	 * How to sort within each cell. The same criterion as the
 	 * cards, so a three-day conference doesn't come out in one order in the
-	 * grid and another in the agenda.
+	 * grid and another in the cards.
 	 */
 	@property({ attribute: false }) sort: SortPreference | undefined;
 

@@ -9,7 +9,6 @@ import "../app-shell.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { PROFILE_PATH } from "../auth/guard.js";
 import "../auth/login-view.js";
-import "../calendar/agenda-view.js";
 import "../calendar/calendar-view.js";
 import "../events/event-card.js";
 import "../events/event-editor.js";
@@ -91,7 +90,6 @@ const HEADINGS: [string, object, string][] = [
 	["planu-profile-view", { user: USER }, DIALOG],
 	["planu-event-card", OWN, "h3"],
 	["planu-event-groups", { sections: { ...ONE, endingSoon: [] } }, "h2"],
-	["planu-agenda-view", { agenda: ONE }, "h2"],
 	["planu-calendar-view", { headingLevel: 2 }, "h2"],
 	// The body only exists while the dialog is open (GH-206).
 	["planu-share-dialog", { ...OWN, open: true }, "h3"],
@@ -199,6 +197,7 @@ const COMPONENTS = Object.entries(sources).flatMap(([path, source]) => {
 
 test("the glob finds the components, light-DOM ones included", () => {
 	expect(COMPONENTS.length).toBeGreaterThanOrEqual(15);
+	expect(COMPONENTS.map((c) => c.tag)).not.toContain("planu-agenda-view");
 	expect(COMPONENTS.filter((c) => c.light).map((c) => c.tag)).toEqual([
 		"planu-event-route",
 		"planu-inbox-link",
