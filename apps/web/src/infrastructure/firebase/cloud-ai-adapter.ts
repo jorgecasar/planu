@@ -12,6 +12,10 @@ import type {
 	PageContent,
 	PageReaderPort,
 } from "../../application/ports/page-reader.js";
+import type {
+	ShareLinkPreview,
+	ShareLinkPreviewPort,
+} from "../../application/ports/share-link-preview.js";
 import type { SuggestedInfoPort } from "../../application/ports/suggested-info.js";
 import {
 	classifyAiFailure,
@@ -104,6 +108,29 @@ export function createPageReaderAdapter(
 					cause,
 				});
 			}
+		},
+	};
+}
+
+/**
+ * `ShareLinkPreviewPort` over the callable `previewShareLink`. No sign-in: App
+ * Check and the token guard it.
+ */
+export function createShareLinkPreviewAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+): ShareLinkPreviewPort {
+	return {
+		async preview(eventId, token) {
+			await startAppCheck(app, siteKey);
+			const { getFunctions, httpsCallable } = await import(
+				"firebase/functions"
+			);
+			const call = httpsCallable<
+				{ eventId: string; token: string },
+				ShareLinkPreview
+			>(getFunctions(app, FUNCTIONS_REGION), "previewShareLink");
+			return (await call({ eventId, token })).data;
 		},
 	};
 }
