@@ -48,9 +48,7 @@ export default function afterFirstPaint(
 function offerWebMcpTools(): void {
 	if (!(document as { modelContext?: unknown }).modelContext) return;
 	// A chunk lost to a deploy only costs the agent its tools until a reload.
-	import("./webmcp/webmcp-element.js")
-		.then((m) => m.mountWebMcp())
-		.catch(reportError);
+	import("./webmcp/load-webmcp.js").catch(reportError);
 }
 
 /**
