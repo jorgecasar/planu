@@ -1,0 +1,88 @@
+import { HttpsError } from "firebase-functions/v2/https";
+import {
+	dailyWindow,
+	requireVerified,
+	type ShareLinkCall,
+	type ShareLinkStore,
+} from "./share-link.js";
+import { validateUsername } from "./username.js";
+
+const ATTEMPTS_PER_DAY = 5;
+const QUARANTINE_MS = 90 * 86_400_000;
+
+/** What is known about a name that was claimed at some point. */
+export interface UsernameRecord {
+	ownerUid: string | null;
+	releasedAt: Date | null;
+	releasedBy: string | null;
+}
+
+export type ClaimOutcome = "claimed" | "unchanged" | "taken";
+
+export interface UsernameStore extends Pick<ShareLinkStore, "reserve"> {
+	/** Reads, applies `decideClaim` and writes in ONE atomic operation. */
+	claim(uid: string, username: string, now: Date): Promise<ClaimOutcome>;
+}
+
+export interface ReserveUsernameDeps {
+	store: UsernameStore;
+	now: Date;
+}
+
+/** A released name stays blocked for others; its former owner may return. */
+function decideReleased(
+	releasedBy: string | null,
+	releasedAt: Date,
+	uid: string,
+	now: Date,
+): ClaimOutcome {
+	if (releasedBy === uid) return "claimed";
+	const age = now.getTime() - releasedAt.getTime();
+	return age >= QUARANTINE_MS ? "claimed" : "taken";
+}
+
+export function decideClaim(
+	existing: UsernameRecord | undefined,
+	uid: string,
+	now: Date,
+): ClaimOutcome {
+	if (!existing) return "claimed";
+	const { ownerUid, releasedAt, releasedBy } = existing;
+	if (releasedAt) return decideReleased(releasedBy, releasedAt, uid, now);
+	return ownerUid === uid ? "unchanged" : "taken";
+}
+
+function parseUsername(data: unknown): string {
+	const value = (data as { username?: unknown } | null | undefined)?.username;
+	const result =
+		typeof value === "string" ? validateUsername(value) : undefined;
+	if (!result?.ok) {
+		throw new HttpsError("invalid-argument", "A valid username is required");
+	}
+	return result.username;
+}
+
+async function spendAttempt(
+	uid: string,
+	{ store, now }: ReserveUsernameDeps,
+): Promise<void> {
+	const { day, dayEnd } = dailyWindow(now);
+	const key = `username_${uid}_${day}`;
+	if (!(await store.reserve(key, ATTEMPTS_PER_DAY, dayEnd))) {
+		throw new HttpsError("resource-exhausted", "Daily attempt limit reached");
+	}
+}
+
+/** Claims a username; an invalid one is refused before spending an attempt. */
+export async function handleReserveUsername(
+	{ auth, data }: ShareLinkCall,
+	deps: ReserveUsernameDeps,
+): Promise<{ username: string }> {
+	const uid = requireVerified(auth);
+	const username = parseUsername(data);
+	await spendAttempt(uid, deps);
+	if ((await deps.store.claim(uid, username, deps.now)) === "taken") {
+		throw new HttpsError("already-exists", "That username is not available");
+	}
+	return { username };
+}
