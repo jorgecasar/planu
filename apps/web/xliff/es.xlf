@@ -2466,6 +2466,10 @@
   <source>I already have an account: sign in</source>
   <target>Ya tengo cuenta: entrar</target>
 </trans-unit>
+<trans-unit id="sa0660d33c3019fc5">
+  <source>To open these links in the app, allow it in your device's settings for planu.</source>
+  <target>Para abrir estos enlaces en la aplicación, actívalo en los ajustes de planu de tu dispositivo.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

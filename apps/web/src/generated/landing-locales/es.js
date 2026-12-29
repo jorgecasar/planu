@@ -406,6 +406,7 @@ export const templates = {
 	s9fcbd8e2b1e489e4: `Lee la política de privacidad`,
 	s9ffef690d0290202: `Cuando alguien te invite a un plan, podrás aceptarlo o rechazarlo aquí.`,
 	sa00443e8bff171ed: `Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM); ahora solo las de invitaciones. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.`,
+	sa0660d33c3019fc5: `Para abrir estos enlaces en la aplicación, actívalo en los ajustes de planu de tu dispositivo.`,
 	sa0b2d137b94c1b43: `Solo tú, por ahora.`,
 	sa1c16049c58dc8af: `Ir a la bandeja de entrada`,
 	sa1d88eb9cfe08f33: `Generar eventos en la nube es una función premium. Puedes crear el evento a mano.`,

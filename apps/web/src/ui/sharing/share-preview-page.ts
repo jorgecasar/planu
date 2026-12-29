@@ -17,6 +17,7 @@ import {
 	icsFileName,
 } from "../../domain/build-ics.js";
 import { formatEventDates } from "../../domain/format-dates.js";
+import { isStandalone } from "../../domain/install-state.js";
 import { getLocale } from "../../i18n/localization.js";
 import { isVerified, LOGIN_PATH } from "../auth/guard.js";
 import { downloadTextFile } from "../download-file.js";
@@ -147,7 +148,16 @@ export class PlanuSharePreviewPage extends LitElement {
 		return html`<h2 style="overflow-wrap: anywhere">${name}</h2>
 			${dates ? html`<p>${dates}</p>` : nothing}
 			${ownerName ? html`<p>${msg(str`Shared by ${ownerName}`)}</p>` : nothing}
-			${this.#renderActions({ id, title: name, start, end })}`;
+			${this.#renderActions({ id, title: name, start, end })}
+			${this.#renderOpenInAppHelp()}`;
+	}
+
+	// The installed app needs no hint: the link is already open in it.
+	#renderOpenInAppHelp() {
+		if (isStandalone(window)) return nothing;
+		return html`<p class="wa-body-s">
+			${msg("To open these links in the app, allow it in your device's settings for planu.")}
+		</p>`;
 	}
 
 	// Saving needs an account: the held link is redeemed once there is one.

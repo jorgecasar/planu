@@ -6,6 +6,7 @@ import {
 	type InstallPort,
 	type InstallState,
 	installState,
+	isStandalone,
 	MANIFEST_VERSION,
 	parseInstallMemory,
 	platformOf,
@@ -13,7 +14,6 @@ import {
 	serializeInstallMemory,
 	trackManifest,
 } from "../../domain/install-state.js";
-import { isStandalone } from "./standalone.js";
 
 /** Chromium's event: not in the DOM typings. Single-use. */
 interface BeforeInstallPromptEvent extends Event {

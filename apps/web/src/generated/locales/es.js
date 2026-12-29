@@ -333,6 +333,7 @@ export const templates = {
 	s9eba0933010df96e: `Más información`,
 	s9fcbd8e2b1e489e4: `Lee la política de privacidad`,
 	s9ffef690d0290202: `Cuando alguien te invite a un plan, podrás aceptarlo o rechazarlo aquí.`,
+	sa0660d33c3019fc5: `Para abrir estos enlaces en la aplicación, actívalo en los ajustes de planu de tu dispositivo.`,
 	sa0b2d137b94c1b43: `Solo tú, por ahora.`,
 	sa1c16049c58dc8af: `Ir a la bandeja de entrada`,
 	sa1d88eb9cfe08f33: `Generar eventos en la nube es una función premium. Puedes crear el evento a mano.`,

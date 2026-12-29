@@ -2,8 +2,11 @@ import type {
 	NotificationPermissionPort,
 	NotificationPermissionState,
 } from "../../application/ports/notification-permission.js";
-import { platformOf } from "../../domain/install-state.js";
-import { isStandalone, type StandaloneWindow } from "../install/standalone.js";
+import {
+	isStandalone,
+	platformOf,
+	type StandaloneWindow,
+} from "../../domain/install-state.js";
 
 /** The parts of `window` the adapter reads, so tests need no browser APIs. */
 export interface PermissionWindow extends StandaloneWindow {
