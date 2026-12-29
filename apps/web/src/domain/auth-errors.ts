@@ -3,9 +3,9 @@ import { ZodError } from "zod";
 import { SessionError } from "./session-error.js";
 
 /** A form field an error can be shown next to. */
-export type AuthField = "email" | "password" | "confirmPassword";
+export type AuthField = "email" | "password";
 
-const FIELDS: readonly string[] = ["email", "password", "confirmPassword"];
+const FIELDS: readonly string[] = ["email", "password"];
 
 /**
  * Which field caused the failure, so the message sits next to it instead of

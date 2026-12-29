@@ -70,10 +70,6 @@
   <source>At least 6 characters.</source>
         <target>Al menos 6 caracteres.</target>
 </trans-unit>
-<trans-unit id="s5515a136187c74c0">
-  <source>Confirm password</source>
-        <target>Confirmar contraseña</target>
-</trans-unit>
 <trans-unit id="s7e736d1dc11355d1">
   <source>Creating account…</source>
         <target>Creando la cuenta…</target>
@@ -81,10 +77,6 @@
 <trans-unit id="s51a431d68ff7c47b">
   <source>Continue with Google</source>
         <target>Continuar con Google</target>
-</trans-unit>
-<trans-unit id="s0b6a15a3518fddf4">
-  <source>Passwords don't match.</source>
-        <target>Las contraseñas no coinciden.</target>
 </trans-unit>
 <trans-unit id="s4e2960ac7237c808">
   <source>Generated on your device</source>
