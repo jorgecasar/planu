@@ -79,6 +79,8 @@ import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
+import { renderExtrasSection } from "./extras-section.js";
+import { renderSection, revealSection } from "./form-section.js";
 import { type Hours, HoursField, hoursFieldStyles } from "./hours-field.js";
 import { renderHoursWarning } from "./hours-warning.js";
 import {
@@ -278,7 +280,7 @@ export class PlanuEventEditor extends LitElement {
 		setError: (message) => {
 			this.error = message;
 			// The section may have been closed while the image was uploading.
-			if (message) this.#reveal("imageUrl");
+			if (message) revealSection(this.renderRoot, "imageUrl");
 		},
 	});
 
@@ -513,40 +515,14 @@ export class PlanuEventEditor extends LitElement {
 						.value=${initial.location ?? ""}
 					></wa-input>
 
-					${this.#renderSection(
-						"description",
-						msg("Description"),
-						Boolean(initial.description),
-						html`<wa-textarea
-							name="description"
-							label=${msg("Description")}
-							.value=${initial.description ?? ""}
-						></wa-textarea>`,
-					)}
-					${this.#renderSection(
-						"infoUrl",
-						msg("More information (link)"),
-						Boolean(initial.infoUrl),
-						html`<wa-input
-							type="url"
-							name="infoUrl"
-							label=${msg("More information (link)")}
-							placeholder="https://"
-							enterkeyhint="next"
-							.value=${initial.infoUrl ?? ""}
-						></wa-input>`,
-					)}
-					${this.#renderPublic(initial.isPublic ?? false)}
-					${this.#renderSection(
-						"imageUrl",
-						msg("Cover image"),
-						Boolean(initial.imageUrl) ||
-							(this.coverUploadFailed && this.draft !== undefined),
-						this.coverField.render(),
-					)}
-					${this.#renderSection(
+					<wa-textarea
+						name="description"
+						label=${msg("Description")}
+						.value=${initial.description ?? ""}
+					></wa-textarea>
+					${renderSection(
 						"tags",
-						msg("Tags"),
+						html`+ ${msg("Tags")}`,
 						Boolean(initial.tags?.length),
 						this.tagField.render(this.knownTags, (full) =>
 							this.tagSuggestions.render({
@@ -560,6 +536,11 @@ export class PlanuEventEditor extends LitElement {
 								onAccept: (tag) => this.#addAiSuggestedTag(tag),
 							}),
 						),
+					)}
+					${renderExtrasSection(
+						initial,
+						this.coverUploadFailed && this.draft !== undefined,
+						this.coverField.render(),
 					)}
 
 					${
@@ -582,24 +563,6 @@ export class PlanuEventEditor extends LitElement {
 					</div>
 				</form>
 		`;
-	}
-
-	/** Marks the event as open to the public; it grants no read access (ADR 0035). */
-	#renderPublic(checked: boolean) {
-		return html`<div class="wa-stack wa-gap-2xs">
-			<label>
-				<input
-					type="checkbox"
-					name="isPublic"
-					aria-describedby="public-hint"
-					.checked=${checked}
-				/>
-				${msg("Open to the public")}
-			</label>
-			<small id="public-hint" class="wa-font-size-s wa-color-text-quiet"
-				>${msg("For events anyone can attend, like a concert. It stays private: only people with access can see it.")}</small
-			>
-		</div>`;
 	}
 
 	/** One day asks for no end date, so its groups need no legend. */
@@ -694,7 +657,7 @@ export class PlanuEventEditor extends LitElement {
 	/** ADR 0041: only a period event has shifts and closed days. */
 	#renderHours(initial: Partial<PlanuEvent>, live: DateFields) {
 		if (this.#selectedHow(initial, live) !== "window") return nothing;
-		return this.#renderSection(
+		return renderSection(
 			"hours",
 			msg("Opening hours"),
 			Boolean(initial.shifts?.length || initial.closedDays?.length),
@@ -820,30 +783,6 @@ export class PlanuEventEditor extends LitElement {
 	}
 
 	/**
-	 * A collapsible part of the form. `open` only says how it starts: Lit
-	 * rewrites it when the answer changes, so what the person toggles stays.
-	 */
-	#renderSection(
-		field: string,
-		label: string,
-		open: boolean,
-		content: unknown,
-	) {
-		return html`<details data-field=${field} ?open=${open}>
-			<summary>${label}</summary>
-			${content}
-		</details>`;
-	}
-
-	/** An error in a closed section would be invisible. */
-	#reveal(field: PropertyKey | undefined): void {
-		const section = this.renderRoot.querySelector<HTMLDetailsElement>(
-			`details[data-field="${String(field)}"]`,
-		);
-		if (section) section.open = true;
-	}
-
-	/**
 	 * The browser blocks the submit on its own, and says nothing about a field
 	 * it cannot focus. `invalid` doesn't bubble, hence the capture.
 	 */
@@ -851,7 +790,7 @@ export class PlanuEventEditor extends LitElement {
 		capture: true,
 		handleEvent: (domEvent: Event) => {
 			const section = (domEvent.target as Element).closest("details");
-			this.#reveal(section?.dataset["field"]);
+			revealSection(this.renderRoot, section?.dataset["field"]);
 		},
 	};
 
@@ -957,7 +896,7 @@ export class PlanuEventEditor extends LitElement {
 		const read = this.#readHours(how);
 		if ("error" in read) {
 			this.error = read.error;
-			this.#reveal("hours");
+			revealSection(this.renderRoot, "hours");
 			return;
 		}
 
@@ -981,7 +920,7 @@ export class PlanuEventEditor extends LitElement {
 
 		if (!parsed.success) {
 			this.error = parsed.error.issues[0]?.message ?? msg("Check the form.");
-			this.#reveal(parsed.error.issues[0]?.path[0]);
+			revealSection(this.renderRoot, parsed.error.issues[0]?.path[0]);
 			return;
 		}
 

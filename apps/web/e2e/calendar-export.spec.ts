@@ -33,7 +33,6 @@ async function createEvent(
 	await expect(page.getByLabel("Title")).toBeVisible();
 
 	await page.getByLabel("Title").fill(title);
-	await page.locator("summary", { hasText: "Description" }).click();
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
 	if (dates) {

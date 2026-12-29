@@ -55,7 +55,6 @@ test("the share dialog traps Tab, closes on Escape and returns focus to the even
 	await signIn(page, email);
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Focus probe");
-	await page.locator("summary", { hasText: "Description" }).click();
 	await page.getByLabel("Description").fill("About focus");
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();
@@ -112,7 +111,6 @@ test("deleting an event opens no dialog and Undo brings it back", async ({
 	await signIn(page, email);
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Delete probe");
-	await page.locator("summary", { hasText: "Description" }).click();
 	await page.getByLabel("Description").fill("About focus");
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();
@@ -176,7 +174,6 @@ test("Escape does not interrupt a deletion in progress", async ({ page }) => {
 async function createEvent(page: Page, title: string): Promise<void> {
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
-	await page.locator("summary", { hasText: "Description" }).click();
 	await page.getByLabel("Description").fill("About focus");
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();

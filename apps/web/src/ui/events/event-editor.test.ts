@@ -1861,13 +1861,13 @@ test("arriba quedan título, fechas y lugar; el resto, plegado", async () => {
 		"kind",
 		"location",
 		"description",
-		"description",
+		"tags",
 	]);
 	expect(
 		[...(el.shadowRoot?.querySelectorAll("details") ?? [])].map((d) =>
 			d.getAttribute("data-field"),
 		),
-	).toEqual(["description", "infoUrl", "imageUrl", "tags"]);
+	).toEqual(["tags", "extras"]);
 	expect(openSections(el)).toEqual([]);
 	expect(el.shadowRoot?.querySelectorAll("#cover")).toHaveLength(1);
 
@@ -1907,12 +1907,7 @@ test("al editar se abren las secciones con contenido", async () => {
 		editor.open = true;
 	});
 
-	expect(openSections(el)).toEqual([
-		"description",
-		"infoUrl",
-		"imageUrl",
-		"tags",
-	]);
+	expect(openSections(el)).toEqual(["tags", "extras"]);
 
 	el.remove();
 });
@@ -1924,7 +1919,7 @@ test("si la subida de la portada falló, su sección se abre", async () => {
 		editor.open = true;
 	});
 
-	expect(openSections(el)).toEqual(["imageUrl"]);
+	expect(openSections(el)).toEqual(["extras"]);
 
 	el.remove();
 });
@@ -1942,7 +1937,7 @@ test.each([
 	await setField(el, "infoUrl", url);
 	submit(el);
 
-	await vi.waitFor(() => expect(openSections(el)).toEqual(["infoUrl"]));
+	await vi.waitFor(() => expect(openSections(el)).toEqual(["extras"]));
 
 	el.remove();
 });
@@ -2468,6 +2463,8 @@ test("la casilla de evento público tiene etiqueta, ayuda asociada por aria-desc
 		const checkbox = publicCheckbox(el);
 		expect(checkbox).not.toBeNull();
 		if (!checkbox) return;
+		// It sits in a collapsed section: open it as a person would.
+		checkbox.closest("details")?.querySelector("summary")?.click();
 		const byRole = page.getByRole("checkbox", { name: "Open to the public" });
 		expect(byRole.query()).toBe(checkbox);
 

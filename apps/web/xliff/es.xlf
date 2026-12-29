@@ -2466,6 +2466,10 @@
   <source>How long will you stay? (minutes)</source>
   <target>¿Cuánto tiempo estarás? (minutos)</target>
 </trans-unit>
+<trans-unit id="s72e585aa2e31b24c">
+  <source>Image, link and open to anyone</source>
+  <target>Imagen, enlace y abierto a cualquiera</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

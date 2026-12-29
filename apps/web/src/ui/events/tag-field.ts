@@ -182,7 +182,11 @@ export class TagField {
 	}
 }
 
-/** For the host's `styles`: the markup lives in the host's shadow root. */
+/**
+ * For the host's `styles`: the markup lives in the host's shadow root. The
+ * tag input's label is for screen readers only: the section's summary already
+ * says "Tags".
+ */
 export const tagFieldStyles = css`
 	.tags {
 		display: flex;
@@ -197,6 +201,11 @@ export const tagFieldStyles = css`
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	wa-tag-input::part(form-control-label) {
+		position: absolute;
+		clip-path: inset(50%);
 	}
 
 	/* Plain text colour: the default neutral is below AA, and a part can't
