@@ -30,6 +30,15 @@ export function isHttpUrl(value: string): boolean {
 	}
 }
 
+/** A host with a domain ending, and whatever follows it: no scheme, no spaces. */
+const BARE_ADDRESS = /^[^\s/:?#@]+\.\p{L}{2,}(:\d+)?([/?#]\S*)?$/u;
+
+/** Adds `https://` to an address typed without it; anything else is only trimmed. */
+export function completeHttpUrl(value: string): string {
+	const trimmed = value.trim();
+	return BARE_ADDRESS.test(trimmed) ? `https://${trimmed}` : trimmed;
+}
+
 const CANDIDATE = /https?:\/\/[^\s<>"]+/gi;
 const TRAILING = /[.,;:!?'»”’)\]]$/;
 
