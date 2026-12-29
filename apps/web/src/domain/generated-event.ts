@@ -151,24 +151,95 @@ function parseTags(value: unknown): string[] {
 
 export class GenerationError extends Error {}
 
+/** At most this many events come back from one analysis (HU-784). */
+export const MAX_GENERATED_EVENTS = 10;
+
+/** The list the model answers with; one object for a single event (HU-784). */
+export const MULTI_EVENT_RULE = `- Answer with a JSON list of event objects. A single event is a list with one object; each example answer below is one object of that list.
+- Only when the source announces several separate events (a listing, a programme of different events, a thread, a list of dates for different events) add one object per event, in the order they appear, at most ${MAX_GENERATED_EVENTS}. One event with several days or sessions is still one object.`;
+
 /**
- * Interprets the model's response.
- *
- * Even when structured output is requested, the model can return text that
- * is not valid JSON; and Gemini Nano, being considerably smaller, fails
- * more often. That is why the parsing is defensive and the result always
- * goes through the editor for the user to review before saving.
+ * What a list answer parses to: every event, and none of a single event's
+ * fields, so a caller has to tell the two apart before reading one.
  */
-export function parseGeneratedEvent(text: string): GeneratedEvent {
-	let raw: unknown;
+export type GeneratedEvents = GeneratedEvent[] & {
+	readonly [K in keyof GeneratedEvent]?: never;
+};
+
+/** One analysis: its first event, and every event when it found several. */
+export type GeneratedAnalysis = GeneratedEvent & { events?: GeneratedEvent[] };
+
+/**
+ * A single event keeps today's shape; several carry the whole list for the
+ * person to review. No event at all is an answer that could not be read.
+ */
+export function toAnalysis(events: GeneratedEvent[]): GeneratedAnalysis {
+	const [first] = events;
+	if (!first) throw new GenerationError("The model did not return a title.");
+	return events.length > 1 ? { ...first, events } : first;
+}
+
+function parseJson(text: string): unknown {
 	try {
-		raw = JSON.parse(stripCodeFence(text));
+		return JSON.parse(stripCodeFence(text));
 	} catch {
 		// Rethrown as the error type the UI knows how to show.
 		throw new GenerationError("The model did not return valid JSON.");
 	}
+}
 
-	if (typeof raw !== "object" || raw === null) {
+/**
+ * Interprets the model's response: a single event for an object, every
+ * valid event for a list (HU-784).
+ *
+ * Even when structured output is requested, the model can return text that
+ * is not valid JSON; and Gemini Nano, being considerably smaller, fails
+ * more often. That is why the parsing is defensive and the result always
+ * goes through the person to review before saving.
+ */
+export function parseGeneratedEvent(
+	text: string,
+): GeneratedEvent | GeneratedEvents {
+	const raw = parseJson(text);
+	return Array.isArray(raw) ? (eventsOf(raw) as GeneratedEvents) : eventOf(raw);
+}
+
+/** Every event in the answer, as a list: one for a single object. */
+export function parseGeneratedEvents(text: string): GeneratedEvent[] {
+	const raw = parseJson(text);
+	return Array.isArray(raw) ? eventsOf(raw) : [eventOf(raw)];
+}
+
+/**
+ * The list's valid entries, capped. An entry without a title is dropped,
+ * not fatal: the others are still events. A list with entries but none of
+ * them an event is an answer that could not be read. Some models serialise
+ * each entry as a JSON string inside the list, so a string is read as one.
+ */
+function eventsOf(entries: unknown[]): GeneratedEvent[] {
+	const events: GeneratedEvent[] = [];
+	for (const entry of entries) {
+		if (events.length === MAX_GENERATED_EVENTS) break;
+		const event = validEntry(entry);
+		if (event) events.push(event);
+	}
+	if (entries.length > 0 && events.length === 0) {
+		throw new GenerationError("The model returned no valid event.");
+	}
+	return events;
+}
+
+function validEntry(entry: unknown): GeneratedEvent | undefined {
+	try {
+		return eventOf(typeof entry === "string" ? parseJson(entry) : entry);
+	} catch (cause) {
+		if (cause instanceof GenerationError) return undefined;
+		throw cause;
+	}
+}
+
+function eventOf(raw: unknown): GeneratedEvent {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
 		throw new GenerationError("The model did not return an object.");
 	}
 

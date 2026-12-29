@@ -111,7 +111,7 @@
         <target>Borrar evento</target>
 </trans-unit>
 <trans-unit id="s4b4bb32d2b4b5425">
-  <source>This permanently deletes “<x id="0" equiv-text="${event.title}"/>”. It cannot be undone.</source>
+  <source>This permanently deletes “<x id="0" equiv-text="${title}"/>”. It cannot be undone.</source>
         <target>Esto borra “<x id="0" equiv-text="${event.title}"/>” de forma permanente. No se puede deshacer.</target>
 </trans-unit>
 <trans-unit id="s2ceb11be2290bb1b">
@@ -371,7 +371,7 @@
         <target>Salir del evento</target>
 </trans-unit>
 <trans-unit id="sa65856bad8c04ba9">
-  <source>You will stop seeing “<x id="0" equiv-text="${event.title}"/>”. Its owner would have to invite you again.</source>
+  <source>You will stop seeing “<x id="0" equiv-text="${title}"/>”. Its owner would have to invite you again.</source>
         <target>Dejarás de ver “<x id="0" equiv-text="${event.title}"/>”. Su propietario tendría que volver a invitarte.</target>
 </trans-unit>
 <trans-unit id="s936fc0d142fbfd27">
@@ -965,10 +965,6 @@
 <trans-unit id="sdf307a83f805c045">
   <source>Filters (<x id="0" equiv-text="${count}"/>)</source>
         <target>Filtros (<x id="0" equiv-text="${count}"/>)</target>
-</trans-unit>
-<trans-unit id="sd69ee7093aa45c85">
-  <source>More actions for “<x id="0" equiv-text="${event.title}"/>”</source>
-        <target>Más acciones para “<x id="0" equiv-text="${event.title}"/>”</target>
 </trans-unit>
 <trans-unit id="s4d08216177182931">
   <source>Viewer: can see the event. Editor: can also change its details. Neither can invite, remove people or delete the event.</source>
@@ -2245,6 +2241,66 @@
 <trans-unit id="s5b41c27abd7f53d2">
   <source>The link status could not be loaded. Close and reopen to try again.</source>
   <target>No se pudo cargar el estado del enlace. Cierra y vuelve a abrir para reintentarlo.</target>
+</trans-unit>
+<trans-unit id="s78bb40199628159f">
+  <source>Outside opening hours.</source>
+  <target>Fuera del horario de apertura.</target>
+</trans-unit>
+<trans-unit id="s868fa373b0e9ebd6">
+  <source><x id="0" equiv-text="${this.events.length}"/> events were found. Keep the ones you want to create.</source>
+  <target>Se han encontrado <x id="0" equiv-text="${this.events.length}"/> eventos. Deja marcados los que quieras crear.</target>
+</trans-unit>
+<trans-unit id="s7fbe9bc1d2d59198">
+  <source>Create <x id="0" equiv-text="${count}"/> events</source>
+  <target>Crear <x id="0" equiv-text="${count}"/> eventos</target>
+</trans-unit>
+<trans-unit id="s9274277cf2fb9a88">
+  <source><x id="0" equiv-text="${created.length}"/> events created.</source>
+  <target>Eventos creados: <x id="0" equiv-text="${created.length}"/>.</target>
+</trans-unit>
+<trans-unit id="sdf074e0bb3ace320">
+  <source><x id="0" equiv-text="${failed.length}"/> could not be created:</source>
+  <target>No se han podido crear <x id="0" equiv-text="${failed.length}"/>:</target>
+</trans-unit>
+<trans-unit id="s17f4e2e18d18c584">
+  <source><x id="0" equiv-text="${leftOut}"/> left out.</source>
+  <target>Descartados: <x id="0" equiv-text="${leftOut}"/>.</target>
+</trans-unit>
+<trans-unit id="s485eb5568ee2dbab">
+  <source>Go to my events</source>
+  <target>Ir a mis eventos</target>
+</trans-unit>
+<trans-unit id="sab4b79ef9183595d">
+  <source>You are offline. New events need a connection.</source>
+  <target>No tienes conexión. Los eventos nuevos la necesitan.</target>
+</trans-unit>
+<trans-unit id="sc6481a4c8ac405f3">
+  <source>Preview in the list</source>
+  <target>Vista en el listado</target>
+</trans-unit>
+<trans-unit id="sc687cb65cc17512b">
+  <source>Horizontal framing</source>
+  <target>Encuadre horizontal</target>
+</trans-unit>
+<trans-unit id="s3a3ca68966d444b5">
+  <source>Vertical framing</source>
+  <target>Encuadre vertical</target>
+</trans-unit>
+<trans-unit id="sd65b60acf9c74f68">
+  <source>A multi-day event cannot have opening hours.</source>
+  <target>Un evento de varios días no puede tener horario de apertura.</target>
+</trans-unit>
+<trans-unit id="se8f14065958ebb9c">
+  <source>This link can't be opened. It may have expired or been turned off. Try opening it again in a few minutes.</source>
+  <target>No se puede abrir este enlace. Puede que haya caducado o que se haya desactivado. Prueba a abrirlo de nuevo dentro de unos minutos.</target>
+</trans-unit>
+<trans-unit id="s5bad20259ad760f2">
+  <source>An event shared with you</source>
+  <target>Un evento compartido contigo</target>
+</trans-unit>
+<trans-unit id="sd5082a992cbd731f">
+  <source>Shared by <x id="0" equiv-text="${ownerName}"/></source>
+  <target>Compartido por <x id="0" equiv-text="${ownerName}"/></target>
 </trans-unit>
 </body>
 </file>

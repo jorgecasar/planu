@@ -48,7 +48,7 @@ import { renderPlanLine } from "./plan-line.js";
 import { renderTagList } from "./tag-list.js";
 import { tagChipStyles } from "./tag-styles.js";
 
-/** The share dialog's chunk loads when someone first opens it, as on the card. */
+/** The share dialog's chunk loads when someone first opens it. */
 const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
 const loadReminder = loadDialog(
 	() => import("../notifications/event-reminder.js"),
@@ -84,6 +84,7 @@ export class PlanuEventPage extends LitElement {
 				display: block;
 				max-inline-size: 100%;
 				max-block-size: 70dvh;
+				object-fit: contain;
 				margin-inline: auto;
 				border-radius: var(--wa-border-radius-m);
 			}

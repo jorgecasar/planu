@@ -213,7 +213,8 @@ service cloud.firestore {
                  ['title', 'description', 'location', 'userId',
                   'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
                   'memberIds', 'roles', 'createdAt', 'tags', 'isPublic',
-                  'kind', 'plannedAt', 'plannedDurationMin'])
+                  'kind', 'plannedAt', 'plannedDurationMin', 'coverFocus',
+                  'shifts', 'closedDays'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
             && isValidMembership(d)
@@ -254,8 +255,35 @@ service cloud.firestore {
             && (!('allDay' in d) || d.allDay is bool)
             // Optional for the same reason. It does not open reading.
             && (!('isPublic' in d) || d.isPublic is bool)
+            && isValidCoverFocus(d)
             && isValidTags(d)
-            && isValidPlan(d);
+            && isValidPlan(d)
+            && isValidOpeningHours(d);
+      }
+
+      // ADR 0041: shifts and closed days. Optional, NOT in hasAll, and never
+      // on a multiDay event. There are no loops here, so only the list sizes
+      // are bounded; the elements are not checked.
+      function isValidOpeningHours(d) {
+        return (!('shifts' in d) && !('closedDays' in d))
+            || (d.get('kind', 'window') != 'multiDay'
+                && d.get('shifts', []) is list
+                && d.get('shifts', []).size() <= 10
+                && d.get('closedDays', []) is list
+                && d.get('closedDays', []).size() <= 100);
+      }
+
+      // HU-807: where the listing crops the cover, as fractions of the image.
+      // Optional and not in hasAll: absent means centred.
+      function isValidCoverFocus(d) {
+        return !('coverFocus' in d)
+            || (d.coverFocus is map
+                && d.coverFocus.keys().hasOnly(['x', 'y'])
+                && d.coverFocus.keys().hasAll(['x', 'y'])
+                && d.coverFocus.x is number
+                && d.coverFocus.x >= 0 && d.coverFocus.x <= 1
+                && d.coverFocus.y is number
+                && d.coverFocus.y >= 0 && d.coverFocus.y <= 1);
       }
 
       // ADR 0032: the plan. All three fields are optional and NOT in hasAll,

@@ -49,6 +49,13 @@ export class PlanField {
 		this.host.requestUpdate();
 	}
 
+	/** The day and time the fields show, once both are there. */
+	moment(initial: Plan): Date | undefined {
+		const { plannedDate, plannedTime } = this.#typed ?? toPlanFields(initial);
+		if (!plannedDate || !plannedTime) return undefined;
+		return new Date(`${plannedDate}T${plannedTime}:00`);
+	}
+
 	/**
 	 * The plan the submitted form holds, empty when there is none; `undefined`
 	 * when only one of day and time is written.

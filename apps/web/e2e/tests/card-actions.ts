@@ -1,16 +1,21 @@
 import { expect, type Page } from "@playwright/test";
 
+const EVENT_PAGE_PATH = /^\/app\/events\/(?!new$)[^/]+$/;
+
 /**
- * Since HU-969, every card action —including «Edit»— sits behind the card's
- * «⋯» menu, whose name carries the event's title. Without a title, the first
- * card's menu: most specs have a single event on screen.
+ * Since HU-1141, the card has no buttons: every action is on the event's page.
+ * Stays there if already open. Without a title, the first card: most specs have
+ * a single event on screen.
  */
-export async function openCardMenu(page: Page, title?: string): Promise<void> {
-	const trigger = title
-		? page.getByRole("button", { name: `More actions for “${title}”` })
-		: page.getByRole("button", { name: /^More actions for / }).first();
-	await trigger.click();
-	await expect(page.getByRole("menu")).toBeVisible();
+export async function openEventPage(page: Page, title?: string): Promise<void> {
+	if (!EVENT_PAGE_PATH.test(new URL(page.url()).pathname)) {
+		const cards = page.locator("planu-event-card");
+		const link = title
+			? cards.getByRole("link", { name: title, exact: true })
+			: cards.locator("h3 a").first();
+		await link.click();
+	}
+	await expect(page.locator("planu-event-page")).toBeVisible();
 }
 
 export async function cardAction(
@@ -18,10 +23,9 @@ export async function cardAction(
 	action: "Edit" | "Share" | "Delete" | "Leave",
 	title?: string,
 ): Promise<void> {
-	await openCardMenu(page, title);
-	const item = page.getByRole("menuitem", { name: action, exact: true });
-	await item.click();
-	// The menu fades out with the Web Animations API, and axe measures colours
-	// on whatever is painted: scanning mid-fade read 1.15:1 on its items.
-	await expect(item).toBeHidden();
+	await openEventPage(page, title);
+	await page
+		.locator("planu-event-page")
+		.getByRole("button", { name: action, exact: true })
+		.click();
 }

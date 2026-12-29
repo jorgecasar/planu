@@ -75,8 +75,9 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	const first = page.locator("planu-event-card").first();
 	await expect(first.getByRole("heading")).toHaveText("Concierto de verano");
 	expect(await inViewport(page, first.getByRole("heading"))).toBe(true);
-	const firstActions = first.getByRole("button", { name: /^More actions/ });
-	expect(await inViewport(page, firstActions)).toBe(true);
+	// The card itself is the action now: its link must be in view.
+	expect(await inViewport(page, first.getByRole("link"))).toBe(true);
+	await expect(first.getByRole("button")).toHaveCount(0);
 	expect(
 		await inViewport(
 			page,

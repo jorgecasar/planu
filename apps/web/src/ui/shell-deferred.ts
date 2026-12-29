@@ -1,6 +1,7 @@
 import "./install/install-toast.js";
 import "./new-plan-link.js";
 import "./notifications/time-zone-sync.js";
+import "./sharing/share-preview-page.js";
 
 import { hasAdminClaim } from "../application/is-admin.js";
 import type { SessionUser } from "../application/ports/session.js";
@@ -18,9 +19,12 @@ import {
  * - The install invitation (#781): this only defines `<planu-install-toast>`,
  *   which asks for the install port only once there is a session.
  * - `<planu-tz>` (HU-1084), the time zone sync, idle without a session too.
+ * - The share link page: here, as an `import()` of its own did not fit in the
+ *   shell's budget.
  * - What a session needs (`onSession`): whether it is an admin's, as the
  *   header menu and the admin route both wait on a token read anyway, and the
  *   inbox (#804), which someone signed out never downloads.
+ * - `<planu-webmcp>` (ADR 0039), only with `document.modelContext`.
  * - The Web Awesome terms in the page's language: the Spanish ones stay a
  *   chunk of their own, so an English reader downloads nothing more.
  *
@@ -33,7 +37,17 @@ import {
 export default function afterFirstPaint(
 	register: RegisterTranslation,
 ): Promise<void> {
+	offerWebMcpTools();
 	return loadWebAwesomeTranslation(getLocale(), register);
+}
+
+/** Without `document.modelContext` not even the chunk is downloaded. */
+function offerWebMcpTools(): void {
+	if (!(document as { modelContext?: unknown }).modelContext) return;
+	// A chunk lost to a deploy only costs the agent its tools until a reload.
+	import("./webmcp/webmcp-element.js")
+		.then((m) => m.mountWebMcp())
+		.catch(reportError);
 }
 
 /**

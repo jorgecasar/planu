@@ -341,3 +341,140 @@ test("eventSchema tolera plannedAt en multiDay, fuera del periodo o duración si
 	expect(outsidePeriod.success).toBe(true);
 	expect(durationOnly.success).toBe(true);
 });
+
+// ── shifts and closedDays (HU-1042, ADR 0041) ───────────────────────────────
+
+const sampleShift = {
+	startDate: new Date(2027, 0, 4),
+	endDate: new Date(2027, 0, 15),
+	weekdays: [1, 3, 5],
+	opens: "10:00",
+	closes: "14:00",
+};
+
+type EventWithHoursData = {
+	shifts?: Array<{
+		startDate: Date;
+		endDate: Date;
+		weekdays: number[];
+		opens: string;
+		closes: string;
+	}>;
+	closedDays?: Date[];
+};
+
+test("shifts y closedDays son opcionales en el esquema y no tienen valor por defecto", () => {
+	const shape = eventSchema().shape as {
+		shifts?: unknown;
+		closedDays?: unknown;
+	};
+	const omitted = parse();
+	const explicitUndefined = parse({ shifts: undefined, closedDays: undefined });
+
+	expect(shape.shifts).toBeDefined();
+	expect(shape.closedDays).toBeDefined();
+	expect(shape.shifts).not.toBeInstanceOf(z.ZodDefault);
+	expect(shape.closedDays).not.toBeInstanceOf(z.ZodDefault);
+	expect(omitted.success).toBe(true);
+	expect(
+		(omitted.data as EventWithHoursData | undefined)?.shifts,
+	).toBeUndefined();
+	expect(
+		(omitted.data as EventWithHoursData | undefined)?.closedDays,
+	).toBeUndefined();
+	expect(explicitUndefined.success).toBe(true);
+	expect(
+		(explicitUndefined.data as EventWithHoursData | undefined)?.shifts,
+	).toBeUndefined();
+	expect(
+		(explicitUndefined.data as EventWithHoursData | undefined)?.closedDays,
+	).toBeUndefined();
+});
+
+test("eventSchema conserva shifts y closedDays válidos, y admite listas vacías", () => {
+	const afternoon = {
+		startDate: new Date(2027, 0, 4),
+		endDate: new Date(2027, 0, 4),
+		weekdays: [0, 6],
+		opens: "17:00",
+		closes: "20:30",
+	};
+	const closed = [new Date(2027, 0, 6), new Date(2027, 0, 11)];
+
+	const filled = parse({
+		shifts: [sampleShift, afternoon],
+		closedDays: closed,
+	});
+	const empty = parse({ shifts: [], closedDays: [] });
+
+	expect(filled.success).toBe(true);
+	expect((filled.data as EventWithHoursData | undefined)?.shifts).toEqual([
+		sampleShift,
+		afternoon,
+	]);
+	expect((filled.data as EventWithHoursData | undefined)?.closedDays).toEqual(
+		closed,
+	);
+	expect(empty.success).toBe(true);
+	expect((empty.data as EventWithHoursData | undefined)?.shifts).toEqual([]);
+	expect((empty.data as EventWithHoursData | undefined)?.closedDays).toEqual(
+		[],
+	);
+});
+
+test("eventSchema aplica los mismos topes que firestore.rules: 10 turnos y 100 días cerrados", () => {
+	const tenShifts = Array.from({ length: 10 }, () => ({ ...sampleShift }));
+	const elevenShifts = Array.from({ length: 11 }, () => ({ ...sampleShift }));
+	const hundredDays = Array.from(
+		{ length: 100 },
+		(_, index) => new Date(2027, 0, 1 + index),
+	);
+	const oneHundredAndOneDays = Array.from(
+		{ length: 101 },
+		(_, index) => new Date(2027, 0, 1 + index),
+	);
+
+	expect(parse({ shifts: tenShifts }).success).toBe(true);
+	expect(parse({ shifts: elevenShifts }).success).toBe(false);
+	expect(parse({ closedDays: hundredDays }).success).toBe(true);
+	expect(parse({ closedDays: oneHundredAndOneDays }).success).toBe(false);
+});
+
+test.each([
+	["una cadena", "10:00-14:00"],
+	["un número", 42],
+	["un objeto", {}],
+	["null", null],
+	["un elemento que no es objeto", [null]],
+	["una lista mixta con un elemento inválido", [sampleShift, "corrupto"]],
+	["startDate que no es Date", [{ ...sampleShift, startDate: "2027-01-04" }]],
+	["endDate inválido", [{ ...sampleShift, endDate: new Date("invalid") }]],
+	[
+		"endDate anterior a startDate",
+		[{ ...sampleShift, endDate: new Date(2027, 0, 3) }],
+	],
+	["weekdays vacío", [{ ...sampleShift, weekdays: [] }]],
+	["weekday fuera de rango", [{ ...sampleShift, weekdays: [7] }]],
+	["weekday negativo", [{ ...sampleShift, weekdays: [-1] }]],
+	["weekday decimal", [{ ...sampleShift, weekdays: [1.5] }]],
+	["opens sin cero inicial", [{ ...sampleShift, opens: "9:00" }]],
+	["closes con hora imposible", [{ ...sampleShift, closes: "24:00" }]],
+	["closes igual a opens", [{ ...sampleShift, closes: "10:00" }]],
+	["closes anterior a opens", [{ ...sampleShift, closes: "09:00" }]],
+])("eventSchema rechaza shifts con %s", (_label, shifts) => {
+	expect(parse({ shifts }).success).toBe(false);
+});
+
+test.each([
+	["una cadena", "2027-01-06"],
+	["un número", 42],
+	["un objeto", {}],
+	["null", null],
+	["una cadena dentro de la lista", ["2027-01-06"]],
+	["un número dentro de la lista", [12345]],
+	["null dentro de la lista", [null]],
+	["una fecha inválida", [new Date("invalid")]],
+	["una lista mixta con basura", [new Date(2027, 0, 6), "2027-01-07"]],
+])("eventSchema rechaza closedDays con %s", (_label, closedDays) => {
+	expect(parse({ closedDays }).success).toBe(false);
+});

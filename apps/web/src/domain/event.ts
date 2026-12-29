@@ -2,7 +2,9 @@ import { msg } from "@lit/localize";
 import { z } from "zod";
 import { isHttpUrl, MAX_URL_LENGTH } from "../domain/linkify.js";
 import { normalizeTags } from "../domain/tags.js";
+import { coverFocusSchema } from "./cover-focus.js";
 import { MAX_DESCRIPTION_BYTES } from "./event-from-links.js";
+import { shiftSchema } from "./opening-hours.js";
 import { utf8ByteLength } from "./utf8.js";
 
 /**
@@ -31,6 +33,8 @@ export const eventSchema = () =>
 				.url({ message: msg("Must be a valid URL.") })
 				.optional()
 				.or(z.literal("")),
+			/** Where the listing crops the cover (HU-807). Centred by default. */
+			coverFocus: coverFocusSchema,
 			/**
 			 * «More information» link (GH-785). Every member opens it, so only
 			 * http(s): a `javascript:` or `data:` URL here would run in whoever
@@ -87,6 +91,12 @@ export const eventSchema = () =>
 			/**
 			 * Allows suggested information (ADR 0035). Missing means private. */
 			isPublic: z.boolean().default(false),
+			/**
+			 * Opening hours (ADR 0041). The rules only bound the list sizes, so
+			 * each element is validated here; the caps are the rules' own.
+			 */
+			shifts: z.array(shiftSchema).max(10).optional(),
+			closedDays: z.array(z.date()).max(100).optional(),
 			/**
 			 * Free-form tags, normalized by `domain/tags.ts`.
 			 *

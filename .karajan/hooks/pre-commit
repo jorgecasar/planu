@@ -84,7 +84,11 @@ fi
 # KJC-TSK-1205 (ADR 0030): a tampered Sentinel is caught before each commit,
 # not only when the turn ends. Only where it is installed; no kj, no check.
 if [ -d .karajan/harness ] && command -v kj >/dev/null 2>&1; then
-  kj sentinel verify >/dev/null 2>&1 || { echo 'kj harden: the Sentinel is tampered with (kj sentinel verify says how) — restore it with kj harden'; exit 1; }
+  # HU-6168: exit 3 is a Sentinel never installed here, not tampering.
+  kj_sentinel=0; kj sentinel verify >/dev/null 2>&1 || kj_sentinel=$?
+  if [ "$kj_sentinel" -ne 0 ] && [ "$kj_sentinel" -ne 3 ]; then
+    echo 'kj harden: the Sentinel is tampered with (kj sentinel verify says how) — restore it with kj harden'; exit 1
+  fi
 fi
 # Chain the repo's own hook in .git/hooks, looked up when the hook runs (KJC-BUG-0509, HU-2762).
 kj_repo="$(git rev-parse --git-common-dir 2>/dev/null || true)/hooks"

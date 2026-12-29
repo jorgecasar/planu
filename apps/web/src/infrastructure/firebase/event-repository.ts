@@ -19,6 +19,7 @@ import type {
 	EventRepositoryPort,
 } from "../../application/ports/event-repository.js";
 import { appConnectivity } from "../../domain/connectivity.js";
+import { isCentered } from "../../domain/cover-focus.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import { boundedWrite } from "../bounded-write.js";
 import {
@@ -51,8 +52,33 @@ export function toContent(values: PlanuEvent) {
 		// Only written when set: absent means private (ADR 0035).
 		...(values.isPublic ? { isPublic: true } : {}),
 		tags: values.tags,
+		...focusContent(values),
 		...planContent(values),
+		...hoursContent(values),
 	};
+}
+
+/** Opening hours (ADR 0041): an empty list is not written. */
+function hoursContent({ shifts, closedDays }: PlanuEvent) {
+	return {
+		...(shifts?.length ? { shifts: shifts.map(shiftContent) } : {}),
+		...(closedDays?.length
+			? { closedDays: closedDays.map((day) => Timestamp.fromDate(day)) }
+			: {}),
+	};
+}
+
+function shiftContent(shift: NonNullable<PlanuEvent["shifts"]>[number]) {
+	return {
+		...shift,
+		startDate: Timestamp.fromDate(shift.startDate),
+		endDate: Timestamp.fromDate(shift.endDate),
+	};
+}
+
+/** Written only off-centre: absent means centred (HU-807). */
+function focusContent({ coverFocus }: PlanuEvent) {
+	return coverFocus && !isCentered(coverFocus) ? { coverFocus } : {};
 }
 
 /** The plan fields (ADR 0032), each one written only when it has a value. */
@@ -73,6 +99,9 @@ function updateContent(values: PlanuEvent) {
 		kind: deleteField(),
 		plannedAt: deleteField(),
 		plannedDurationMin: deleteField(),
+		coverFocus: deleteField(),
+		shifts: deleteField(),
+		closedDays: deleteField(),
 		...toContent(values),
 		isPublic: values.isPublic ? true : deleteField(),
 	};
@@ -114,26 +143,41 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// quick writes do not read the same number: Firestore retries the one
 		// that lost, which a batch built on a stale read would not.
 		//
-		// A transaction needs the server, so offline there is nothing to wait
-		// for: it fails at once and the editor says why, instead of staying on
-		// "Saving".
-		if (!this.#online()) {
-			throw new Error("offline: creating an event needs a connection");
-		}
+		// A transaction needs the server, so offline (ADR 0031, option A) the
+		// event and the counter go in a batch built on the cached counter: the
+		// SDK queues it and sends it when the connection returns, and the rules
+		// still enforce the cap on the server.
 		const quota = this.#quotaRef(ownerUid);
 		const ref = doc(collection(this.#firestore, "events"));
+		const content = {
+			...toContent(values),
+			userId: ownerUid,
+			memberIds: [ownerUid],
+			roles: {},
+			createdAt: serverTimestamp(),
+		};
+		if (!this.#online()) {
+			const held = eventsHeld(await getDoc(quota));
+			const batch = writeBatch(this.#firestore);
+			batch.set(ref, content);
+			batch.set(quota, { events: held + 1, lastEventId: ref.id });
+			await this.#commitLocally(batch.commit());
+			return { id: ref.id };
+		}
 		await runTransaction(this.#firestore, async (tx) => {
 			const held = eventsHeld(await tx.get(quota));
-			tx.set(ref, {
-				...toContent(values),
-				userId: ownerUid,
-				memberIds: [ownerUid],
-				roles: {},
-				createdAt: serverTimestamp(),
-			});
+			tx.set(ref, content);
 			tx.set(quota, { events: held + 1, lastEventId: ref.id });
 		});
 		return { id: ref.id };
+	}
+
+	/**
+	 * Offline, a commit settles only when the server confirms: the write is
+	 * already on the device, so the caller does not wait for it.
+	 */
+	#commitLocally(commit: Promise<void>): Promise<void> {
+		return boundedWrite(commit, this.#online, this.#graceMs);
 	}
 
 	#quotaRef(ownerUid: string) {
@@ -160,11 +204,32 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// a legacy event that was never counted, which has nothing to give back.
 		const quota = this.#quotaRef(ownerUid);
 		const eventRef = doc(this.#firestore, "events", id);
+		if (!this.#online()) return this.#deleteLocally(id, ownerUid);
 		await runTransaction(this.#firestore, async (tx) => {
 			const held = eventsHeld(await tx.get(quota));
 			tx.delete(eventRef);
 			if (held > 0) tx.set(quota, { events: held - 1, lastEventId: id });
 		});
+		await this.#cleanUpAfterDelete(id, ownerUid);
+	}
+
+	/**
+	 * ADR 0031: the same writes as `delete()`, in a queued batch on the cached
+	 * counter. Cleanup needs the server, and the event gone there, so it runs
+	 * once the batch is confirmed instead of holding up the caller.
+	 */
+	async #deleteLocally(id: string, ownerUid: string): Promise<void> {
+		const quota = this.#quotaRef(ownerUid);
+		const held = eventsHeld(await getDoc(quota));
+		const batch = writeBatch(this.#firestore);
+		batch.delete(doc(this.#firestore, "events", id));
+		if (held > 0) batch.set(quota, { events: held - 1, lastEventId: id });
+		const commit = batch.commit();
+		commit.then(() => this.#cleanUpAfterDelete(id, ownerUid)).catch(() => {});
+		await this.#commitLocally(commit);
+	}
+
+	async #cleanUpAfterDelete(id: string, ownerUid: string): Promise<void> {
 		// Cleanup runs after the event is gone, never in the same batch: the rules
 		// let the owner delete invitations and offers only once the event no longer
 		// exists. Both collections are cleaned in parallel; a failure in one never

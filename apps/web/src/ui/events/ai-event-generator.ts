@@ -78,14 +78,16 @@ import {
 import { type GeneratorMode, modeTitle } from "./ai-modes.js";
 import {
 	type GenerateContent,
+	type GeneratedAnalysis,
 	type GeneratedEvent,
 	generateEventFromImage,
-	RESPONSE_JSON_SCHEMA,
+	RESPONSE_LIST_SCHEMA,
 } from "./generate-event.js";
 import {
 	generateEventFromText,
 	MAX_TEXT_LENGTH,
 } from "./generate-from-text.js";
+import "./generated-events-review.js";
 
 function addUsage(
 	total: CloudAiUsage | undefined,
@@ -116,8 +118,14 @@ export interface GeneratedDraft {
 	failedPageReads?: FailedPageRead[];
 }
 
+/** One field of the draft, handed off as soon as it is known. */
+export interface GeneratedField {
+	field: keyof PlanuEvent;
+	value: unknown;
+}
+
 /** What an input extracts: the event, plus the links it could not read. */
-type Extracted = GeneratedEvent & {
+type Extracted = GeneratedAnalysis & {
 	failedUrls?: string[];
 	failedPageReads?: FailedPageRead[];
 };
@@ -169,6 +177,9 @@ export class PlanuAiEventGenerator extends LitElement {
 	@state() private preview = "";
 	@state() private text = "";
 	@state() private workingOn: WorkingOn = "image";
+	/** An analysis is running, from «Analyze» to the draft: locks the inputs. */
+	@state() private running = false;
+	/** The model is being asked right now. */
 	@state() private busy = false;
 	@state() private preparing = false;
 	@state() private uploading = false;
@@ -192,6 +203,9 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	/** A picture shown and waiting for «Analyze» (`image` mode only). */
 	@state() private pendingImage: File | undefined;
+
+	/** Several events from one analysis, waiting for review (HU-784). */
+	@state() private found: GeneratedEvent[] | undefined;
 
 	@property({ attribute: false }) mode: GeneratorMode = "both";
 
@@ -235,6 +249,12 @@ export class PlanuAiEventGenerator extends LitElement {
 	 */
 	#disposed = false;
 
+	/**
+	 * Bumped by every generation and by «Cancel»: a generation whose number
+	 * is no longer current drops whatever it was about to hand off.
+	 */
+	#generation = 0;
+
 	override connectedCallback(): void {
 		super.connectedCallback();
 		this.text ||= this.initialText ?? "";
@@ -265,7 +285,8 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	/** A picture waiting, text typed or an analysis running: do not reload. */
 	override willUpdate(): void {
-		const working = this.busy || this.preview !== "" || this.text.trim() !== "";
+		const working =
+			this.running || this.preview !== "" || this.text.trim() !== "";
 		if (working && !this.#releaseBusy) this.#releaseBusy = busyGuard.hold();
 		if (!working && this.#releaseBusy) {
 			this.#releaseBusy();
@@ -304,6 +325,15 @@ export class PlanuAiEventGenerator extends LitElement {
 	}
 
 	override render() {
+		if (this.found) {
+			return html`<fieldset>
+				<legend>${modeTitle(this.mode)}</legend>
+				<planu-generated-events-review
+					.events=${this.found}
+					.connectivity=${this.connectivity}
+				></planu-generated-events-review>
+			</fieldset>`;
+		}
 		// Offline, only what is already on the device keeps working.
 		const noNetwork = aiNeedsNetwork(this.#network.online, this.availability);
 		return html`
@@ -384,7 +414,7 @@ export class PlanuAiEventGenerator extends LitElement {
 						type="file"
 						accept="image/png, image/jpeg"
 						?hidden=${pending}
-						?disabled=${this.busy || noNetwork}
+						?disabled=${this.running || noNetwork}
 						@change=${this.#onFile}
 					/>
 					${
@@ -393,7 +423,7 @@ export class PlanuAiEventGenerator extends LitElement {
 									<wa-button
 										type="button"
 										variant="brand"
-										?disabled=${this.busy || noNetwork}
+										?disabled=${this.running || noNetwork}
 										@click=${this.#onAnalyze}
 									>
 										${msg("Analyze")}
@@ -401,7 +431,7 @@ export class PlanuAiEventGenerator extends LitElement {
 									<wa-button
 										type="button"
 										appearance="outlined"
-										?disabled=${this.busy}
+										?disabled=${this.running}
 										@click=${this.#onChangeImage}
 									>
 										${msg("Choose another")}
@@ -430,7 +460,7 @@ export class PlanuAiEventGenerator extends LitElement {
 						}
 						rows="4"
 						.withCount=${true}
-						?disabled=${this.busy}
+						?disabled=${this.running}
 						.value=${this.text}
 						@input=${this.#onText}
 					></wa-textarea>
@@ -445,7 +475,7 @@ export class PlanuAiEventGenerator extends LitElement {
 					<wa-button
 						type="button"
 						variant="brand"
-						?disabled=${this.busy || noNetwork || this.text.trim() === "" || this.#tooLong}
+						?disabled=${this.running || noNetwork || this.text.trim() === "" || this.#tooLong}
 						@click=${this.#onGenerateText}
 					>
 						${msg("Analyze")}
@@ -458,14 +488,14 @@ export class PlanuAiEventGenerator extends LitElement {
 					<wa-input
 						type="url"
 						label=${msg("Link to the event page")}
-						?disabled=${this.busy}
+						?disabled=${this.running}
 						.value=${this.text}
 						@input=${this.#onUrl}
 					></wa-input>
 					<wa-button
 						type="button"
 						variant="brand"
-						?disabled=${this.busy || noNetwork || !this.#hasReadableUrl}
+						?disabled=${this.running || noNetwork || !this.#hasReadableUrl}
 						@click=${this.#onAnalyzeLink}
 					>
 						${msg("Analyze")}
@@ -475,8 +505,8 @@ export class PlanuAiEventGenerator extends LitElement {
 
 	#renderWorking() {
 		return html`${
-			this.busy || this.downloading || this.preparing
-				? html`<div class="working">
+			this.running || this.downloading || this.preparing
+				? html`<div class="working" aria-busy=${this.busy}>
 								<wa-spinner></wa-spinner>
 								<div>
 									<p class="what">
@@ -496,6 +526,13 @@ export class PlanuAiEventGenerator extends LitElement {
 										})}
 									</p>
 								</div>
+								${
+									this.running
+										? html`<wa-button type="button" appearance="outlined" @click=${this.#cancel}>
+												${msg("Cancel")}
+											</wa-button>`
+										: nothing
+								}
 							</div>`
 				: nothing
 		}
@@ -513,7 +550,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			getUser: () => this.user,
 			request: {
 				inputs: ["text", "image"],
-				responseConstraint: RESPONSE_JSON_SCHEMA,
+				responseConstraint: RESPONSE_LIST_SCHEMA,
 			},
 			// What's promised to the user while they wait comes from here, not
 			// from an assumption written into the template.
@@ -647,7 +684,7 @@ export class PlanuAiEventGenerator extends LitElement {
 		pageReader: PageReaderPort,
 		generate: GenerateContent,
 		url: string,
-	): Promise<GeneratedEvent> {
+	): Promise<GeneratedAnalysis> {
 		const page = await readPageWithRetry(url, (u) => pageReader.read(u));
 		// Left meanwhile: `#generate` drops this quietly, and nothing is spent.
 		if (this.#disposed) throw new Error("Generator removed.");
@@ -724,7 +761,9 @@ export class PlanuAiEventGenerator extends LitElement {
 	}): Promise<void> {
 		this.error = "";
 		this.workingOn = on;
-		this.busy = true;
+		this.running = true;
+		const generation = ++this.#generation;
+		const stale = () => this.#disposed || generation !== this.#generation;
 
 		try {
 			// The model has already been preparing since this element mounted;
@@ -734,20 +773,30 @@ export class PlanuAiEventGenerator extends LitElement {
 
 			let source: InferenceSourceName | undefined;
 			let usage: CloudAiUsage | undefined;
-			const { failedUrls, failedPageReads, ...generated } = await extract(
-				async (parts) => {
+			const { failedUrls, failedPageReads, events, ...generated } =
+				await extract(async (parts) => {
+					// A cancelled generation must not mark the next one as busy.
+					if (!stale()) this.busy = true;
 					const response = await session.generate(parts);
 					source = response.source;
 					// Every call that reached the cloud was paid for: they add up.
 					if (response.usage) usage = addUsage(usage, response.usage);
 					return response.text;
-				},
-			);
+				});
 
-			// If this element was removed while the model was thinking, stop
-			// here: the image doesn't get uploaded and nothing reaches a parent
-			// that's no longer listening.
-			if (this.#disposed) return;
+			// If this element was removed or cancelled while the model was
+			// thinking, stop here: the image doesn't get uploaded and nothing
+			// reaches a parent that's no longer listening.
+			if (stale()) return;
+			// Several events: reviewed here and created together, without the
+			// editor or a cover (HU-784). One keeps today's flow below.
+			if (events) {
+				this.found = events;
+				this.analytics.trackAiUsed({ fromImage: on === "image" });
+				return;
+			}
+			// The form fills in now; the cover upload still takes a while.
+			this.#emitFields(generated);
 
 			// The cover is uploaded after generating, not before, so as not to
 			// leave the images of attempts that don't lead anywhere in
@@ -758,7 +807,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			// Again, because uploading the cover takes a while: without this,
 			// disconnecting during the upload would let it finish and reach a
 			// parent that's no longer listening.
-			if (this.#disposed) return;
+			if (stale()) return;
 
 			this.#emit({
 				event: imageUrl ? { ...generated, imageUrl } : generated,
@@ -770,7 +819,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			});
 			this.analytics.trackAiUsed({ fromImage: on === "image" });
 		} catch (cause) {
-			if (this.#disposed) return;
+			if (stale()) return;
 			// The person sees a friendly message; the owner reads the real one
 			// here. Sentry is gated by consent, so the console is the sure channel.
 			console.error("AI generation failed", cause);
@@ -783,12 +832,15 @@ export class PlanuAiEventGenerator extends LitElement {
 			// Only whoever turned the lights on turns them off. Without this
 			// guard, a generation that resolved after this element was already
 			// removed would touch state nobody will ever read again.
-			if (!this.#disposed) {
-				this.busy = false;
-				this.preparing = false;
-				this.downloading = false;
-			}
+			if (!stale()) this.#setIdle();
 		}
+	}
+
+	#setIdle(): void {
+		this.running = false;
+		this.busy = false;
+		this.preparing = false;
+		this.downloading = false;
 	}
 
 	/**
@@ -823,6 +875,33 @@ export class PlanuAiEventGenerator extends LitElement {
 		this.dispatchEvent(
 			new CustomEvent<GeneratedDraft>("planu-event-generated", {
 				detail: draft,
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
+
+	/** One event per field the model filled, ahead of the full draft. */
+	#emitFields(generated: Partial<PlanuEvent>): void {
+		for (const [field, value] of Object.entries(generated)) {
+			if (value === undefined) continue;
+			this.dispatchEvent(
+				new CustomEvent<GeneratedField>("planu-event-field", {
+					detail: { field: field as keyof PlanuEvent, value },
+					bubbles: true,
+					composed: true,
+				}),
+			);
+		}
+	}
+
+	/** «Cancel»: the running generation is dropped and nothing reaches the editor. */
+	#cancel(): void {
+		this.#generation++;
+		this.#setIdle();
+		this.uploading = false;
+		this.dispatchEvent(
+			new CustomEvent("planu-generator-cancel", {
 				bubbles: true,
 				composed: true,
 			}),

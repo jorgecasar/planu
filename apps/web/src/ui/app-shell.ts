@@ -37,6 +37,7 @@ import {
 	LOGIN_PATH,
 	NOTIFICATIONS_PATH,
 	PROFILE_PATH,
+	SHARE_PATH,
 } from "./auth/guard.js";
 import { signOutToLanding } from "./auth/landing-path.js";
 import { loginNoticeState } from "./auth/login-notice.js";
@@ -288,6 +289,12 @@ export class PlanuApp extends LitElement {
 				html`<planu-notification-settings-view></planu-notification-settings-view>`,
 		},
 		{
+			// No session needed: the link is the credential.
+			path: SHARE_PATH,
+			enter: () => this.enterPrivate(loadDeferred, true),
+			render: () => html`<planu-share-preview-page></planu-share-preview-page>`,
+		},
+		{
 			path: ADMIN_PATH,
 			enter: () => this.enterAdmin(),
 			render: () => html`<planu-admin-view></planu-admin-view>`,
@@ -295,15 +302,19 @@ export class PlanuApp extends LitElement {
 	]);
 
 	/**
-	 * Loads a private route, and only if there is a session.
+	 * Loads a private route, and only if there is a session. `open` is for the
+	 * one route that needs none.
 	 *
 	 * Rejecting it while the session is being checked avoids two things:
 	 * downloading the data SDK to someone who is only going to see the login,
 	 * and a race between this import and the guard's redirect that left the
 	 * page blank.
 	 */
-	private async enterPrivate(load: () => Promise<unknown>): Promise<boolean> {
-		if (!this.user || this.deletion.running) return false;
+	private async enterPrivate(
+		load: () => Promise<unknown>,
+		open?: boolean,
+	): Promise<boolean> {
+		if (!(open || this.user) || this.deletion.running) return false;
 		try {
 			await load();
 		} catch (error) {

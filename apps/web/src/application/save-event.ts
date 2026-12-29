@@ -47,6 +47,13 @@ function prunePlan(values: PlanuEvent): PlanuEvent {
 	return kind === "multiDay" && hasPlan ? { ...rest, kind } : values;
 }
 
+/** ADR 0041: a `multiDay` event has no opening hours. */
+function pruneHours(values: PlanuEvent): PlanuEvent {
+	if (values.kind !== "multiDay") return values;
+	const { shifts, closedDays, ...rest } = values;
+	return rest;
+}
+
 /**
  * Creates or updates an event. Resolves with the id of the event created,
  * or `undefined` after an update; rejects with whatever the repository threw.
@@ -56,7 +63,7 @@ export async function saveEvent(
 	analytics: AnalyticsPort,
 	request: SaveEventRequest,
 ): Promise<string | undefined> {
-	const normalized = prunePlan(normalize(request.values));
+	const normalized = pruneHours(prunePlan(normalize(request.values)));
 
 	// Editing sends content only. Resending the editor's uid would cost an
 	// invited editor their permission, because to the rules that is

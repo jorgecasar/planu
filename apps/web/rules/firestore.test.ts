@@ -1413,6 +1413,9 @@ describe("the set an editor may write is pinned", () => {
 		["kind", "window"],
 		["plannedAt", Timestamp.fromDate(new Date("2026-09-01T12:00:00Z"))],
 		["plannedDurationMin", 120],
+		["coverFocus", { x: 0.2, y: 0.8 }],
+		["shifts", [{ start: "10:00", end: "14:00" }]],
+		["closedDays", ["2026-09-01"]],
 	];
 
 	/**

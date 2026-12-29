@@ -58,6 +58,33 @@
           "maximum": 1440,
           "description": "Planned duration in minutes. Optional; the client applies 120 when there is a plannedAt and no duration."
         },
+        "shifts": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["startDate", "endDate", "weekdays", "opens", "closes"],
+            "properties": {
+              "startDate": { "type": "string", "format": "date-time" },
+              "endDate": { "type": "string", "format": "date-time" },
+              "weekdays": {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 0, "maximum": 6 },
+                "minItems": 1
+              },
+              "opens": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+              "closes": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+            }
+          },
+          "description": "ADR 0041: opening shifts, as in domain/opening-hours.ts; dates are Firestore Timestamps and weekday 0 is Sunday. Optional; denied on a multiDay event. The rule only bounds the list size, not the shape of each shift."
+        },
+        "closedDays": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "format": "date-time" },
+          "description": "ADR 0041: days closed regardless of any shift, stored as Firestore Timestamps and compared by local day. Optional; denied on a multiDay event. The rule only bounds the list size, not the type of each element."
+        },
         "isPublic": {
           "type": "boolean",
           "default": false,
@@ -68,6 +95,16 @@
           "maxLength": 2048,
           "pattern": "^https://firebasestorage\\.googleapis\\.com/.*",
           "description": "Cover image URL. Optional; may be an empty string. Pinned to Storage's own host by the rule, so an editor cannot point every member's browser at a server of their choosing."
+        },
+        "coverFocus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y"],
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "description": "Focal point of the cover, as fractions of the image; the listing crops around it. Optional: missing means centred (0.5, 0.5), and the client only writes it off-centre."
         },
         "tags": {
           "type": "array",
@@ -461,7 +498,7 @@
       {
         "path": "/eventShareLinks/{linkId}",
         "definition": {
-          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038)."
+          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038). Guarda el hash del token, la caducidad y la copia que enseña la vista previa: título, fechas y nombre público del dueño."
         }
       },
       {
