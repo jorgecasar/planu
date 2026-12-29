@@ -134,14 +134,13 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	expect(results.violations).toEqual([]);
 });
 
-test("vista y orden quedan fuera; exportar, en el cajón de «Filters»", async ({
+test("la vista queda fuera; exportar, en el cajón de «Filters»", async ({
 	page,
 }) => {
 	await page.setViewportSize(PHONE);
 	await signUpVerified(page);
 
 	await expect(page.getByRole("radiogroup", { name: "View" })).toBeVisible();
-	await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
 	await openFilters(page);
 	await expect(
 		page.getByRole("button", { name: "Export calendar" }),

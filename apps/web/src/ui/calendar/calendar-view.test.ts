@@ -333,23 +333,6 @@ test("dos eventos con hora salen ordenados por hora dentro de la celda", async (
 	el.remove();
 });
 
-test("el orden se invierte cuando la vista pide el orden contrario", async () => {
-	const el = await mount((view) => {
-		view.events = [
-			event("1", "Tarde", "2026-06-10T18:00", undefined, false),
-			event("2", "Temprano", "2026-06-10T09:00", undefined, false),
-		];
-		view.sort = { field: "startDate", direction: "desc" };
-	});
-	const tenth = cells(el).find((cell) => cell.dataset["key"] === "20260610");
-
-	expect(
-		[...(tenth?.querySelectorAll("li") ?? [])].map((item) => item.textContent),
-	).toEqual(["18:00 Tarde", "9:00 Temprano"]);
-
-	el.remove();
-});
-
 test("un evento de día completo no muestra ninguna hora en su celda", async () => {
 	const el = await mount((view) => {
 		view.events = [event("1", "Feria", "2026-06-10", undefined, true)];

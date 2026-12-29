@@ -14,7 +14,7 @@
 	margin-block-start: var(--wa-space-l);
 }
 
-/* View in the header, then search and sort over the list (HU-1000). The
+/* View in the header, then search over the list (HU-1000). The
    filters host has no box, so its search and rail are placed here. */
 .layout {
 	display: flex;
@@ -47,13 +47,11 @@ planu-event-filters {
 		gap: var(--wa-space-xs);
 	}
 
-	.views,
-	wa-select[name="sort"] {
+	.views {
 		font-size: var(--wa-font-size-s);
 	}
 
-	.views::part(form-control-label),
-	wa-select[name="sort"]::part(form-control-label) {
+	.views::part(form-control-label) {
 		position: absolute;
 		inline-size: 1px;
 		block-size: 1px;
@@ -68,23 +66,18 @@ planu-event-filters {
 @media (min-width: 1024px) {
 	.layout {
 		display: grid;
-		grid-template-columns: 15rem minmax(0, 1fr) minmax(10rem, 14rem);
+		grid-template-columns: 15rem minmax(0, 1fr);
 		grid-template-rows: auto auto 1fr;
 		grid-template-areas:
-			"views views views"
-			"rail search sort"
-			"rail listing listing";
+			"views views"
+			"rail search"
+			"rail listing";
 		align-items: start;
 		column-gap: var(--wa-space-l);
 	}
 
 	.views {
 		grid-area: views;
-	}
-
-	wa-select[name="sort"] {
-		grid-area: sort;
-		min-inline-size: 0;
 	}
 
 	.listing {

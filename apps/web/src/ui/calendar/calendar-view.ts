@@ -13,7 +13,6 @@ import {
 	shiftMonth,
 	startOfMonth,
 } from "../../domain/grid-keyboard.js";
-import type { SortPreference } from "../../domain/sort-events.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import styles from "./calendar-view.css?inline";
@@ -61,13 +60,6 @@ export class PlanuCalendarView extends LitElement {
 
 	/** Locale to use. Empty means whatever the interface is currently serving. */
 	@property() locale = "";
-
-	/**
-	 * How to sort within each cell. The same criterion as the
-	 * cards, so a three-day conference doesn't come out in one order in the
-	 * grid and another in the cards.
-	 */
-	@property({ attribute: false }) sort: SortPreference | undefined;
 
 	/**
 	 * Level of the month's heading. `0` —the default value— leaves a paragraph.
@@ -118,13 +110,7 @@ export class PlanuCalendarView extends LitElement {
 
 	override render() {
 		const locale = this.locale || getLocale();
-		const grid = buildMonthGrid(
-			this.events,
-			this.month,
-			locale,
-			this.today,
-			this.sort,
-		);
+		const grid = buildMonthGrid(this.events, this.month, locale, this.today);
 		const focusKey = dayKey(this.focused);
 
 		return html`

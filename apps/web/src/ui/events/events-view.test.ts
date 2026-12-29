@@ -15,7 +15,6 @@ import {
 	sharingContext,
 } from "../../application/ports/sharing.js";
 import { INBOX_PATH } from "../../domain/inbox-path.js";
-import { sortOptions } from "../../domain/sort-events.js";
 import { initLocale } from "../../i18n/localization.js";
 import "./events-view.js";
 
@@ -67,45 +66,23 @@ function activeChain(view: Element): Element[] {
 	return chain;
 }
 
-test("el selector de orden no corta su propio valor", async () => {
-	// It sits above the list (HU-1000), visible without opening the drawer.
-	const filters = el.shadowRoot?.querySelector("planu-event-filters");
-	const drawer = filters?.shadowRoot?.querySelector("wa-drawer");
-	const select = el.shadowRoot?.querySelector(
-		'wa-select[name="sort"]',
-	) as HTMLElement & {
-		updateComplete: Promise<unknown>;
-	};
-	expect(select).not.toBeNull();
-	expect(select.checkVisibility()).toBe(true);
-	expect(drawer?.contains(select) ?? false).toBe(false);
-	await select.updateComplete;
-	const input = select.shadowRoot?.querySelector(
-		"input.display-input",
-	) as HTMLInputElement;
-	await vi.waitFor(() =>
-		expect(input.value).toBe("Fecha, lo más próximo primero"),
-	);
-	expect(input.clientWidth).toBeGreaterThan(0);
-	expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
-});
-
-test("vista en la cabecera, orden sobre el listado y exportar en «Filtros»", () => {
+test("vista en la cabecera, sin selector de orden y exportar en «Filtros»", () => {
 	const filters = el.shadowRoot?.querySelector("planu-event-filters");
 	const drawer = filters?.shadowRoot?.querySelector("wa-drawer");
 	const views = el.shadowRoot?.querySelector("wa-radio-group.views");
-	const sort = el.shadowRoot?.querySelector('wa-select[name="sort"]');
 	const exporter = el.shadowRoot?.querySelector("planu-calendar-export");
 
 	expect(views).not.toBeNull();
-	expect(sort).not.toBeNull();
 	expect(exporter).not.toBeNull();
+	expect(el.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
+	expect(el.shadowRoot?.querySelector("wa-select")).toBeNull();
+	expect(
+		filters?.shadowRoot?.querySelector('wa-select[name="sort"]'),
+	).toBeNull();
 
-	// View and sort stay outside the filters drawer and host.
+	// View stays outside the filters drawer and host.
 	expect(drawer?.contains(views ?? null) ?? false).toBe(false);
-	expect(drawer?.contains(sort ?? null) ?? false).toBe(false);
 	expect(filters?.contains(views ?? null) ?? false).toBe(false);
-	expect(filters?.contains(sort ?? null) ?? false).toBe(false);
 
 	// Export remains inside the «Filters» drawer.
 	expect(exporter?.closest("planu-event-filters")).toBe(filters);
@@ -121,12 +98,6 @@ test("«Exportar el calendario» tiene borde, no parece deshabilitado", () => {
 
 test("la barra no repite el «Nuevo plan» de la cabecera", () => {
 	expect(el.shadowRoot?.querySelector(".toolbar wa-button")).toBeNull();
-});
-
-// Chrome flags a field with no name or no autocomplete hint.
-test("the sort select carries a name", () => {
-	const select = el.shadowRoot?.querySelector("wa-select");
-	expect(select?.getAttribute("name")).toBe("sort");
 });
 
 type AiProbe = HTMLElement & {
@@ -434,25 +405,154 @@ test("cambiar la vista ofrece tarjetas y calendario, y agenda cae a tarjetas", a
 	localStorage.removeItem("planu.events.view");
 });
 
-test("cambiar el orden lo guarda, y repetir el mismo no escribe", async () => {
-	localStorage.removeItem("planu.events.sort");
+test("no hay selector de orden ni en tarjetas ni en calendario", async () => {
+	localStorage.removeItem("planu.events.view");
 	const view = await mountView("ready", [stored("a")]);
-	const select = view.shadowRoot?.querySelector("wa-select") as HTMLElement & {
-		value: string;
-	};
-	const other = sortOptions().find((option) => option.value !== select.value);
-	expect(other).toBeDefined();
+	try {
+		expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
+		expect(view.shadowRoot?.querySelector("wa-select")).toBeNull();
 
-	select.value = other?.value ?? "";
-	select.dispatchEvent(new Event("change"));
-	await view.updateComplete;
-	expect(localStorage.getItem("planu.events.sort")).toBe(other?.value);
+		const group = view.shadowRoot?.querySelector(
+			"wa-radio-group.views",
+		) as HTMLElement & { value: string };
+		group.value = "calendar";
+		group.dispatchEvent(new Event("change"));
+		await view.updateComplete;
 
-	localStorage.removeItem("planu.events.sort");
-	select.dispatchEvent(new Event("change"));
-	await view.updateComplete;
-	expect(localStorage.getItem("planu.events.sort")).toBeNull();
-	view.remove();
+		expect(
+			view.shadowRoot?.querySelector("planu-calendar-view"),
+		).not.toBeNull();
+		expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
+		expect(view.shadowRoot?.querySelector("wa-select")).toBeNull();
+	} finally {
+		view.remove();
+		localStorage.removeItem("planu.events.view");
+	}
+});
+
+test("una preferencia antigua de orden en localStorage no rompe la vista ni cambia el orden de los grupos", async () => {
+	const now = new Date();
+	const tomorrow = new Date(
+		now.getFullYear(),
+		now.getMonth(),
+		now.getDate() + 1,
+		12,
+		0,
+	);
+	const earlierInMonth = new Date(
+		now.getFullYear(),
+		now.getMonth() + 2,
+		10,
+		12,
+		0,
+	);
+	const laterInMonth = new Date(
+		now.getFullYear(),
+		now.getMonth() + 2,
+		20,
+		12,
+		0,
+	);
+
+	localStorage.setItem("planu.events.view", "grid");
+	localStorage.setItem("planu.events.sort", "title:asc");
+
+	const view = await mountView("ready", [
+		stored("next", {
+			title: "MARKER_NEXT_HU1202",
+			startDate: tomorrow,
+			endDate: tomorrow,
+		}),
+		stored("late", {
+			title: "Alfa MARKER_LATE_HU1202",
+			startDate: laterInMonth,
+			endDate: laterInMonth,
+		}),
+		stored("early", {
+			title: "Zeta MARKER_EARLY_HU1202",
+			startDate: earlierInMonth,
+			endDate: earlierInMonth,
+		}),
+	]);
+	try {
+		expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
+		const groups = view.shadowRoot?.querySelector<
+			HTMLElement & { updateComplete: Promise<unknown> }
+		>("planu-event-groups");
+		expect(groups).not.toBeNull();
+		await groups?.updateComplete;
+		const cards = [
+			...(groups?.shadowRoot?.querySelectorAll<
+				HTMLElement & { event: { id: string } }
+			>("planu-event-card") ?? []),
+		];
+		expect(cards.map((card) => card.event.id)).toEqual([
+			"next",
+			"early",
+			"late",
+		]);
+	} finally {
+		view.remove();
+		localStorage.removeItem("planu.events.view");
+		localStorage.removeItem("planu.events.sort");
+	}
+});
+
+test("en calendario una preferencia antigua de orden en localStorage mantiene la vista y el orden por hora", async () => {
+	const now = new Date();
+	const morning = new Date(
+		now.getFullYear(),
+		now.getMonth(),
+		now.getDate(),
+		9,
+		0,
+	);
+	const evening = new Date(
+		now.getFullYear(),
+		now.getMonth(),
+		now.getDate(),
+		18,
+		0,
+	);
+
+	localStorage.setItem("planu.events.view", "calendar");
+	localStorage.setItem("planu.events.sort", "startDate:desc");
+
+	const view = await mountView("ready", [
+		stored("late", {
+			title: "MARKER_EVENING_HU1202",
+			startDate: evening,
+			endDate: null,
+			allDay: false,
+		}),
+		stored("early", {
+			title: "MARKER_MORNING_HU1202",
+			startDate: morning,
+			endDate: null,
+			allDay: false,
+		}),
+	]);
+	try {
+		expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
+		const calendar = view.shadowRoot?.querySelector<
+			HTMLElement & { updateComplete: Promise<unknown> }
+		>("planu-calendar-view");
+		expect(calendar).not.toBeNull();
+		await calendar?.updateComplete;
+		const todayCell = calendar?.shadowRoot?.querySelector(
+			'[aria-current="date"]',
+		);
+		const items = [...(todayCell?.querySelectorAll("li") ?? [])].map(
+			(item) => item.textContent?.trim() ?? "",
+		);
+		expect(items).toHaveLength(2);
+		expect(items[0]).toContain("MARKER_MORNING_HU1202");
+		expect(items[1]).toContain("MARKER_EVENING_HU1202");
+	} finally {
+		view.remove();
+		localStorage.removeItem("planu.events.view");
+		localStorage.removeItem("planu.events.sort");
+	}
 });
 
 test("aiAvailable is not written once the element is disconnected", async () => {
