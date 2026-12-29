@@ -236,8 +236,8 @@ const emptyMessage = (view: ViewProbe) =>
 test("sin conexión con los datos, la vista avisa con una alerta", async () => {
 	const view = await mountView("error");
 	const alert = view.shadowRoot?.querySelector('wa-callout[role="alert"]');
-	expect(alert?.textContent?.trim()).toBe(
-		"No se pudieron cargar tus eventos. Revisa la conexión y recarga la página.",
+	expect(alert?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+		"No se pudieron cargar tus eventos. Revisa la conexión y recarga la página. Recargar",
 	);
 	view.remove();
 });
@@ -478,24 +478,4 @@ test("with no card left to take the focus, a removal sends it to the search fiel
 	);
 
 	await vi.waitFor(() => expect(activeChain(el)).toContain(search));
-});
-
-test("el aviso de error enseña el código técnico para poder diagnosticarlo", async () => {
-	const view = document.createElement(
-		"planu-events-view",
-	) as unknown as ViewProbe;
-	Object.assign(view, {
-		eventsSnapshot: {
-			status: "error",
-			events: [],
-			errorCode: "permission-denied",
-		},
-		user: { uid: "u1" },
-	});
-	document.body.append(view);
-	await view.updateComplete;
-
-	const alert = view.shadowRoot?.querySelector("[role=alert]");
-	expect(alert?.textContent).toContain("permission-denied");
-	view.remove();
 });

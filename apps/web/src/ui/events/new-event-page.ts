@@ -1,4 +1,5 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
+import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
 import "./event-editor.js";
 
 import { consume } from "@lit/context";
@@ -116,6 +117,7 @@ export class PlanuNewEventPage extends LitElement {
 
 	@state() private mode: NewEventMode | undefined;
 	@state() private aiAvailable = false;
+	@state() private checkingAi = true;
 	/** Rendered only once defined: it reads what was shared as it connects. */
 	@state() private generatorReady = false;
 	@state() private localAvailability: ModelAvailability | undefined;
@@ -207,6 +209,7 @@ export class PlanuNewEventPage extends LitElement {
 		if (!this.isConnected) return;
 		this.localAvailability = local;
 		this.aiAvailable = available;
+		this.checkingAi = false;
 	}
 
 	/** Offline, the AI is offered only when its model is already on the device. */
@@ -272,34 +275,54 @@ export class PlanuNewEventPage extends LitElement {
 
 	#renderOptions() {
 		const offered = this.#aiOffered;
+		// Without the AI, writing by hand is the main action.
+		const manualFirst = !offered && !this.checkingAi;
 		return html`<p>${msg("How do you want to create it?")}</p>
 			<div class="options">
 				${AI_MODES.map(
 					(mode, index) => html`<wa-button
 						data-mode=${mode}
 						variant="brand"
-						appearance=${index === 0 ? "accent" : "outlined"}
+						appearance=${offered && index === 0 ? "accent" : "outlined"}
 						?disabled=${!offered}
 						@click=${() => this.#choose(mode)}
 					>
 						${modeTitle(mode)}
 					</wa-button>`,
 				)}
-				${
-					offered
-						? nothing
-						: html`<p data-ai-unavailable>
-								${msg("The AI is not available right now.")}
-							</p>`
-				}
+				${this.#renderAiStatus(offered)}
 				<wa-button
 					data-mode="manual"
-					appearance="outlined"
+					variant=${manualFirst ? "brand" : "neutral"}
+					appearance=${manualFirst ? "accent" : "outlined"}
 					@click=${() => this.#choose("manual")}
 				>
 					${msg("Write it by hand")}
 				</wa-button>
 			</div>`;
+	}
+
+	/** While checking, a loading indicator; without the AI, the reason. */
+	#renderAiStatus(offered: boolean) {
+		if (this.checkingAi) {
+			return html`<p role="status">
+				<wa-spinner></wa-spinner>
+				${msg("Checking whether the AI is available…")}
+			</p>`;
+		}
+		if (offered) return nothing;
+		// Available but not offered only happens without a network.
+		return html`<p data-ai-unavailable>
+			${
+				this.aiAvailable
+					? msg(
+							"You are offline and the AI needs a connection. You can write the event by hand.",
+						)
+					: msg(
+							"The AI is not available in this browser or device. You can write the event by hand.",
+						)
+			}
+		</p>`;
 	}
 
 	/** Back to the options, like the browser's; a link, for `LeaveGuard` to ask. */

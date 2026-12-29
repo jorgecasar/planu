@@ -61,6 +61,7 @@ import {
 	readPageWithRetry,
 } from "../../domain/event-from-links.js";
 import {
+	completeHttpUrl,
 	extractHttpUrls,
 	isHttpUrl,
 	isOnlyUrl,
@@ -391,11 +392,12 @@ export class PlanuAiEventGenerator extends LitElement {
 
 				${this.mode === "link" ? this.#renderLink(noNetwork) : nothing}
 
-				<!-- A single place for the status, and the text is decided by the
-				     input that triggered it. It used to live inside the image
-				     block, so generating from text would announce that a photo
-				     was being read. -->
-				${this.#renderWorking()}
+				${
+					// A single place for the status, and the text is decided by the
+					// input that triggered it: inside the image block, generating from
+					// text would announce that a photo was being read.
+					this.#renderWorking()
+				}
 
 				<wa-button type="button" appearance="outlined" @click=${this.#dismiss}>
 					${msg("Write it by hand")}
@@ -442,13 +444,13 @@ export class PlanuAiEventGenerator extends LitElement {
 				</div>`;
 	}
 
+	/**
+	 * No `maxlength` on the textarea, on purpose: the native attribute trims the
+	 * paste without saying anything, the silent truncation this limit prevents.
+	 * Whoever pastes too much sees it written out and decides what to remove.
+	 */
 	#renderText(noNetwork: boolean) {
 		return html`<div class="paste">
-					<!-- No \`maxlength\`, and it's not an oversight: the native
-					     attribute **trims the paste** without saying anything, which
-					     is exactly the silent truncation this limit exists to
-					     prevent. Whoever pastes too much sees it written out and
-					     decides what to remove. -->
 					<wa-textarea
 						label=${msg("Paste the text of an invitation, email, message or announcement")}
 						hint=${
@@ -488,6 +490,13 @@ export class PlanuAiEventGenerator extends LitElement {
 					<wa-input
 						type="url"
 						label=${msg("Link to the event page")}
+						hint=${
+							this.text.trim() !== "" && !this.#readableUrl
+								? msg(
+										"That link can't be read. Use a web address such as https://example.com/event.",
+									)
+								: ""
+						}
 						?disabled=${this.running}
 						.value=${this.text}
 						@input=${this.#onUrl}
@@ -495,7 +504,7 @@ export class PlanuAiEventGenerator extends LitElement {
 					<wa-button
 						type="button"
 						variant="brand"
-						?disabled=${this.running || noNetwork || !this.#hasReadableUrl}
+						?disabled=${this.running || noNetwork || !this.#readableUrl}
 						@click=${this.#onAnalyzeLink}
 					>
 						${msg("Analyze")}
@@ -660,15 +669,18 @@ export class PlanuAiEventGenerator extends LitElement {
 		);
 	}
 
-	get #hasReadableUrl(): boolean {
-		const url = this.text.trim();
-		return isHttpUrl(url) && utf8ByteLength(url) <= MAX_URL_LENGTH;
+	/** The link to read, `https://` added if missing; `undefined` if it can't be. */
+	get #readableUrl(): string | undefined {
+		const url = completeHttpUrl(this.text);
+		return isHttpUrl(url) && utf8ByteLength(url) <= MAX_URL_LENGTH
+			? url
+			: undefined;
 	}
 
 	async #onAnalyzeLink(): Promise<void> {
 		const { aiModel, pageReader } = this;
-		if (!aiModel || !pageReader || !this.#hasReadableUrl) return;
-		const url = this.text.trim();
+		const url = this.#readableUrl;
+		if (!aiModel || !pageReader || !url) return;
 
 		await this.#generate({
 			on: "link",
