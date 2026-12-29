@@ -2302,6 +2302,14 @@
   <source>Shared by <x id="0" equiv-text="${ownerName}"/></source>
   <target>Compartido por <x id="0" equiv-text="${ownerName}"/></target>
 </trans-unit>
+<trans-unit id="s2233e62ae4185338">
+  <source>Closed days</source>
+  <target>Días cerrados</target>
+</trans-unit>
+<trans-unit id="seae685356b4c9e64">
+  <source>Opening hours</source>
+  <target>Horario</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
