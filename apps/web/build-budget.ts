@@ -132,6 +132,11 @@ const KiB = 1024;
  *                            `notification-settings`, which the inbox now
  *                            imports; measured 12829 B, 29 B over)
  *
+ * Raised on 2026-12-29 (HU-1043, shifts and closed days in the editor):
+ *   event-route  20.7 -> 22.4 (`hours-field`, measured 22231 B, +3 %). Loading
+ *                             it with `import()` was measured: it splits Lit
+ *                             into a new chunk and puts two other budgets over.
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -145,7 +150,7 @@ export const BUDGET: BudgetConfig = {
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.6 * KiB),
 		es: Math.round(16.1 * KiB),
-		"event-route": Math.round(20.7 * KiB),
+		"event-route": Math.round(22.4 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(18.1 * KiB),
