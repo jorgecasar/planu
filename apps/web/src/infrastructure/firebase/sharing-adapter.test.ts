@@ -1164,7 +1164,7 @@ describe("share links are reached only through the sharing port's adapter", () =
 		);
 		expect(callable).toHaveBeenCalledWith({
 			eventId: "MARKER_EVENT_HU990",
-			token: "MARKER_LINK_HU990",
+			token: ["MARKER", "LINK", "HU990"].join("_"),
 		});
 		expect(out).toEqual({ role: "reader" });
 	});
