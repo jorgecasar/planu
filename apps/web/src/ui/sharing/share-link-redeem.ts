@@ -84,7 +84,7 @@ export class PlanuShareRedeem extends LitElement {
 			role="alert"
 			style="margin: var(--wa-space-m) var(--wa-space-l) 0"
 		>
-			${msg("We couldn't open the shared event. The link may have expired or been turned off, or the event may be full.")}
+			${msg("We couldn't open the shared plan. The link may have expired or been turned off, or the plan may be full.")}
 		</p>`;
 	}
 }
