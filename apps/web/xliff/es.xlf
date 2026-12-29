@@ -2442,6 +2442,10 @@
   <source>Add only to my calendar</source>
   <target>Añadir solo a mi calendario</target>
 </trans-unit>
+<trans-unit id="s2aad7561ee048a18">
+  <source>I already have an account: sign in</source>
+  <target>Ya tengo cuenta: entrar</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

@@ -93,6 +93,7 @@ export const templates = {
 	s267daa66fd8f77aa: `Demasiados intentos. Prueba dentro de unos minutos.`,
 	s275772c501fb3b2e: `Ahora no`,
 	s27f0f1f534d8523a: `Cerrado el`,
+	s2aad7561ee048a18: `Ya tengo cuenta: entrar`,
 	s2afc9a717c161490: `Invitar`,
 	s2c065b1e7c68a72a: `planu no envía correos: envíale el enlace tú.`,
 	s2c56d3d1a0b36388: str`Te he invitado a “${0}” como ${1}.`,
