@@ -1,7 +1,7 @@
 import "@awesome.me/webawesome/dist/styles/webawesome.css";
 import "../styles/theme-planu.css";
 import "../styles/fonts.css";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { StoredEvent } from "../../domain/event.js";
 import "./events-view.js";
@@ -85,7 +85,7 @@ function fullSectionsEvents(ownerId: string): StoredEvent[] {
 			startDate: relativeDay(2, 20),
 			endDate: relativeDay(2, 22),
 		}),
-		// Ending soon (multi-day periods ending within 10 days)
+		// Go whenever you like (open periods with no chosen day)
 		makeEvent("ending-1", ownerId, {
 			title: "MARKER_ENDING_1_HU979 Analog photo retrospective",
 			location: "Contemporary Art Center, Room 2",
@@ -101,7 +101,7 @@ function fullSectionsEvents(ownerId: string): StoredEvent[] {
 			startDate: relativeDay(-1, 10),
 			endDate: relativeDay(6, 20),
 		}),
-		// Upcoming
+		// Dated plans of the month
 		makeEvent("upcoming-1", ownerId, {
 			title: "MARKER_UPCOMING_1_HU979 Sourdough bread workshop",
 			location: "Sun Bakery 14",
@@ -223,11 +223,16 @@ async function mountView(
 		view.shadowRoot?.querySelector<GroupsProbe>("planu-event-groups") ?? null;
 	await groups?.updateComplete;
 	if (openPast && groups) {
-		const details =
-			groups.shadowRoot?.querySelector<DetailsProbe>("wa-details");
-		if (details) {
+		for (const details of groups.shadowRoot?.querySelectorAll<DetailsProbe>(
+			"wa-details",
+		) ?? []) {
+			if (details.open) continue;
+			// A fold animates open: measuring before it ends reads a moving layout.
+			const shown = new Promise((resolve) => {
+				details.addEventListener("wa-after-show", resolve, { once: true });
+			});
 			details.open = true;
-			if (details.updateComplete) await details.updateComplete;
+			await shown;
 		}
 	}
 	await settleCards(groups);
@@ -351,7 +356,14 @@ function cardInnerRect(card: CardProbe): DOMRect {
 	return (waCard ?? card).getBoundingClientRect();
 }
 
+// Early in a month, so every upcoming fixture falls in the same month section.
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(new Date(2026, 5, 1, 12));
+});
+
 afterEach(async () => {
+	vi.useRealTimers();
 	document.body.replaceChildren();
 	localStorage.removeItem("planu.events.view");
 	localStorage.removeItem("planu.events.sort");
@@ -378,9 +390,9 @@ test("between 768px and 1279px the listing is one column of cards at most 600px 
 			`${width}px headings`,
 		).toEqual([
 			"Next up",
-			"Ending soon",
-			"Upcoming",
-			"Not planned yet (2)",
+			"June 2026",
+			"Go whenever you like",
+			"Ideas with no date",
 			"Past",
 		]);
 
@@ -397,9 +409,9 @@ test("between 768px and 1279px the listing is one column of cards at most 600px 
 			).toBeLessThanOrEqual(602);
 		}
 
-		// "Next up" and "Ending soon" stay stacked vertically, not side-by-side.
+		// "Next up" and the month stay stacked vertically, not side-by-side.
 		const nextHeading = getHeadingByText(groups, "Next up");
-		const endingHeading = getHeadingByText(groups, "Ending soon");
+		const endingHeading = getHeadingByText(groups, "June 2026");
 		const nextCard = getCardById(groups, "next-1");
 		expect(nextHeading).not.toBeNull();
 		expect(endingHeading).not.toBeNull();
@@ -424,8 +436,6 @@ test("between 768px and 1279px the listing is one column of cards at most 600px 
 			"upcoming-1",
 			"upcoming-2",
 			"upcoming-3",
-			"undated-1",
-			"undated-2",
 		];
 		for (const id of mainStreamIds) {
 			const rect = getCardById(groups, id)?.getBoundingClientRect() as DOMRect;
@@ -479,7 +489,7 @@ test("between 768px and 1279px the listing is one column of cards at most 600px 
 	}
 });
 
-test("from 1280px Next up and Ending soon are paired at the top beside the filter rail", async () => {
+test("from 1280px Next up leads the list beside the filter rail, with the month below", async () => {
 	for (const [width, height] of [
 		[1280, 800],
 		[1440, 900],
@@ -501,57 +511,18 @@ test("from 1280px Next up and Ending soon are paired at the top beside the filte
 			`${width}px listing beside rail`,
 		).toBeGreaterThanOrEqual(railRect.right - 2);
 
-		const nextHeading = getHeadingByText(groups, "Next up");
-		const endingHeading = getHeadingByText(groups, "Ending soon");
-		const upcomingHeading = getHeadingByText(groups, "Upcoming");
+		const monthHeading = getHeadingByText(groups, "June 2026");
+		const monthHeadingRect = monthHeading?.getBoundingClientRect() as DOMRect;
 		const nextCard = getCardById(groups, "next-1");
-		const endingCard1 = getCardById(groups, "ending-1");
-		const endingCard2 = getCardById(groups, "ending-2");
-
-		const nextHeadingRect = nextHeading?.getBoundingClientRect() as DOMRect;
-		const endingHeadingRect = endingHeading?.getBoundingClientRect() as DOMRect;
-		const upcomingHeadingRect =
-			upcomingHeading?.getBoundingClientRect() as DOMRect;
 		const nextCardRect = nextCard?.getBoundingClientRect() as DOMRect;
-		const endingCard1Rect = endingCard1?.getBoundingClientRect() as DOMRect;
-		const endingCard2Rect = endingCard2?.getBoundingClientRect() as DOMRect;
 
-		// Headings share the top row, with Ending soon to the right of Next up.
 		expect(
-			Math.abs(nextHeadingRect.top - endingHeadingRect.top),
-			`${width}px top headings aligned`,
-		).toBeLessThanOrEqual(8);
-		expect(
-			endingHeadingRect.left,
-			`${width}px ending heading right of next card`,
-		).toBeGreaterThanOrEqual(nextCardRect.right - 1);
-
-		// First cards are side-by-side near the top, above Upcoming.
-		expect(
-			endingCard1Rect.left,
-			`${width}px ending card right of next card`,
-		).toBeGreaterThanOrEqual(nextCardRect.right - 2);
-		expect(
-			Math.abs(nextCardRect.top - endingCard1Rect.top),
-			`${width}px spotlight cards aligned at top`,
-		).toBeLessThanOrEqual(24);
-		expect(
-			upcomingHeadingRect.top,
-			`${width}px upcoming below next`,
+			monthHeadingRect.top,
+			`${width}px month below next`,
 		).toBeGreaterThanOrEqual(nextCardRect.bottom - 1);
-		expect(
-			upcomingHeadingRect.top,
-			`${width}px upcoming below ending`,
-		).toBeGreaterThanOrEqual(endingCard2Rect.bottom - 1);
-
-		// Spotlight columns stay within the 600px card cap.
 		expect(
 			nextCardRect.width,
 			`${width}px next card <= 600`,
-		).toBeLessThanOrEqual(602);
-		expect(
-			endingCard1Rect.width,
-			`${width}px ending card <= 600`,
 		).toBeLessThanOrEqual(602);
 
 		expect(
@@ -561,116 +532,57 @@ test("from 1280px Next up and Ending soon are paired at the top beside the filte
 	}
 });
 
-test("at 1280px Next up does not stretch when Ending soon is taller", async () => {
-	await setViewport(1280, 800);
-	const ownerId = uniqueOwnerId();
-	const nextEvent = makeEvent("next-short", ownerId, {
-		title: "MARKER_SHORT_NEXT_HU979 Quick coffee",
-		startDate: relativeDay(2, 10),
-		endDate: relativeDay(2, 11),
+for (const [short, tall] of [
+	["left", "right"],
+	["right", "left"],
+] as const) {
+	test(`at 1280px the ${short} card does not stretch when the ${tall} one is taller`, async () => {
+		await setViewport(1280, 800);
+		const ownerId = uniqueOwnerId();
+		// «Go whenever you like» orders by end: the sooner one sits on the left.
+		const at = (side: "left" | "right", overrides: Partial<StoredEvent>) =>
+			makeEvent(side, ownerId, {
+				startDate: relativeDay(side === "left" ? -2 : -1, 10),
+				endDate: relativeDay(side === "left" ? 2 : 4, 20),
+				...overrides,
+			});
+		const bare = at(short, { title: "Exhibit" });
+		const rich = at(tall, {
+			title: "MARKER_TALL_HU979 Jazz and tapas night at the garden",
+			location: "Cultural Center Rooftop Courtyard, Calle de las Flores 42",
+			imageUrl: COVER_SVG,
+			tags: ["music", "outdoor", "food", "weekend"],
+		});
+
+		const view = await mountView(
+			[bare, at(tall, { title: "Plain" })],
+			ownerId,
+			false,
+		);
+		const groups = getGroups(view);
+		const before = getCardById(groups, short) as CardProbe;
+		const rectBefore = before.getBoundingClientRect();
+		const innerBefore = cardInnerRect(before);
+
+		await updateEvents(view, [bare, rich]);
+		const after = getCardById(groups, short) as CardProbe;
+		const rectAfter = after.getBoundingClientRect();
+		const tallRect = (
+			getCardById(groups, tall) as CardProbe
+		).getBoundingClientRect();
+
+		expect(Math.abs(rectAfter.top - tallRect.top)).toBeLessThanOrEqual(2);
+		expect(tallRect.height).toBeGreaterThan(rectAfter.height + 20);
+		expect(Math.abs(rectAfter.height - rectBefore.height)).toBeLessThanOrEqual(
+			2,
+		);
+		expect(
+			Math.abs(cardInnerRect(after).height - innerBefore.height),
+		).toBeLessThanOrEqual(2);
 	});
-	const ending1 = makeEvent("end-a", ownerId, {
-		title: "MARKER_END_A_HU979 Photo show",
-		startDate: relativeDay(-2, 10),
-		endDate: relativeDay(2, 20),
-	});
-	const ending2 = makeEvent("end-b", ownerId, {
-		title: "MARKER_END_B_HU979 Craft fair",
-		location: "Old Quarter",
-		tags: ["market"],
-		startDate: relativeDay(-1, 10),
-		endDate: relativeDay(4, 20),
-	});
-	const ending3 = makeEvent("end-c", ownerId, {
-		title: "MARKER_END_C_HU979 Open studios",
-		location: "River Street 8",
-		tags: ["art", "weekend"],
-		startDate: relativeDay(-1, 10),
-		endDate: relativeDay(6, 20),
-	});
+}
 
-	const view = await mountView([nextEvent, ending1], ownerId, false);
-	const groups = getGroups(view);
-	const nextBefore = getCardById(groups, "next-short") as CardProbe;
-	const endBefore = getCardById(groups, "end-a") as CardProbe;
-	const nextRectBefore = nextBefore.getBoundingClientRect();
-	const nextInnerBefore = cardInnerRect(nextBefore);
-	const endRectBefore = endBefore.getBoundingClientRect();
-
-	// Confirm the two columns are actually paired before comparing heights.
-	expect(endRectBefore.left).toBeGreaterThanOrEqual(nextRectBefore.right - 2);
-
-	await updateEvents(view, [nextEvent, ending1, ending2, ending3]);
-	const nextAfter = getCardById(groups, "next-short") as CardProbe;
-	const endLast = getCardById(groups, "end-c") as CardProbe;
-	const nextRectAfter = nextAfter.getBoundingClientRect();
-	const nextInnerAfter = cardInnerRect(nextAfter);
-	const endLastRect = endLast.getBoundingClientRect();
-
-	expect(endLastRect.bottom).toBeGreaterThan(nextRectAfter.bottom + 100);
-	expect(
-		Math.abs(nextRectAfter.height - nextRectBefore.height),
-	).toBeLessThanOrEqual(2);
-	expect(
-		Math.abs(nextInnerAfter.height - nextInnerBefore.height),
-	).toBeLessThanOrEqual(2);
-});
-
-test("at 1280px Ending soon does not stretch when Next up is taller", async () => {
-	await setViewport(1280, 800);
-	const ownerId = uniqueOwnerId();
-	const shortNext = makeEvent("next-var", ownerId, {
-		title: "Short coffee",
-		startDate: relativeDay(2, 10),
-		endDate: relativeDay(2, 11),
-	});
-	const tallNext = makeEvent("next-var", ownerId, {
-		title: "MARKER_TALL_NEXT_HU979 Jazz and tapas night at the garden",
-		description:
-			"A long evening of live music under the orange trees with several bands playing acoustic sets until late into the night.",
-		location:
-			"Cultural Center Rooftop Courtyard, Calle de las Flores 42, Seville",
-		imageUrl: COVER_SVG,
-		tags: ["music", "outdoor", "food", "weekend"],
-		startDate: relativeDay(2, 20),
-		endDate: relativeDay(2, 23),
-	});
-	const bareEnding = makeEvent("end-short", ownerId, {
-		title: "MARKER_SHORT_END_HU979 Exhibit",
-		startDate: relativeDay(-2, 10),
-		endDate: relativeDay(3, 20),
-	});
-
-	const view = await mountView([shortNext, bareEnding], ownerId, false);
-	const groups = getGroups(view);
-	const endBefore = getCardById(groups, "end-short") as CardProbe;
-	const endRectBefore = endBefore.getBoundingClientRect();
-	const endInnerBefore = cardInnerRect(endBefore);
-	const shortNextRect = (
-		getCardById(groups, "next-var") as CardProbe
-	).getBoundingClientRect();
-
-	// Confirm the two columns are actually paired before comparing heights.
-	expect(endRectBefore.left).toBeGreaterThanOrEqual(shortNextRect.right - 2);
-
-	await updateEvents(view, [tallNext, bareEnding]);
-	const endAfter = getCardById(groups, "end-short") as CardProbe;
-	const tallNextRect = (
-		getCardById(groups, "next-var") as CardProbe
-	).getBoundingClientRect();
-	const endRectAfter = endAfter.getBoundingClientRect();
-	const endInnerAfter = cardInnerRect(endAfter);
-
-	expect(tallNextRect.height).toBeGreaterThan(endRectAfter.height + 20);
-	expect(
-		Math.abs(endRectAfter.height - endRectBefore.height),
-	).toBeLessThanOrEqual(2);
-	expect(
-		Math.abs(endInnerAfter.height - endInnerBefore.height),
-	).toBeLessThanOrEqual(2);
-});
-
-test("from 1280px Upcoming, Not planned yet and Past use a two-column grid", async () => {
+test("from 1280px the month, the ideas and Past use a two-column grid", async () => {
 	for (const [width, height] of [
 		[1280, 800],
 		[1440, 900],
@@ -711,7 +623,7 @@ test("from 1280px Upcoming, Not planned yet and Past use a two-column grid", asy
 		)?.getBoundingClientRect() as DOMRect;
 		const undHeading = getHeadingByText(
 			groups,
-			"Not planned yet",
+			"Ideas with no date",
 		)?.getBoundingClientRect() as DOMRect;
 		const pastHeading = getHeadingByText(
 			groups,
@@ -742,7 +654,7 @@ test("from 1280px Upcoming, Not planned yet and Past use a two-column grid", asy
 			`${width}px up3 width`,
 		).toBeLessThanOrEqual(4);
 
-		// Not planned yet shares the exact same two grid columns.
+		// The ideas sit in their fold: two columns within the same span.
 		expect(
 			undHeading.top,
 			`${width}px undated below upcoming`,
@@ -754,21 +666,15 @@ test("from 1280px Upcoming, Not planned yet and Past use a two-column grid", asy
 		expect(und2.left, `${width}px und2 right of und1`).toBeGreaterThanOrEqual(
 			und1.right - 2,
 		);
+		expect(und1.left, `${width}px und1 within grid`).toBeGreaterThanOrEqual(
+			up1.left - 4,
+		);
+		expect(und2.right, `${width}px und2 within grid`).toBeLessThanOrEqual(
+			up2.right + 4,
+		);
 		expect(
-			Math.abs(und1.left - up1.left),
-			`${width}px und1 col 1`,
-		).toBeLessThanOrEqual(4);
-		expect(
-			Math.abs(und2.left - up2.left),
-			`${width}px und2 col 2`,
-		).toBeLessThanOrEqual(4);
-		expect(
-			Math.abs(und1.width - up1.width),
-			`${width}px und1 width`,
-		).toBeLessThanOrEqual(4);
-		expect(
-			Math.abs(und2.width - up2.width),
-			`${width}px und2 width`,
+			Math.abs(und1.width - und2.width),
+			`${width}px und widths`,
 		).toBeLessThanOrEqual(4);
 
 		// Past (when open) renders two columns within the same horizontal span.
@@ -807,9 +713,9 @@ test("DOM, reading and keyboard order follow the section order at 1280px", async
 	const headings = getHeadings(groups);
 	expect(headings.map((h) => h.textContent?.trim())).toEqual([
 		"Next up",
-		"Ending soon",
-		"Upcoming",
-		"Not planned yet (2)",
+		"June 2026",
+		"Go whenever you like",
+		"Ideas with no date",
 		"Past",
 	]);
 
@@ -817,42 +723,47 @@ test("DOM, reading and keyboard order follow the section order at 1280px", async
 	const cards = getCards(groups);
 	expect(cards.map((card) => card.event.id)).toEqual([
 		"next-1",
-		"ending-1",
-		"ending-2",
 		"upcoming-1",
 		"upcoming-2",
 		"upcoming-3",
+		"ending-1",
+		"ending-2",
 		"undated-1",
 		"undated-2",
 		"past-1",
 		"past-2",
 	]);
 
-	// Every Next up node precedes Ending soon in DOM so screen readers read Next up first.
+	// Every Next up node precedes the month so screen readers read Next up first.
 	const nextCard = getCardById(groups, "next-1") as CardProbe;
-	const endingHeading = getHeadingByText(groups, "Ending soon") as HTMLElement;
-	const upcomingHeading = getHeadingByText(groups, "Upcoming") as HTMLElement;
+	const monthHeading = getHeadingByText(groups, "June 2026") as HTMLElement;
+	const anytimeHeading = getHeadingByText(
+		groups,
+		"Go whenever you like",
+	) as HTMLElement;
 	const undatedHeading = getHeadingByText(
 		groups,
-		"Not planned yet",
+		"Ideas with no date",
 	) as HTMLElement;
 	const pastHeading = getHeadingByText(groups, "Past") as HTMLElement;
-	const pastDetails = root.querySelector("wa-details") as DetailsProbe;
+	const pastDetails = root.querySelector(
+		"section.past wa-details",
+	) as DetailsProbe;
 	const pastCard1 = getCardById(groups, "past-1") as CardProbe;
 
 	expect(followsInDom(headings[0] as HTMLElement, nextCard)).toBe(true);
-	expect(followsInDom(nextCard, endingHeading)).toBe(true);
+	expect(followsInDom(nextCard, monthHeading)).toBe(true);
 	expect(
-		followsInDom(endingHeading, getCardById(groups, "ending-2") as CardProbe),
-	).toBe(true);
-	expect(
-		followsInDom(getCardById(groups, "ending-2") as CardProbe, upcomingHeading),
+		followsInDom(monthHeading, getCardById(groups, "upcoming-3") as CardProbe),
 	).toBe(true);
 	expect(
 		followsInDom(
 			getCardById(groups, "upcoming-3") as CardProbe,
-			undatedHeading,
+			anytimeHeading,
 		),
+	).toBe(true);
+	expect(
+		followsInDom(getCardById(groups, "ending-2") as CardProbe, undatedHeading),
 	).toBe(true);
 	expect(
 		followsInDom(getCardById(groups, "undated-2") as CardProbe, pastHeading),
@@ -880,25 +791,20 @@ test("DOM, reading and keyboard order follow the section order at 1280px", async
 	);
 	expect(linkOrder).toEqual([
 		"MARKER_NEXT_HU979 Jazz and tapas night",
-		"MARKER_ENDING_1_HU979 Analog photo retrospective",
-		"MARKER_ENDING_2_HU979 Ceramic street fair",
 		"MARKER_UPCOMING_1_HU979 Sourdough bread workshop",
 		"MARKER_UPCOMING_2_HU979 Sunday vinyl market",
 		"MARKER_UPCOMING_3_HU979 Graphic design meetup",
+		"MARKER_ENDING_1_HU979 Analog photo retrospective",
+		"MARKER_ENDING_2_HU979 Ceramic street fair",
 		"MARKER_UNDATED_1_HU979 Ramen crawl",
 		"MARKER_UNDATED_2_HU979 Botanical garden picnic",
 		"MARKER_PAST_1_HU979 Winter cinema night",
 		"MARKER_PAST_2_HU979 Board game marathon",
 	]);
 
-	// Visual pairing matches left-to-right reading order at 1280px.
-	const nextHeadingRect = (headings[0] as HTMLElement).getBoundingClientRect();
-	const endingHeadingRect = endingHeading.getBoundingClientRect();
-	expect(
-		Math.abs(nextHeadingRect.top - endingHeadingRect.top),
-	).toBeLessThanOrEqual(8);
-	expect(endingHeadingRect.left).toBeGreaterThanOrEqual(
-		nextCard.getBoundingClientRect().right - 1,
+	// The visual order matches the reading order at 1280px.
+	expect(monthHeading.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+		nextCard.getBoundingClientRect().bottom - 1,
 	);
 });
 
@@ -914,7 +820,7 @@ test("resizing between 1279px and 1280px switches cleanly between one and two co
 	)?.getBoundingClientRect() as DOMRect;
 	const endAt1279 = getHeadingByText(
 		groups,
-		"Ending soon",
+		"June 2026",
 	)?.getBoundingClientRect() as DOMRect;
 	expect(nextAt1279.width).toBeLessThanOrEqual(602);
 	expect(endAt1279.top).toBeGreaterThanOrEqual(nextAt1279.bottom - 1);
@@ -925,9 +831,9 @@ test("resizing between 1279px and 1280px switches cleanly between one and two co
 		groups,
 		"next-1",
 	)?.getBoundingClientRect() as DOMRect;
-	const endAt1280 = getCardById(
+	const endAt1280 = getHeadingByText(
 		groups,
-		"ending-1",
+		"June 2026",
 	)?.getBoundingClientRect() as DOMRect;
 	const up1At1280 = getCardById(
 		groups,
@@ -937,7 +843,7 @@ test("resizing between 1279px and 1280px switches cleanly between one and two co
 		groups,
 		"upcoming-2",
 	)?.getBoundingClientRect() as DOMRect;
-	expect(endAt1280.left).toBeGreaterThanOrEqual(nextAt1280.right - 2);
+	expect(endAt1280.top).toBeGreaterThanOrEqual(nextAt1280.bottom - 1);
 	expect(Math.abs(up1At1280.top - up2At1280.top)).toBeLessThanOrEqual(4);
 	expect(up2At1280.left).toBeGreaterThanOrEqual(up1At1280.right - 2);
 
@@ -949,7 +855,7 @@ test("resizing between 1279px and 1280px switches cleanly between one and two co
 	)?.getBoundingClientRect() as DOMRect;
 	const endBack = getHeadingByText(
 		groups,
-		"Ending soon",
+		"June 2026",
 	)?.getBoundingClientRect() as DOMRect;
 	expect(nextBack.width).toBeLessThanOrEqual(602);
 	expect(endBack.top).toBeGreaterThanOrEqual(nextBack.bottom - 1);

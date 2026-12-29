@@ -556,7 +556,21 @@ test("en todas las secciones se usa la misma tarjeta y la descripción sólo se 
 			imageUrl: COVER_SVG,
 			tags: ["música"],
 		}),
-		endingSoon: [
+		byMonth: [
+			{
+				month: new Date(2026, 11),
+				events: [
+					makeEvent({
+						id: "up-1",
+						title: "Evento futuro",
+						description: "MARKER_DESC_UPCOMING",
+						imageUrl: COVER_SVG,
+						tags: ["taller"],
+					}),
+				],
+			},
+		],
+		anytime: [
 			{
 				event: makeEvent({
 					id: "end-1",
@@ -567,15 +581,6 @@ test("en todas las secciones se usa la misma tarjeta y la descripción sólo se 
 				}),
 				daysLeft: 3,
 			},
-		],
-		upcoming: [
-			makeEvent({
-				id: "up-1",
-				title: "Evento futuro",
-				description: "MARKER_DESC_UPCOMING",
-				imageUrl: COVER_SVG,
-				tags: ["taller"],
-			}),
 		],
 		undated: [
 			makeEvent({
@@ -680,8 +685,8 @@ test("en «Lo próximo», la tarjeta mantiene la misma estructura con y sin port
 				location,
 				imageUrl: COVER_SVG,
 			}),
-			endingSoon: [],
-			upcoming: [],
+			byMonth: [],
+			anytime: [],
 			undated: [],
 			past: [],
 		},
@@ -696,8 +701,8 @@ test("en «Lo próximo», la tarjeta mantiene la misma estructura con y sin port
 				location,
 				imageUrl: "",
 			}),
-			endingSoon: [],
-			upcoming: [],
+			byMonth: [],
+			anytime: [],
 			undated: [],
 			past: [],
 		},

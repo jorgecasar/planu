@@ -19,6 +19,11 @@ section:first-child .group-title {
 	margin-block-start: var(--wa-space-l);
 }
 
+/* `Intl` writes some languages' month names in lower case. */
+.by-month .group-title::first-letter {
+	text-transform: uppercase;
+}
+
 /* One line on a phone (#801): the title keeps the whole text. */
 .group-help {
 	margin: var(--wa-space-2xs) 0 0;
@@ -82,8 +87,7 @@ wa-details {
 	}
 }
 
-/* Wide (HU-979): two columns. «Next up» and «Ending soon» pair at the top
-   when both exist; every other section spans both and shares the columns. */
+/* Wide (HU-979): every section spans both columns and shares them. */
 @media (width >= 1280px) {
 	:host {
 		display: grid;
@@ -101,19 +105,5 @@ wa-details {
 	.grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		align-items: start;
-	}
-
-	.next:has(+ .ending),
-	.next + .ending {
-		grid-column: auto;
-
-		.grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-
-	/* Level with «Next up», which is the first section. */
-	.next + .ending .group-title {
-		margin-block-start: var(--wa-space-l);
 	}
 }

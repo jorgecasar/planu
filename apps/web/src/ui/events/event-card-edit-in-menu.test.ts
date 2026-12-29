@@ -163,8 +163,8 @@ test("en «Lo próximo» y en el resto de grupos, ninguna tarjeta tiene botón n
 		await page.viewport(width, height);
 		const { host, groups } = await mountGroups("u1", {
 			next: nextEvent,
-			endingSoon: [],
-			upcoming: [upcomingEvent],
+			byMonth: [{ month: new Date(2026, 11), events: [upcomingEvent] }],
+			anytime: [],
 			undated: [],
 			past: [],
 		});
