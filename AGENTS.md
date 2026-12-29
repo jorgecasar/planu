@@ -804,6 +804,34 @@ convergencia, todo antes de que exista un PR.**
 3. **Nunca `biome check --write` a ciegas.** Hay autofixes marcados como seguros
    que borran código en uso; ver el punto 4 de la configuración.
 
+### Flujo de trabajo de los agentes
+
+El estado vivo (cola, quién tiene qué, bloqueos) está en la issue #1129
+«Coordinación Mac y NUC». Las reglas estables son estas.
+
+1. **Terminar antes que empezar.** Al quedar libre, por este orden: arreglar una PR en rojo, resolver rechazos, fusionar lo aprobado y, solo entonces, coger otra issue.
+2. **Límite de issues en curso:** 5 en el Mac y 2 en el NUC, contando las que esperan revisión o CI. Si se llega al límite, se ayuda a cerrar lo abierto.
+3. **Nada de esperar mirando.** CI, tests y revisiones van en segundo plano, y mientras tanto se avanza en otra issue que no toque los mismos ficheros.
+4. **Toda espera caduca.** Si un proceso pasa de 20 minutos, se corta y se reintenta una vez. Si vuelve a fallar, se anota el bloqueo y se sigue con otra.
+5. **Cola de revisión visible.** Primero lo más antiguo, y no se escribe más código si ya hay 3 issues esperando revisión.
+6. **Issues pequeñas,** de una sola PR.
+
+Antes de tocar código:
+
+1. Comprueba que Docker responde (`docker info`). Sin él, Sonar no analiza.
+2. Consulta el RAG sobre cada fichero que vayas a cambiar.
+3. No pongas la tarjeta en curso si no puedes trabajarla ya (cuota, bloqueos).
+
+Antes de pedir revisión:
+
+1. Ejecuta los tests afectados, typecheck y lint, y no la pidas en rojo.
+2. Repasa el diff: nada borrado sin querer, traducciones conservadas tras
+   resolver conflictos.
+3. Comprueba estados y errores: cambio de usuario, desmontaje, promesas que
+   fallan.
+4. Cada criterio de aceptación tiene un test que fallaría sin el cambio.
+5. Si el diff es grande, pártelo en commits revisables por separado.
+
 ### Y además
 
 - **Antes de escribir código**, comprueba si aplica alguna skill. Para UI, las
