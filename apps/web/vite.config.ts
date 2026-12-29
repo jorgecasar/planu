@@ -131,13 +131,14 @@ export default defineConfig(({ mode, command }) => {
 				output: {
 					// Small domain modules shared by lazy chunks (the listing and
 					// `<planu-webmcp>` among them): apart, each one is a chunk with
-					// its own entry in the shell's preload map. So is the share link
-					// reader, shared by the entry and its page.
+					// its own entry in the shell's preload map. So are the small port
+					// contexts, the download helper and the share link reader, shared
+					// by the entry and its page.
 					codeSplitting: {
 						groups: [
 							{
 								name: "domain",
-								test: /\/(domain\/(filter-events|tags|format-dates)|ui\/share-link-fragment|ports\/share-link-preview)\.ts$/,
+								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|download-file|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing))\.ts$/,
 							},
 						],
 					},
