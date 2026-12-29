@@ -538,10 +538,6 @@
   <source>Recently added</source>
         <target>Añadidos recientemente</target>
 </trans-unit>
-<trans-unit id="s4627a9667a335f23">
-  <source>Upcoming</source>
-        <target>Próximos</target>
-</trans-unit>
 <trans-unit id="s2e422c19ed3903bd">
   <source>Past</source>
         <target>Pasados</target>
@@ -1682,10 +1678,6 @@
   <source>Ending soon</source>
   <target>Se acaban pronto</target>
 </trans-unit>
-<trans-unit id="s476f671816f6096f">
-  <source>Not planned yet (<x id="0" equiv-text="${undated.length}"/>)</source>
-  <target>Sin planear (<x id="0" equiv-text="${undated.length}"/>)</target>
-</trans-unit>
 <trans-unit id="s3d4c77c52efd9f76">
   <source>On Android: hold the planu icon, remove it, then open planu in Chrome and install it again.</source>
   <target>En Android: mantén pulsado el icono de planu, quítalo, abre planu en Chrome e instálala otra vez.</target>
@@ -1757,14 +1749,6 @@
 <trans-unit id="sb8d560a14042e94c">
   <source>The soonest plan from today on.</source>
         <target>El plan más cercano a partir de hoy.</target>
-</trans-unit>
-<trans-unit id="s43be8d3bb44effa3">
-  <source>Multi-day plans that end within <x id="0" equiv-text="${ENDING_SOON_DAYS}"/> days.</source>
-        <target>Duran varios días y terminan en <x id="0" equiv-text="${ENDING_SOON_DAYS}"/> días o menos.</target>
-</trans-unit>
-<trans-unit id="s768114fd77e69d5b">
-  <source>Everything else that is coming or under way.</source>
-        <target>El resto de lo que viene o está en curso.</target>
 </trans-unit>
 <trans-unit id="s008b9f50e4983291">
   <source>Plans that have no date yet.</source>
@@ -2401,6 +2385,30 @@
 <trans-unit id="sa0660d33c3019fc5">
   <source>To open these links in the app, allow it in your device's settings for planu.</source>
   <target>Para abrir estos enlaces en la aplicación, actívalo en los ajustes de planu de tu dispositivo.</target>
+</trans-unit>
+<trans-unit id="sc0312a83402bf7d2">
+  <source>Show 1 idea</source>
+  <target>Mostrar 1 idea</target>
+</trans-unit>
+<trans-unit id="sd5545fa0b89471d2">
+  <source>Show <x id="0" equiv-text="${count}"/> ideas</source>
+  <target>Mostrar <x id="0" equiv-text="${count}"/> ideas</target>
+</trans-unit>
+<trans-unit id="sb570aebe23ae5fe1">
+  <source>Go whenever you like</source>
+  <target>Puedes ir cuando quieras</target>
+</trans-unit>
+<trans-unit id="s1ee0fa5758ca499c">
+  <source>Open for several days, with no day chosen yet.</source>
+  <target>Abiertos varios días y sin día elegido todavía.</target>
+</trans-unit>
+<trans-unit id="sa3bdc472cceada46">
+  <source>Plans with a date this month.</source>
+  <target>Planes con fecha este mes.</target>
+</trans-unit>
+<trans-unit id="sa42417ae6b087ee8">
+  <source>Ideas with no date</source>
+  <target>Ideas sin fecha</target>
 </trans-unit>
 <trans-unit id="s3a77116e63ef638c">
   <source>Upload a photo of a poster</source>
