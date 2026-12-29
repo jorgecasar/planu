@@ -11,9 +11,15 @@ import {
 	type ShareLinkPreviewPort,
 	shareLinkPreviewContext,
 } from "../../application/ports/share-link-preview.js";
+import {
+	buildIcs,
+	ICS_MIME_TYPE,
+	icsFileName,
+} from "../../domain/build-ics.js";
 import { formatEventDates } from "../../domain/format-dates.js";
 import { getLocale } from "../../i18n/localization.js";
 import { isVerified, LOGIN_PATH } from "../auth/guard.js";
+import { downloadTextFile } from "../download-file.js";
 import {
 	captureShareLink,
 	holdShareLink,
@@ -26,7 +32,27 @@ const toDate = (value: string | null): Date | null => {
 	return Number.isNaN(date.getTime()) ? null : date;
 };
 
-/** What a share link opens: the preview, and the way to an account. */
+type Plan = {
+	id: string;
+	title: string;
+	start: Date | null;
+	end: Date | null;
+};
+
+/**
+ * The preview as a calendar file, built here: no account and no further read.
+ * The preview has no all-day flag, so it exports the days the page shows.
+ */
+function downloadPlan({ id, title, start, end }: Plan): void {
+	const event = { id, title, startDate: start, endDate: end, allDay: true };
+	downloadTextFile(
+		buildIcs([event], { now: new Date() }),
+		icsFileName(title),
+		ICS_MIME_TYPE,
+	);
+}
+
+/** What a share link opens: the preview, and the ways to keep the plan. */
 export class PlanuSharePreviewPage extends LitElement {
 	// Light DOM: the shell's Web Awesome styles reach it, like the inbox page.
 	protected override createRenderRoot(): HTMLElement {
@@ -106,24 +132,40 @@ export class PlanuSharePreviewPage extends LitElement {
 				${msg("This link can't be opened. It may have expired or been turned off. Try opening it again in a few minutes.")}
 			</p>`;
 		}
-		return this.#renderPreview(this.preview);
+		return this.#renderPreview(this.preview, this.#link?.eventId ?? "");
 	}
 
-	#renderPreview({ title, startsAt, endsAt, ownerName }: ShareLinkPreview) {
+	#renderPreview(preview: ShareLinkPreview, id: string) {
+		const { title, startsAt, endsAt, ownerName } = preview;
+		const name = title || msg("A plan shared with you");
 		const start = toDate(startsAt);
 		const end = toDate(endsAt);
 		// The preview has no all-day flag, so no time is shown: an all-day
 		// event would read as starting at midnight.
 		const dates =
 			start || end ? formatEventDates(start, end, true, getLocale()) : "";
-		return html`<h2 style="overflow-wrap: anywhere">
-				${title || msg("An event shared with you")}
-			</h2>
+		return html`<h2 style="overflow-wrap: anywhere">${name}</h2>
 			${dates ? html`<p>${dates}</p>` : nothing}
 			${ownerName ? html`<p>${msg(str`Shared by ${ownerName}`)}</p>` : nothing}
-			<a class="wa-button wa-brand" href=${`${LOGIN_PATH}?mode=signup`}>
-				${msg("Create account")}
-			</a>`;
+			${this.#renderActions({ id, title: name, start, end })}`;
+	}
+
+	// Saving needs an account: the held link is redeemed once there is one.
+	#renderActions(plan: Plan) {
+		return html`<a class="wa-button wa-brand" href=${`${LOGIN_PATH}?mode=signup`}>
+				${msg("Save it to my plans")}
+			</a>
+			${
+				plan.start || plan.end
+					? html`<button
+							type="button"
+							class="wa-neutral wa-outlined"
+							@click=${() => downloadPlan(plan)}
+						>
+							${msg("Add only to my calendar")}
+						</button>`
+					: nothing
+			}`;
 	}
 }
 
