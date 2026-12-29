@@ -235,8 +235,8 @@ export class PlanuApp extends LitElement {
 		void this.#navigate(event.detail.path, {}, event.detail.replace);
 	}
 
-	/** A rename fires no auth event: without this the menu keeps the old name. */
-	#onNameUpdated(event: CustomEvent<SessionUser>): void {
+	/** A rename or a verification fires no auth event: the profile says so. */
+	#onUserUpdated(event: CustomEvent<SessionUser>): void {
 		this.user = event.detail;
 		this.requestUpdate();
 	}
@@ -507,8 +507,9 @@ export class PlanuApp extends LitElement {
 			${this.user ? this.#renderHeader(this.user) : null}
 			<planu-offline-notice></planu-offline-notice>
 			<planu-connectivity-toast></planu-connectivity-toast>
-			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onNameUpdated}>
+			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onUserUpdated} @email-verified=${this.#onUserUpdated}>
 				${this.#renderBackLink()}
+				<planu-share-redeem .user=${this.user}></planu-share-redeem>
 				${
 					this.loadFailed
 						? html`<div class="checking">
