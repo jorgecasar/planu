@@ -23,6 +23,10 @@ const MARKER_EVENT_ID = "MARKER_EVENT_HU989";
 const MARKER_LINK_VALUE = "MARKER_LINK_HU989";
 const MARKER_TITLE = "MARKER_TITLE_HU989";
 const MARKER_OWNER = "MARKER_OWNER_HU989";
+const MARKER_SECOND_EVENT_ID = "MARKER_EVENT_HU989_SECOND";
+const MARKER_SECOND_LINK_VALUE = "MARKER_LINK_HU989_SECOND";
+const MARKER_SECOND_TITLE = "MARKER_TITLE_HU989_SECOND";
+const MARKER_SECOND_OWNER = "MARKER_OWNER_HU989_SECOND";
 const MARKER_PLACE = "MARKER_PLACE_HU989";
 const MARKER_DESC = "MARKER_DESC_HU989";
 const MARKER_IMG = "https://example.invalid/MARKER_IMG_HU989.png";
@@ -625,4 +629,60 @@ test("planu-app stays on /app/share without an account, shows the preview, and l
 	expect(window.location.pathname).toBe(LOGIN_PATH);
 	expect(window.location.search).toBe("?mode=signup");
 	expect(window.location.hash).toBe("");
+});
+
+test("planu-share-preview-page clears the fragment and reloads when a second share link arrives on popstate", async () => {
+	await expect(import(/* @vite-ignore */ PORT_MODULE)).resolves.toHaveProperty(
+		"shareLinkPreviewContext",
+	);
+	await expect(import(/* @vite-ignore */ PAGE_MODULE)).resolves.toHaveProperty(
+		"PlanuSharePreviewPage",
+	);
+
+	const { shareLinkPreviewContext } = (await import(
+		/* @vite-ignore */ PORT_MODULE
+	)) as PortModule;
+	window.history.replaceState(
+		{},
+		"",
+		`${SHARE_PATH}${shareFragment(MARKER_EVENT_ID, MARKER_LINK_VALUE)}`,
+	);
+
+	const preview = vi.fn(
+		async (eventId: string): Promise<ShareLinkPreview> => ({
+			title:
+				eventId === MARKER_SECOND_EVENT_ID ? MARKER_SECOND_TITLE : MARKER_TITLE,
+			startsAt: "2026-07-04T12:00:00.000Z",
+			endsAt: "2026-07-04T14:00:00.000Z",
+			ownerName:
+				eventId === MARKER_SECOND_EVENT_ID ? MARKER_SECOND_OWNER : MARKER_OWNER,
+		}),
+	);
+	const { page } = mountPageHost(shareLinkPreviewContext, { preview });
+
+	await vi.waitFor(() => {
+		expect(visibleText(pageRoot(page))).toContain(MARKER_TITLE);
+	});
+	expect(preview).toHaveBeenCalledWith(MARKER_EVENT_ID, MARKER_LINK_VALUE);
+	expect(window.location.hash).toBe("");
+
+	window.history.pushState(
+		{},
+		"",
+		`${SHARE_PATH}${shareFragment(MARKER_SECOND_EVENT_ID, MARKER_SECOND_LINK_VALUE)}`,
+	);
+	window.dispatchEvent(new PopStateEvent("popstate"));
+
+	expect(window.location.hash).toBe("");
+	await vi.waitFor(() => {
+		expect(preview).toHaveBeenCalledWith(
+			MARKER_SECOND_EVENT_ID,
+			MARKER_SECOND_LINK_VALUE,
+		);
+	});
+	await vi.waitFor(() => {
+		expect(visibleText(pageRoot(page))).toContain(MARKER_SECOND_TITLE);
+	});
+	expect(visibleText(pageRoot(page))).toContain(MARKER_SECOND_OWNER);
+	expect(pageRoot(page).innerHTML).not.toContain(MARKER_SECOND_LINK_VALUE);
 });

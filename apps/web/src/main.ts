@@ -23,6 +23,9 @@ captureStartupErrors();
 // A share link's token leaves the address before anything that could record it
 // (analytics, observability) is even loaded.
 captureShareLink(location, history);
+// A second link in the same tab only changes the fragment, with no reload.
+// Registered here so it runs before any SDK's own listener.
+addEventListener("popstate", () => captureShareLink(location, history));
 
 // The language is set before the components are registered: if the
 // application painted first and changed afterward, the user would see the

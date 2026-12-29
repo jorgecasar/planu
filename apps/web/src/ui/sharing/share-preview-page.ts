@@ -37,32 +37,44 @@ export class PlanuSharePreviewPage extends LitElement {
 	@state() private preview: ShareLinkPreview | "unavailable" | undefined;
 
 	#link: ShareLink | null = null;
-	#requested = false;
+	#requested: ShareLink | null = null;
 
 	override connectedCallback(): void {
 		super.connectedCallback();
-		// `main.ts` has usually captured it already; this covers the rest.
-		captureShareLink(window.location, window.history);
-		this.#link = takeShareLink() ?? this.#link;
+		window.addEventListener("popstate", this.#takeLink);
+		this.#takeLink();
 		if (!this.#link) this.preview = "unavailable";
 	}
 
+	override disconnectedCallback(): void {
+		window.removeEventListener("popstate", this.#takeLink);
+		super.disconnectedCallback();
+	}
+
+	// `main.ts` has usually captured it already; this covers the rest.
+	#takeLink = (): void => {
+		captureShareLink(location, history);
+		const link = takeShareLink();
+		if (!link) return;
+		this.#link = link;
+		this.preview = undefined;
+		// `preview` may already be `undefined`, which would not schedule one.
+		this.requestUpdate();
+	};
+
 	override willUpdate(): void {
-		if (this.#requested || !this.port || !this.#link) return;
-		this.#requested = true;
+		if (!this.port || !this.#link || this.#link === this.#requested) return;
+		this.#requested = this.#link;
 		void this.#load(this.port, this.#link);
 	}
 
-	async #load(
-		port: ShareLinkPreviewPort,
-		{ eventId, token }: ShareLink,
-	): Promise<void> {
-		try {
-			this.preview = await port.preview(eventId, token);
-		} catch {
-			// One message for every cause: the person can only try again.
-			this.preview = "unavailable";
-		}
+	async #load(port: ShareLinkPreviewPort, link: ShareLink): Promise<void> {
+		// One message for every cause: the person can only try again.
+		const preview = await port
+			.preview(link.eventId, link.token)
+			.catch(() => "unavailable" as const);
+		// A newer link may have replaced this one while it was on its way.
+		if (link === this.#link) this.preview = preview;
 	}
 
 	override render() {
