@@ -6,10 +6,9 @@ Este repo trae configuración de agente versionada. Si acabas de clonar, ejecuta
 ### Skills
 
 Se declaran en `skills-lock.json` (versionado); sus cuerpos **no** se versionan.
-Las propias de Planu (`planu-*`) sí: viven en `.agents/skills/` con su symlink en
-`.claude/skills/`.
+
 `npm run setup` los restaura en `.agents/skills/` y los enlaza con symlinks
-relativos en `.claude/skills/`. Son 40, de cuatro orígenes:
+relativos en `.claude/skills/`. Son 40 de terceros, de cuatro orígenes:
 
 - `addyosmani/agent-skills` — 24 skills del ciclo de desarrollo.
 - `firebase/skills` — 12 skills de Firebase.
@@ -18,7 +17,7 @@ relativos en `.claude/skills/`. Son 40, de cuatro orígenes:
 - **Web Awesome** — `webawesome` y `webawesome-design`, que viajan dentro del
   propio paquete npm (`sourceType: local` en el lock, apuntando a
   `node_modules/@awesome.me/webawesome/dist/skills/`). Por eso `setup` ejecuta
-  `npm install` **antes** que `setup-skills.mjs`: sin `node_modules` no hay nada
+  `npm install` **antes** que `setup-skills.js`: sin `node_modules` no hay nada
   que enlazar. `npm update` las mantiene al día solas.
 
 Para añadir una skill de GitHub:
@@ -29,6 +28,9 @@ npx -y skills add <owner>/<repo> --skill <nombre> --agent claude-code -y
 
 Instalamos sólo para `claude-code`. Si algún día se usa otro agente, se repite
 el mismo `skills add` añadiéndolo a `--agent`: el lock no cambia.
+
+Aparte, las propias de Planu (`planu-*`) sí se versionan: viven en
+`.agents/skills/` con su symlink en `.claude/skills/`.
 
 ### Servidores MCP
 

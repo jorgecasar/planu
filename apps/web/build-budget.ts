@@ -4,7 +4,7 @@ const KiB = 1024;
 
 /**
  * Gzip budget per built JS chunk (`npm run build` fails past it; see
- * `scripts/check-chunk-budget.js` and the "Rendimiento" section of AGENTS.md).
+ * `scripts/check-chunk-budget.js` and .agents/skills/planu-rendimiento).
  *
  * Measured on 2026-12-16 (gzip KiB, raw KiB in brackets), budget = measured
  * + ~10 %, rounded up to 0.1:

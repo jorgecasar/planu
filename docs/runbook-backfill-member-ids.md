@@ -27,7 +27,7 @@ alguno, el script sale con código 2.
 ## Antes de ejecutarlo
 
 Es una escritura en producción con `firebase-admin`, que **se salta las
-reglas**. Cae en «luces encendidas» y en «preguntar primero» (ver `AGENTS.md`):
+reglas**. Cae en «persona delante» y en «preguntar primero» (ver `AGENTS.md`):
 no lo ejecuta un agente por su cuenta.
 
 1. Credenciales: `gcloud auth application-default login` con una cuenta con

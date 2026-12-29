@@ -22,7 +22,7 @@ playwright-report/
 
 # Skills de terceros: el contenido no se versiona, manda skills-lock.json.
 # Las propias (planu-*) sí se versionan.
-# Se restaura con `npm run setup` (scripts/setup-skills.mjs).
+# Se restaura con `npm run setup` (scripts/setup-skills.js).
 .agents/skills/*
 !.agents/skills/planu-*/
 .claude/skills/*

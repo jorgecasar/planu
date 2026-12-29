@@ -42,6 +42,8 @@ Functions). Firebase (Auth, Firestore, Storage, Hosting clásico), proyecto
   `SyntaxError`, porque esbuild no implementa los decoradores de TC39.
 - **La base de Firestore se llama `planu`, no `(default)`:** el cliente usa
   `getFirestore(app, "planu")`.
+- `useLiteralKeys` está desactivada en Biome: choca con
+  `noPropertyAccessFromIndexSignature` de `@tsconfig/strictest`.
 - **No actives `noUnusedPrivateClassMembers` ni apliques su autofix:** borra
   campos `@consume` que sí se usan (`const { user } = this`).
 - **Nada de comentarios en `biome.json`:** invalidan la configuración en
@@ -61,9 +63,20 @@ Functions). Firebase (Auth, Firestore, Storage, Hosting clásico), proyecto
 - **Baseline widely available** sin fallback; lo demás, con detección y una ruta
   que funcione (hoy: la IA integrada y WebMCP, ADR 0039 y 0040).
 - **La accesibilidad no es opcional:** el e2e falla con violaciones de axe.
-- **La IA de la nube sólo se abre a cuentas con el claim `premium`.** La regla
-  vive en `domain/ai-policy.ts` y los precios en `domain/ai-pricing.ts`; no las
+- Las fechas se guardan y se leen en la zona local de quien las escribe, sin
+  registrar cuál era (ADR 0010).
+
+### IA y coste
+
+- **La IA de la nube sólo se abre a cuentas con el claim `premium`**
+  (`scripts/set-premium.js`); la regla vive en `domain/ai-policy.ts`, no la
   dupliques.
+- Precios sólo en `domain/ai-pricing.ts`, con su copia en
+  `apps/functions/src/ai-pricing.ts`, vigilada por un test: se cambian juntas.
+- Todo importe mostrado es una estimación en USD, sin convertir. El precio de
+  Vertex no está verificado.
+- El modo de inferencia es una preferencia: mira `response.inferenceSource`.
+- Informe de uso y coste: `node scripts/ai-usage-report.js` (ADR 0024).
 
 ### Capas
 
@@ -88,10 +101,21 @@ darse por hecha.** No se amplían las exenciones de `biome.json` ni el tope de
 | Reglas de seguridad | `firestore.rules`, `storage.rules` |
 | Decisiones | `docs/adr/` (un ADR aceptado no se reescribe: otro lo supersede) |
 
-`tasks/` es historia: no se lee ni se actualiza salvo que un comando lo pida.
+Los ADR se numeran `NNNN-titulo-en-kebab-case.md`.
 
-Las PR entran con squash, así que `git branch --merged` miente: compara con
-`git diff origin/main origin/<rama> --name-only`.
+`tasks/` guarda el plan anterior a las issues; sólo lo usan `/plan`, `/build` y
+`/parallel`. Al escribir en él:
+
+- Una casilla se marca sólo con la evidencia al lado (comando y código de
+  salida, o fichero y línea). Lo que no se puede demostrar no se marca.
+- **Un agente nunca cierra** la revisión humana de las reglas, abrir un `.ics`
+  en una aplicación real ni lo que viva en `firebase.json`.
+- Lo obsoleto se tacha, no se borra.
+- El checkpoint lo evalúa la tarea que cierra la fase, en el mismo commit.
+
+Las PR entran con squash: el título queda como mensaje en `main`, así que se
+escribe como un commit convencional. Por eso `git branch --merged` miente: si
+`git diff origin/main origin/<rama> --name-only` sale vacío, ya está en `main`.
 
 ## Comandos
 
@@ -155,8 +179,11 @@ Saltarse `/spec` y `/plan` es el error caro ([ADR 0005](docs/adr/0005-sin-entorn
 - Un checker con contexto nuevo revisa el diff contra `main`, re-ejecuta la
   verificación y reporta hallazgos comprobados. Vuelven al mismo maker hasta que
   no quede ninguno; entonces se abre la PR.
-- Con seguridad o reglas de Firestore, además `security-auditor`, y con una
-  persona delante (también en migraciones y facturación).
+- Con seguridad o reglas de Firestore, además `security-auditor`.
+- Seguridad, reglas, migraciones, facturación y todo lo de radio de impacto
+  grande, con una persona delante. Sin ella, sólo si la comprobación es un
+  oráculo binario y difícil de falsear (tests, axe, umbrales).
+- Bucles cortos, de tres a diez pasos.
 - CI exige el veredicto publicado de otra IA (`kj review`) y rechaza la
   atribución a una IA en commits, título y descripción.
 
