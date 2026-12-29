@@ -13,7 +13,7 @@ import {
 } from "./verified-account.js";
 
 const FIRESTORE_EMULATOR =
-	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents";
+	"http://127.0.0.1:8181/v1/projects/demo-planu/databases/planu/documents";
 
 /**
  * Verificada, no sólo creada: ADR 0011 exige un email verificado para usar

@@ -23,7 +23,7 @@ let env: RulesTestEnvironment;
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-invites-oracle-test",
+		projectId: "demo-planu-invites-oracle-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

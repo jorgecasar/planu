@@ -64,7 +64,7 @@ const anInvite = (extra: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-invites-test",
+		projectId: "demo-planu-invites-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

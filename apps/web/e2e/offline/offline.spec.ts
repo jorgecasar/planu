@@ -16,7 +16,7 @@ import { signUpVerified } from "../verified-account.js";
  */
 
 const FIRESTORE_EVENTS =
-	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents/events";
+	"http://127.0.0.1:8181/v1/projects/demo-planu/databases/planu/documents/events";
 
 async function createEvent(page: Page, title: string): Promise<void> {
 	await openEditorByHand(page);

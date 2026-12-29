@@ -72,9 +72,9 @@ export default defineConfig({
 			env: {
 				VITE_USE_EMULATORS: "true",
 				VITE_FIREBASE_API_KEY: API_KEY,
-				VITE_FIREBASE_AUTH_DOMAIN: "planu-app.firebaseapp.com",
-				VITE_FIREBASE_PROJECT_ID: "planu-app",
-				VITE_FIREBASE_STORAGE_BUCKET: "planu-app.firebasestorage.app",
+				VITE_FIREBASE_AUTH_DOMAIN: "demo-planu.firebaseapp.com",
+				VITE_FIREBASE_PROJECT_ID: "demo-planu",
+				VITE_FIREBASE_STORAGE_BUCKET: "demo-planu.firebasestorage.app",
 				VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000",
 				VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000",
 				VITE_AI_CLOUD_FALLBACK: "false",

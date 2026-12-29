@@ -38,7 +38,7 @@ let env: RulesTestEnvironment;
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-push-tokens-test",
+		projectId: "demo-planu-push-tokens-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

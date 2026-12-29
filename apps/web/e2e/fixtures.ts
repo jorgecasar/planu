@@ -1,6 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 
-const PROJECT = "planu-app";
+const PROJECT = "demo-planu";
 const AUTH_RESET = `http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`;
 const FIRESTORE_RESET = `http://127.0.0.1:8181/emulator/v1/projects/${PROJECT}/databases/planu/documents`;
 
