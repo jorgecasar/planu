@@ -8,7 +8,11 @@ import { css, html, type ReactiveControllerHost } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import { formatEventDates, toInputDate } from "../../domain/format-dates.js";
-import { type Shift, shiftSchema } from "../../domain/opening-hours.js";
+import {
+	type OpeningHours,
+	type Shift,
+	shiftSchema,
+} from "../../domain/opening-hours.js";
 import { getLocale } from "../../i18n/localization.js";
 import { formatWeekdays, openingSentence } from "./opening-hours-section.js";
 
@@ -53,6 +57,11 @@ export const hoursFieldStyles = css`
 
 function toDate(day: string): Date {
 	return new Date(`${day}T00:00:00`);
+}
+
+/** The closed days already written. */
+function closedDaysOf({ closedDays }: Rows): Date[] {
+	return closedDays.flatMap(({ date }) => (date ? [toDate(date)] : []));
 }
 
 function shiftError(field: PropertyKey | undefined): string {
@@ -118,16 +127,25 @@ export class HoursField {
 			if (typeof shift === "string") return { error: shift };
 			shifts.push(shift);
 		}
-		if (rows.closedDays.some(({ date }) => !date)) {
+		const closedDays = closedDaysOf(rows);
+		if (closedDays.length < rows.closedDays.length) {
 			return { error: msg("Fill in the closed day.") };
 		}
-		const closedDays = rows.closedDays.map(({ date }) => toDate(date));
 		return {
 			hours: {
 				shifts: shifts.length ? shifts : undefined,
 				closedDays: closedDays.length ? closedDays : undefined,
 			},
 		};
+	}
+
+	/** The complete hours on screen, to warn while they are being written. */
+	current(initial: Hours): OpeningHours {
+		const rows = this.#rows(initial);
+		const shifts = rows.shifts
+			.map(parseShift)
+			.filter((shift) => typeof shift !== "string");
+		return { shifts, closedDays: closedDaysOf(rows) };
 	}
 
 	render(initial: Hours) {

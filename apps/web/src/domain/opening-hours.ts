@@ -43,17 +43,50 @@ const timeOfDay = (date: Date): string =>
 		.map((part) => String(part).padStart(2, "0"))
 		.join(":");
 
-/** The opening minute is inside the shift; the closing minute is not. */
-function covers(shift: Shift, at: Date): boolean {
+function coversDay(shift: Shift, at: Date): boolean {
 	const day = localDay(at);
-	const now = timeOfDay(at);
 	return (
 		localDay(shift.startDate) <= day &&
 		day <= localDay(shift.endDate) &&
-		shift.weekdays.includes(at.getDay()) &&
-		shift.opens <= now &&
-		now < shift.closes
+		shift.weekdays.includes(at.getDay())
 	);
+}
+
+/** The opening minute is inside the shift; the closing minute is not. */
+function covers(shift: Shift, at: Date): boolean {
+	const now = timeOfDay(at);
+	return coversDay(shift, at) && shift.opens <= now && now < shift.closes;
+}
+
+function isListedClosed(hours: OpeningHours, at: Date): boolean {
+	const day = localDay(at);
+	return hours.closedDays.some((closed) => localDay(closed) === day);
+}
+
+/**
+ * HU-1174: closed all day, because it is listed or no shift covers it.
+ * Without shifts, only the listed days are known to be closed.
+ */
+export function isClosedDay(hours: OpeningHours, at: Date): boolean {
+	if (isListedClosed(hours, at)) return true;
+	return (
+		hours.shifts.length > 0 &&
+		!hours.shifts.some((shift) => coversDay(shift, at))
+	);
+}
+
+export type HoursWarning = "closedDay" | "outsideHours";
+
+/** What the plan's day, and its time once written, deserve (HU-1174). */
+export function planWarning(
+	hours: OpeningHours | undefined,
+	day: Date | undefined,
+	moment: Date | undefined,
+): HoursWarning | undefined {
+	if (!hours || !day) return undefined;
+	if (isClosedDay(hours, day)) return "closedDay";
+	if (!moment || hours.shifts.length === 0) return undefined;
+	return isOpenAt({}, hours, moment) ? undefined : "outsideHours";
 }
 
 /**
@@ -79,7 +112,6 @@ export function isOpenAt(
 	at: Date,
 ): boolean {
 	if (event.kind === "multiDay") return false;
-	const day = localDay(at);
-	if (hours.closedDays.some((closed) => localDay(closed) === day)) return false;
+	if (isListedClosed(hours, at)) return false;
 	return hours.shifts.some((shift) => covers(shift, at));
 }
