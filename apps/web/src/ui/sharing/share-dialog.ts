@@ -61,34 +61,19 @@ export class PlanuShareDialog extends LitElement {
 		css`
 		form {
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) 9rem auto;
-			align-items: start;
+			/* One column, so the role help spans the whole form. */
+			grid-template-columns: minmax(0, 1fr);
 			gap: var(--wa-space-s);
 			margin-block-end: var(--wa-space-l);
 		}
 
-		/* The role hint makes the select taller than its neighbours, so the row
-		   aligns to the top and the button is pushed down past the labels. */
 		form > wa-button {
-			margin-block-start: var(--wa-space-xl);
+			justify-self: start;
 		}
 
-		/* The column is sized to its content and the role hint is long, so without a
-		   floor the select shrank until it read "Lect". 9rem keeps "Lector". */
+		/* Keeps a whole role name readable ("Lector", never "Lect"). */
 		wa-select[name="role"] {
 			min-inline-size: 9rem;
-		}
-
-		/* The three fields drop to their own rows before the email input gets too
-		   narrow to read what you typed. */
-		@media (max-width: 30rem) {
-			form {
-				grid-template-columns: 1fr;
-			}
-
-			form > wa-button {
-				margin-block-start: 0;
-			}
 		}
 
 		h3 {
@@ -111,7 +96,7 @@ export class PlanuShareDialog extends LitElement {
 			margin: 0;
 		}
 
-		.actions {
+		.handoff {
 			margin-block-end: var(--wa-space-l);
 		}
 
@@ -339,8 +324,7 @@ export class PlanuShareDialog extends LitElement {
 					</wa-select>
 					<wa-button type="submit" variant="brand" ?disabled=${this.busy || !this.#network.online}>
 						${msg("Invite")}
-					</wa-button>
-				</form>
+					</wa-button>				</form>
 				${this.#renderHandoff()}
 				<h3 tabindex="-1">${msg("People with access")}</h3>
 				<ul class="wa-list-plain">
@@ -423,14 +407,24 @@ export class PlanuShareDialog extends LitElement {
 		// One element for both roles, so keyboard focus survives the fallback.
 		const { canShare } = handoff;
 		return html`
-			<div class="actions wa-cluster">
-				<wa-button
-					data-action=${canShare ? "share" : "copy"}
-					@click=${canShare ? this.#shareLink : this.#copyLink}
-				>
-					${canShare ? msg("Share") : msg("Copy link")}
-				</wa-button>
-				<span role="status">${this.copied ? msg("Link copied.") : nothing}</span>
+			<p>${msg("planu does not send emails: send them the link yourself.")}</p>
+			<div class="handoff wa-cluster">
+				<div class="actions wa-cluster">
+					<wa-button
+						data-action=${canShare ? "share" : "copy"}
+						@click=${canShare ? this.#shareLink : this.#copyLink}
+					>
+						${canShare ? msg("Share") : msg("Copy link")}
+					</wa-button>
+					<span role="status">${this.copied ? msg("Link copied.") : nothing}</span>
+				</div>
+				${
+					canShare
+						? html`<wa-button data-action="copy-instead" appearance="plain" @click=${this.#copyLink}>
+								${msg("Copy link")}
+							</wa-button>`
+						: nothing
+				}
 			</div>
 		`;
 	}

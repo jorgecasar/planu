@@ -185,6 +185,9 @@ export interface SharingPort {
 	/** Declines invitation `id`. The record stays, so it can be reconsidered later. */
 	declineInvite(id: string): Promise<void>;
 
+	/** Puts an invitation the invitee just declined back to pending. */
+	undoDeclineInvite(id: string): Promise<void>;
+
 	/**
 	 * Rewrites an event's membership — adding, removing or re-roling a guest.
 	 * With `removedUid`, also leaves a tombstone (ADR 0015) and withdraws any
