@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import {
+	type BulkWriter,
+	FieldValue,
+	type Firestore,
+	Timestamp,
+} from "firebase-admin/firestore";
 
 /** The one thing the sweep needs from a Storage bucket. */
 export interface SweepBucket {
@@ -12,10 +17,36 @@ export interface SweepDeps {
 }
 
 /**
+ * Releases the account's usernames (HU-1130): the one it holds starts its
+ * 90-day hold now, and no record keeps the uid. Returns the writes inside an
+ * array so they are not awaited before the writer is closed.
+ */
+async function releaseUsernames(
+	uid: string,
+	firestore: Firestore,
+	writer: BulkWriter,
+): Promise<Promise<unknown>[]> {
+	const usernames = firestore.collection("usernames");
+	const held = await usernames.where("ownerUid", "==", uid).get();
+	const released = await usernames.where("releasedBy", "==", uid).get();
+	const releasedAt = Timestamp.now();
+	return [
+		...held.docs.map((name) =>
+			writer.update(name.ref, { ownerUid: null, releasedAt }),
+		),
+		// Released earlier: its hold is already running, so it is not restarted.
+		// Only `releasedBy` is written: someone else may claim it meanwhile.
+		...released.docs.map((name) =>
+			writer.update(name.ref, { releasedBy: null }),
+		),
+	];
+}
+
+/**
  * Deletes what a deleted account left behind that it owned: its events, its
  * write counter, its notification settings, its share links, its push tokens,
- * its event reminders and scheduled sends (and anonymises its AI usage records) and
- * everything under `events/{uid}/` in Storage. It reads at the moment it runs,
+ * its event reminders and scheduled sends (and anonymises its AI usage records),
+ * releases its usernames and deletes everything under `events/{uid}/` in Storage. It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
  * second run on a clean account finds nothing and does nothing.
  */
@@ -127,6 +158,7 @@ export async function sweepOwnedData(
 			writer.update(record.ref, { actorUid: "deleted" }),
 		),
 	]);
+	const usernameReleases = await releaseUsernames(uid, firestore, writer);
 	await writer.close();
 	await Promise.all([
 		deletions,
@@ -138,6 +170,7 @@ export async function sweepOwnedData(
 		tokenDeletions,
 		alertDeletions,
 		audits,
+		...usernameReleases,
 	]);
 
 	// The trailing slash keeps `events/ab/` out of the sweep of `events/a/`.
