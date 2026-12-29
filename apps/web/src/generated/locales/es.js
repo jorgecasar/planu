@@ -321,6 +321,7 @@ export const templates = {
 	sa4646d0dca5b3ef5: str`Borrando eventos: ${0} de ${1}…`,
 	sa47331bc9a5b2287: `Queda 1 día`,
 	sa48f81f001b893d2: `Usuario`,
+	sa51e9417c225cbc3: `No hemos podido abrir el evento compartido. Puede que el enlace haya caducado o se haya desactivado, o que el evento esté completo.`,
 	sa5a678067ed03275: `Al menos 6 caracteres.`,
 	sa60786902b0d805c: `Sin conexión. Tus cambios se guardan en este dispositivo.`,
 	sa60d6243f6469c7d: `No se ha podido cargar esta página. Comprueba tu conexión y recarga.`,

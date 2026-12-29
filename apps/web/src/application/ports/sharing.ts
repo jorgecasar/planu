@@ -108,6 +108,12 @@ export interface SharingPort {
 	revokeShareLink(eventId: string): Promise<{ revoked: boolean }>;
 
 	/**
+	 * Joins the event of a live link and resolves with the caller's role.
+	 * Verified accounts only; rejects when the link can't be used.
+	 */
+	redeemShareLink(eventId: string, value: string): Promise<{ role: string }>;
+
+	/**
 	 * Finds who an email belongs to, or `null` if they have no account.
 	 *
 	 * `null` means the lookup succeeded and found nothing. A rejected promise

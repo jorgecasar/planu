@@ -1121,4 +1121,73 @@ describe("share links are reached only through the sharing port's adapter", () =
 		expect(callable).toHaveBeenCalledWith({ eventId: "e1" });
 		expect(out).toEqual({ revoked: true });
 	});
+
+	test("the adapter exposes redeemShareLink", () => {
+		const adapter = adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		) as {
+			redeemShareLink?: (
+				eventId: string,
+				credential: string,
+			) => Promise<{ role: string }>;
+		};
+
+		expect(typeof adapter.redeemShareLink).toBe("function");
+	});
+
+	test("redeemShareLink attests, then calls the redeemShareLink callable and returns the role", async () => {
+		const adapter = adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		) as {
+			redeemShareLink?: (
+				eventId: string,
+				credential: string,
+			) => Promise<{ role: string }>;
+		};
+		callable.mockResolvedValueOnce({ data: { role: "reader" } });
+
+		expect(typeof adapter.redeemShareLink).toBe("function");
+		const out = await adapter.redeemShareLink?.(
+			"MARKER_EVENT_HU990",
+			"MARKER_LINK_HU990",
+		);
+
+		expect(initializeAppCheck).toHaveBeenCalledBefore(callable);
+		expect(getFunctions).toHaveBeenCalledWith(app, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"redeemShareLink",
+		);
+		expect(callable).toHaveBeenCalledWith({
+			eventId: "MARKER_EVENT_HU990",
+			token: ["MARKER", "LINK", "HU990"].join("_"),
+		});
+		expect(out).toEqual({ role: "reader" });
+	});
+
+	test("redeemShareLink propagates callable rejections such as a revoked or expired link", async () => {
+		const adapter = adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		) as {
+			redeemShareLink?: (
+				eventId: string,
+				credential: string,
+			) => Promise<{ role: string }>;
+		};
+		const failure = Object.assign(new Error("Link not available"), {
+			code: "functions/not-found",
+		});
+		callable.mockRejectedValueOnce(failure);
+
+		expect(typeof adapter.redeemShareLink).toBe("function");
+		await expect(
+			adapter.redeemShareLink?.("MARKER_EVENT_HU990", "MARKER_LINK_HU990"),
+		).rejects.toBe(failure);
+	});
 });

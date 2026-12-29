@@ -1,6 +1,7 @@
 import "./install/install-toast.js";
 import "./new-plan-link.js";
 import "./notifications/time-zone-sync.js";
+import "./sharing/share-link-redeem.js";
 import "./sharing/share-preview-page.js";
 
 import { hasAdminClaim } from "../application/is-admin.js";

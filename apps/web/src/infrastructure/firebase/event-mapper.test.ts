@@ -84,6 +84,20 @@ describe("toStoredEvent", () => {
 		expect(event).toBeNull();
 	});
 
+	test("maps the reader role written by redeemShareLink as viewer so the event opens as reader", () => {
+		const event = toStoredEvent({
+			...BASE_DOCUMENT,
+			memberIds: ["owner-1", "editor-1", "guest-1"],
+			roles: { "editor-1": "editor", "guest-1": "reader" },
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.roles).toEqual({
+			"editor-1": "editor",
+			"guest-1": "viewer",
+		});
+	});
+
 	test("un evento sin el campo allDay (anterior a la funcionalidad) se trata como de día completo", () => {
 		const { allDay: _allDay, ...withoutAllDay } = BASE_DOCUMENT;
 		const event = toStoredEvent(withoutAllDay);
