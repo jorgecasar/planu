@@ -351,7 +351,8 @@ export const redeemShareLink = onCall(
 
 /**
  * Claims a unique username (HU-1128). App Check enforced; verification, the
- * name rules and the daily limit are checked in `handleReserveUsername`.
+ * name rules, the live account and the daily limit are checked in
+ * `handleReserveUsername`.
  */
 export const reserveUsername = onCall(
 	{ region: FUNCTIONS_REGION, enforceAppCheck: true },

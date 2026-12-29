@@ -1,3 +1,4 @@
+import { getAuth } from "firebase-admin/auth";
 import { HttpsError } from "firebase-functions/v2/https";
 import {
 	dailyWindow,
@@ -73,13 +74,36 @@ async function spendAttempt(
 	}
 }
 
-/** Claims a username; an invalid one is refused before spending an attempt. */
+/**
+ * The token outlives the account: ask Auth whether it still exists and is
+ * enabled. Any other Auth failure propagates.
+ */
+async function requireLiveAccount(uid: string): Promise<void> {
+	let disabled: boolean;
+	try {
+		({ disabled } = await getAuth().getUser(uid));
+	} catch (error) {
+		if ((error as { code?: string }).code !== "auth/user-not-found") {
+			throw error;
+		}
+		throw new HttpsError("unauthenticated", "This account no longer exists");
+	}
+	if (disabled) {
+		throw new HttpsError("permission-denied", "This account is disabled");
+	}
+}
+
+/**
+ * Claims a username. An invalid name or a dead account is refused before
+ * spending an attempt.
+ */
 export async function handleReserveUsername(
 	{ auth, data }: ShareLinkCall,
 	deps: ReserveUsernameDeps,
 ): Promise<{ username: string }> {
 	const uid = requireVerified(auth);
 	const username = parseUsername(data);
+	await requireLiveAccount(uid);
 	await spendAttempt(uid, deps);
 	if ((await deps.store.claim(uid, username, deps.now)) === "taken") {
 		throw new HttpsError("already-exists", "That username is not available");
