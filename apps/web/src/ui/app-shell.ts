@@ -14,7 +14,11 @@ import { Router } from "@lit-labs/router";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { userContext } from "../application/context.js";
+import {
+	pendingEventDeletionContext,
+	userContext,
+} from "../application/context.js";
+import type { PendingDeletion } from "../application/delete-event.js";
 import {
 	type ErrorReporterPort,
 	errorReporterContext,
@@ -41,6 +45,7 @@ import type { InboxChange } from "./inbox/inbox-link.js";
 import type { NavigateRequest } from "./navigation.js";
 import { reloadOnceOnStaleChunk } from "./reload-on-stale-chunk.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
+import type { PlanuUndoDelete } from "./undo-delete-toast.js";
 
 /**
  * `userContext` normally resolves within a few hundred milliseconds.
@@ -245,6 +250,10 @@ export class PlanuApp extends LitElement {
 
 	#cancelSessionCheckTimeout: (() => void) | undefined;
 
+	@provide({ context: pendingEventDeletionContext })
+	@state()
+	protected hiddenPlans: { isHidden(id: string): boolean } | undefined;
+
 	@consume({ context: errorReporterContext, subscribe: true })
 	private errorReporter: ErrorReporterPort = noopErrorReporter;
 
@@ -276,6 +285,18 @@ export class PlanuApp extends LitElement {
 
 	#onNavigateRequest(event: CustomEvent<NavigateRequest>): void {
 		void this.#navigate(event.detail.path, {}, event.detail.replace);
+	}
+
+	/** A lost chunk rejects, loudly, before anything is written. */
+	async #onDeleteRequest(event: CustomEvent<PendingDeletion>): Promise<void> {
+		await loadDeferred();
+		(
+			this.renderRoot.querySelector("planu-undo-delete") as PlanuUndoDelete
+		).schedule(event.detail);
+	}
+
+	#onHiddenPlans(event: CustomEvent): void {
+		this.hiddenPlans = event.detail;
 	}
 
 	/** A rename or a verification fires no auth event: the profile says so. */
@@ -552,7 +573,7 @@ export class PlanuApp extends LitElement {
 			${this.user ? this.#renderHeader(this.user) : null}
 			<planu-offline-notice></planu-offline-notice>
 			<planu-connectivity-toast></planu-connectivity-toast>
-			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onUserUpdated} @email-verified=${this.#onUserUpdated}>
+			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onUserUpdated} @email-verified=${this.#onUserUpdated} @planu-delete-event=${this.#onDeleteRequest}>
 				${this.#renderBackLink()}
 				<planu-share-redeem .user=${this.user}></planu-share-redeem>
 				${
@@ -574,6 +595,7 @@ export class PlanuApp extends LitElement {
 			</main>
 			<planu-consent-banner></planu-consent-banner>
 			<planu-install-toast></planu-install-toast><planu-tz></planu-tz>
+			<planu-undo-delete @planu-hidden-plans=${this.#onHiddenPlans}></planu-undo-delete>
 			${this.user ? html`<div class="bar-space"></div>` : nothing}
 		`;
 	}

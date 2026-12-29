@@ -127,17 +127,14 @@ test("editar un evento actualiza la tarjeta", async ({ page }) => {
 	).toBeHidden();
 });
 
-test("borrar pide confirmación y luego elimina", async ({ page }) => {
+test("borrar no pide confirmación y ofrece deshacer", async ({ page }) => {
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
 	await cardAction(page, "Delete", "Concierto de verano");
-	await expect(page.getByText(/This permanently deletes/)).toBeVisible();
-	await page
-		.getByRole("button", { name: "Delete", exact: true })
-		.last()
-		.click();
 
+	await expect(page.getByText("Plan deleted")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
 	await expect(page.getByText("You have no events yet.")).toBeVisible();
 });
 

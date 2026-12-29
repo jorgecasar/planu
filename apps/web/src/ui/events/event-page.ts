@@ -55,9 +55,6 @@ const loadReminder = loadDialog(
 	() => import("../notifications/event-reminder.js"),
 );
 
-/** Which confirmation is open: none, deleting or leaving. */
-type Confirm = "" | "delete" | "leave";
-
 /**
  * An event's own page (`/app/events/:id`, #805): its cover whole, what, when
  * and where, the description and the info link, and every action the viewer
@@ -145,7 +142,7 @@ export class PlanuEventPage extends LitElement {
 	private user: SessionUser | null | undefined;
 
 	@state() private sharing = false;
-	@state() private confirm: Confirm = "";
+	@state() private leaving = false;
 	@state() private busy = false;
 	@state() private error = "";
 	@state() private coverFailed = false;
@@ -243,21 +240,21 @@ export class PlanuEventPage extends LitElement {
 				}
 				${
 					canLeave(event, uid)
-						? html`<wa-button data-action="leave" variant="danger" appearance="outlined" ?disabled=${!online} @click=${() => this.#ask("leave")}>
+						? html`<wa-button data-action="leave" variant="danger" appearance="outlined" ?disabled=${!online} @click=${this.#askLeave}>
 								${msg("Leave")}
 							</wa-button>`
 						: nothing
 				}
 				${
 					canDelete(event, uid)
-						? html`<wa-button data-action="delete" variant="danger" appearance="outlined" ?disabled=${!online} @click=${() => this.#ask("delete")}>
+						? html`<wa-button data-action="delete" variant="danger" appearance="outlined" ?disabled=${!online} @click=${this.#delete}>
 								${msg("Delete")}
 							</wa-button>`
 						: nothing
 				}
 			</div>
 			${online ? nothing : html`<p data-offline>${msg("Some actions need a connection")}</p>`}
-			${this.#renderConfirm("leave")} ${this.#renderConfirm("delete")}
+			${this.#renderLeaveConfirm()}
 			${
 				canManageMembers(event, uid)
 					? html`<planu-share-dialog
@@ -295,24 +292,17 @@ export class PlanuEventPage extends LitElement {
 		/>`;
 	}
 
-	#renderConfirm(kind: "delete" | "leave") {
+	#renderLeaveConfirm() {
 		const { title } = this.event;
-		const leave = kind === "leave";
 		return html`<wa-dialog
-			label=${leave ? msg("Leave event") : msg("Delete event")}
-			.open=${this.confirm === kind}
+			label=${msg("Leave event")}
+			.open=${this.leaving}
 			@wa-hide=${this.#cancel}
 		>
 			<p>
-				${
-					leave
-						? msg(
-								str`You will stop seeing “${title}”. Its owner would have to invite you again.`,
-							)
-						: msg(
-								str`This permanently deletes “${title}”. It cannot be undone.`,
-							)
-				}
+				${msg(
+					str`You will stop seeing “${title}”. Its owner would have to invite you again.`,
+				)}
 			</p>
 			${
 				this.error
@@ -326,29 +316,28 @@ export class PlanuEventPage extends LitElement {
 				slot="footer"
 				variant="danger"
 				?disabled=${this.busy}
-				@click=${() => this.#remove(kind)}
+				@click=${this.#leave}
 			>
-				${
-					leave
-						? this.busy
-							? msg("Leaving…")
-							: msg("Leave")
-						: this.busy
-							? msg("Deleting…")
-							: msg("Delete")
-				}
+				${this.busy ? msg("Leaving…") : msg("Leave")}
 			</wa-button>
 		</wa-dialog>`;
 	}
 
-	#navigate(path: string): void {
+	#emit<T>(type: string, detail: T): void {
 		this.dispatchEvent(
-			new CustomEvent<NavigateRequest>("planu-navigate", {
-				detail: { path },
-				bubbles: true,
-				composed: true,
-			}),
+			new CustomEvent<T>(type, { detail, bubbles: true, composed: true }),
 		);
+	}
+
+	#navigate(path: string): void {
+		this.#emit<NavigateRequest>("planu-navigate", { path });
+	}
+
+	#goHome(): void {
+		this.#emit<NavigateRequest>("planu-navigate", {
+			path: HOME_PATH,
+			replace: true,
+		});
 	}
 
 	#openShare(): void {
@@ -356,47 +345,40 @@ export class PlanuEventPage extends LitElement {
 		this.sharing = true;
 	}
 
-	#ask(kind: Confirm): void {
+	#askLeave(): void {
 		this.error = "";
-		this.confirm = kind;
+		this.leaving = true;
 	}
 
 	#cancel(): void {
-		this.confirm = "";
+		this.leaving = false;
 	}
 
-	/** Done, the event is no longer here to show: back to the list. */
-	async #remove(kind: "delete" | "leave"): Promise<void> {
+	/** No confirmation: the shell holds the deletion so it can be undone. */
+	#delete(): void {
+		this.#emit("planu-delete-event", {
+			id: this.event.id,
+			ownerUid: this.#uid,
+		});
+		this.#goHome();
+	}
+
+	/** Left, the event is no longer here to show: back to the list. */
+	async #leave(): Promise<void> {
 		const { eventRepository, event } = this;
 		if (!eventRepository || this.busy) return;
 		this.busy = true;
 		this.error = "";
 		// The local copy drops the event before the write ends, and this page
 		// with it: the route hears this first and then sends the list.
-		this.dispatchEvent(
-			new CustomEvent("planu-event-removing", {
-				detail: { id: event.id },
-				bubbles: true,
-				composed: true,
-			}),
-		);
+		this.#emit("planu-event-removing", { id: event.id });
 		try {
-			if (kind === "leave") await eventRepository.leave(event.id, this.#uid);
-			else await eventRepository.delete(event.id, this.#uid);
-			this.confirm = "";
-			this.dispatchEvent(
-				new CustomEvent<NavigateRequest>("planu-navigate", {
-					detail: { path: HOME_PATH, replace: true },
-					bubbles: true,
-					composed: true,
-				}),
-			);
+			await eventRepository.leave(event.id, this.#uid);
+			this.leaving = false;
+			this.#goHome();
 		} catch {
 			// The user sees the failure and can try again.
-			this.error =
-				kind === "leave"
-					? msg("You could not be removed from this event.")
-					: msg("The event could not be deleted. Please try again.");
+			this.error = msg("You could not be removed from this event.");
 		} finally {
 			this.busy = false;
 		}

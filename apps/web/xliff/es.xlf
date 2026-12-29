@@ -98,14 +98,6 @@
   <source>Delete</source>
         <target>Borrar</target>
 </trans-unit>
-<trans-unit id="scc342eb1f2b3826a">
-  <source>Delete event</source>
-        <target>Borrar evento</target>
-</trans-unit>
-<trans-unit id="s4b4bb32d2b4b5425">
-  <source>This permanently deletes “<x id="0" equiv-text="${title}"/>”. It cannot be undone.</source>
-        <target>Esto borra “<x id="0" equiv-text="${event.title}"/>” de forma permanente. No se puede deshacer.</target>
-</trans-unit>
 <trans-unit id="s2ceb11be2290bb1b">
   <source>Cancel</source>
         <target>Cancelar</target>
@@ -249,10 +241,6 @@
 <trans-unit id="se659b3e2fd393cb3">
   <source>Event generation is unavailable right now. You can still create the event by hand.</source>
         <target>La generación con IA no está disponible ahora mismo. Puedes crear el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s99f86fd4c980089d">
-  <source>The event could not be deleted. Please try again.</source>
-        <target>No se pudo borrar el evento. Inténtalo de nuevo.</target>
 </trans-unit>
 <trans-unit id="s6ab0047939c0771c">
   <source>Your events could not be loaded. Check your connection and reload.</source>
@@ -2385,6 +2373,14 @@
 <trans-unit id="sa0660d33c3019fc5">
   <source>To open these links in the app, allow it in your device's settings for planu.</source>
   <target>Para abrir estos enlaces en la aplicación, actívalo en los ajustes de planu de tu dispositivo.</target>
+</trans-unit>
+<trans-unit id="s0650634604d634ef">
+  <source>Plan deleted</source>
+  <target>Plan borrado</target>
+</trans-unit>
+<trans-unit id="s9267b4aa9bb6dd86">
+  <source>The plan could not be deleted. Please try again.</source>
+  <target>No se ha podido borrar el plan. Inténtalo de nuevo.</target>
 </trans-unit>
 <trans-unit id="sc0312a83402bf7d2">
   <source>Show 1 idea</source>

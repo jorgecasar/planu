@@ -159,20 +159,6 @@ test("«Google Calendar» abre la plantilla en otra pestaña sin opener", async 
 	expect([target, features]).toEqual(["_blank", "noopener"]);
 });
 
-test("cancelar el borrado no escribe nada", async () => {
-	const el = await mount(event());
-	const calls = withRepository(el);
-	$(el, '[data-action="delete"]')?.click();
-	await el.updateComplete;
-	dialogOf(el, "Delete event")
-		?.querySelector<HTMLElement>('wa-button[appearance="outlined"]')
-		?.click();
-	await vi.waitFor(() =>
-		expect(dialogOf(el, "Delete event")?.open).toBe(false),
-	);
-	expect(calls).toEqual([]);
-});
-
 test("el dueño puede editar, compartir y borrar", async () => {
 	const el = await mount(event());
 	expect(actions(el)).toEqual(["edit", "share", "delete"]);
@@ -277,35 +263,20 @@ async function confirm(el: PlanuEventPage, action: string, label: string) {
 	button?.click();
 }
 
-test("borrar pide confirmación, escribe y vuelve a la lista", async () => {
+test("borrar no abre diálogo de confirmación, difiere la escritura y vuelve a la lista", async () => {
 	const el = await mount(event());
 	const calls = withRepository(el);
 	const seen: unknown[] = [];
-	el.addEventListener("planu-event-removing", (e) =>
-		seen.push((e as CustomEvent).detail),
-	);
 	el.addEventListener("planu-navigate", (e) =>
 		seen.push((e as CustomEvent).detail),
 	);
-	await confirm(el, "delete", "Delete event");
+	$(el, '[data-action="delete"]')?.click();
+	await el.updateComplete;
+	expect(dialogOf(el, "Delete event")?.open ?? false).toBe(false);
+	expect(calls).toEqual([]);
 	await vi.waitFor(() =>
-		expect(seen).toEqual([{ id: "e1" }, { path: "/app", replace: true }]),
+		expect(seen).toEqual([{ path: "/app", replace: true }]),
 	);
-	expect(calls).toEqual([["delete", "e1", "u1"]]);
-});
-
-test("si borrar falla, el diálogo sigue abierto con el motivo", async () => {
-	const el = await mount(event());
-	withRepository(el, new Error("denied"));
-	await confirm(el, "delete", "Delete event");
-	await vi.waitFor(() =>
-		expect(
-			dialogOf(el, "Delete event")
-				?.querySelector("wa-callout")
-				?.textContent?.trim(),
-		).toBe("The event could not be deleted. Please try again."),
-	);
-	expect(dialogOf(el, "Delete event")?.open).toBe(true);
 });
 
 test("si salir falla, el diálogo sigue abierto con el motivo", async () => {

@@ -3,6 +3,7 @@ import "./new-plan-link.js";
 import "./notifications/time-zone-sync.js";
 import "./sharing/share-link-redeem.js";
 import "./sharing/share-preview-page.js";
+import "./undo-delete-toast.js";
 
 import { hasAdminClaim } from "../application/is-admin.js";
 import type { SessionUser } from "../application/ports/session.js";
@@ -20,6 +21,7 @@ import {
  * - The install invitation (#781): this only defines `<planu-install-toast>`,
  *   which asks for the install port only once there is a session.
  * - `<planu-tz>` (HU-1084), the time zone sync, idle without a session too.
+ * - `<planu-undo-delete>` (#1181) and the use case that holds a deletion.
  * - The share link page: here, as an `import()` of its own did not fit in the
  *   shell's budget.
  * - What a session needs (`onSession`): whether it is an admin's, as the
@@ -46,9 +48,7 @@ export default function afterFirstPaint(
 function offerWebMcpTools(): void {
 	if (!(document as { modelContext?: unknown }).modelContext) return;
 	// A chunk lost to a deploy only costs the agent its tools until a reload.
-	import("./webmcp/webmcp-element.js")
-		.then((m) => m.mountWebMcp())
-		.catch(reportError);
+	import("./webmcp/load-webmcp.js").catch(reportError);
 }
 
 /**

@@ -100,13 +100,8 @@ test("borrar desde la página vuelve a la lista sin el evento", async ({
 	await page.getByRole("link", { name: "Para borrar" }).click();
 
 	await page.getByRole("button", { name: "Delete", exact: true }).click();
-	// Not `getByRole("dialog")`: the button is slotted, so it hangs from the
-	// `<wa-dialog>`, not from the `<dialog>` inside its shadow root.
-	await page
-		.locator("wa-dialog[open]")
-		.getByRole("button", { name: "Delete", exact: true })
-		.click();
 	await expectBackOnList(page);
+	await expect(page.getByText("Plan deleted")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Para borrar" })).toHaveCount(
 		0,
 	);

@@ -22,6 +22,7 @@ import {
 	type EventsSnapshot,
 	eventsContext,
 	eventsInterestContext,
+	pendingEventDeletionContext,
 	userContext,
 } from "../../application/context.js";
 import type { StoredEvent } from "../../domain/event.js";
@@ -106,6 +107,11 @@ export class PlanuEventsView extends LitElement {
 	@state()
 	private eventsSnapshot: EventsSnapshot | undefined;
 
+	/** Plans being deleted leave the list before the repository knows. */
+	@consume({ context: pendingEventDeletionContext, subscribe: true })
+	@state()
+	private hiddenPlans: { isHidden(id: string): boolean } | undefined;
+
 	/**
 	 * Tells `firebase-provider.ts` whether this view is around to look at
 	 * `eventsSnapshot`. See `eventsContext`'s doc comment in `context.ts`:
@@ -181,9 +187,14 @@ export class PlanuEventsView extends LitElement {
 		const snapshot = this.eventsSnapshot;
 		if (!opened || snapshot?.status !== "ready") return;
 		this.#opened = undefined;
-		if (snapshot.events.some((event) => event.id === opened.id)) return;
+		if (this.#listed.some((event) => event.id === opened.id)) return;
 		// After a frame: the cards are painted and the shell has focused `main`.
 		requestAnimationFrame(() => this.#focusBeside(opened.neighbours));
+	}
+
+	get #listed(): StoredEvent[] {
+		const events = this.eventsSnapshot?.events ?? [];
+		return events.filter((event) => !this.hiddenPlans?.isHidden(event.id));
 	}
 
 	#focusBeside(neighbours: Neighbours): void {
@@ -267,7 +278,7 @@ export class PlanuEventsView extends LitElement {
 	}
 
 	override render() {
-		const all = this.eventsSnapshot?.events ?? [];
+		const all = this.#listed;
 		const visible = filterEvents(
 			all,
 			this.searchTerm,
