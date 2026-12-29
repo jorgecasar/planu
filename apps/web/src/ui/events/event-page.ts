@@ -44,6 +44,7 @@ import {
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
 import { renderDescription } from "./description.js";
+import { renderOpeningHours } from "./opening-hours-section.js";
 import { renderPlanLine } from "./plan-line.js";
 import { renderTagList } from "./tag-list.js";
 import { tagChipStyles } from "./tag-styles.js";
@@ -187,6 +188,7 @@ export class PlanuEventPage extends LitElement {
 				${event.location ? html`<span>${event.location}</span>` : nothing}
 			</div>
 			${event.description ? renderDescription(event.description) : nothing}
+			${renderOpeningHours(event)}
 			${
 				event.infoUrl
 					? html`<p><a
