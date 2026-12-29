@@ -1690,10 +1690,6 @@
   <source>Change option</source>
   <target>Cambiar de opción</target>
 </trans-unit>
-<trans-unit id="s021f54916e9abeec">
-  <source>The AI is not available right now.</source>
-  <target>La IA no está disponible ahora.</target>
-</trans-unit>
 <trans-unit id="s68d91b45b084e707">
   <source>Last day</source>
   <target>Último día</target>
@@ -2377,6 +2373,22 @@
 <trans-unit id="sa51e9417c225cbc3">
   <source>We couldn't open the shared event. The link may have expired or been turned off, or the event may be full.</source>
   <target>No hemos podido abrir el evento compartido. Puede que el enlace haya caducado o se haya desactivado, o que el evento esté completo.</target>
+</trans-unit>
+<trans-unit id="sbcdfe7517bdde3e6">
+  <source>That link can't be read. Use a web address such as https://example.com/event.</source>
+  <target>No se puede leer ese enlace. Usa una dirección web como https://example.com/event.</target>
+</trans-unit>
+<trans-unit id="sc7dce0043c576b78">
+  <source>Checking whether the AI is available…</source>
+  <target>Comprobando si la IA está disponible…</target>
+</trans-unit>
+<trans-unit id="s7cec6de985fed532">
+  <source>You are offline and the AI needs a connection. You can write the event by hand.</source>
+  <target>No tienes conexión y la IA la necesita. Puedes escribir el evento a mano.</target>
+</trans-unit>
+<trans-unit id="sd459598b2bc022dd">
+  <source>The AI is not available in this browser or device. You can write the event by hand.</source>
+  <target>La IA no está disponible en este navegador o dispositivo. Puedes escribir el evento a mano.</target>
 </trans-unit>
 </body>
 </file>
