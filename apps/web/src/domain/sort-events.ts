@@ -236,7 +236,7 @@ export function sortEvents<T extends PlanuEvent>(
  * `now` still counts as upcoming.
  *
  * This is the project's **only** definition of "past": it's used by the
- * card grid, the agenda, and — through `eventSpan`, which says the same
+ * card grid and — through `eventSpan`, which says the same
  * thing in a different shape — the monthly grid.
  */
 export function groupOf(event: PlanuEvent, now: Date): EventGroupName {

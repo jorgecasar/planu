@@ -15,9 +15,7 @@ import { customElement, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
 import { collectTags } from "../../domain/tags.js";
-import { buildAgenda } from "../calendar/agenda-days.js";
 import { cloudReachable } from "./ai-model-session.js";
-import "../calendar/agenda-view.js";
 import "../calendar/calendar-view.js";
 
 import {
@@ -282,8 +280,8 @@ export class PlanuEventsView extends LitElement {
 		const knownTags = collectTags(all);
 		const sorts = sortOptions();
 
-		// The agenda that gets exported is the one being viewed: `visible`, the
-		// events that already went through the filters, **before** grouping.
+		// What gets exported is what is being viewed: `visible`, the events that
+		// already went through the filters, **before** grouping.
 		// Passing the groups instead would leave the .ics with a single group,
 		// and nothing would catch it: the unit tests use their own data and the
 		// e2e only checks that a filter reduces things down to one VEVENT.
@@ -371,35 +369,19 @@ export class PlanuEventsView extends LitElement {
 		if (state === "loading") return this.#renderSkeletons();
 		if (state !== "list") return this.#renderEmpty(state);
 
-		// `visible`, not `all`: **the filter belongs to the screen, not to
-		// the card grid**. All three views hang off this same line and
-		// receive the same thing, which is what makes it impossible for one
-		// of them to end up unfiltered. And the "nothing matches" message
-		// comes out before the split, for all three too: an empty calendar
-		// doesn't explain why it's empty.
-		//
-		// `new Date()` here and not inside the domain: the clock is an
-		// input, and this view is the boundary where it's read. `homeSections`
-		// and `buildAgenda` receive the instant, and that's how they can be
-		// tested without depending on when the tests happen to run.
-		//
-		// It's read on every repaint and there's no timer, so an event that
-		// ends while the page is open doesn't jump from "upcoming" to "past"
-		// until the next render —a filter, a sort change, a snapshot—.
-		// Deliberate: a `setInterval` to reorder the screen under the cursor
-		// is more annoying than it is correct.
-		const now = new Date();
+		return this.#renderView(visible);
+	}
 
-		// The **interface's** language, not the browser's.
-		//
-		// `src/i18n/localization.ts` warns about this danger by its very
-		// name, and `calendar-view` already obeys it: if the browser asks
-		// for German, the interface serves English, and without passing the
-		// locale, `Intl` would format the agenda's day headings in German
-		// inside an English screen. It also goes to `homeSections` because
-		// the same value governs the collation of alphabetical order, and
-		// having the two views sort differently would be the same kind of
-		// divergence this review came to close.
+	/**
+	 * `visible`, not the whole snapshot: **the filter belongs to the screen,
+	 * not to the card grid**. Both views receive the same list, and the
+	 * "nothing matches" message comes out before this split for both too.
+	 */
+	#renderView(visible: StoredEvent[]) {
+		// The **interface's** language, not the browser's (see
+		// `i18n/localization.ts`): without it `Intl` would write German month
+		// and day names inside an English screen. It also governs the
+		// collation of alphabetical order in `homeSections`.
 		const locale = getLocale();
 
 		if (this.view === "calendar") {
@@ -413,15 +395,17 @@ export class PlanuEventsView extends LitElement {
       ></planu-calendar-view>`;
 		}
 
-		if (this.view === "agenda") {
-			return html`<planu-agenda-view
-        .agenda=${buildAgenda(visible, { now, sort: this.sort, locale })}
-        ?narrowed=${this.#narrowed}
-      ></planu-agenda-view>`;
-		}
-
+		// The clock is an input and this view is the boundary where it's read,
+		// so `homeSections` can be tested with a fixed instant. No timer: an
+		// event that ends while the page is open moves to "past" on the next
+		// render, rather than reordering the screen under the cursor.
+		const sections = homeSections(visible, {
+			now: new Date(),
+			sort: this.sort,
+			locale,
+		});
 		return html`<planu-event-groups
-      .sections=${homeSections(visible, { now, sort: this.sort, locale })}
+      .sections=${sections}
       ?narrowed=${this.#narrowed}
     ></planu-event-groups>`;
 	}
