@@ -17,7 +17,8 @@ components. Del prototipo se conservan el concepto, el modelo de datos, las
 reglas de seguridad —reescritas, ver más abajo— y el proyecto de Firebase
 `planu-app`.
 
-La especificación de producto original está en [`docs/blueprint.md`](docs/blueprint.md);
+La especificación vigente es [`SPEC.md`](SPEC.md). La original del prototipo está
+en [`docs/blueprint.md`](docs/blueprint.md);
 del prototipo, sólo su identidad visual (paleta, tipografías) se revisó y se
 decidió adoptar, en el [ADR 0008](docs/adr/0008-identidad-visual.md) — el resto
 del documento sigue sin revisar para esta reescritura. El modelo de datos real
@@ -27,19 +28,20 @@ prototipo: se mantiene al día con `apps/web/src/domain/event.ts` y
 
 ## Stack
 
-Monorepo con npm workspaces (`apps/*`, `packages/*`). Hoy sólo existe
-`apps/web`.
+Monorepo con npm workspaces (`apps/*`, `packages/*`): `apps/web` es la
+aplicación y `apps/functions` las Cloud Functions. `packages/` aún no existe.
+Node 24 o superior.
 
 | Capa | Elección |
 | --- | --- |
 | Componentes | Lit 3 (web components) |
 | Librería de UI | Web Awesome 3 (`@awesome.me/webawesome`) |
-| Build y dev server | Vite 7 |
+| Build y dev server | Vite 8 |
 | Lenguaje | TypeScript 5.9, `@tsconfig/strictest` |
-| Tests unitarios | Vitest 4 en modo browser (Playwright/Chromium) |
+| Tests unitarios | Vitest 5; la web, en modo browser (Playwright/Chromium) |
 | Tests e2e | Playwright + axe-core |
 | Lint y formato | Biome 2, `lit-analyzer` |
-| Backend | Firebase: Auth, Firestore, Storage |
+| Backend | Firebase: Auth, Firestore, Storage, Cloud Functions |
 | Despliegue | Firebase Hosting clásico, proyecto `planu-app` |
 
 ### Detalles de configuración que no son obvios
@@ -70,8 +72,8 @@ Monorepo con npm workspaces (`apps/*`, `packages/*`). Hoy sólo existe
    deja al editor sin guardar ni subir imágenes. El patrón es deliberado —con
    `@tsconfig/strictest`, estrechar sobre variables locales es lo que evita el
    `!` más abajo, porque `this.firestore` pierde el estrechamiento tras el
-   primer `await`— y hay 26 campos `@consume` en el proyecto, así que sembrar
-   `biome-ignore` en cada uno sería peor.
+   primer `await`— y hay decenas de campos `@consume` en el proyecto, así que
+   sembrar `biome-ignore` en cada uno sería peor.
 
 **Si `npm run lint` sale con 1 sin mostrar ningún hallazgo, reintenta.** Con
 `vcs.enabled` Biome consulta git para respetar `.gitignore`, y si el índice está
@@ -135,21 +137,16 @@ No es portabilidad; Firebase se queda.
 `main.ts` fija el idioma antes de cargar la interfaz. `apps/web/arch/layers.test.ts`
 (`npm run test:arch`) vigila estas fronteras y que la raíz de `src/` no reciba
 carpetas nuevas.
-Existen las cuatro capas, y
-`application/ports/` tiene siete puertos: sesión (T36), analítica (T31),
-borrado de cuenta (T32), repositorio de eventos y almacén de imágenes
-(T37/T38), compartición (`SharingPort`) y modelo de IA (`AiModelPort`). Ningún
-fichero de `ui/` importa ya Firebase. Todo lo que conoce al proveedor vive en
-`infrastructure/firebase/`, incluidos `firebase-provider.ts` —la raíz de
-composición: inicializa la app y publica los contextos— y `config.ts`; hasta
-GH-108 vivían en un
-`src/firebase/` aparte. Los contextos que consume la interfaz se definen en
-`application/context.ts`, junto a los de los puertos, para que ningún
-componente importe de `infrastructure/`. Fuera de ahí ya no queda nada
-acoplado: desde GH-185, Sentry vive en `infrastructure/sentry/`, sin
-Firebase, y `infrastructure/firebase/observability.ts` añade
-`firebase/performance` y arranca las dos mitades. Desde T39, la interfaz
-vive entera en `src/ui/`, organizada por funcionalidad dentro de ella.
+Existen las cuatro capas. Cada dependencia externa entra por un puerto de
+`application/ports/` (sesión, repositorio de eventos, imágenes, compartición,
+modelo de IA y los demás que hay en la carpeta). Ningún fichero de `ui/` importa
+Firebase. Todo lo que conoce al proveedor vive en `infrastructure/firebase/`,
+incluidos `firebase-provider.ts` —la raíz de composición: inicializa la app y
+publica los contextos— y `config.ts`. Los contextos que consume la interfaz se
+definen en `application/context.ts`, junto a los de los puertos, para que ningún
+componente importe de `infrastructure/`. Sentry vive aparte, en
+`infrastructure/sentry/`, sin Firebase. La interfaz vive entera en `src/ui/`,
+organizada por funcionalidad.
 
 **La regla, y no es opcional: toda tarea que toque un componente acoplado lo
 deja tras su puerto antes de darse por hecha.** Es lo que hace incremental la
@@ -168,39 +165,12 @@ Lo vigilan dos cosas, no la buena voluntad:
    en Node, sin emuladores, junto a la calidad estática.
 
 **La métrica de progreso son los ficheros acoplados, no las entradas de la
-lista.** Hoy son **24 ficheros**, todos en `infrastructure/firebase/**`
-—trece fuentes y once tests—. GH-108 trasladó ahí los siete de
-`src/firebase/`, y la lista perdió una entrada; el recuento bajó de 25 a 24
-porque `context.ts` sólo importaba Firebase para tipar tres contextos que
-nadie consumía, y sin ellos pasó a `application/`. GH-185 quitó la última
-entrada ajena, `observability/index.ts`, sin mover el recuento: liberó ese
-fichero y añadió `infrastructure/firebase/observability.ts`. GH-109 (#294)
-absorbió `storage.ts` y su test en `image-store.ts` y su test, sin fichero
-nuevo (24 → 22). El tope está
-fijado en `arch/boundary.test.ts`: migrar un componente acoplado lo baja,
-pero un adaptador nuevo bajo `infrastructure/firebase/` —el único sitio donde el
-acoplamiento es intencional— puede subirlo, siempre con su motivo
-documentado en el propio comentario del test. Ya ha pasado varias veces, de
-19 (tras T36) a 27 (tras T32) y a 29 (tras T38 y T37); después, de 29 a 28
-con la migración a `SharingPort`: tres ficheros ya acoplados
-(`sharing/user-directory.ts`, `sharing/share-dialog.ts`,
-`profile/profile-view.ts`) pasaron tras ese puerto nuevo (mismo patrón que
-`AccountDataPort`, T32), con dos ficheros de adaptador nuevos compensando
-parte de los tres que se liberaron. De ahí bajó a 24: GH-107 (#121) puso
-`ai-event-generator.ts` y su test tras `AiModelPort` a cambio de un
-adaptador (28 → 27), GH-106 (#122) llevó la sugerencia de etiquetas por el
-mismo puerto y liberó `event-editor.ts` (27 → 26), y GH-105 (#159) llevó
-`sharing/invitations.ts` e `invitations-inbox.ts` tras `SharingPort` sin
-fichero nuevo (26 → 24). GH-100 (#161) lo subió a 25 con
-`account-data-adapter.test.ts`, que prueba el borrado de cuenta sin
-emulador. GH-300 fundió `collection-controller.ts` y su test en
-`events-controller.ts`, su único consumidor (22 → 20). GH-244 lo subió a 21 con
-`firebase-provider.test.ts`: la raíz de composición no tenía test y el suyo no
-puede vivir fuera de `infrastructure/firebase/`. HU-429 lo subió a 22 con
-`observability.test.ts`: la puerta que arranca Sentry y Performance sólo tras
-el consentimiento no tenía test. HU-447 lo subió a 24 con
-`account-export-adapter.ts` y su test. Nunca por una entrada añadida a la lista para esquivar el
-recuento, sólo por ficheros nuevos en el sitio al que pertenecen.
+lista.** Hoy son **31 ficheros**, todos en `infrastructure/firebase/**`. El tope
+está en `arch/boundary.test.ts` (`TOPE_ACOPLADOS`): migrar un componente acoplado
+lo baja; un adaptador nuevo bajo `infrastructure/firebase/` —el único sitio donde
+el acoplamiento es intencional— puede subirlo, siempre con su motivo en el
+comentario del test, que guarda el historial. Nunca se sube por una entrada
+añadida a la lista para esquivar el recuento.
 
 Y el vigilante vigila **la puerta además de la lista**: comprueba que siga
 existiendo exactamente un `override` que impone la regla y otro que exime, y que
@@ -217,9 +187,12 @@ de política sin dependencias, y sólo lo detectó una revisión.
 | Qué | Dónde |
 | --- | --- |
 | Aplicación web | `apps/web/src/` |
+| Cloud Functions | `apps/functions/src/` |
+| Scripts de desarrollo y operación | `scripts/` |
+| Trabajo pendiente | issues de GitHub, con sus criterios de aceptación |
 | Tests unitarios | junto al fuente, `*.test.ts` |
 | Tests e2e | `apps/web/e2e/` |
-| Paquetes compartidos | `packages/` (vacío por ahora) |
+| Paquetes compartidos | `packages/` (todavía no existe) |
 | Documentación general | `docs/` |
 | Decisiones arquitectónicas | `docs/adr/` |
 | Plan de trabajo vigente | `tasks/plan.md` |
@@ -266,9 +239,9 @@ Lo que sí funciona es comparar contenido:
 git diff origin/main origin/<rama> --name-only    # vacío = ya está en main
 ```
 
-Y aplasta **antes** de abrir la PR: es la convención de este repo, y así el
-mensaje del commit lo escribe quien conoce el cambio, no el formulario de
-GitHub.
+Cada commit de la rama tiene un solo propósito y no hace falta aplastarlos a
+mano: GitHub los aplasta al fusionar. El título de la PR es el mensaje que queda
+en `main`, así que se escribe como un commit convencional.
 
 ## Comandos
 
@@ -286,7 +259,9 @@ npm run lint        # Biome: formato y lint
 npm run lint:fix    # Biome con autoarreglo
 npm run lint:lit    # lit-analyzer sobre las plantillas
 npm run typecheck   # tsc --noEmit
-npm run emulators   # emuladores de Firebase (auth, firestore, storage)
+npm run test:rules  # reglas de Firestore y Storage (necesita emuladores)
+npm run test:arch   # fronteras entre capas y configuración; sin emuladores
+npm run emulators   # emuladores de Firebase (auth, firestore, storage), proyecto demo-planu
 ```
 
 `npm test` y los dos `test:e2e*` necesitan el navegador de Playwright:
@@ -474,8 +449,10 @@ Por defecto, **Baseline widely available** sin fallback. Todo lo que no lo sea
 va detrás de detección de disponibilidad y degrada a una ruta que sí funcione
 en cualquier navegador moderno.
 
-Hoy la única excepción es la IA integrada, y la resuelve el SDK de Firebase AI
-Logic. Sin ella y sin derecho a la nube, el aviso remite al alta manual.
+Hoy las excepciones son dos. La IA integrada la resuelve el SDK de Firebase AI
+Logic; sin ella y sin derecho a la nube, el aviso remite al alta manual. Las
+herramientas WebMCP ([ADR 0039](docs/adr/0039-webmcp-lectura-en-el-navegador.md)
+y [0040](docs/adr/0040-webmcp-crear-eventos.md)) siguen un borrador del estándar.
 
 ## Idiomas
 
@@ -543,8 +520,8 @@ convertir (`apps/functions/src/ai-pricing.ts` es una copia vigilada por un test)
 
 ## Despliegue
 
-**Un push a `main` que pase la verificación despliega.** Hosting, reglas e
-índices, en un solo `firebase deploy`. Todo vive en
+**Un push a `main` que pase la verificación y los e2e despliega.** Hosting,
+Functions, reglas e índices, en un solo `firebase deploy`. Todo vive en
 `.github/workflows/ci.yml`; el porqué, en
 [`docs/adr/0004`](docs/adr/0004-despliegue-continuo.md).
 
@@ -552,9 +529,11 @@ convertir (`apps/functions/src/ai-pricing.ts` es una copia vigilada por un test)
 reales, así que no existe el dato que un entorno de preproducción viene a
 proteger. Se llegó a montar y se deshizo; el motivo y lo que habrá que hacer al
 lanzar están en [`docs/adr/0005`](docs/adr/0005-sin-entornos-de-preview.md).
-La consecuencia a tener presente es que **la CSP y las cabeceras de caché no las
-prueba nadie automáticamente**: los e2e corren contra `npm run dev` y nunca ven
-la configuración de hosting. Se comprueban a mano tras desplegar.
+La consecuencia a tener presente es que **ningún test sirve la CSP ni las
+cabeceras de caché antes de publicar**: los e2e corren contra `npm run dev`.
+`arch/hosting-headers.test.ts` vigila lo que pide `firebase.json`, y tras
+desplegar el workflow avisa si producción no sirve las cabeceras de seguridad,
+sin marcar el job en rojo. Lo demás se comprueba a mano.
 
 Tres cosas que no son obvias y que conviene no deshacer:
 
@@ -711,13 +690,12 @@ el mismo `skills add` añadiéndolo a `--agent`: el lock no cambia.
   utilizable la skill `browser-testing-with-devtools`.
 
 Están registrados con scope local, fuera del repo: un clon nuevo debe volver a
-registrarlos (ver `CLAUDE.md`).
+registrarlos (ver «Tras clonar»).
 
 ### Búsqueda semántica (qmd)
 
-**No está montada.** `docs/` sólo tiene los dos ficheros heredados de planu, que
-no son corpus suficiente. Merece la pena montarla cuando haya ADRs y
-especificaciones; `scripts/setup-skills.js` ya contempla el reindexado si
+**qmd no está montada**: la consulta semántica del repo se hace con el RAG de
+`kj` (`kj rag query`). `scripts/setup-skills.js` reindexa qmd si algún día
 aparece `.qmd/index.yml`.
 
 ## Cómo trabajar aquí
@@ -791,6 +769,10 @@ convergencia, todo antes de que exista un PR.**
    encendidas» arriba) llevan además `security-auditor` en paralelo al
    `code-reviewer`, no en su lugar.
 
+CI exige además, en cada PR, el veredicto publicado de una revisión de otra IA
+(`kj review`, workflow `kj-verdicts.yml`) y rechaza la atribución a una IA en
+commits, título o descripción (`kj-no-ai-attribution.yml`).
+
 ### Verificar de verdad
 
 1. **Comprueba el código de salida, no la salida.** Leer «Tests passed» en un
@@ -853,18 +835,13 @@ Antes de pedir revisión:
   Logic híbrido, implementado desde imagen y desde texto pegado.
 - ~~Convención de nombres para las imágenes en Storage~~ — **resuelto**: ver
   «Estado de seguridad» más abajo, `events/{userId}/{fileName}`.
-- **Arquitectura hexagonal, implantada.** El alcance está fijado
-  en [`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md):
-  tres puertos —sesión, repositorio de eventos, almacén de imágenes— más
-  analítica y borrado de cuenta. Los cinco viven ya tras su puerto, y se
-  sumaron dos fuera de ese alcance, compartición y modelo de IA; desde
-  GH-185 no queda nada acoplado fuera de `infrastructure/firebase/**`.
-  La frontera de `src/ui/` está cerrada y vigilada por `layers.test.ts`. Ver T39 en `tasks/todo.md`.
-- **Backfill de `memberIds` en eventos de la fase 1.** Sigue sin entregarse:
-  exige `firebase-admin` (cae en «preguntar primero») y, antes de eso, saber
-  si la base `planu` tiene documentos heredados sin ese campo — la primera
-  pregunta abierta de `SPEC.md`, todavía sin comprobar. Bloquea el despliegue
-  con datos reales, no el desarrollo (ver Checkpoint A en `tasks/plan.md`).
+- ~~Arquitectura hexagonal~~ — **implantada**; el alcance inicial está en
+  [`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md) y
+  la frontera la vigilan `layers.test.ts` y `boundary.test.ts`.
+- **Backfill de `memberIds` en eventos de la fase 1.** El script y su
+  [runbook](docs/runbook-backfill-member-ids.md) existen; no consta que se haya
+  ejecutado en producción. Es una escritura con `firebase-admin`, así que se
+  pregunta primero.
 - **Zona horaria entre invitados.** El
   [ADR 0010](docs/adr/0010-all-day-flag-y-zona-horaria.md) añadió la bandera
   `allDay` pero dejó la zona horaria pospuesta: toda fecha se guarda y se lee
@@ -889,6 +866,8 @@ los instala; se copiaron a mano desde `addyosmani/agent-skills`).
 | `/code-simplify` | Reducir complejidad sin cambiar comportamiento |
 | `/launch` | Checklist de prelanzamiento y decisión go/no-go |
 | `/webperf` | Auditoría de rendimiento web |
+
+Además hay un `/parallel` y los comandos `/kj-*` de `kj`, en la misma carpeta.
 
 ### Subagentes
 
