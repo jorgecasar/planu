@@ -29,6 +29,43 @@ section:first-child .group-title {
 	text-overflow: ellipsis;
 }
 
+/* A day: its date on the left, its cards beside it (#806). */
+.day-group {
+	display: grid;
+	grid-template-columns: 2.75rem minmax(0, 1fr);
+	gap: var(--wa-space-s);
+	align-items: start;
+}
+
+/* Not stretched to the row's height, so it has room to stick. */
+.day-date {
+	position: sticky;
+	inset-block-start: var(--wa-space-s);
+	display: grid;
+	justify-items: center;
+	line-height: var(--wa-line-height-condensed);
+}
+
+.day-date .day {
+	font-size: var(--wa-font-size-xl);
+	font-weight: var(--wa-font-weight-bold);
+	font-variant-numeric: tabular-nums;
+}
+
+.day-date .month {
+	font-size: var(--wa-font-size-xs);
+	text-transform: uppercase;
+}
+
+/* Undated events and «Next up» keep the column too, so every card starts at
+   one edge. */
+.day-events {
+	grid-column: 2;
+	display: grid;
+	gap: var(--wa-space-l);
+	min-inline-size: 0;
+}
+
 wa-details {
 	margin-block-start: var(--wa-space-m);
 }

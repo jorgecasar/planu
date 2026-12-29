@@ -5,12 +5,15 @@ import { msg, str } from "@lit/localize";
 import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { StoredEvent } from "../../domain/event.js";
+import { dateBlockParts } from "../../domain/format-dates.js";
 import {
 	ENDING_SOON_DAYS,
 	type HomeSections,
 } from "../../domain/home-sections.js";
 import { shouldRevealPast } from "../../domain/sort-events.js";
+import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import { type DayGroup, groupByDay } from "./day-groups.js";
 import styles from "./event-groups.css?inline";
 
 const EMPTY: HomeSections<StoredEvent> = {
@@ -78,7 +81,11 @@ export class PlanuEventGroups extends LitElement {
 								msg("The soonest plan from today on."),
 							)}
 							<div class="grid">
-								<planu-event-card .event=${next}></planu-event-card>
+								<div class="day-group">
+									<div class="day-events">
+										<planu-event-card .event=${next}></planu-event-card>
+									</div>
+								</div>
 							</div>
 						</section>`
 					: nothing
@@ -170,15 +177,35 @@ export class PlanuEventGroups extends LitElement {
 		</section>`;
 	}
 
+	/** One row per day: its date stays in sight while its cards scroll by. */
 	#renderGrid(events: readonly StoredEvent[], notes: readonly string[] = []) {
 		return html`<div class="grid">
-			${events.map(
-				(event, index) => html`<planu-event-card
-					compact
-					.event=${event}
-					.note=${notes[index] ?? ""}
-				></planu-event-card>`,
-			)}
+			${groupByDay(events, notes).map((day) => this.#renderDay(day))}
+		</div>`;
+	}
+
+	/** Hidden from assistive technology: each card reads its full period. */
+	#renderDayDate(date: Date) {
+		const { day, month } = dateBlockParts(date, getLocale());
+		return html`<span class="day-date" aria-hidden="true">
+			<span class="day">${day}</span>
+			<span class="month">${month}</span>
+		</span>`;
+	}
+
+	#renderDay({ date, items }: DayGroup) {
+		return html`<div class="day-group">
+			${date ? this.#renderDayDate(date) : nothing}
+			<div class="day-events">
+				${items.map(
+					({ event, note }) => html`<planu-event-card
+						compact
+						.datedOutside=${date !== null}
+						.event=${event}
+						.note=${note}
+					></planu-event-card>`,
+				)}
+			</div>
 		</div>`;
 	}
 }
