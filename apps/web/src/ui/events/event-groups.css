@@ -46,13 +46,13 @@ section:first-child .group-title {
 	line-height: var(--wa-line-height-condensed);
 }
 
-.day-date .day {
+.day {
 	font-size: var(--wa-font-size-xl);
 	font-weight: var(--wa-font-weight-bold);
 	font-variant-numeric: tabular-nums;
 }
 
-.day-date .month {
+.month {
 	font-size: var(--wa-font-size-xs);
 	text-transform: uppercase;
 }

@@ -184,18 +184,18 @@ export class PlanuEventGroups extends LitElement {
 		</div>`;
 	}
 
-	/** Hidden from assistive technology: each card reads its full period. */
-	#renderDayDate(date: Date) {
-		const { day, month } = dateBlockParts(date, getLocale());
-		return html`<span class="day-date" aria-hidden="true">
-			<span class="day">${day}</span>
-			<span class="month">${month}</span>
-		</span>`;
-	}
-
 	#renderDay({ date, items }: DayGroup) {
+		const parts = date && dateBlockParts(date, getLocale());
+		// Hidden from assistive technology: each card reads its full period.
 		return html`<div class="day-group">
-			${date ? this.#renderDayDate(date) : nothing}
+			${
+				parts
+					? html`<span class="day-date" aria-hidden="true">
+							<span class="day">${parts.day}</span>
+							<span class="month">${parts.month}</span>
+						</span>`
+					: nothing
+			}
 			<div class="day-events">
 				${items.map(
 					({ event, note }) => html`<planu-event-card
