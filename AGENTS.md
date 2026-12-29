@@ -1,636 +1,137 @@
 # planu
 
 Planificador de eventos: crear, listar, buscar, filtrar, ordenar y compartir
-eventos con título, descripción, ubicación, fechas —con o sin hora—,
-etiquetas e imagen. **Los eventos son privados por defecto: sólo su creador
-los lee y los modifica, salvo que invite a alguien más como lector o
-editor** (ver [ADR 0006](docs/adr/0006-sharing-with-invited-members.md)).
+eventos. **Los eventos son privados por defecto: sólo su creador los lee y los
+modifica, salvo que invite a alguien como lector o editor**
+([ADR 0006](docs/adr/0006-sharing-with-invited-members.md)). Si algún documento
+dice que son públicos de lectura, está equivocado: fue una fuga real
+([ADR 0002](docs/adr/0002-eventos-privados-por-usuario.md)).
 
-Si lees en algún sitio que son públicos de lectura, es documentación heredada
-del prototipo y está equivocada. La lectura pública fue una fuga real que se
-corrigió; ver [`docs/adr/0002-eventos-privados-por-usuario.md`](docs/adr/0002-eventos-privados-por-usuario.md).
+La especificación vigente es [`SPEC.md`](SPEC.md); el modelo de datos,
+[`docs/backend.json`](docs/backend.json), al día con
+`apps/web/src/domain/event.ts` y `firestore.rules`.
 
-Esta es la **segunda implementación** del proyecto. La primera fue un prototipo
-generado con Firebase Studio en julio de 2025 (Next.js, React y shadcn/ui),
-abandonado el mismo día; se sustituyó por completo por esta reescritura con web
-components. Del prototipo se conservan el concepto, el modelo de datos, las
-reglas de seguridad —reescritas, ver más abajo— y el proyecto de Firebase
-`planu-app`.
+## Lee antes de tocar
 
-La especificación vigente es [`SPEC.md`](SPEC.md). La original del prototipo está
-en [`docs/blueprint.md`](docs/blueprint.md);
-del prototipo, sólo su identidad visual (paleta, tipografías) se revisó y se
-decidió adoptar, en el [ADR 0008](docs/adr/0008-identidad-visual.md) — el resto
-del documento sigue sin revisar para esta reescritura. El modelo de datos real
-vive en [`docs/backend.json`](docs/backend.json), que ya no describe el
-prototipo: se mantiene al día con `apps/web/src/domain/event.ts` y
-`firestore.rules`.
+Lo de este fichero se cumple siempre. El detalle de cada zona está en su guía:
+**léela antes de tocar esa zona**, tenga o no tu CLI soporte de skills.
+
+| Si vas a tocar | Lee |
+| --- | --- |
+| Capas, imports de Firebase, `arch/` | `.agents/skills/planu-arquitectura/SKILL.md` |
+| Componentes, estilos, landing | `.agents/skills/planu-web-awesome/SKILL.md` |
+| Textos visibles, XLIFF | `.agents/skills/planu-idiomas/SKILL.md` |
+| Tests, scripts, cobertura, Sonar | `.agents/skills/planu-tests/SKILL.md` |
+| Entorno local, emuladores, datos | `.agents/skills/planu-emuladores/SKILL.md` |
+| CI, `firebase.json`, despliegue | `.agents/skills/planu-despliegue/SKILL.md` |
+| Peso de chunks, rendimiento | `.agents/skills/planu-rendimiento/SKILL.md` |
+| Skills, MCP, comandos, clon nuevo | `docs/toolchain-de-agente.md` |
 
 ## Stack
 
-Monorepo con npm workspaces (`apps/*`, `packages/*`): `apps/web` es la
-aplicación y `apps/functions` las Cloud Functions. `packages/` aún no existe.
-Node 24 o superior.
+Monorepo con npm workspaces, ES modules y Node 24 o superior: `apps/web` (Lit 3,
+Web Awesome 3, Vite 8, TypeScript 5.9 estricto) y `apps/functions` (Cloud
+Functions). Firebase (Auth, Firestore, Storage, Hosting clásico), proyecto
+`planu-app`. Vitest 5 (la web, en Chromium real), Playwright con axe, Biome 2 y
+`lit-analyzer`.
 
-| Capa | Elección |
-| --- | --- |
-| Componentes | Lit 3 (web components) |
-| Librería de UI | Web Awesome 3 (`@awesome.me/webawesome`) |
-| Build y dev server | Vite 8 |
-| Lenguaje | TypeScript 5.9, `@tsconfig/strictest` |
-| Tests unitarios | Vitest 5; la web, en modo browser (Playwright/Chromium) |
-| Tests e2e | Playwright + axe-core |
-| Lint y formato | Biome 2, `lit-analyzer` |
-| Backend | Firebase: Auth, Firestore, Storage, Cloud Functions |
-| Despliegue | Firebase Hosting clásico, proyecto `planu-app` |
+### Lo que no es obvio
 
-### Detalles de configuración que no son obvios
-
-1. **Decoradores legacy, no estándar.** `tsconfig.json` usa
-   `experimentalDecorators: true` y `useDefineForClassFields: false` porque
-   esbuild —que es quien transpila TypeScript dentro de Vite— no implementa los
-   decoradores estándar de TC39. Con `useDefineForClassFields: true` el bundle
-   falla con `SyntaxError` al importar cualquier componente. Cambiarlo exige
-   añadir `vite-plugin-babel` con `@babel/plugin-proposal-decorators`.
-2. **La base de Firestore no es la `(default)`: se llama `planu`.** En
-   `firebase.json` la clave `firestore` es un array con `"database": "planu"`,
-   y el cliente tendrá que usar `getFirestore(app, "planu")`. Sin eso, las
-   reglas se despliegan a una base que no existe y el SDK lee de otra vacía.
-3. **`complexity/useLiteralKeys` está desactivada en Biome.** Choca de frente
-   con `noPropertyAccessFromIndexSignature` de `@tsconfig/strictest`: una exige
-   `process.env.CI` y la otra `process.env["CI"]`.
-4. **`correctness/noUnusedPrivateClassMembers` también está desactivada.** Da
-   falsos positivos con el patrón que usamos para leer los contextos de Lit:
-
-   ```ts
-   const { firestore, user } = this;
-   if (!firestore || !user) return;   // aquí TypeScript estrecha el tipo
-   ```
-
-   La regla no sigue la desestructuración de `this` y da el campo por muerto.
-   Su autofix está marcado como seguro y **borraría campos en uso**: aplicarlo
-   deja al editor sin guardar ni subir imágenes. El patrón es deliberado —con
-   `@tsconfig/strictest`, estrechar sobre variables locales es lo que evita el
-   `!` más abajo, porque `this.firestore` pierde el estrechamiento tras el
-   primer `await`— y hay decenas de campos `@consume` en el proyecto, así que
-   sembrar `biome-ignore` en cada uno sería peor.
-
-**Si `npm run lint` sale con 1 sin mostrar ningún hallazgo, reintenta.** Con
-`vcs.enabled` Biome consulta git para respetar `.gitignore`, y si el índice está
-ocupado —acabas de hacer `git mv`, o hay otra sesión trabajando en un worktree
-que comparte el mismo `.git`— falla en silencio con «Checked N files» y ni un
-diagnóstico. Es transitorio: a la segunda pasa. Un fallo real siempre imprime
-qué regla y en qué fichero.
-
-**Nada de comentarios en `biome.json`.** Aunque el fichero parezca JSONC, un
-comentario invalida la configuración **en silencio**: Biome no avisa, cae a sus
-valores por defecto y se pone a analizar `dist/` y `node_modules/`. La señal es
-un salto repentino a miles de errores. Los motivos van aquí, no ahí.
+- **Decoradores legacy:** `experimentalDecorators: true` y
+  `useDefineForClassFields: false`. Con `true` el bundle falla con
+  `SyntaxError`, porque esbuild no implementa los decoradores de TC39.
+- **La base de Firestore se llama `planu`, no `(default)`:** el cliente usa
+  `getFirestore(app, "planu")`.
+- **No actives `noUnusedPrivateClassMembers` ni apliques su autofix:** borra
+  campos `@consume` que sí se usan (`const { user } = this`).
+- **Nada de comentarios en `biome.json`:** invalidan la configuración en
+  silencio y Biome analiza `dist/` y `node_modules/`.
+- Si `npm run lint` sale con 1 sin mostrar ningún hallazgo, reintenta: el índice
+  de git estaba ocupado.
 
 ## Convenciones
 
-### Idioma
+- **Código, comentarios y commits en inglés** (Conventional Commits). **Todo
+  Markdown en español**, con acentos.
+- **ES modules siempre; CommonJS nunca.** `"type": "module"` en cada
+  `package.json` y extensión `.js`, sin `.mjs` ni `.cjs`. De un paquete con dos
+  formatos, importa la entrada ESM.
+- **Todo texto visible va en `msg()`** de `@lit/localize`. Fuera de un
+  componente, los mensajes se crean en fábricas, no en constantes de módulo.
+- **Baseline widely available** sin fallback; lo demás, con detección y una ruta
+  que funcione (hoy: la IA integrada y WebMCP, ADR 0039 y 0040).
+- **La accesibilidad no es opcional:** el e2e falla con violaciones de axe.
+- **La IA de la nube sólo se abre a cuentas con el claim `premium`.** La regla
+  vive en `domain/ai-policy.ts` y los precios en `domain/ai-pricing.ts`; no las
+  dupliques.
 
-- **Comentarios de código: inglés.** No siempre fue así: hasta T42 iban en
-  español, y ese cambio de convención tradujo comentario por comentario todo
-  `apps/web/src/**`, sin tocar una sola línea de comportamiento.
-- **Documentación, ADRs y cualquier fichero Markdown: siguen en español**,
-  con acentos y diacríticos correctos, sin sustituirlos por ASCII. T42 sólo
-  tradujo lo que vive dentro del código TypeScript; `docs/`, los ADR y este
-  mismo fichero no cambian de idioma.
-- **Mensajes de commit: inglés**, siguiendo [Conventional Commits](https://www.conventionalcommits.org):
-  `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`. Lo valida commitlint.
-- Los identificadores de código van en inglés.
-
-### Módulos
-
-**ES modules en todo el repo, siempre. CommonJS no entra nunca.** Cada
-`package.json` declara `"type": "module"` —también los que se añadan a
-`packages/`—, así que **la extensión de todo fichero de JavaScript es `.js`,
-sin excepción**: con `"type": "module"` puesto, un `.js` ya *es* un módulo
-ECMAScript, que es el estándar del lenguaje, y no hace falta —ni se usa—
-`.mjs` para decirlo dos veces. Tampoco se usa `.cjs`, porque eso significaría
-que algo en el repo necesita CommonJS, y nada lo necesita. Cualquiera de las
-dos extensiones delata que el paquete no está bien configurado.
-
-Al importar un paquete de terceros que aún distribuya ambos formatos, coge su
-entrada ESM (`exports["."].import`). La de CommonJS obliga a rodeos del tipo
-`mod.default ?? mod`, y en el caso de Sentry además impedía el tree-shaking:
-importar el espacio de nombres completo dejaba 162 KiB de Session Replay en el
-bundle.
-
-### Capas, y la regla que las mantiene separadas
-
-La arquitectura hexagonal está implantada —ver
-[`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md)—.
-El objetivo es **testabilidad**: poder probar la lógica sin levantar emuladores.
-No es portabilidad; Firebase se queda.
+### Capas
 
 | Capa | Qué vive ahí | Puede importar |
 | --- | --- | --- |
 | `src/domain/` | Modelo y reglas de negocio | nada externo salvo `zod` y `@lit/localize` |
 | `src/application/` | Casos de uso y sus puertos | `domain/` |
 | `src/infrastructure/` | Adaptadores. **El único sitio con `firebase/*`** | `domain/`, puertos |
-| `src/ui/` | Componentes Lit, la landing, el shell y los estilos | `domain/`, `application/`, `i18n/`, `generated/` |
+| `src/ui/` | Componentes Lit, landing, shell y estilos | `domain/`, `application/`, `i18n/`, `generated/` |
 
-`i18n/` y `generated/` quedan en la raíz de `src/`, junto a `main.ts`, porque
-`main.ts` fija el idioma antes de cargar la interfaz. `apps/web/arch/layers.test.ts`
-(`npm run test:arch`) vigila estas fronteras y que la raíz de `src/` no reciba
-carpetas nuevas.
-Existen las cuatro capas. Cada dependencia externa entra por un puerto de
-`application/ports/` (sesión, repositorio de eventos, imágenes, compartición,
-modelo de IA y los demás que hay en la carpeta). Ningún fichero de `ui/` importa
-Firebase. Todo lo que conoce al proveedor vive en `infrastructure/firebase/`,
-incluidos `firebase-provider.ts` —la raíz de composición: inicializa la app y
-publica los contextos— y `config.ts`. Los contextos que consume la interfaz se
-definen en `application/context.ts`, junto a los de los puertos, para que ningún
-componente importe de `infrastructure/`. Sentry vive aparte, en
-`infrastructure/sentry/`, sin Firebase. La interfaz vive entera en `src/ui/`,
-organizada por funcionalidad.
-
-**La regla, y no es opcional: toda tarea que toque un componente acoplado lo
-deja tras su puerto antes de darse por hecha.** Es lo que hace incremental la
-migración en vez de dejar dos estilos conviviendo para siempre. Saltársela tiene
-precedente y coste medido: `sharing/` nació con Firebase dentro mientras se
-redactaba la especificación, y los ficheros acoplados pasaron de 16 a 20 en unas
-horas.
-
-Lo vigilan dos cosas, no la buena voluntad:
-
-1. **`biome.json` prohíbe `firebase/**` en todo `apps/web/src/**`**, con una
-   lista de exenciones heredadas que **sólo puede encoger**. Hoy tiene una
-   sola entrada: `infrastructure/firebase/**`. Añadir una entrada es un
-   cambio visible en la revisión; olvidarse de migrar, no.
-2. **`npm run test:arch`** vigila esa configuración con siete aserciones. Corre
-   en Node, sin emuladores, junto a la calidad estática.
-
-**La métrica de progreso son los ficheros acoplados, no las entradas de la
-lista.** Hoy son **31 ficheros**, todos en `infrastructure/firebase/**`. El tope
-está en `arch/boundary.test.ts` (`TOPE_ACOPLADOS`): migrar un componente acoplado
-lo baja; un adaptador nuevo bajo `infrastructure/firebase/` —el único sitio donde
-el acoplamiento es intencional— puede subirlo, siempre con su motivo en el
-comentario del test, que guarda el historial. Nunca se sube por una entrada
-añadida a la lista para esquivar el recuento.
-
-Y el vigilante vigila **la puerta además de la lista**: comprueba que siga
-existiendo exactamente un `override` que impone la regla y otro que exime, y que
-el que impone cubra todo `src/**` y el paquete `firebase` entero. Sin eso,
-borrar el primero dejaba las aserciones en verde y el lint limpio — lo encontró
-una revisión, no el test.
-
-El segundo existe porque el primero no se vigila solo: un comodín `sharing/**`
-llegó a eximir tres ficheros que no importaban Firebase, uno de ellos un módulo
-de política sin dependencias, y sólo lo detectó una revisión.
+**Toda tarea que toque un componente acoplado lo deja tras su puerto antes de
+darse por hecha.** No se amplían las exenciones de `biome.json` ni el tope de
+`arch/boundary.test.ts` para esquivarlo. Lo vigila `npm run test:arch`.
 
 ### Dónde va cada cosa
 
 | Qué | Dónde |
 | --- | --- |
-| Aplicación web | `apps/web/src/` |
-| Cloud Functions | `apps/functions/src/` |
-| Scripts de desarrollo y operación | `scripts/` |
 | Trabajo pendiente | issues de GitHub, con sus criterios de aceptación |
-| Tests unitarios | junto al fuente, `*.test.ts` |
-| Tests e2e | `apps/web/e2e/` |
-| Paquetes compartidos | `packages/` (todavía no existe) |
-| Documentación general | `docs/` |
-| Decisiones arquitectónicas | `docs/adr/` |
-| Plan de trabajo vigente | `tasks/plan.md` |
-| Lista de tareas | `tasks/todo.md` |
-| Reglas de seguridad | `firestore.rules`, `storage.rules` (raíz) |
+| Tests unitarios y e2e | junto al fuente (`*.test.ts`) y `apps/web/e2e/` |
+| Scripts | `scripts/` |
+| Reglas de seguridad | `firestore.rules`, `storage.rules` |
+| Decisiones | `docs/adr/` (un ADR aceptado no se reescribe: otro lo supersede) |
 
-Los ADRs se numeran (`0001-titulo-en-kebab-case.md`) y no se reescriben una vez
-aceptados: si una decisión cambia, se añade un ADR nuevo que la supersede.
+`tasks/` es historia: no se lee ni se actualiza salvo que un comando lo pida.
 
-### El plan también se actualiza, no sólo la lista de tareas
-
-`tasks/todo.md` lleva las casillas de cada tarea; `tasks/plan.md` lleva las de
-cada **checkpoint**, que es lo que decide si una fase se cierra. Durante meses
-sólo se marcó lo primero, y el resultado fue que **las veintiséis casillas de
-checkpoint seguían vacías con las fases 6, 7 y 10 terminadas** — incluida una
-que hoy es **falsa a sabiendas** y nadie había registrado.
-
-Por eso:
-
-- **La tarea que cierra una fase evalúa su checkpoint en el mismo commit.** Las
-  demás tareas de la fase dejan su evidencia en su entrada de `todo.md` y no
-  tocan `plan.md`: varias ramas escribiendo en las mismas líneas garantizan
-  conflicto, y ninguna puede cerrar sola un checkpoint que depende de sus
-  hermanas.
-- **Una casilla se marca sólo con la evidencia al lado**: el comando y su
-  código de salida, o el fichero y la línea.
-- **Lo que no se puede demostrar no se marca.** Se deja sin marcar diciendo qué
-  falta y de quién depende. Hay tres clases que nunca las cierra un agente: la
-  revisión humana de las reglas, abrir un `.ics` en una aplicación real, y todo
-  lo que viva en `firebase.json` —redirecciones, CSP, cabeceras— porque los e2e
-  corren contra `npm run dev` y no ven esa configuración.
-- **Un ítem que quedó obsoleto se tacha, no se borra.** Si se borra, se pierde
-  que el plan es anterior a la decisión que lo invalidó.
-
-### Ramas: `git branch --merged` miente aquí
-
-Las PR entran con **squash**, así que el commit que aterriza en `main` tiene un
-SHA distinto del de la rama. Git no puede deducir por ascendencia que está
-fusionada, y `--merged` la da por viva aunque su contenido esté dentro entero.
-
-Lo que sí funciona es comparar contenido:
-
-```bash
-git diff origin/main origin/<rama> --name-only    # vacío = ya está en main
-```
-
-Cada commit de la rama tiene un solo propósito y no hace falta aplastarlos a
-mano: GitHub los aplasta al fusionar. El título de la PR es el mensaje que queda
-en `main`, así que se escribe como un commit convencional.
+Las PR entran con squash, así que `git branch --merged` miente: compara con
+`git diff origin/main origin/<rama> --name-only`.
 
 ## Comandos
 
 ```bash
-npm run setup       # instala dependencias y restaura las skills del agente
-npm run dev         # servidor de desarrollo en http://localhost:3000
-npm run build       # typecheck + build de producción a apps/web/dist
-npm run build:landing  # landing prerrenderizada + app, a dist/ (lo que se publica)
-npm test            # tests unitarios (Vitest en Chromium real)
-npm run test:coverage  # lo mismo, y escribe los lcov para Sonar (app y arch)
-node scripts/check-coverage-fresh.js  # 0 si el lcov es más nuevo que src/, 1 si no
-npm run test:e2e    # tests e2e con Playwright y axe, contra `npm run dev`
-npm run test:e2e:landing  # e2e de la landing, contra dist/ (exige build:landing)
-npm run lint        # Biome: formato y lint
-npm run lint:fix    # Biome con autoarreglo
-npm run lint:lit    # lit-analyzer sobre las plantillas
-npm run typecheck   # tsc --noEmit
-npm run test:rules  # reglas de Firestore y Storage (necesita emuladores)
-npm run test:arch   # fronteras entre capas y configuración; sin emuladores
-npm run emulators   # emuladores de Firebase (auth, firestore, storage), proyecto demo-planu
+npm run setup       # dependencias y skills
+npm run dev         # http://localhost:3000
+npm run build       # typecheck, build y presupuesto de chunks
+npm test            # unitarios (antes: npx playwright install chromium)
+npm run test:arch   # fronteras y configuración, sin emuladores
+npm run test:rules  # reglas de Firestore y Storage, con emuladores
+npm run test:e2e    # e2e contra npm run dev
+npm run build:landing && npm run test:e2e:landing
+npm run lint        # Biome
+npm run lint:lit    # plantillas
+npm run typecheck
+npm run emulators   # auth, firestore y storage
 ```
 
-`npm test` y los dos `test:e2e*` necesitan el navegador de Playwright:
-`npx playwright install chromium`.
-
-**Cobertura para Sonar.** El quality gate lee dos informes
-(`sonar.javascript.lcov.reportPaths`): `apps/web/coverage/lcov.info`, de la
-aplicación, y `apps/web/coverage/arch/lcov.info`, que sólo mide
-`scripts/check-coverage-fresh.js` porque es el único script con test. El resto
-de `scripts/` —capturas, semillas, emuladores— necesita navegador, emuladores o
-servicios externos y no cuenta para la cobertura (`sonar.coverage.exclusions`;
-siguen analizándose). Un script nuevo con test se mide añadiéndolo al `include`
-de `vitest.arch.config.ts`; sin test, a esa exclusión, y es decisión de
-revisión: 158 líneas de cuatro scripts nuevos bastaron para poner `new_coverage`
-en 70 % con la aplicación al 95 %. Orden: `npm run test:coverage`, luego
-`node scripts/check-coverage-fresh.js` y, con 0, `kj scan`. Un lcov más viejo
-que `src/` da un gate calculado sobre código que ya no existe, y por eso la guarda
-sale con 1 y dice qué ejecutar; ignora `src/generated/`, que no se mide. El lcov
-no se commitea (`coverage/` está en `.gitignore`). Si Sonar sigue en 0 %, mira dos
-cosas: que las líneas `SF:` empiecen por `apps/web/src/` (se cuentan con
-`grep -c '^SF:apps/web/src/' apps/web/coverage/lcov.info`; salieron 98 el
-2026-11-18) y el aviso de rutas sin resolver que imprime el scanner. El
-`sonarqube.coverage` de kj, que lo haría solo, está apagado en la configuración
-global y no se toca desde aquí.
-
-**La landing no existe en `npm run dev`.** La genera `build:landing` con
-`@lit-labs/ssr` y sale a `dist/`, así que sus e2e tienen configuración propia
-—`playwright.landing.config.ts`— que levanta `scripts/serve-dist.js` sobre ese
-directorio. Probarla contra el servidor de desarrollo comprobaría una página que
-no es la que se publica, que es la definición de test vacuo de este repo.
-
-Ese servidor **no hace fallback a `index.html` a propósito**: la landing es
-multipágina y un fallback haría responder 200 a cualquier ruta inexistente,
-incluidas las tres que el `hreflang` promete —y comprobar que existen es justo
-uno de los tests.
-
-**Web Awesome: las reglas.** Los e2e de la landing comprueban también la
-presentación (`getComputedStyle` y que cada clase `wa-*` exista en la hoja de Web
-Awesome), porque una vez se publicó sin estilos y con clases inventadas.
-
-- **No se inventan ni se redefinen clases `wa-*`.** Antes de usar una,
-  compruébala: `grep -r <clase> node_modules/@awesome.me/webawesome/dist/styles/`
-  (las de layout se declaran como `[class*='wa-stack']`: busca el nombre, sin
-  punto). Lo propio va en clases propias.
-- Texto: `wa-heading-*`, `wa-body-*`, `wa-font-size-*`, `wa-font-weight-*` y
-  `wa-color-text-*`.
-- En la landing no sirve `<wa-button>`, que nunca se definiría: va
-  `<a class="wa-button wa-brand wa-size-l">`.
-- La marca es el tema `wa-theme-planu`
-  (`apps/web/src/ui/styles/theme-planu.css`, ADR 0008), puesto en `<html>`.
-  Paleta, tipografía y escala se cambian sólo ahí, sin otro `:root`; las
-  `@font-face` van en `fonts.css`.
-- **Todo componente con shadow root pone `webAwesomeStyles`
-  (`ui/styles/web-awesome.ts`) lo primero en `static styles`**: las hojas del
-  documento no atraviesan el shadow root. Lo vigila `web-awesome.test.ts`.
-- Sus resets cambian valores del navegador (`box-sizing`, márgenes de `p` y
-  `li`, títulos). Qué se corrigió y con qué medidas, en
-  [`docs/web-awesome-resets.md`](docs/web-awesome-resets.md).
-
-**Lo que se publica es `dist/`, no `apps/web/dist`.** El `predeploy` de
-`firebase.json` corre `build:landing`, que construye la aplicación y luego copia
-su salida junto a la landing. Si `public` volviera a apuntar a `apps/web/dist`,
-se desplegaría la aplicación sin la portada.
-
-`npm run emulators` necesita **Java 25 o superior en el PATH**. `firebase-tools`
-16 rechaza cualquier versión anterior y aborta con «no longer supports Java
-version before 25», sin llegar a levantar nada.
-
-Homebrew instala `openjdk` como *keg-only*, así que no basta con
-`brew install openjdk`; hay que añadirlo:
-
-```bash
-export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"   # en ~/.zshrc
-```
-
-`npm run emulators` **conserva los datos entre reinicios**: exporta a
-`.emulator-data/` al salir e importa de ahí al arrancar. Sin eso, cada reinicio
-se llevaba las cuentas y había que volver a registrarse; el síntoma era un
-«no me autentica» que no explicaba nada, porque la cuenta simplemente había
-dejado de existir.
-
-Dos límites que conviene conocer antes de extrañarse:
-
-1. **Sólo exporta si los emuladores salen limpiamente.** Ctrl-C sí; `kill -9`
-   no.
-2. **La exportación de Firestore sólo cubre la base `(default)`, y la de este
-   proyecto se llama `planu`.** Comprobado escribiendo un documento en cada una:
-   tras reiniciar sobrevive el de `(default)` y desaparece el de `planu`. Es
-   decir, **las cuentas sobreviven y los eventos no**.
-
-Para volver a poner datos con los que probar a mano:
-
-```bash
-npm run seed                        # cuenta de ejemplo y once eventos
-npm run seed -- otra@example.com    # o la cuenta que quieras
-```
-
-Siembra **escribiendo como el usuario**, no con el acceso de administración: si
-algo no pasa `firestore.rules`, es mejor enterarse ahí que en la interfaz. Y las
-fechas son relativas a hoy, porque el listado separa próximos de pasados por el
-instante actual y un dato fijo dejaría de enseñar lo que viene a enseñar.
-
-Los puertos no son los de por defecto: Firestore usa el **8181** y Hosting el
-**5050**, porque en macOS el 5000 lo ocupa el receptor AirPlay del sistema y el
-8080 suele estar cogido. Están en `firebase.json` y replicados en
-`src/infrastructure/config.ts`; si cambias uno, cambia el otro.
-
-Las variables de entorno viven en `.env.local` **en la raíz del monorepo**, no
-en `apps/web`. Por eso `vite.config.ts` fija `envDir`: sin ello Vite las busca
-junto a sí mismo y la aplicación arranca con `auth/invalid-api-key`.
-
-## Soporte de navegador
-
-Por defecto, **Baseline widely available** sin fallback. Todo lo que no lo sea
-va detrás de detección de disponibilidad y degrada a una ruta que sí funcione
-en cualquier navegador moderno.
-
-Hoy las excepciones son dos. La IA integrada la resuelve el SDK de Firebase AI
-Logic; sin ella y sin derecho a la nube, el aviso remite al alta manual. Las
-herramientas WebMCP ([ADR 0039](docs/adr/0039-webmcp-lectura-en-el-navegador.md)
-y [0040](docs/adr/0040-webmcp-crear-eventos.md)) siguen un borrador del estándar.
-
-## Idiomas
-
-**Todo texto visible va envuelto en `msg()` de `@lit/localize`.** Ninguna cadena
-de interfaz se escribe suelta en una plantilla.
-
-El idioma sale del navegador: se elige el primero de `navigator.languages` que
-sepamos servir, ignorando la región (`es-AR` se sirve como `es`), y si no encaja
-ninguno se usa inglés. La lógica está en `src/domain/pick-locale.ts`, aislada y
-con tests.
-
-Se fija **antes del primer render** en `src/main.ts`. Pintar y cambiar después
-haría saltar la interfaz de inglés al idioma del usuario a la vista.
-
-Al añadir o cambiar un texto:
-
-```bash
-npm run localize:extract   # actualiza xliff/es.xlf
-# traducir los <target> nuevos
-npm run localize:build     # regenera los dos módulos de src/generated/
-npx @biomejs/biome check --write apps/web/src/generated/
-```
-
-Hay **un solo XLIFF y dos módulos generados** (HU-1060):
-`lit-localize.landing.json` extrae todo `src/**` y genera
-`generated/landing-locales/`, que sólo carga el prerenderizado de
-`scripts/build-landing.js`; `lit-localize.json` excluye `ui/landing/**` y genera
-`generated/locales/`, el de la aplicación, para que no descargue los textos de
-las páginas públicas. `localize:build` construye los dos; sus avisos `does not
-exist in canonical messages, skipping` son esos mensajes y son esperados.
-
-**El último paso no es opcional.** `lit-localize extract`/`build` —las
-herramientas oficiales de `lit.dev/docs/localization/cli-and-config`— generan
-`locale-codes.ts` y `es.js` con su propio estilo: comillas simples, sin
-comillas en claves que son identificadores válidos, indentación de cuatro
-espacios. Ninguno de los dos coincide con Biome, así que sin este paso
-`npm run lint` falla en esos dos ficheros y —peor, porque tarda en
-diagnosticarse— `test:arch` también: su comparación busca el id entre
-comillas dobles en el `.js` generado, no lo encuentra en el crudo de
-`lit-localize`, y el fallo se lee como «39 mensajes desfasados» cuando
-ninguno lo está realmente. Corre `npx @biomejs/biome check --write` sobre
-los dos ficheros generados, no sobre todo el repo: así no arrastra el
-formateo de nada que no acabas de tocar tú.
-
-Los mensajes que viven fuera de un componente —esquemas de Zod, mapas de
-errores— se construyen en **fábricas**, no en constantes de módulo: `msg()` se
-evalúa al llamarlo, y un valor creado al importar congelaría el idioma de ese
-instante.
-
-## Coste de la IA
-
-La inferencia en el dispositivo es gratis; la de la nube factura por token, así
-que **sólo se abre a las cuentas con el claim `premium`** en el token, que se
-concede y se revoca desde el servidor (`scripts/set-premium.js`). Ya no hay
-interruptor global en el despliegue. La lógica está en `src/domain/ai-policy.ts`, aislada y con
-tests; no la dupliques en los componentes.
-
-Para saber dónde se resolvió una generación, mira
-`response.inferenceSource`: el modo es una preferencia, no una garantía.
-
-Los precios viven en **una sola tabla**, `src/domain/ai-pricing.ts` (USD, con
-`verified`); todo importe que se muestre es una **estimación** y en USD, sin
-convertir (`apps/functions/src/ai-pricing.ts` es una copia vigilada por un test). El precio de Vertex no está verificado. Informe de uso y coste:
-`node scripts/ai-usage-report.js` ([`docs/adr/0024`](docs/adr/0024-informe-de-uso-y-coste-de-ia.md)).
-
-## Despliegue
-
-**Un push a `main` que pase la verificación y los e2e despliega.** Hosting,
-Functions, reglas e índices, en un solo `firebase deploy`. Todo vive en
-`.github/workflows/ci.yml`; el porqué, en
-[`docs/adr/0004`](docs/adr/0004-despliegue-continuo.md).
-
-**No hay entornos ni canales de preview**, y es deliberado: no hay usuarios
-reales, así que no existe el dato que un entorno de preproducción viene a
-proteger. Se llegó a montar y se deshizo; el motivo y lo que habrá que hacer al
-lanzar están en [`docs/adr/0005`](docs/adr/0005-sin-entornos-de-preview.md).
-La consecuencia a tener presente es que **ningún test sirve la CSP ni las
-cabeceras de caché antes de publicar**: los e2e corren contra `npm run dev`.
-`arch/hosting-headers.test.ts` vigila lo que pide `firebase.json`, y tras
-desplegar el workflow avisa si producción no sirve las cabeceras de seguridad,
-sin marcar el job en rojo. Lo demás se comprueba a mano.
-
-Tres cosas que no son obvias y que conviene no deshacer:
-
-1. **El build del despliegue sale del `predeploy` de `firebase.json`**, nunca de
-   un paso propio del workflow. Si el job construyera por su cuenta, el
-   predeploy volvería a construir encima y se publicaría un bundle distinto de
-   aquel cuyos debug IDs se subieron a Sentry: maps huérfanos, trazas
-   minificadas, y ni un solo error visible. Ese predeploy es hoy
-   **`npm run build:landing`**, que construye la aplicación *y* prerrenderiza la
-   portada; `npm run build` a secas dejaría `dist/` sin landing.
-2. **La subida de source maps la gobierna `SENTRY_UPLOAD=true`**, que sólo pone
-   el job de producción — no la presencia de `SENTRY_AUTH_TOKEN`. Con el gate
-   por token, exportarlo en el `.zshrc` convertiría cada build local en una
-   release. Si el interruptor está puesto y falta alguna variable, el build
-   **para**: ver `apps/web/vite.config.ts`.
-3. **El job `deploy` tiene grupo de concurrencia propio, sin
-   `cancel-in-progress`.** El grupo general cancela lo anterior en cada push, y
-   eso a mitad de un `firebase deploy` deja producción sin revisar.
-
-### Si el paso de emuladores de CI se queda colgado
-
-No lo depures: reintenta. El optimizador de dependencias de Vite falla de vez
-en cuando al crear su directorio temporal y **entra en un bucle de reintentos
-sin salida**, de modo que el job no tiene en qué fallar. La señal es exacta:
-
-```
-Error: ENOENT: no such file or directory, mkdir
-  '.../apps/web/node_modules/.vite/vitest/<hash>/deps_temp_XXXXXXXX'
-[vite] (client) error while updating dependencies
-```
-
-y después nada más, durante horas. Suelen aparecer **dos** errores seguidos con
-temporales distintos: es una carrera entre dos optimizadores.
-
-No lo provoca el contenido de la rama. Se comprobó aislando los dos únicos
-cambios que compartían las dos ramas afectadas —tocar `apps/web/vite.config.ts`
-y añadir un prefijo `TZ=` al script `test`— y **cada uno por separado pasa**, y
-juntos también. El job lleva `timeout-minutes` para que esto falle en veinte
-minutos en vez de consumir el tope de seis horas.
-
-## Rendimiento
-
-Línea base medida en agosto de 2026 contra producción, móvil: la página de
-acceso pesa **156 KiB** y no contacta con ningún origen ajeno salvo los de
-configuración de Firebase.
-
-### Presupuesto de chunks
-
-`npm run build` termina con `scripts/check-chunk-budget.js`: lee `dist/assets`,
-comprime cada `.js` con gzip y **falla** si el chunk de entrada o alguno de los
-cargados de forma diferida supera su tope. Los topes viven en
-`apps/web/build-budget.ts` (con los tamaños medidos en un comentario, +10 %
-de margen); la comparación es una función pura en `apps/web/chunk-budget.ts`,
-probada en `apps/web/arch/chunk-budget.test.ts`. Un chunk sin entrada usa el
-tope por defecto (5 KiB gzip). Los chunks se identifican por su nombre sin hash,
-así que los que lo comparten (`index.esm`, de Firebase) se rigen por el mismo
-tope.
-
-Para **subir un tope** a conciencia: confirma con `npm run build` qué chunk
-crece y por qué (¿una importación estática que debería ser `import()`?), edita
-el número en `build-budget.ts` con la nueva medida en el comentario y explica el
-motivo en la PR. Un chunk nuevo que pase de 5 KiB necesita su propia entrada.
-
-Dos comprobaciones que **no están en la suite de tests, y no pueden estarlo**:
-
-```bash
-node scripts/check-startup-cost.js [url]   # orígenes y peso al arrancar
-node scripts/verify-sentry.js [url]        # que un error llega con debug IDs
-```
-
-Ambas exigen un bundle construido hablando con Firebase de verdad, así que van
-contra producción o contra un canal de preview, nunca contra `npm run dev`.
-Se intentó la primera como e2e y **salió vacua**: en desarrollo
-`connectAuthEmulator` evita que Firebase cargue gapi, de modo que la condición
-se cumplía sola y no detectaba la regresión que venía a impedir. Un test que no
-puede fallar es peor que ninguno.
-
-**Al comparar medidas de Lighthouse, usa la mediana de al menos 5 pasadas.** Con
-n = 1 este proyecto da entre 93 y 98 de puntuación, con el Speed Index oscilando
-entre 1,7 y 4,2 s y el LCP entre 1,4 y 3,2 s: una sola pasada puede «demostrar»
-cualquier cosa. Lo que sí es determinista son los recuentos —peso total, JS sin
-usar, orígenes contactados—, y es sobre ellos donde conviene apoyar cualquier
-afirmación de mejora.
-
-## Estado de seguridad
-
-`firestore.rules` se reescribió al portarlo. El original de planu tenía dos
-fallos que **no deben reintroducirse**:
-
-- Las reglas de Firestore se combinan con **OR**. Separar la validación de
-  campos en su propio `allow create, update` anulaba el control de propiedad en
-  lugar de sumarse a él: cualquiera, sin autenticar, podía modificar cualquier
-  evento. Regla vigente: **un único `allow` por operación**.
-- El control de propiedad comparaba contra `resource.data.userId`, un campo que
-  el modelo de datos no definía. `userId` es ahora obligatorio y se fija al uid
-  de quien crea.
-
-Y uno más en `storage.rules`, **ya resuelto**: el prototipo subía a
-`events/{uid}/` pero sus reglas sólo permitían escribir en
-`event-images/{imageId}`, así que la subida nunca llegó a funcionar. La ruta
-vigente es `events/{userId}/{fileName}`, que además es la única que permite
-comprobar propiedad.
-
-### Verificado, no supuesto
-
-Un red-team contra los emuladores probó 10 ataques a Firestore y 6 a Storage:
-leer un documento ajeno, listar la colección entera, suplantar `userId`, robar
-la propiedad en un `update`, escribir en la carpeta de otro, subir 6 MB y
-salirse del prefijo `events/`. Todos bloqueados.
-
-Lo que **no** protegen las reglas, y conviene saber antes de prometer nada:
-
-- La URL que devuelve `getDownloadURL()` lleva un token portador. Quien la
-  tenga accede a la imagen sin sesión. El texto del evento sí está protegido;
-  la imagen sólo por lo impredecible del token.
-- `contentType` lo declara el cliente y no se contrasta con los bytes. Se puede
-  subir cualquier cosa etiquetada como `image/png`.
-
-## Toolchain de agente
-
-Este repo trae configuración de agente versionada. Si acabas de clonar, ejecuta
-`npm run setup` antes que nada.
-
-### Skills
-
-Se declaran en `skills-lock.json` (versionado); sus cuerpos **no** se versionan.
-`npm run setup` los restaura en `.agents/skills/` y los enlaza con symlinks
-relativos en `.claude/skills/`. Son 40, de cuatro orígenes:
-
-- `addyosmani/agent-skills` — 24 skills del ciclo de desarrollo.
-- `firebase/skills` — 12 skills de Firebase.
-- `anthropics/skills` — `frontend-design`.
-- `GoogleChrome/modern-web-guidance` — `modern-web-guidance`.
-- **Web Awesome** — `webawesome` y `webawesome-design`, que viajan dentro del
-  propio paquete npm (`sourceType: local` en el lock, apuntando a
-  `node_modules/@awesome.me/webawesome/dist/skills/`). Por eso `setup` ejecuta
-  `npm install` **antes** que `setup-skills.mjs`: sin `node_modules` no hay nada
-  que enlazar. `npm update` las mantiene al día solas.
-
-Para añadir una skill de GitHub:
-
-```bash
-npx -y skills add <owner>/<repo> --skill <nombre> --agent claude-code -y
-```
-
-Instalamos sólo para `claude-code`. Si algún día se usa otro agente, se repite
-el mismo `skills add` añadiéndolo a `--agent`: el lock no cambia.
-
-### Servidores MCP
-
-- **serena** — navegación de código por LSP (`typescript`). Config en
-  `.serena/project.yml`; reindexa con `serena project index`.
-- **chrome-devtools** — DOM, consola, red y rendimiento reales. Es lo que hace
-  utilizable la skill `browser-testing-with-devtools`.
-
-Están registrados con scope local, fuera del repo: un clon nuevo debe volver a
-registrarlos (ver «Tras clonar»).
-
-### Búsqueda semántica (qmd)
-
-**qmd no está montada**: la consulta semántica del repo se hace con el RAG de
-`kj` (`kj rag query`). `scripts/setup-skills.js` reindexa qmd si algún día
-aparece `.qmd/index.yml`.
+`npm run emulators` necesita Java 25 o superior en el PATH.
+
+**Un push a `main` que pase la verificación y los e2e despliega a producción.**
+No hay entornos de preview (ADR 0005).
+
+## Seguridad
+
+- **Reglas de Firestore: un único `allow` por operación.** Se combinan con OR, y
+  separar la validación anulaba el control de propiedad.
+- `userId` es obligatorio y se fija al uid de quien crea.
+- Las imágenes van en `events/{userId}/{fileName}`, la única ruta que permite
+  comprobar propiedad.
+- Las reglas **no** protegen la URL de `getDownloadURL()` (lleva token portador)
+  ni verifican el `contentType`, que declara el cliente.
+- Panel de administración (ADR 0025): callables con App Check y claim `admin`,
+  que sólo concede `scripts/set-admin.js`; cada cambio se audita. No guardes ni
+  registres correos en claro.
+- El backfill de `memberIds` escribe en producción: se pregunta primero.
 
 ## Cómo trabajar aquí
 
-### El ciclo de vida es obligatorio
+### Ciclo de vida obligatorio
 
 Todo desarrollo sigue las seis fases de
 [skills.addy.ie/lifecycle](https://skills.addy.ie/lifecycle/), una por comando,
@@ -645,76 +146,25 @@ Todo desarrollo sigue las seis fases de
 | Revisar | `/review` | Puerta de calidad, seguridad y rendimiento antes de fusionar |
 | Publicar | `/launch` | Despliegue con reversión y observación |
 
-Más `/webperf` —medir antes de optimizar— y `/code-simplify`.
+Saltarse `/spec` y `/plan` es el error caro ([ADR 0005](docs/adr/0005-sin-entornos-de-preview.md)).
 
-**Saltarse `/spec` y `/plan` es el error caro.** En agosto de 2026 se
-construyeron entornos de preview por PR sin ninguna de las dos: canales de
-hosting, autorización dinámica de dominios OAuth, un rol de IAM, una base de
-Firestore y un bucket. Se desmontó entero horas después porque la pregunta que
-`/spec` habría hecho —*¿qué dato protege esto hoy?*— tenía como respuesta
-«ninguno, no hay usuarios». Ver [`docs/adr/0005`](docs/adr/0005-sin-entornos-de-preview.md).
+### Maker y checker
 
-### Trabajar en loops, con la autonomía justa
-
-Según [skills.addy.ie/loops](https://skills.addy.ie/loops/), la regla que manda
-es: **concede a un loop tanta autonomía como puedas verificar barata y
-fiablemente, y ni un dedo más.**
-
-- **Maker ≠ checker.** Quien escribe no juzga: un modelo se aprueba a sí mismo
-  con demasiada facilidad. Aquí eso significa subagentes distintos —`/review` y
-  `/launch` ya lanzan `code-reviewer`, `security-auditor` y `test-engineer`.
-- **Loops cortos**, de tres a diez pasos, para que un error no se esconda.
-- **Luces encendidas** —con persona delante— en seguridad, reglas de Firestore,
-  migraciones, facturación y cualquier cosa de radio de impacto grande.
-- **Luces apagadas** sólo cuando la comprobación es un oráculo binario y difícil
-  de falsear: la suite de tests, axe, un umbral de Core Web Vitals.
-
-**Todo desarrollo de código sigue este patrón: maker, checker independiente y
-convergencia, todo antes de que exista un PR.**
-
-1. Cada tarea se lanza como un agente («maker») con un objetivo verificable —no
-   «mejora X», sino «cero imports de `firebase/firestore` en estos ficheros» o
-   equivalente— y su batería de comandos con código de salida, decidida de
-   antemano para que el maker no tenga que parar a preguntar un diseño que ya
-   está resuelto en el propio repo.
-2. El maker trabaja en su rama y **no abre PR** al terminar. Corre su propia
-   verificación y, cuando él mismo se da por hecho, se detiene ahí.
-3. Un segundo agente («checker»), con contexto nuevo y sin ver el razonamiento
-   del maker, revisa **el diff de la rama contra `main`**, sin PR de por medio.
-   Re-ejecuta la verificación por su cuenta —nunca confía en lo que el maker
-   reportó— y busca lo que el maker no puede ver de sí mismo: un `grep` que no
-   es tan exhaustivo como parece, un método de puerto que se parece al pedido
-   pero no tiene su misma semántica, una transición de reglas que nadie probó
-   que deniegue. Reporta hallazgos verificados, no narrados.
-4. Si hay hallazgos, se le devuelven al **mismo maker** —continuando su sesión,
-   no uno nuevo sin contexto—, que corrige y vuelve a verificar. El checker
-   vuelve a pasar sobre el estado nuevo. Se repite hasta que el checker no
-   encuentre nada más.
-5. **El PR se abre sólo cuando el par ya convergió.** Lo que llega a revisión
-   humana es el resultado final del maker y el checker de acuerdo, no la
-   primera propuesta con «arreglado tras revisión» como commits sueltos: esa
-   negociación ya ocurrió en background, antes de que hubiera nada que
-   revisar desde fuera.
-6. Tareas de seguridad o con reglas de Firestore de por medio (ver «luces
-   encendidas» arriba) llevan además `security-auditor` en paralelo al
-   `code-reviewer`, no en su lugar.
-
-CI exige además, en cada PR, el veredicto publicado de una revisión de otra IA
-(`kj review`, workflow `kj-verdicts.yml`) y rechaza la atribución a una IA en
-commits, título o descripción (`kj-no-ai-attribution.yml`).
+- Quien escribe no juzga. El maker recibe un objetivo verificable con sus
+  comandos, verifica y **no abre PR**.
+- Un checker con contexto nuevo revisa el diff contra `main`, re-ejecuta la
+  verificación y reporta hallazgos comprobados. Vuelven al mismo maker hasta que
+  no quede ninguno; entonces se abre la PR.
+- Con seguridad o reglas de Firestore, además `security-auditor`, y con una
+  persona delante (también en migraciones y facturación).
+- CI exige el veredicto publicado de otra IA (`kj review`) y rechaza la
+  atribución a una IA en commits, título y descripción.
 
 ### Verificar de verdad
 
-1. **Comprueba el código de salida, no la salida.** Leer «Tests passed» en un
-   texto no es verificar. En esta sesión se reportó el pipeline en verde tres
-   veces estando en rojo por leer la salida en lugar de `$?`, y se publicó un
-   commit con `lint` en 1 por imprimir el código sin usarlo como puerta.
-2. **Un test que no puede fallar es peor que ninguno.** Antes de dar uno por
-   bueno, rómpelo a propósito y comprueba que lo detecta. Dos e2e que defendían
-   un ahorro de 137 KiB pasaban igual con la regresión puesta: en desarrollo la
-   condición se cumplía sola.
-3. **Nunca `biome check --write` a ciegas.** Hay autofixes marcados como seguros
-   que borran código en uso; ver el punto 4 de la configuración.
+- **Comprueba el código de salida, no el texto.**
+- **Un test que no puede fallar es peor que ninguno:** rómpelo a propósito.
+- **Nunca `biome check --write` a ciegas.**
 
 ### Flujo de trabajo de los agentes
 
@@ -744,86 +194,10 @@ Antes de pedir revisión:
 4. Cada criterio de aceptación tiene un test que fallaría sin el cambio.
 5. Si el diff es grande, pártelo en commits revisables por separado.
 
-### Y además
+Antes de escribir código, comprueba si aplica alguna skill (para UI, las de Web
+Awesome). No toques a mano las skills de terceros: manda `skills-lock.json`. Las
+propias son las `planu-*`.
 
-- **Antes de escribir código**, comprueba si aplica alguna skill. Para UI, las
-  de Web Awesome son la referencia de componentes y de diseño.
-- **Las decisiones se documentan** en `docs/adr/`. Un ADR aceptado no se
-  reescribe: si cambia, se añade otro que lo supersede.
-- **No toques `.agents/skills/` ni `.claude/skills/` a mano**: son contenido de
-  terceros y se regeneran. Lo que manda es `skills-lock.json`.
-- **La accesibilidad no es opcional**: el e2e falla si axe detecta violaciones.
-
-## Decisiones pendientes
-
-- ~~Revisar `docs/blueprint.md` para la reescritura~~ — **resuelto**: el
-  [ADR 0008](docs/adr/0008-identidad-visual.md) adopta la paleta y las
-  tipografías del blueprint, traducidas a tokens `--wa-*`.
-- ~~El generador de eventos con IA (Genkit sobre Next en planu) está
-  aplazado~~ — **resuelto**: el
-  [ADR 0003](docs/adr/0003-generacion-con-ia-hibrida.md) adopta Firebase AI
-  Logic híbrido, implementado desde imagen y desde texto pegado.
-- ~~Convención de nombres para las imágenes en Storage~~ — **resuelto**: ver
-  «Estado de seguridad» más abajo, `events/{userId}/{fileName}`.
-- ~~Arquitectura hexagonal~~ — **implantada**; el alcance inicial está en
-  [`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md) y
-  la frontera la vigilan `layers.test.ts` y `boundary.test.ts`.
-- **Backfill de `memberIds` en eventos de la fase 1.** El script y su
-  [runbook](docs/runbook-backfill-member-ids.md) existen; no consta que se haya
-  ejecutado en producción. Es una escritura con `firebase-admin`, así que se
-  pregunta primero.
-- **Zona horaria entre invitados.** El
-  [ADR 0010](docs/adr/0010-all-day-flag-y-zona-horaria.md) añadió la bandera
-  `allDay` pero dejó la zona horaria pospuesta: toda fecha se guarda y se lee
-  en la zona local de quien la escribe, sin registrar cuál era.
-
-## Claude Code
-
-Lo anterior aplica a cualquier agente. Esto es sólo de Claude Code.
-
-### Comandos de proyecto
-
-Viven en `.claude/commands/` y **sí** están versionados (la CLI de `skills` no
-los instala; se copiaron a mano desde `addyosmani/agent-skills`).
-
-| Comando | Para qué |
-| --- | --- |
-| `/spec` | Escribir la especificación antes de picar código |
-| `/plan` | Partir el trabajo en tareas verificables → `tasks/plan.md` + `tasks/todo.md` |
-| `/build` | Implementar de forma incremental: build, test, verificar, commit |
-| `/test` | Flujo TDD; para bugs, patrón Prove-It |
-| `/review` | Review en cinco ejes: corrección, legibilidad, arquitectura, seguridad, rendimiento |
-| `/code-simplify` | Reducir complejidad sin cambiar comportamiento |
-| `/launch` | Checklist de prelanzamiento y decisión go/no-go |
-| `/webperf` | Auditoría de rendimiento web |
-
-Además hay un `/parallel` y los comandos `/kj-*` de `kj`, en la misma carpeta.
-
-### Subagentes
-
-En `.claude/agents/`, también versionados. **No son opcionales:** `/launch` lanza
-`code-reviewer`, `security-auditor` y `test-engineer` en paralelo, y `/webperf`
-usa `web-performance-auditor`. Sin ellos esos dos comandos quedan degradados.
-
-### Tras clonar
-
-`npm run setup` restaura las skills, pero **los servidores MCP no están en el
-repo** (scope local, viven en `~/.claude.json`). Hay que registrarlos:
-
-```bash
-claude mcp add serena --scope local -- \
-  serena start-mcp-server --context claude-code --project "$(pwd)"
-claude mcp add chrome-devtools --scope local -- npx chrome-devtools-mcp@latest
-```
-
-Reinicia Claude Code después de tocar skills, comandos, subagentes o MCP: se
-cargan al arrancar la sesión.
-
-El panel de administración ([`docs/adr/0025`](docs/adr/0025-panel-de-administracion.md))
-vive en tres callables (`adminSetPremium`, `adminAiUsage`, `adminListPremium`) que exigen App Check y el
-claim `admin`, y cada cambio (no las lecturas) deja un registro en `adminAudit` sin correos en
-claro. El claim `admin` sólo se concede con `scripts/set-admin.js`; ninguna
-callable lo toca. No guardes ni registres correos en claro.
 <!-- >>> kj:managed:guidelines v1 >>> (regenerated by kj harden: anything written inside is lost; keep your own rules outside this block) -->
 # Project guidelines (kj harden)
 
