@@ -7,6 +7,10 @@ import { localDay } from "./local-day.js";
  * Dates are compared by local day (ADR 0010).
  */
 
+/** The most entries an event stores (ADR 0041). */
+export const MAX_SHIFTS = 10;
+export const MAX_CLOSED_DAYS = 100;
+
 /** Zero-padded 24h "HH:mm", so two times compare correctly as strings. */
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 

@@ -365,3 +365,55 @@ test("en modo texto reporta el motivo de cada enlace fallido y sólo reintenta l
 	expect(serialized).not.toContain("MARKER_BLOCKED_CAUSE");
 	expect(serialized).not.toContain("MARKER_LARGE_CAUSE");
 });
+
+test("en modo texto el borrador incluye shifts y closedDays válidos y descarta los inválidos", async () => {
+	setAvailability("available");
+	const harness = createHarness(
+		async () => {
+			throw new Error("should not read pages for plain text");
+		},
+		{
+			title: "MARKER_HOURS_TEXT_TITLE",
+			description: "Exposición temporal",
+			location: "Museo",
+			startDate: "2027-08-01",
+			endDate: "2027-08-31",
+			kind: "window",
+			shifts: [
+				{
+					startDate: "2027-08-01",
+					endDate: "2027-08-31",
+					weekdays: [1, 2, 3, 4, 5],
+					opens: "10:00",
+					closes: "14:00",
+				},
+				{
+					startDate: "2027-08-01",
+					endDate: "2027-08-31",
+					weekdays: [9],
+					opens: "16:00",
+					closes: "20:00",
+				},
+			],
+			closedDays: ["2027-08-15", "2027-02-30"],
+		},
+	);
+	const { el, drafts } = await mountTextGenerator(
+		harness,
+		"Exposición todo agosto, de lunes a viernes de 10:00 a 14:00. Cerrado el 15 de agosto.",
+	);
+
+	analyzeButtonOf(el)?.click();
+	await vi.waitFor(() => expect(drafts).toHaveLength(1));
+
+	expect(drafts[0]?.event.shifts).toEqual([
+		{
+			startDate: new Date(2027, 7, 1),
+			endDate: new Date(2027, 7, 31),
+			weekdays: [1, 2, 3, 4, 5],
+			opens: "10:00",
+			closes: "14:00",
+		},
+	]);
+	expect(drafts[0]?.event.closedDays).toEqual([new Date(2027, 7, 15)]);
+});
