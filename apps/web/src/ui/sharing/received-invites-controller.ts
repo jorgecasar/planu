@@ -11,31 +11,35 @@ export type ReceivedInvitesSource = () => readonly [
 	SessionUser | null | undefined,
 ];
 
-type Answer = { watchers: number; last?: ReceivedInvite[] };
+type Watcher = (invites: ReceivedInvite[]) => void;
+type Answer = { watchers: Set<Watcher>; last?: ReceivedInvite[] };
 
 /** The last answer per port and account, kept only while someone watches. */
 const answers = new WeakMap<SharingPort, Map<string, Answer>>();
 
-/** A watch that tells a latecomer at once what the others already know. */
+/**
+ * One port watch per host, with the answers shared: what any of them hears
+ * reaches them all, and a latecomer is told at once what is already known.
+ */
 function watchInvites(
 	sharing: SharingPort,
 	uid: string,
-	next: (invites: ReceivedInvite[]) => void,
+	next: Watcher,
 ): () => void {
 	const byUid = answers.get(sharing) ?? new Map<string, Answer>();
 	answers.set(sharing, byUid);
-	const answer = byUid.get(uid) ?? { watchers: 0 };
+	const answer = byUid.get(uid) ?? { watchers: new Set<Watcher>() };
 	byUid.set(uid, answer);
-	answer.watchers += 1;
+	answer.watchers.add(next);
 	if (answer.last) next(answer.last);
 	const stop = sharing.watchReceivedInvites(uid, (invites) => {
 		answer.last = invites;
-		next(invites);
+		for (const watcher of answer.watchers) watcher(invites);
 	});
 	return () => {
 		stop();
-		answer.watchers -= 1;
-		if (!answer.watchers) byUid.delete(uid);
+		answer.watchers.delete(next);
+		if (!answer.watchers.size) byUid.delete(uid);
 	};
 }
 

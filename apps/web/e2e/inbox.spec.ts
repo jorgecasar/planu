@@ -51,52 +51,29 @@ async function openSecondSession(
 	return page;
 }
 
-const menuButton = (page: Page) =>
-	page.getByRole("banner").getByRole("button", { name: /^Menu/ });
-const inboxItem = (page: Page) =>
-	page.getByRole("menuitem", { name: /^Inbox/ });
-
-/** Open and at rest: mid-fade, axe measures its text at 3.87:1. */
-async function openMenu(page: Page): Promise<void> {
-	const shown = page.locator("header wa-dropdown").evaluate(
-		(menu) =>
-			new Promise<void>((resolve) => {
-				menu.addEventListener("wa-after-show", () => resolve(), {
-					once: true,
-				});
-			}),
-	);
-	await menuButton(page).click();
-	await shown;
-}
+const sections = (page: Page) => page.getByRole("navigation", { name: "Main" });
+const inboxLink = (page: Page) =>
+	sections(page).getByRole("link", { name: /^Inbox/ });
 
 test("with nothing waiting, the inbox says so clearly", async ({ page }) => {
 	const someone = newEmail();
 	await createVerifiedAccount(page, someone);
 	await signIn(page, someone);
 
-	// HU-864: no standalone inbox icon in the header; it lives in the menu.
-	await expect(
-		page.getByRole("banner").getByRole("link", { name: /^Inbox/ }),
-	).toHaveCount(0);
-	await expect(menuButton(page)).toHaveAccessibleName("Menu");
-	const box = await menuButton(page).boundingBox();
+	// HU-1179: a text link in the navigation.
+	await expect(inboxLink(page)).toHaveAccessibleName("Inbox");
+	const box = await inboxLink(page).boundingBox();
 	expect(box?.width).toBeGreaterThanOrEqual(44);
 	expect(box?.height).toBeGreaterThanOrEqual(44);
-
-	await openMenu(page);
-	await expect(inboxItem(page)).toHaveAccessibleName("Inbox");
-	const openMenuScan = await axeBuilder(page).analyze();
-	expect(openMenuScan.violations).toEqual([]);
-	await inboxItem(page).click();
-	await expect(inboxItem(page)).toBeHidden();
+	await inboxLink(page).click();
 
 	await expect(page).toHaveURL(/\/app\/inbox$/);
+	await expect(inboxLink(page)).toHaveAttribute("aria-current", "page");
 	await expect(page.getByRole("heading", { name: "Inbox" })).toBeFocused();
 	await expect(
 		page.getByRole("main").getByText("No pending invitations"),
 	).toBeVisible();
-	await expect(menuButton(page)).toHaveAccessibleName("Menu");
+	await expect(inboxLink(page)).toHaveAccessibleName("Inbox");
 
 	const results = await axeBuilder(page).analyze();
 	expect(results.violations).toEqual([]);
@@ -121,18 +98,14 @@ test("the header counts pending invitations, and the inbox answers them", async 
 	await createEvent(page, second);
 	await invite(page, second, guest);
 
-	await expect(menuButton(guestPage)).toHaveAccessibleName(
+	await expect(inboxLink(guestPage)).toHaveAccessibleName(
 		/Pending invitations: 2/,
 	);
 	await expect(
 		guestPage.getByRole("status").filter({ hasText: "Pending invitations: 2" }),
 	).toHaveCount(1);
-	await menuButton(guestPage).click();
-	await expect(inboxItem(guestPage)).toHaveAccessibleName(
-		/Pending invitations: 2/,
-	);
-	await expect(inboxItem(guestPage)).toContainText("2");
-	await inboxItem(guestPage).click();
+	await expect(inboxLink(guestPage)).toContainText("2");
+	await inboxLink(guestPage).click();
 	await expect(guestPage).toHaveURL(/\/app\/inbox$/);
 
 	// Who, when and where, before deciding.
@@ -142,7 +115,7 @@ test("the header counts pending invitations, and the inbox answers them", async 
 
 	await firstItem.getByRole("button", { name: "Accept" }).click();
 	await expect(firstItem).toHaveCount(0);
-	await expect(menuButton(guestPage)).toHaveAccessibleName(
+	await expect(inboxLink(guestPage)).toHaveAccessibleName(
 		/Pending invitations: 1/,
 	);
 	// The focus moves to the invitation that took its place.
@@ -158,12 +131,8 @@ test("the header counts pending invitations, and the inbox answers them", async 
 	await expect(
 		guestPage.getByRole("main").getByText("No pending invitations"),
 	).toBeVisible();
-	await expect(menuButton(guestPage)).toHaveAccessibleName("Menu");
+	await expect(inboxLink(guestPage)).toHaveAccessibleName("Inbox");
 	await expect(guestPage.getByRole("heading", { name: "Inbox" })).toBeFocused();
-
-	await menuButton(guestPage).click();
-	await expect(inboxItem(guestPage)).toHaveAccessibleName("Inbox");
-	await guestPage.keyboard.press("Escape");
 
 	// Accepted: the event is now in the guest's plans; declined: it is not.
 	await guestPage.getByRole("link", { name: "Back to my plans" }).click();
@@ -177,7 +146,7 @@ test("the header counts pending invitations, and the inbox answers them", async 
 	await guestPage.context().close();
 });
 
-test("an unverified account sees its identity in the menu, but not the inbox", async ({
+test("an unverified account sees its identity on My account, but not the inbox", async ({
 	page,
 }) => {
 	const unverified = newEmail();
@@ -185,10 +154,12 @@ test("an unverified account sees its identity in the menu, but not the inbox", a
 	await submitLogin(page, unverified);
 	await expect(page).toHaveURL(/\/app\/profile$/);
 
-	await openMenu(page);
-	// In the header: the profile below shows the email too.
-	await expect(page.getByRole("banner").getByText(unverified)).toBeVisible();
-	await expect(inboxItem(page)).toHaveCount(0);
+	await expect(
+		page.getByRole("main").getByRole("definition").filter({
+			hasText: unverified,
+		}),
+	).toBeVisible();
+	await expect(inboxLink(page)).toHaveCount(0);
 
 	const results = await axeBuilder(page).analyze();
 	expect(results.violations).toEqual([]);

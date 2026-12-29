@@ -208,21 +208,6 @@ function accessibleText(root: Node): string {
 	return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
-/** Visible indicator elements inside the header menu trigger. */
-function triggerMarks(trigger: Element): Element[] {
-	return [...trigger.querySelectorAll("*")].filter((child) => {
-		if (
-			child.tagName === "STYLE" ||
-			child.closest("svg") ||
-			child.classList.contains("wa-visually-hidden")
-		) {
-			return false;
-		}
-		const box = child.getBoundingClientRect();
-		return box.width > 0 && box.height > 0;
-	});
-}
-
 afterEach(() => {
 	document.body.replaceChildren();
 	localStorage.removeItem(VIEW_KEY);
@@ -468,15 +453,14 @@ test("from home to inbox, header menu mark and count stay in sync when accepting
 		eventsView.shadowRoot?.querySelector("planu-invitations-inbox"),
 	).toBeNull();
 
-	const trigger = app.shadowRoot?.querySelector(
-		'header wa-dropdown [slot="trigger"]',
+	const inboxNavLink = app.shadowRoot?.querySelector<HTMLAnchorElement>(
+		'nav a[href="/app/inbox"]',
 	);
-	expect(trigger).not.toBeNull();
+	expect(inboxNavLink).not.toBeNull();
 	await vi.waitFor(() => {
-		const link = app.shadowRoot?.querySelector("planu-inbox-link");
+		const link = inboxNavLink?.querySelector("planu-inbox-link");
 		expect(link?.querySelector(".count")?.textContent?.trim()).toBe("2");
 		expect(accessibleText(link as Node)).toContain("Pending invitations: 2");
-		expect(triggerMarks(trigger as Element).length).toBeGreaterThan(0);
 	});
 
 	const inboxAnchor = eventsView.shadowRoot?.querySelector<HTMLAnchorElement>(
@@ -511,10 +495,9 @@ test("from home to inbox, header menu mark and count stay in sync when accepting
 
 	await vi.waitFor(() => {
 		expect(sharing.acceptInvite).toHaveBeenCalledTimes(1);
-		const link = app.shadowRoot?.querySelector("planu-inbox-link");
+		const link = inboxNavLink?.querySelector("planu-inbox-link");
 		expect(link?.querySelector(".count")?.textContent?.trim()).toBe("1");
 		expect(accessibleText(link as Node)).toContain("Pending invitations: 1");
-		expect(triggerMarks(trigger as Element).length).toBeGreaterThan(0);
 	});
 
 	// Decline the second invitation from the inbox page.
@@ -532,9 +515,8 @@ test("from home to inbox, header menu mark and count stay in sync when accepting
 
 	await vi.waitFor(() => {
 		expect(sharing.declineInvite).toHaveBeenCalledTimes(1);
-		const link = app.shadowRoot?.querySelector("planu-inbox-link");
+		const link = inboxNavLink?.querySelector("planu-inbox-link");
 		expect(link?.querySelector(".count")).toBeNull();
-		expect(triggerMarks(trigger as Element)).toHaveLength(0);
 		expect(inboxPage.textContent ?? "").toContain("No pending invitations");
 	});
 });

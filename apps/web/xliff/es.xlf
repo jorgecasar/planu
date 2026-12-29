@@ -1942,10 +1942,6 @@
   <source>Starts (optional)</source>
   <target>Empieza (opcional)</target>
 </trans-unit>
-<trans-unit id="s6d8c02aee480af7a">
-  <source>Menu</source>
-  <target>Menú</target>
-</trans-unit>
 <trans-unit id="s7cc358bc9d1f6246">
   <source>Clear start</source>
   <target>Borrar inicio</target>
@@ -2417,6 +2413,14 @@
 <trans-unit id="sd459598b2bc022dd">
   <source>The AI is not available in this browser or device. You can write the event by hand.</source>
   <target>La IA no está disponible en este navegador o dispositivo. Puedes escribir el evento a mano.</target>
+</trans-unit>
+<trans-unit id="s49e763aed00877a8">
+  <source>Main</source>
+  <target>Principal</target>
+</trans-unit>
+<trans-unit id="s13a2e3afa0779b53">
+  <source>Plans</source>
+  <target>Planes</target>
 </trans-unit>
 </body>
 </file>
