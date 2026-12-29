@@ -2258,6 +2258,18 @@
   <source>A multi-day event cannot have opening hours.</source>
   <target>Un evento de varios días no puede tener horario de apertura.</target>
 </trans-unit>
+<trans-unit id="se8f14065958ebb9c">
+  <source>This link can't be opened. It may have expired or been turned off. Try opening it again in a few minutes.</source>
+  <target>No se puede abrir este enlace. Puede que haya caducado o que se haya desactivado. Prueba a abrirlo de nuevo dentro de unos minutos.</target>
+</trans-unit>
+<trans-unit id="s5bad20259ad760f2">
+  <source>An event shared with you</source>
+  <target>Un evento compartido contigo</target>
+</trans-unit>
+<trans-unit id="sd5082a992cbd731f">
+  <source>Shared by <x id="0" equiv-text="${ownerName}"/></source>
+  <target>Compartido por <x id="0" equiv-text="${ownerName}"/></target>
+</trans-unit>
 </body>
 </file>
 </xliff>

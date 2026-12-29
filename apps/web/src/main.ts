@@ -9,6 +9,7 @@ import {
 } from "./domain/startup-buffer.js";
 import { initLocale } from "./i18n/localization.js";
 import { localizeDocumentDescription } from "./ui/document-description.js";
+import { captureShareLink } from "./ui/share-link-fragment.js";
 import {
 	consumeSharedParam,
 	expectSharedImage,
@@ -18,6 +19,10 @@ import { showStartupFailure } from "./ui/startup-failure.js";
 // The very first thing, and synchronous: from here on any error stays
 // captured even if the Sentry SDK takes seconds to load.
 captureStartupErrors();
+
+// A share link's token leaves the address before anything that could record it
+// (analytics, observability) is even loaded.
+captureShareLink(location, history);
 
 // The language is set before the components are registered: if the
 // application painted first and changed afterward, the user would see the
