@@ -14,10 +14,10 @@ function renderPublic(checked: boolean) {
 				aria-describedby="public-hint"
 				.checked=${checked}
 			/>
-			${msg("Open to the public")}
+			${msg("It is a public event")}
 		</label>
 		<small id="public-hint" class="wa-font-size-s wa-color-text-quiet"
-			>${msg("For events anyone can attend, like a concert. It stays private: only people with access can see it.")}</small
+			>${msg("For example, a concert. Planu will be able to suggest information. Your plan stays private: only the people you choose can see it.")}</small
 		>
 	</div>`;
 }
