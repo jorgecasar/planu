@@ -26,6 +26,12 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
  */
 @customElement("planu-empty-state")
 export class PlanuEmptyState extends LitElement {
+	/** Focusing the element focuses its main button. */
+	static override shadowRootOptions = {
+		...LitElement.shadowRootOptions,
+		delegatesFocus: true,
+	};
+
 	static override styles = [
 		webAwesomeStyles,
 		css`
@@ -63,7 +69,7 @@ export class PlanuEmptyState extends LitElement {
 
 	override render() {
 		return html`
-			<p>${msg("You have no events yet.")}</p>
+			<p class="wa-heading-l">${msg("You have no events yet.")}</p>
 			<p>
 				${
 					this.aiAvailable

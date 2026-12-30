@@ -30,6 +30,11 @@ planu-event-filters {
 	min-inline-size: 0;
 }
 
+/* No plans yet: no rail nor month to make room for. */
+.layout.first-time {
+	display: block;
+}
+
 .list-options {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);

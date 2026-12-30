@@ -154,11 +154,7 @@ export class PlanuEventsView extends LitElement {
 	}
 
 	#focusBeside(neighbours: Neighbours): void {
-		focusNeighbour(this.renderRoot, neighbours, () => {
-			this.renderRoot
-				.querySelector<PlanuEventFilters>("planu-event-filters")
-				?.focusSearch();
-		});
+		focusNeighbour(this.renderRoot, neighbours, () => this.#focusStart());
 	}
 
 	override connectedCallback(): void {
@@ -234,7 +230,9 @@ export class PlanuEventsView extends LitElement {
 			this.tags,
 		);
 
-		const knownTags = collectTags(all);
+		const state = this.#stateOf(visible, all);
+		// With nothing to search, filter or export, those controls stay out.
+		const firstTime = state === "no-events";
 
 		// What gets exported is what is being viewed: `visible`, the events that
 		// already went through the filters, **before** grouping.
@@ -242,20 +240,8 @@ export class PlanuEventsView extends LitElement {
 		// and nothing would catch it: the unit tests use their own data and the
 		// e2e only checks that a filter reduces things down to one VEVENT.
 		return html`
-      <div class="layout">
-        <planu-event-filters
-          .ownerId=${this.user?.uid}
-          .availableTags=${knownTags}
-          @planu-filters-change=${this.#onFilters}
-        >
-          <div slot="list-options" class="list-options">
-            <planu-calendar-export
-              mode="agenda"
-              appearance="outlined"
-              .events=${visible}
-            ></planu-calendar-export>
-          </div>
-        </planu-event-filters>
+      <div class=${firstTime ? "layout first-time" : "layout"}>
+        ${firstTime ? nothing : this.#renderFilters(visible, all)}
 
         ${
 					all.length > 0
@@ -268,7 +254,7 @@ export class PlanuEventsView extends LitElement {
             .allNotices=${true}
             @planu-push-ask-close=${this.#onPushAskClose}
           ></planu-push-ask-card>
-          ${this.#renderList(visible, all)}
+          ${this.#renderList(state, visible)}
         </div>
       </div>
     `;
@@ -276,19 +262,47 @@ export class PlanuEventsView extends LitElement {
 
 	/** The offer's buttons are gone: the focus must not fall to the page. */
 	#onPushAskClose(): void {
-		this.renderRoot
-			.querySelector<PlanuEventFilters>("planu-event-filters")
-			?.focusSearch();
+		this.#focusStart();
 	}
 
-	#renderList(visible: StoredEvent[], all: StoredEvent[]) {
-		const state = listingState({
+	/** The search, or the empty state's first action when there is no search. */
+	#focusStart(): void {
+		const root = this.renderRoot;
+		const filters = root.querySelector<PlanuEventFilters>(
+			"planu-event-filters",
+		);
+		if (filters) filters.focusSearch();
+		else
+			root.querySelector<HTMLElement>("planu-empty-state, .empty a")?.focus();
+	}
+
+	#renderFilters(visible: StoredEvent[], all: StoredEvent[]) {
+		return html`<planu-event-filters
+      .ownerId=${this.user?.uid}
+      .availableTags=${collectTags(all)}
+      @planu-filters-change=${this.#onFilters}
+    >
+      <div slot="list-options" class="list-options">
+        <planu-calendar-export
+          mode="agenda"
+          appearance="outlined"
+          .events=${visible}
+        ></planu-calendar-export>
+      </div>
+    </planu-event-filters>`;
+	}
+
+	#stateOf(visible: StoredEvent[], all: StoredEvent[]): ListingState {
+		return listingState({
 			status: this.eventsSnapshot?.status,
 			total: all.length,
 			visible: visible.length,
 			ownership: this.ownership,
 			narrowed: this.#narrowed,
 		});
+	}
+
+	#renderList(state: ListingState, visible: StoredEvent[]) {
 		if (state === "error") {
 			return html`<wa-callout variant="danger" role="alert">
         ${msg(

@@ -188,11 +188,11 @@
 </trans-unit>
 <trans-unit id="s95c7d4bfce3a645e">
   <source>You have no events yet.</source>
-        <target>Todavía no tienes eventos.</target>
+        <target>Apunta tu primer plan</target>
 </trans-unit>
 <trans-unit id="s089ebd914acbd4c2">
   <source>Create your first event</source>
-        <target>Crea tu primer evento</target>
+        <target>Nuevo plan</target>
 </trans-unit>
 <trans-unit id="sf6794e7e16be8116">
   <source>Starts <x id="0" equiv-text="${formatFull(start)}"/></source>
