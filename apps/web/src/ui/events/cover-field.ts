@@ -212,6 +212,13 @@ export class CoverField {
 	}
 }
 
+/**
+ * The preview shows the whole image, never cropped: it keeps its natural aspect
+ * ratio and is bounded by the viewport so it cannot push the dialog off screen,
+ * letterboxed on a neutral backdrop. `.cover-crop` is the same cut as the card
+ * in the listing; `.cover-placeholder` stands in for a preview that cannot be
+ * loaded (offline).
+ */
 export const coverFieldStyles = css`
 	.cover {
 		display: flex;
@@ -219,9 +226,6 @@ export const coverFieldStyles = css`
 		gap: var(--wa-space-xs);
 	}
 
-	/* The whole image, never cropped: it keeps its natural aspect ratio
-	   and is bounded by the viewport so it cannot push the dialog off
-	   screen. Letterboxing sits on a neutral backdrop. */
 	img {
 		display: block;
 		box-sizing: border-box;
@@ -244,7 +248,6 @@ export const coverFieldStyles = css`
 		border: none;
 	}
 
-	/* The same cut as the card in the listing. */
 	img.cover-crop {
 		aspect-ratio: 16 / 9;
 		max-block-size: none;
@@ -257,7 +260,6 @@ export const coverFieldStyles = css`
 		min-block-size: 2.75rem;
 	}
 
-	/* Stands in for a preview that cannot be loaded (offline). */
 	.cover-placeholder {
 		inline-size: 100%;
 		aspect-ratio: 16 / 9;
