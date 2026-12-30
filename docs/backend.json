@@ -254,9 +254,16 @@
           "type": "string",
           "maxLength": 2048,
           "pattern": "^https://(firebasestorage\\.googleapis\\.com|lh3\\.googleusercontent\\.com)/.*"
+        },
+        "username": {
+          "type": "string",
+          "description": "Optional. Written only by the server (reserveUsername), in the transaction that claims the name; a client can neither add, change nor remove it."
         }
       },
-      "required": ["displayName", "photoURL"],
+      "anyOf": [
+        { "required": ["displayName", "photoURL"] },
+        { "required": ["username"] }
+      ],
       "$comment": "Document id is the user's own uid. Also cannot be listed; a member of a shared event resolves the other guests' uids one get() at a time."
     },
     "UserQuota": {
@@ -442,7 +449,7 @@
       {
         "path": "/userProfiles/{uid}",
         "definition": {
-          "description": "Lets a guest list show a name and photo instead of a bare uid. Written only by that uid; readable by any signed-in user with a verified email by exact id, never listable; writes also need a verified email.",
+          "description": "Lets a guest list show a name and photo instead of a bare uid. Written by that uid, except `username`, which only the server writes; readable by any signed-in user with a verified email by exact id, never listable; client writes also need a verified email.",
           "entityName": "PublicProfile",
           "schema": { "$ref": "#/entities/PublicProfile" }
         }

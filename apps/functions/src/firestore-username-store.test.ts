@@ -17,6 +17,7 @@ const [NAME_A, NAME_B] = ["marker_alpha", "marker_beta"];
 const DAY_MS = 86_400_000;
 const QUARANTINE_MS = 90 * DAY_MS;
 const NOW = new Date("2026-12-26T10:00:00.000Z");
+const profilePath = (uid: string) => `userProfiles/${uid}`;
 
 const ownedBy = (ownerUid: string): DocData => ({
 	ownerUid,
@@ -278,7 +279,7 @@ describe("HU-1140 createFirestoreUsernameStore", () => {
 		expect(fake.docs.get(`usernames/${NAME_A}`)).toMatchObject(ownedBy(UID_A));
 	});
 
-	it("returns unchanged for the current owner and taken for another account without writing", async () => {
+	it("returns unchanged for the current owner and taken for another account; unchanged still publishes the username", async () => {
 		await expect(import(STORE_MODULE_PATH)).resolves.toHaveProperty(
 			"createFirestoreUsernameStore",
 		);
@@ -291,7 +292,7 @@ describe("HU-1140 createFirestoreUsernameStore", () => {
 		const otherOwner = await store.claim(UID_B, NAME_A, NOW);
 
 		expect([sameOwner, otherOwner]).toEqual(["unchanged", "taken"]);
-		expect(fake.txWrites).toEqual([[], []]);
+		expect(fake.txWrites).toEqual([[profilePath(UID_A)], []]);
 		expect(fake.docs.get(`usernames/${NAME_A}`)).toMatchObject(ownedBy(UID_A));
 	});
 
@@ -413,5 +414,101 @@ describe("HU-1140 reserveUsername callable", () => {
 		expect(fake.directOps).toEqual([]);
 		expect(fake.txWrites).toEqual([]);
 		expect(fake.docs.get(`usernames/MARKER_deleted_account`)).toBeUndefined();
+	});
+});
+
+describe("HU-1247 publish the claimed username to the profile", () => {
+	it('claim "claimed" writes username into userProfiles/{uid} with merge, keeping displayName and photoURL', async () => {
+		await expect(import(STORE_MODULE_PATH)).resolves.toHaveProperty(
+			"createFirestoreUsernameStore",
+		);
+		const fake = createFakeFirestore({
+			[profilePath(UID_A)]: {
+				displayName: "MARKER_DISPLAY_A",
+				photoURL: "MARKER_PHOTO_A",
+			},
+		});
+		const store = (await loadStoreFactory())(fake.firestore);
+
+		const outcome = await store.claim(UID_A, NAME_A, NOW);
+
+		expect(outcome).toBe("claimed");
+		expect(fake.runTransaction).toHaveBeenCalledTimes(1);
+		expect(fake.txWrites[0]).toContain(profilePath(UID_A));
+		const profile = fake.docs.get(profilePath(UID_A));
+		expect(profile).toMatchObject({
+			username: NAME_A,
+			displayName: "MARKER_DISPLAY_A",
+			photoURL: "MARKER_PHOTO_A",
+		});
+	});
+
+	it('claim "claimed" when userProfiles/{uid} is absent creates it with username only', async () => {
+		await expect(import(STORE_MODULE_PATH)).resolves.toHaveProperty(
+			"createFirestoreUsernameStore",
+		);
+		const fake = createFakeFirestore();
+		const store = (await loadStoreFactory())(fake.firestore);
+
+		const outcome = await store.claim(UID_A, NAME_A, NOW);
+
+		expect(outcome).toBe("claimed");
+		expect(fake.txWrites[0]).toContain(profilePath(UID_A));
+		expect(fake.docs.get(profilePath(UID_A))).toEqual({ username: NAME_A });
+	});
+
+	it("changing to another name replaces username in the profile", async () => {
+		await expect(import(STORE_MODULE_PATH)).resolves.toHaveProperty(
+			"createFirestoreUsernameStore",
+		);
+		const fake = createFakeFirestore({
+			[profilePath(UID_A)]: { username: NAME_A },
+			[`usernames/${NAME_A}`]: ownedBy(UID_A),
+		});
+		const store = (await loadStoreFactory())(fake.firestore);
+
+		const switched = await store.claim(UID_A, NAME_B, NOW);
+
+		expect(switched).toBe("claimed");
+		expect(fake.txWrites[0]).toContain(profilePath(UID_A));
+		expect(fake.docs.get(profilePath(UID_A))).toEqual({ username: NAME_B });
+	});
+
+	it('outcome "unchanged" also writes username (repairs a missing field)', async () => {
+		await expect(import(STORE_MODULE_PATH)).resolves.toHaveProperty(
+			"createFirestoreUsernameStore",
+		);
+		const fake = createFakeFirestore({
+			[`usernames/${NAME_A}`]: ownedBy(UID_A),
+			[profilePath(UID_A)]: { displayName: "MARKER_DISPLAY_A" },
+		});
+		const store = (await loadStoreFactory())(fake.firestore);
+
+		const outcome = await store.claim(UID_A, NAME_A, NOW);
+
+		expect(outcome).toBe("unchanged");
+		expect(fake.runTransaction).toHaveBeenCalledTimes(1);
+		expect(fake.txWrites[0]).toContain(profilePath(UID_A));
+		expect(fake.docs.get(profilePath(UID_A))).toMatchObject({
+			username: NAME_A,
+			displayName: "MARKER_DISPLAY_A",
+		});
+	});
+
+	it('outcome "taken" writes nothing to userProfiles', async () => {
+		await expect(import(STORE_MODULE_PATH)).resolves.toHaveProperty(
+			"createFirestoreUsernameStore",
+		);
+		const fake = createFakeFirestore({
+			[`usernames/${NAME_A}`]: ownedBy(UID_B),
+		});
+		const store = (await loadStoreFactory())(fake.firestore);
+
+		const outcome = await store.claim(UID_A, NAME_A, NOW);
+
+		expect(outcome).toBe("taken");
+		expect(fake.runTransaction).toHaveBeenCalledTimes(1);
+		expect(fake.txWrites).toEqual([[]]);
+		expect(fake.docs.get(profilePath(UID_A))).toBeUndefined();
 	});
 });
