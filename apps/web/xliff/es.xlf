@@ -2502,6 +2502,18 @@
   <source>Error and usage reports</source>
   <target>Informes de errores y uso</target>
 </trans-unit>
+<trans-unit id="s600763fa14f04e23">
+  <source>Plan on day <x id="0" equiv-text="${day.getDate()}"/></source>
+  <target>Plan el día <x id="0" equiv-text="${day.getDate()}"/></target>
+</trans-unit>
+<trans-unit id="s49e05ab8ea55b767">
+  <source>1 plan</source>
+  <target>1 plan</target>
+</trans-unit>
+<trans-unit id="s2e6fe71cea2de5ad">
+  <source><x id="0" equiv-text="${count}"/> plans</source>
+  <target><x id="0" equiv-text="${count}"/> planes</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
