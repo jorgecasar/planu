@@ -142,6 +142,12 @@ const KiB = 1024;
  *                             startup; now lazy only, rolldown folded into it
  *                             modules other lazy pages share. Measured 24830 B)
  *
+ * Raised on 2026-12-30 (HU-1228):
+ *   profile-view 5.8 -> 5.9 (HU-1184 left it at the cap; the same 18878 B
+ *                            gzip to 5940 B once other chunks' hashes change)
+ *   event-route 22.4 -> 22.5 (same effect: main is 1 B under the cap, and the
+ *                             same 72923 B gzip to 22941 B here)
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -149,13 +155,13 @@ export const BUDGET: BudgetConfig = {
 	chunks: {
 		app: Math.round(2.6 * KiB),
 		select: Math.round(9.8 * KiB),
-		"profile-view": Math.round(5.8 * KiB),
+		"profile-view": Math.round(5.9 * KiB),
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
 		"app-shell": Math.round(12.6 * KiB),
 		es: Math.round(16.1 * KiB),
-		"event-route": Math.round(22.4 * KiB),
+		"event-route": Math.round(22.5 * KiB),
 		"ai-event-generator": Math.round(11.7 * KiB),
 		input: Math.round(5.6 * KiB),
 		dropdown: Math.round(25.0 * KiB),
