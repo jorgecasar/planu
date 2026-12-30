@@ -1097,10 +1097,21 @@ service cloud.firestore {
       // event cover is: the share dialog paints it, so a free-form URL is a
       // beacon aimed at everyone who opens the guest list.
       // Verified only, like the directory; delete stays open for unverified accounts.
+      //
+      // `username` belongs to the server (`reserveUsername`): a client write
+      // may carry it along, never add, change or remove it.
+      function usernameUntouched() {
+        return resource == null
+          ? !('username' in request.resource.data)
+          : !request.resource.data.diff(resource.data)
+              .affectedKeys().hasAny(['username']);
+      }
+
       allow create, update: if isSelf()
                             && isVerified()
+                            && usernameUntouched()
                             && request.resource.data.keys()
-                                 .hasOnly(['displayName', 'photoURL'])
+                                 .hasOnly(['displayName', 'photoURL', 'username'])
                             && request.resource.data.keys()
                                  .hasAll(['displayName', 'photoURL'])
                             && request.resource.data.displayName is string

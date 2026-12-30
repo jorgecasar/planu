@@ -165,6 +165,7 @@ describe("publishDirectoryEntry()", () => {
 		expect(setDocMock).toHaveBeenCalledWith(
 			{ path: `userProfiles/${VERIFIED_USER.uid}` },
 			{ displayName: "Ana", photoURL: "" },
+			{ merge: true },
 		);
 	});
 

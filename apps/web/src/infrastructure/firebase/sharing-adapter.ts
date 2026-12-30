@@ -667,10 +667,12 @@ export function createSharingAdapter(
 						doc(firestore, DIRECTORY_COLLECTION, await emailHash(user.email)),
 						entry,
 					),
-					setDoc(doc(firestore, PROFILES_COLLECTION, user.uid), {
-						displayName: entry.displayName,
-						photoURL: entry.photoURL,
-					}),
+					// Merge: the server's `username` lives on this document too.
+					setDoc(
+						doc(firestore, PROFILES_COLLECTION, user.uid),
+						{ displayName: entry.displayName, photoURL: entry.photoURL },
+						{ merge: true },
+					),
 				]);
 			} catch (error) {
 				// Both callers swallow this rejection; the record is all that's left.

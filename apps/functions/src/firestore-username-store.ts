@@ -1,7 +1,9 @@
 import {
+	type CollectionReference,
 	type DocumentData,
 	type Firestore,
 	Timestamp,
+	type Transaction,
 } from "firebase-admin/firestore";
 import { createFirestoreShareLinkStore } from "./firestore-share-link-store.js";
 import {
@@ -28,11 +30,30 @@ function latestReleasedAt(docs: { data(): DocumentData }[]): Date | undefined {
 	return times.length > 0 ? new Date(Math.max(...times)) : undefined;
 }
 
-/** `usernames` and `rateLimits` over the admin SDK: the only writer. */
+/** Releases every name `uid` holds. It reads, so call it before any write. */
+async function releaseHeld(
+	transaction: Transaction,
+	usernames: CollectionReference,
+	uid: string,
+	now: Date,
+): Promise<void> {
+	const held = await transaction.get(usernames.where("ownerUid", "==", uid));
+	// A null owner keeps a later claim from restarting the hold.
+	for (const previous of held.docs) {
+		transaction.update(previous.ref, {
+			ownerUid: null,
+			releasedAt: Timestamp.fromDate(now),
+			releasedBy: uid,
+		});
+	}
+}
+
+/** `usernames`, `userProfiles.username` and `rateLimits` over the admin SDK. */
 export function createFirestoreUsernameStore(
 	firestore: Firestore,
 ): UsernameStore {
 	const usernames = firestore.collection("usernames");
+	const profiles = firestore.collection("userProfiles");
 	// Same counter documents as the share links, so the same adapter.
 	const { reserve } = createFirestoreShareLinkStore(firestore);
 	return {
@@ -48,23 +69,17 @@ export function createFirestoreUsernameStore(
 						: undefined;
 				const lastLeft = latestReleasedAt(left?.docs ?? []);
 				const outcome = decideClaim(existing, uid, now, lastLeft);
-				if (outcome !== "claimed") return outcome;
-				const held = await transaction.get(
-					usernames.where("ownerUid", "==", uid),
-				);
-				// A null owner keeps a later claim from restarting the hold.
-				for (const previous of held.docs) {
-					transaction.update(previous.ref, {
-						ownerUid: null,
-						releasedAt: Timestamp.fromDate(now),
-						releasedBy: uid,
+				if (outcome === "taken") return outcome;
+				if (outcome === "claimed") {
+					await releaseHeld(transaction, usernames, uid, now);
+					transaction.set(ref, {
+						ownerUid: uid,
+						releasedAt: null,
+						releasedBy: null,
 					});
 				}
-				transaction.set(ref, {
-					ownerUid: uid,
-					releasedAt: null,
-					releasedBy: null,
-				});
+				// Also when unchanged: it repairs a profile missing the field.
+				transaction.set(profiles.doc(uid), { username }, { merge: true });
 				return outcome;
 			});
 		},
