@@ -171,10 +171,14 @@ test("Escape does not interrupt a deletion in progress", async ({ page }) => {
 });
 
 /** Saves a minimal event through the editor. */
-async function createEvent(page: Page, title: string): Promise<void> {
+async function createEvent(
+	page: Page,
+	title: string,
+	description = "About focus",
+): Promise<void> {
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByLabel("Description").fill("About focus");
+	await page.getByLabel("Description").fill(description);
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByRole("button", { name: "Save event" }).click();
 	await expectBackOnList(page);
@@ -185,7 +189,7 @@ async function deletePlan(page: Page, title: string): Promise<void> {
 	await expectBackOnList(page);
 }
 
-test("deleting an event moves the focus to a neighbouring card, then to the search field", async ({
+test("deleting an event moves the focus to a neighbouring card, then to the search field, then to the empty state's main button", async ({
 	page,
 }) => {
 	const email = newEmail();
@@ -193,6 +197,10 @@ test("deleting an event moves the focus to a neighbouring card, then to the sear
 	await signIn(page, email);
 	await createEvent(page, "Focus one");
 	await createEvent(page, "Focus two");
+	// HU-1256: a plan the search hides keeps the filters once the other two go.
+	await createEvent(page, "Hidden plan", "Elsewhere");
+	const search = page.getByRole("searchbox", { name: "Search" });
+	await search.fill("focus");
 	await expect(page.locator("planu-event-card")).toHaveCount(2);
 
 	await deletePlan(page, "Focus one");
@@ -205,5 +213,14 @@ test("deleting an event moves the focus to a neighbouring card, then to the sear
 	await deletePlan(page, "Focus two");
 
 	await expect(page.locator("planu-event-card")).toHaveCount(0);
-	await expect(page.getByRole("searchbox", { name: "Search" })).toBeFocused();
+	await expect(search).toBeFocused();
+
+	await search.fill("");
+	await expect(page.locator("planu-event-card")).toHaveCount(1);
+	await deletePlan(page, "Hidden plan");
+
+	await expect(page.locator("planu-event-card")).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: "Create your first event" }),
+	).toBeFocused();
 });

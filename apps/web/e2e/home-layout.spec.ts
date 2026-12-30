@@ -134,6 +134,8 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 test("exportar queda en el cajón de «Filters»", async ({ page }) => {
 	await page.setViewportSize(PHONE);
 	await signUpVerified(page);
+	// HU-1256: the filters only exist once there is a plan.
+	await createEvent(page, "Plan to export");
 
 	await openFilters(page);
 	await expect(
