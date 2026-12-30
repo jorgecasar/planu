@@ -790,7 +790,12 @@ test("una hora de fin sin su propia fecha no inventa una, y solo inicio no se gu
 	await el.updateComplete;
 
 	expect(repository.calls).toHaveLength(0);
-	expect(errorText(el)).toBe("An event with a start date needs an end date.");
+	const alert = el.shadowRoot?.querySelector(
+		'[data-field-error="endDate"][role="alert"]',
+	);
+	expect(alert?.textContent?.trim()).toBe(
+		"An event with a start date needs an end date.",
+	);
 
 	el.remove();
 });
@@ -1653,7 +1658,12 @@ test("vaciar el fin y guardar con inicio avisa y no guarda", async () => {
 	await el.updateComplete;
 
 	expect(repository.calls).toHaveLength(0);
-	expect(errorText(el)).toBe("An event with a start date needs an end date.");
+	const alert = el.shadowRoot?.querySelector(
+		'[data-field-error="endDate"][role="alert"]',
+	);
+	expect(alert?.textContent?.trim()).toBe(
+		"An event with a start date needs an end date.",
+	);
 
 	el.remove();
 });
@@ -1830,9 +1840,14 @@ test("un enlace javascript: no se guarda y se explica por qué", async () => {
 	submit(el);
 	await el.updateComplete;
 
-	await vi.waitFor(() =>
-		expect(errorText(el)).toBe("The link must start with http:// or https://."),
-	);
+	await vi.waitFor(() => {
+		const alert = el.shadowRoot?.querySelector(
+			'[data-field-error="infoUrl"][role="alert"]',
+		);
+		expect(alert?.textContent?.trim()).toBe(
+			"The link must start with http:// or https://.",
+		);
+	});
 	expect(repository.calls).toHaveLength(0);
 
 	el.remove();

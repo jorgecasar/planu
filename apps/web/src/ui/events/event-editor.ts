@@ -95,6 +95,7 @@ import { PlanField } from "./plan-field.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
 
+// `section.editing` pads itself: the "New event" page already pads its own.
 @customElement("planu-event-editor")
 export class PlanuEventEditor extends LitElement {
 	static override styles = [
@@ -111,7 +112,6 @@ export class PlanuEventEditor extends LitElement {
 			margin-inline: auto;
 		}
 
-		/* The "New event" page already pads and titles its own. */
 		section.editing {
 			padding: var(--wa-space-l);
 		}
@@ -274,9 +274,7 @@ export class PlanuEventEditor extends LitElement {
 
 	private readonly tagField = new TagField(this, {
 		getError: () => this.error,
-		setError: (message) => {
-			this.error = message;
-		},
+		setError: (message) => this.#fail(message),
 	});
 
 	private readonly coverField = new CoverField(this, {
@@ -284,7 +282,7 @@ export class PlanuEventEditor extends LitElement {
 		getUser: () => this.user,
 		getTitle: () => this.#fieldValue("title") || this.event?.title || "",
 		setError: (message) => {
-			this.error = message;
+			this.#fail(message);
 			// The section may have been closed while the image was uploading.
 			if (message) revealSection(this.renderRoot, "imageUrl");
 		},
@@ -370,7 +368,7 @@ export class PlanuEventEditor extends LitElement {
 				this.draft?.coverFocus ?? this.event?.coverFocus,
 			);
 			this.tagField.reset(this.draft?.tags ?? this.event?.tags ?? []);
-			this.error = "";
+			this.#fail("");
 			// Counts as a close: a suggestion requested before reopening —for
 			// the same event or for another— must not apply when it resolves.
 			this.tagSuggestions.reset();
@@ -570,6 +568,31 @@ export class PlanuEventEditor extends LitElement {
 					</div>
 				</form>
 		`;
+	}
+
+	/**
+	 * Writes a field's error right below its control and focuses it. One with
+	 * no control on screen goes by the buttons.
+	 */
+	#fail(message: string, field?: PropertyKey): void {
+		const root = this.renderRoot;
+		root.querySelector("[data-field-error]")?.remove();
+		revealSection(root, field);
+		const name = field === "plannedAt" ? "plannedDate" : String(field);
+		const control = root.querySelector<HTMLElement>(
+			name === "hours"
+				? "[data-field=hours] wa-input,[data-add-shift]"
+				: `[name="${name}"]`,
+		);
+		this.error = control ? "" : message;
+		if (!control) return;
+		const note = document.createElement("small");
+		note.role = "alert";
+		note.dataset["fieldError"] = name;
+		note.style.color = "var(--wa-color-danger-on-quiet)";
+		note.textContent = message;
+		control.after(note);
+		control.focus();
 	}
 
 	/** One day asks for no end date, so its groups need no legend. */
@@ -908,14 +931,16 @@ export class PlanuEventEditor extends LitElement {
 		const { startDate, endDate, allDay } = this.#readPeriod(how, text);
 		const plan = this.#readPlan(how, data);
 		if (!plan) {
-			this.error = msg("Choose both a day and a time for your plan.");
+			this.#fail(
+				msg("Choose both a day and a time for your plan."),
+				"plannedAt",
+			);
 			return;
 		}
 
 		const read = this.#readHours(how);
 		if ("error" in read) {
-			this.error = read.error;
-			revealSection(this.renderRoot, "hours");
+			this.#fail(read.error, "hours");
 			return;
 		}
 
@@ -938,16 +963,18 @@ export class PlanuEventEditor extends LitElement {
 		});
 
 		if (!parsed.success) {
-			this.error = parsed.error.issues[0]?.message ?? msg("Check the form.");
-			revealSection(this.renderRoot, parsed.error.issues[0]?.path[0]);
+			const issue = parsed.error.issues[0];
+			this.#fail(issue?.message ?? msg("Check the form."), issue?.path[0]);
 			return;
 		}
 
 		// Creating needs the server (a transaction); editing is stored on the
 		// device and syncs later. Say so before trying, not after a failure.
 		if (this.event === undefined && !this.connectivity.online()) {
-			this.error = msg(
-				"You are offline. A new event needs a connection; you can still edit the ones you have.",
+			this.#fail(
+				msg(
+					"You are offline. A new event needs a connection; you can still edit the ones you have.",
+				),
 			);
 			return;
 		}
@@ -963,7 +990,7 @@ export class PlanuEventEditor extends LitElement {
 			this.#close();
 		} catch {
 			// The user sees the failure and can try again.
-			this.error = msg("The event could not be saved. Please try again.");
+			this.#fail(msg("The event could not be saved. Please try again."));
 		} finally {
 			this.saving = false;
 		}
