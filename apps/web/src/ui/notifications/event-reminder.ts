@@ -8,7 +8,7 @@ import "@awesome.me/webawesome/dist/components/option/option.js";
 import "@awesome.me/webawesome/dist/components/select/select.js";
 import "@awesome.me/webawesome/dist/components/switch/switch.js";
 import { consume } from "@lit/context";
-import { localized, msg } from "@lit/localize";
+import { localized, msg, str } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -33,6 +33,7 @@ import {
 	type NotificationSettings,
 } from "../../domain/notification-settings.js";
 import { getLocale } from "../../i18n/localization.js";
+import { NOTIFICATIONS_PATH } from "../auth/guard.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "./push-ask-card.js";
 
@@ -217,14 +218,40 @@ export class PlanuEventReminder extends LitElement {
 		</wa-select>`;
 	}
 
-	/** Says so when the alert cannot reach this device, and offers to fix it. */
-	#renderReach(settings: NotificationSettings) {
-		if (!this.permission || this.#reaches(settings)) return nothing;
+	/** When the alert arrives, or why it will not, once the permission is known. */
+	#renderAlert(settings: NotificationSettings) {
+		if (!this.permission) return this.#renderLead(settings);
+		return this.#reaches(settings)
+			? this.#renderArrival(settings)
+			: this.#renderBlocked(settings);
+	}
+
+	#renderArrival(settings: NotificationSettings) {
+		const lead = leadLabel(this.#lead(settings), getLocale());
+		return html`<wa-callout variant="neutral">
+			<div class="wa-stack">
+				<strong>${msg("Alert", { id: "al" })}</strong>
+				<span>${msg(str`It will arrive ${lead} before.`, { id: "aw" })}</span>
+				${this.#renderLead(settings)}
+			</div>
+		</wa-callout>`;
+	}
+
+	/** Says why the alert cannot reach this device, and offers to fix it. */
+	#renderBlocked(settings: NotificationSettings) {
+		const reason =
+			this.permission === "granted"
+				? msg("This kind of alert is off.", { id: "ko" })
+				: msg("Notifications are not allowed here.", { id: "na" });
 		const card = html`<planu-push-ask-card
 			.eventAlerts=${true}
 			@planu-push-ask-close=${this.#refresh}
 		></planu-push-ask-card>`;
-		return html`<p role="status">${msg("This device will not receive it.", { id: "nr" })}</p>
+		return html`${this.#renderLead(settings)}
+			<wa-callout variant="warning" role="status">
+				${msg("This device will not receive it.", { id: "nr" })} ${reason}
+				<a href=${NOTIFICATIONS_PATH}>${msg("Turn them on", { id: "to" })}</a>
+			</wa-callout>
 			${this.switchedOn ? card : nothing}`;
 	}
 
@@ -251,8 +278,7 @@ export class PlanuEventReminder extends LitElement {
 				.checked=${live(reminder?.notify ?? false)}
 				@change=${this.#onToggle}
 			>${msg("Notify me")}</wa-switch>
-			${reminder?.notify && settings ? this.#renderLead(settings) : nothing}
-			${reminder?.notify && settings ? this.#renderReach(settings) : nothing}
+			${reminder?.notify && settings ? this.#renderAlert(settings) : nothing}
 			${this.#renderFailure()}
 		</div>`;
 	}

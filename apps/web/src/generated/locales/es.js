@@ -7,7 +7,11 @@ import { str } from "@lit/localize";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const templates = {
+	al: `Aviso`,
+	aw: str`Llegará ${0} antes.`,
 	ed: `planu puede avisarte de todos tus eventos. Puedes desactivarlo en los ajustes de avisos.`,
+	ko: `Este aviso está desactivado.`,
+	na: `Sin permiso en este dispositivo.`,
 	nr: `Aquí no llegará.`,
 	s0026d747dfdeab16: `Todavía no se ha pedido permiso en este dispositivo.`,
 	s004778dcbf7dbc60: `Activar enlace`,
@@ -45,6 +49,7 @@ export const templates = {
 	s102bcac29fc2df6a: `Borrando tus ficheros y tu entrada del directorio…`,
 	s1076516a7f38dbe1: `Correo nuevo`,
 	s10acfd376219aaed: `Hora de cierre`,
+	s115e1ad830b43dcb: `Más acciones`,
 	s135f4db743765169: `Tu sesión ha caducado. Vuelve a iniciar sesión para leer enlaces o crea el evento a mano.`,
 	s138504e9b6cdd92e: `¿Cómo es?`,
 	s13a2e3afa0779b53: `Planes`,
@@ -168,6 +173,7 @@ export const templates = {
 	s4dcb8051c569db12: `Cuentas premium`,
 	s4e2960ac7237c808: `Generado en tu dispositivo`,
 	s4eb91f6fbac61877: `planu puede avisarte de todos tus eventos, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.`,
+	s4fd7df4344aa71f0: `Descargar .ics`,
 	s50677a6b5bad95ce: `Un evento con fecha de inicio necesita fecha de fin.`,
 	s517b3d663b71f22f: `Revisa el horario.`,
 	s51a431d68ff7c47b: `Continuar con Google`,
@@ -364,7 +370,6 @@ export const templates = {
 	saae1c70e168b45b4: `Administración`,
 	saaf5ffb04fd3444f: `No se pudo revocar el enlace.`,
 	sab4b79ef9183595d: `No tienes conexión. Los eventos nuevos la necesitan.`,
-	sacaee7ee223307f5: `Añadir al calendario (.ics)`,
 	saccf8b8b716e99b0: `Guardarlo en mis planes`,
 	sace009997cd3e3fd: `Revocar enlace`,
 	sad8afcfc05127bb7: `Todos los días`,
@@ -494,6 +499,7 @@ export const templates = {
 	seb8a2e22ab3af49d: `Algo ha fallado. Inténtalo de nuevo.`,
 	sec9844a7631aa675: `Elijo qué día voy`,
 	sed8ec5e3c64fa25d: `Total`,
+	see07d33d262ef182: `Al calendario`,
 	see1e4176ed6dbd70: `No se ha podido cargar la lista de personas.`,
 	see2fcaedf9743ec6: `Ubicación`,
 	sef1140d67d55601c: `Voy todos: un viaje, un festival`,
@@ -522,5 +528,6 @@ export const templates = {
 	sfe25c3026ad67d67: str`${0} te ha invitado a ver este evento.`,
 	sfec0f0a4b0d6450d: `El enlace está activo. Sólo se muestra al crearlo: regenéralo para obtener uno nuevo.`,
 	sff0d722ab790f408: `Salir del evento`,
+	to: `Activarlas`,
 	v: `Confirma tu correo`,
 };

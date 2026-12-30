@@ -1,5 +1,5 @@
 import { type Firestore, Timestamp } from "firebase-admin/firestore";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FUNCTIONS_REGION } from "./region.js";
 import type { UsernameStore } from "./reserve-username.js";
 
@@ -210,6 +210,24 @@ vi.mock("firebase-admin/firestore", async (orig) => ({
 	}),
 }));
 
+const authMocks = vi.hoisted(() => {
+	const getUser = vi.fn(async (_uid: string) => ({
+		uid: _uid,
+		disabled: false,
+	}));
+	return { getUser };
+});
+
+vi.mock("firebase-admin/auth", async (orig) => ({
+	...(await orig<object>()),
+	getAuth: vi.fn(() => ({ getUser: authMocks.getUser })),
+}));
+
+beforeEach(() => {
+	authMocks.getUser.mockReset();
+	authMocks.getUser.mockResolvedValue({ uid: UID_A, disabled: false });
+});
+
 const loadStoreFactory = async (): Promise<StoreFactory> =>
 	((await import(STORE_MODULE_PATH)) as DocData)[
 		"createFirestoreUsernameStore"
@@ -362,4 +380,38 @@ describe("HU-1140 reserveUsername callable", () => {
 		expect(limitDoc?.["count"]).toBe(1);
 		expect(toDate(limitDoc?.["expiresAt"])).toBeInstanceOf(Date);
 	}, 15_000);
+
+	it("rejects a deleted account without writing", async () => {
+		const indexMod = (await import("./index.js")) as DocData;
+		const exported = indexMod["reserveUsername"];
+		const entry = mocks.callables.get(exported);
+		expect(entry).toBeDefined();
+		if (!entry) return;
+
+		const userNotFound = Object.assign(new Error("auth/user-not-found"), {
+			code: "auth/user-not-found",
+		});
+		authMocks.getUser.mockRejectedValueOnce(userNotFound);
+
+		const fake = createFakeFirestore();
+		mocks.box.current = fake;
+
+		let error: unknown;
+		try {
+			await entry.handler({
+				auth: { uid: UID_A, token: { email_verified: true } },
+				data: { username: "MARKER_deleted_account" },
+			});
+		} catch (e) {
+			error = e;
+		}
+		expect(error).toBeDefined();
+		expect((error as { code?: string } | undefined)?.code).toBe(
+			"unauthenticated",
+		);
+		expect(fake.runTransaction).not.toHaveBeenCalled();
+		expect(fake.directOps).toEqual([]);
+		expect(fake.txWrites).toEqual([]);
+		expect(fake.docs.get(`usernames/MARKER_deleted_account`)).toBeUndefined();
+	});
 });

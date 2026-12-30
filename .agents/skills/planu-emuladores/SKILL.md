@@ -48,6 +48,14 @@ Los puertos no son los de por defecto: Firestore usa el **8181** y Hosting el
 8080 suele estar cogido. Están en `firebase.json` y replicados en
 `src/infrastructure/config.ts`; si cambias uno, cambia el otro.
 
+**Los e2e no usan esos emuladores.** `npm run test:e2e` arranca los suyos con
+`firebase.e2e.json` (Auth **9909**, Firestore **8981**, Storage **9919**) y su
+propia aplicación en el **3200**, así que no borra los datos de
+`npm run emulators` ni reutiliza un `npm run dev` abierto. La aplicación toma
+esos puertos de `VITE_EMULATOR_{AUTH,FIRESTORE,STORAGE}_PORT`; las URL de
+`apps/web/e2e/` los llevan escritos y cambian junto con `firebase.e2e.json`,
+cuyas reglas e índices replican los de `firebase.json`.
+
 Las variables de entorno viven en `.env.local` **en la raíz del monorepo**, no
 en `apps/web`. Por eso `vite.config.ts` fija `envDir`: sin ello Vite las busca
 junto a sí mismo y la aplicación arranca con `auth/invalid-api-key`.

@@ -1,0 +1,46 @@
+name: Algo falla
+description: Cuenta qué ha pasado en Planu
+title: "Fallo: "
+labels: ["bug", "por-revisar"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Escribe con tus palabras, no hace falta nada técnico.
+
+        **Esta página es pública.** No pongas correos, teléfonos, direcciones ni capturas con datos de personas o de eventos reales.
+  - type: textarea
+    id: action
+    attributes:
+      label: ¿Qué estabas haciendo?
+      placeholder: Estaba creando un evento y pulsé Guardar.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: ¿Qué pasó?
+      placeholder: No se guardó y no salió ningún aviso.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: ¿Qué esperabas que pasara?
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: ¿Dónde te ha pasado?
+      options:
+        - Móvil
+        - Tableta
+        - Ordenador
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Capturas
+      description: Opcional. Arrastra o pega aquí las imágenes, sin datos personales.

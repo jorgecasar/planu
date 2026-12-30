@@ -1,3 +1,4 @@
+import { getAuth } from "firebase-admin/auth";
 import { HttpsError } from "firebase-functions/v2/https";
 import {
 	dailyWindow,
@@ -29,26 +30,35 @@ export interface ReserveUsernameDeps {
 	now: Date;
 }
 
-/** A released name stays blocked for others; its former owner may return. */
+/**
+ * A released name stays blocked for the whole wait, except for its former
+ * owner when it is the last name they left.
+ */
 function decideReleased(
-	releasedBy: string | null,
 	releasedAt: Date,
-	uid: string,
+	releasedByCaller: boolean,
 	now: Date,
+	lastReleasedAt: Date | undefined,
 ): ClaimOutcome {
-	if (releasedBy === uid) return "claimed";
-	const age = now.getTime() - releasedAt.getTime();
-	return age >= QUARANTINE_MS ? "claimed" : "taken";
+	if (now.getTime() - releasedAt.getTime() >= QUARANTINE_MS) return "claimed";
+	const isLastLeft =
+		releasedByCaller &&
+		lastReleasedAt !== undefined &&
+		releasedAt.getTime() >= lastReleasedAt.getTime();
+	return isLastLeft ? "claimed" : "taken";
 }
 
 export function decideClaim(
 	existing: UsernameRecord | undefined,
 	uid: string,
 	now: Date,
+	lastReleasedAt?: Date,
 ): ClaimOutcome {
 	if (!existing) return "claimed";
 	const { ownerUid, releasedAt, releasedBy } = existing;
-	if (releasedAt) return decideReleased(releasedBy, releasedAt, uid, now);
+	if (releasedAt) {
+		return decideReleased(releasedAt, releasedBy === uid, now, lastReleasedAt);
+	}
 	return ownerUid === uid ? "unchanged" : "taken";
 }
 
@@ -73,13 +83,36 @@ async function spendAttempt(
 	}
 }
 
-/** Claims a username; an invalid one is refused before spending an attempt. */
+/**
+ * The token outlives the account: ask Auth whether it still exists and is
+ * enabled. Any other Auth failure propagates.
+ */
+async function requireLiveAccount(uid: string): Promise<void> {
+	let disabled: boolean;
+	try {
+		({ disabled } = await getAuth().getUser(uid));
+	} catch (error) {
+		if ((error as { code?: string }).code !== "auth/user-not-found") {
+			throw error;
+		}
+		throw new HttpsError("unauthenticated", "This account no longer exists");
+	}
+	if (disabled) {
+		throw new HttpsError("permission-denied", "This account is disabled");
+	}
+}
+
+/**
+ * Claims a username. An invalid name or a dead account is refused before
+ * spending an attempt.
+ */
 export async function handleReserveUsername(
 	{ auth, data }: ShareLinkCall,
 	deps: ReserveUsernameDeps,
 ): Promise<{ username: string }> {
 	const uid = requireVerified(auth);
 	const username = parseUsername(data);
+	await requireLiveAccount(uid);
 	await spendAttempt(uid, deps);
 	if ((await deps.store.claim(uid, username, deps.now)) === "taken") {
 		throw new HttpsError("already-exists", "That username is not available");

@@ -13,8 +13,8 @@ import {
 } from "./verified-account.js";
 
 const FIRESTORE_EMULATOR =
-	"http://127.0.0.1:8181/v1/projects/demo-planu/databases/planu/documents";
-const STORAGE_EMULATOR = "http://127.0.0.1:9199/v0/b";
+	"http://127.0.0.1:8981/v1/projects/demo-planu/databases/planu/documents";
+const STORAGE_EMULATOR = "http://127.0.0.1:9919/v0/b";
 const STORAGE_BUCKET = "demo-planu.firebasestorage.app";
 const ADMIN = { Authorization: "Bearer owner" };
 
@@ -84,7 +84,7 @@ function memberIdsOf(doc: EmulatorDocument): string[] {
  * Sube una imagen a Storage con la cabecera `Authorization` dada —el idToken
  * real de su dueño respeta las reglas de verdad—, y devuelve la URL de
  * descarga con la misma forma que produce el SDK contra el emulador:
- * `http://127.0.0.1:9199/...`, no `https://firebasestorage.googleapis.com/...`.
+ * `http://127.0.0.1:9919/...`, no `https://firebasestorage.googleapis.com/...`.
  */
 async function uploadEventImage(
 	page: Page,
@@ -111,7 +111,7 @@ async function uploadEventImage(
 	// url)` rechaza con `storage/invalid-url` cualquier URL cuyo host no sea
 	// una coincidencia textual — comprobado a mano, ambos resuelven a la misma
 	// máquina pero el SDK no los trata como equivalentes.
-	return `http://localhost:9199/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=${downloadTokens}`;
+	return `http://localhost:9919/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=${downloadTokens}`;
 }
 
 /**

@@ -86,7 +86,9 @@ const link = (el: PlanuEventPage, u: string) =>
 	deepAll(el, `a[href="${u}"]`)[0] ?? null;
 const genBtn = (el: PlanuEventPage) =>
 	deepAll(el, "wa-button, button").find(
-		(b) => !BASE.has(b.getAttribute("data-action") ?? ""),
+		// The «⋯» menu's trigger (HU-1227) is not the generate button either.
+		(b) =>
+			b.slot !== "trigger" && !BASE.has(b.getAttribute("data-action") ?? ""),
 	) ?? null;
 const text = (el: PlanuEventPage, sel: string) =>
 	deepAll(el, sel)
@@ -129,7 +131,10 @@ test("public event with infoUrl renders cached info and sources, safe http(s) li
 	};
 	const el2 = await mount(portOf(vi.fn(async () => bad)));
 	await new Promise((r) => setTimeout(r, 20));
-	const hrefs = deepAll(el2, "a").map((a) => a.getAttribute("href") ?? "");
+	// The top bar's way back (HU-1227) is the app's own route, not an outside link.
+	const hrefs = deepAll(el2, "a")
+		.map((a) => a.getAttribute("href") ?? "")
+		.filter((h) => h !== "/app");
 	expect(hrefs.every((h) => /^https?:\/\//i.test(h))).toBe(true);
 });
 
