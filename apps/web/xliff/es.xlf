@@ -2470,6 +2470,26 @@
   <source>Image, link and open to anyone</source>
   <target>Imagen, enlace y abierto a cualquiera</target>
 </trans-unit>
+<trans-unit id="al">
+  <source>Alert</source>
+  <target>Aviso</target>
+</trans-unit>
+<trans-unit id="aw">
+  <source>It will arrive <x id="0" equiv-text="${lead}"/> before.</source>
+  <target>Llegará <x id="0" equiv-text="${lead}"/> antes.</target>
+</trans-unit>
+<trans-unit id="ko">
+  <source>This kind of alert is off.</source>
+  <target>Este aviso está desactivado.</target>
+</trans-unit>
+<trans-unit id="na">
+  <source>Notifications are not allowed here.</source>
+  <target>Sin permiso en este dispositivo.</target>
+</trans-unit>
+<trans-unit id="to">
+  <source>Turn them on</source>
+  <target>Activarlas</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

@@ -7,7 +7,11 @@ import { str } from "@lit/localize";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const templates = {
+	al: `Aviso`,
+	aw: str`Llegará ${0} antes.`,
 	ed: `planu puede avisarte de todos tus eventos. Puedes desactivarlo en los ajustes de avisos.`,
+	ko: `Este aviso está desactivado.`,
+	na: `Sin permiso en este dispositivo.`,
 	nr: `Aquí no llegará.`,
 	s0026d747dfdeab16: `Todavía no se ha pedido permiso en este dispositivo.`,
 	s004778dcbf7dbc60: `Activar enlace`,
@@ -623,5 +627,6 @@ export const templates = {
 	sfec0f0a4b0d6450d: `El enlace está activo. Sólo se muestra al crearlo: regenéralo para obtener uno nuevo.`,
 	sfed429a964ba3f98: `A quién contactar`,
 	sff0d722ab790f408: `Salir del evento`,
+	to: `Activarlas`,
 	v: `Confirma tu correo`,
 };
