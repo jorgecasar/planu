@@ -7,6 +7,11 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { userContext } from "../../application/context.js";
+import {
+	type ErrorReporterPort,
+	errorReporterContext,
+	noopErrorReporter,
+} from "../../application/ports/error-reporter.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
 	type ReceivedInvite,
@@ -19,6 +24,7 @@ import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "../notifications/push-ask-card.js";
 import { ReceivedInvitesController } from "./received-invites-controller.js";
+import { withUsername } from "./with-username.js";
 
 /** Undated ones (older, or not yet stamped by the server) go last. */
 const newestFirst = (a: ReceivedInvite, b: ReceivedInvite): number =>
@@ -96,6 +102,9 @@ export class PlanuInvitationsInbox extends LitElement {
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
+	@consume({ context: errorReporterContext, subscribe: true })
+	private errorReporter: ErrorReporterPort = noopErrorReporter;
+
 	@property() highlight = "";
 
 	@state() private busyWith = "";
@@ -103,6 +112,10 @@ export class PlanuInvitationsInbox extends LitElement {
 	@state() private offerPush = false;
 	@state() private outcome: Outcome | undefined;
 	@state() private invites: ReceivedInvite[] = [];
+	@state() private usernames: ReadonlyMap<string, string> = new Map();
+
+	/** Inviters already looked up, so each snapshot does not read them again. */
+	readonly #lookedUp = new Set<string>();
 
 	/** The watch has answered for this session: an empty list is then a fact. */
 	#answered = false;
@@ -122,8 +135,30 @@ export class PlanuInvitationsInbox extends LitElement {
 					this.error = "";
 				}
 				this.invites = [...(invites ?? [])].sort(newestFirst);
+				void this.#loadUsernames();
 			},
 		);
+	}
+
+	async #loadUsernames(): Promise<void> {
+		const { sharing } = this;
+		const uids = [
+			...new Set(this.invites.flatMap((i) => i.invitedBy || [])),
+		].filter((uid) => !this.#lookedUp.has(uid));
+		if (!sharing || uids.length === 0) return;
+
+		for (const uid of uids) this.#lookedUp.add(uid);
+		try {
+			const profiles = await sharing.findProfiles(uids);
+			const found = [...profiles].flatMap(([uid, { username }]) =>
+				username ? [[uid, username] as const] : [],
+			);
+			this.usernames = new Map([...this.usernames, ...found]);
+		} catch (error) {
+			// The names on the invitations still show; the next snapshot retries.
+			for (const uid of uids) this.#lookedUp.delete(uid);
+			this.errorReporter.report(error, "sharing-reload");
+		}
 	}
 
 	override updated(changed: Map<string, unknown>): void {
@@ -239,7 +274,10 @@ export class PlanuInvitationsInbox extends LitElement {
 	}
 
 	#renderInvite(invite: ReceivedInvite) {
-		const who = invite.invitedByName || msg("Someone");
+		const who = withUsername(
+			invite.invitedByName || msg("Someone"),
+			this.usernames.get(invite.invitedBy ?? ""),
+		);
 		const busy = this.busyWith === invite.id;
 		const marked = invite.id === this.highlight;
 
