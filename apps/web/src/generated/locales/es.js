@@ -374,6 +374,7 @@ export const templates = {
 	sae2a7cff0c2af231: `Este navegador no puede mostrar notificaciones.`,
 	saeb3dfef02963c8a: `Imagen quitada`,
 	saf18935ca6a4f792: str`Te has unido a «${0}».`,
+	saf7a45a9c58220ab: `Cómo llegar`,
 	saf7b6785c8312e71: `Borrando…`,
 	sb04e81be80eac6ac: `El servicio no está disponible ahora mismo. Inténtalo más tarde.`,
 	sb060188bb28bfa9f: `Guardando…`,

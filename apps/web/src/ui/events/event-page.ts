@@ -179,7 +179,7 @@ export class PlanuEventPage extends LitElement {
 				}
 				<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
 				${renderPlanLine(event)}
-				${event.location ? html`<span>${event.location}</span>` : nothing}
+				${this.#renderLocation()}
 			</div>
 			${renderActionRow(actions)}
 			${online ? nothing : html`<p data-offline>${msg("Some actions need a connection")}</p>`}
@@ -262,6 +262,18 @@ export class PlanuEventPage extends LitElement {
 				this.coverFailed = true;
 			}}
 		/>`;
+	}
+
+	#renderLocation() {
+		const { location } = this.event;
+		if (!location) return nothing;
+		const query = encodeURIComponent(location);
+		return html`<span>${location}</span>
+			<span><a
+					href=${`https://www.google.com/maps/search/?api=1&query=${query}`}
+					target="_blank"
+					rel="noopener noreferrer"
+				>${msg("Get directions")}</a></span>`;
 	}
 
 	#renderLeaveConfirm() {
