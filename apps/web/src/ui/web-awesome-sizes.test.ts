@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import "./calendar/calendar-view.js";
+import "./calendar/month-calendar.js";
 import "./events/event-card.js";
 import "./events/event-editor.js";
 import type { StoredEvent } from "../domain/event.js";
@@ -37,7 +37,7 @@ test("no component triggers a Web Awesome size deprecation", async () => {
 		event: EVENT,
 	});
 	const calendar = Object.assign(
-		document.createElement("planu-calendar-view"),
+		document.createElement("planu-month-calendar"),
 		{
 			events: [EVENT],
 		},

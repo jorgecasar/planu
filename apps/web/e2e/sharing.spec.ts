@@ -139,7 +139,7 @@ async function backToPlans(page: Page): Promise<void> {
 	await page.getByRole("link", { name: "Back to my plans" }).click();
 	// "New plan" stays in the shared header on /app/inbox, so wait for a
 	// control that only the home listing renders.
-	await expect(page.getByRole("radiogroup", { name: "View" })).toBeVisible();
+	await expect(page.locator("planu-events-view")).toBeVisible();
 }
 
 /**

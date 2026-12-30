@@ -30,6 +30,7 @@ import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
+import { parseInputDate } from "../../domain/date-fields.js";
 import type { PlanuEvent } from "../../domain/event.js";
 import type { FailedPageRead } from "../../domain/event-from-links.js";
 import { classifyPasteInput } from "../../domain/linkify.js";
@@ -123,6 +124,8 @@ export class PlanuNewEventPage extends LitElement {
 	/** Rendered only once defined: it reads what was shared as it connects. */
 	@state() private generatorReady = false;
 	@state() private localAvailability: ModelAvailability | undefined;
+	/** The day `?date=` asks to plan on. */
+	@state() private day: Date | undefined;
 	@state() private draft: Partial<PlanuEvent> | undefined;
 	@state() private draftSource: InferenceSourceName | undefined;
 	@state() private draftUsage: CloudAiUsage | undefined;
@@ -169,6 +172,9 @@ export class PlanuNewEventPage extends LitElement {
 
 	#readMode(): void {
 		this.mode = parseNewEventMode(window.location.search);
+		this.day = parseInputDate(
+			new URLSearchParams(window.location.search).get("date"),
+		);
 		if (isAiMode(this.mode)) {
 			void loadAiGenerator().then((ready) => {
 				this.generatorReady = ready;
@@ -282,6 +288,7 @@ export class PlanuNewEventPage extends LitElement {
 			<planu-event-editor
 				.knownTags=${collectTags(all)}
 				.open=${this.mode === "manual" || this.draft !== undefined}
+				.day=${this.day}
 				.draft=${this.draft}
 				.draftSource=${this.draftSource}
 				.draftUsage=${this.draftUsage}

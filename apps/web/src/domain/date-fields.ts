@@ -20,6 +20,13 @@ export interface EventPeriod {
 	allDay: boolean;
 }
 
+/** A `YYYY-MM-DD` naming a real day, as local midnight; else `undefined`. */
+export function parseInputDate(value: string | null): Date | undefined {
+	if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+	const date = new Date(`${value}T00:00:00`);
+	return toInputDate(date) === value ? date : undefined;
+}
+
 /**
  * Fills the four inputs from an event or a draft.
  *
