@@ -209,12 +209,12 @@ describe(".github/workflows/ci.yml Java version (HU-892)", () => {
 		expect(e2eSteps[0]?.distribution).toBe("temurin");
 	});
 
-	test("only configures setup-java in verify and e2e with no leftover Java 21", () => {
+	test("only configures setup-java in verify, e2e and functions with no leftover Java 21", () => {
 		const jobsWithJava = setupJavaSteps.map((step) => step.job);
 		const allJavaVersions = collectAllJavaVersions(ciYml);
 
-		expect(jobsWithJava).toEqual(["verify", "e2e"]);
-		expect(allJavaVersions).toEqual(["25", "25"]);
+		expect(jobsWithJava).toEqual(["verify", "e2e", "functions"]);
+		expect(allJavaVersions).toEqual(["25", "25", "25"]);
 	});
 });
 
