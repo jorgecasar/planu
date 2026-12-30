@@ -10,11 +10,11 @@ on:
 permissions:
   contents: read
 
-# Una ejecución por rama: si llegan varios push seguidos, sólo importa el último.
-# El despliegue tiene su propio grupo más abajo, porque ahí cancelar sí duele.
+# One run per branch: on a PR only the latest push matters. On main nothing is
+# cancelled, because this group cancels the whole run, `deploy` job included.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
