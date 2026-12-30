@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
+import { openMoreMenu } from "./tests/card-actions.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
@@ -46,22 +47,26 @@ test("pulsar la tarjeta abre la página del evento con todas sus acciones", asyn
 	await expect(
 		page.getByRole("link", { name: "https://example.com/tickets" }),
 	).toBeVisible();
-	for (const name of [
-		"Edit",
-		"Share",
-		"Add to calendar (.ics)",
-		"Add to Google Calendar",
-		"Delete",
-	]) {
+	for (const name of ["Edit", "Share", "To calendar"]) {
 		await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
 	}
+	await openMoreMenu(page);
+	for (const name of ["Download .ics", "Delete"]) {
+		await expect(
+			page.getByRole("menuitem", { name, exact: true }),
+		).toBeVisible();
+	}
+	await page.keyboard.press("Escape");
 	await expect(
 		page.getByRole("list", { name: "Tags" }).getByText("música"),
 	).toBeVisible();
 	expect((await axeBuilder(page).analyze()).violations).toEqual([]);
 
 	// Back to the list, the keyboard lands on the card it left from.
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.locator("planu-event-page")
+		.getByRole("link", { name: "Plans" })
+		.click();
 	await expectBackOnList(page);
 	await expect(
 		page.getByRole("link", { name: "Concierto en el parque" }),
@@ -98,7 +103,8 @@ test("borrar desde la página vuelve a la lista sin el evento", async ({
 	await createPlannedEvent(page, "Para borrar");
 	await page.getByRole("link", { name: "Para borrar" }).click();
 
-	await page.getByRole("button", { name: "Delete", exact: true }).click();
+	await openMoreMenu(page);
+	await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
 	await expectBackOnList(page);
 	await expect(page.getByText("Plan deleted")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Para borrar" })).toHaveCount(

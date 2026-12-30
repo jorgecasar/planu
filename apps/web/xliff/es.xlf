@@ -1710,10 +1710,6 @@
   <source>An event with a start date needs an end date.</source>
   <target>Un evento con fecha de inicio necesita fecha de fin.</target>
 </trans-unit>
-<trans-unit id="sacaee7ee223307f5">
-  <source>Add to calendar (.ics)</source>
-        <target>Añadir al calendario (.ics)</target>
-</trans-unit>
 <trans-unit id="sb8d560a14042e94c">
   <source>The soonest plan from today on.</source>
         <target>El plan más cercano a partir de hoy.</target>
@@ -2489,6 +2485,18 @@
 <trans-unit id="to">
   <source>Turn them on</source>
   <target>Activarlas</target>
+</trans-unit>
+<trans-unit id="s115e1ad830b43dcb">
+  <source>More actions</source>
+  <target>Más acciones</target>
+</trans-unit>
+<trans-unit id="s4fd7df4344aa71f0">
+  <source>Download .ics</source>
+  <target>Descargar .ics</target>
+</trans-unit>
+<trans-unit id="see07d33d262ef182">
+  <source>To calendar</source>
+  <target>Al calendario</target>
 </trans-unit>
 </body>
 </file>

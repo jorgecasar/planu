@@ -1,7 +1,11 @@
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
-import { cardAction, openEventPage } from "./tests/card-actions.js";
+import {
+	cardAction,
+	openEventPage,
+	openMoreMenu,
+} from "./tests/card-actions.js";
 import { closeFilters, openFilters } from "./tests/filters.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { createVerifiedAccount, newEmail, signIn } from "./verified-account.js";
@@ -210,13 +214,18 @@ test("a viewer guest sees the event but cannot touch it", async ({
 	// Every action lives on the event's page: a missing one must be missing there.
 	await openEventPage(guestPage, title_);
 	await expect(guestPage.getByRole("button", { name: "Edit" })).toHaveCount(0);
+	await openMoreMenu(guestPage);
 	await expect(
-		guestPage.getByRole("button", { name: "Leave", exact: true }),
+		guestPage.getByRole("menuitem", { name: "Leave", exact: true }),
 	).toBeVisible();
+	await expect(guestPage.getByRole("menuitem", { name: "Delete" })).toHaveCount(
+		0,
+	);
 	await expect(guestPage.getByRole("button", { name: "Delete" })).toHaveCount(
 		0,
 	);
 	await expect(guestPage.getByRole("button", { name: "Share" })).toHaveCount(0);
+	await guestPage.keyboard.press("Escape");
 
 	const results = await axeBuilder(guestPage).analyze();
 	expect(results.violations).toEqual([]);
@@ -288,9 +297,13 @@ test("promoted to editor, can edit but still cannot delete", async ({
 	await expect(
 		guestPage.getByRole("button", { name: "Edit", exact: true }),
 	).toBeVisible();
+	await openMoreMenu(guestPage);
 	await expect(
-		guestPage.getByRole("button", { name: "Leave", exact: true }),
+		guestPage.getByRole("menuitem", { name: "Leave", exact: true }),
 	).toBeVisible();
+	await expect(guestPage.getByRole("menuitem", { name: "Delete" })).toHaveCount(
+		0,
+	);
 	await expect(guestPage.getByRole("button", { name: "Delete" })).toHaveCount(
 		0,
 	);

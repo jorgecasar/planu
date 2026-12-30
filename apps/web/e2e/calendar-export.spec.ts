@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
-import { openEventPage } from "./tests/card-actions.js";
+import { openEventPage, openMoreMenu } from "./tests/card-actions.js";
 import { openFilters } from "./tests/filters.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
@@ -60,13 +60,14 @@ async function createEvent(
 /** Pulsa una opción del menú de exportación y devuelve el fichero descargado. */
 async function exportar(
 	page: Page,
-	trigger: "Add to calendar (.ics)" | "Export calendar",
+	trigger: "Download .ics" | "Export calendar",
 ): Promise<{ nombre: string; contenido: string }> {
 	const descarga = page.waitForEvent("download");
-	if (trigger === "Add to calendar (.ics)") {
-		// A planned event's page offers the download straight away.
+	if (trigger === "Download .ics") {
+		// A planned event's page offers the download in its «⋯» menu.
 		await openEventPage(page);
-		await page.getByRole("button", { name: trigger }).click();
+		await openMoreMenu(page);
+		await page.getByRole("menuitem", { name: trigger }).click();
 	} else {
 		// The listing's export lives in the «Filters» drawer since #777.
 		await openFilters(page);
@@ -91,7 +92,7 @@ test("un evento con fechas se descarga como .ics", async ({ page }) => {
 		endTime: "23:00",
 	});
 
-	const { nombre, contenido } = await exportar(page, "Add to calendar (.ics)");
+	const { nombre, contenido } = await exportar(page, "Download .ics");
 
 	expect(nombre).toBe("concierto-de-verano.ics");
 	expect(contenido.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
@@ -205,7 +206,7 @@ test("un evento con hora exporta DTSTART con hora, no VALUE=DATE", async ({
 		endTime: "23:00",
 	});
 
-	const { contenido } = await exportar(page, "Add to calendar (.ics)");
+	const { contenido } = await exportar(page, "Download .ics");
 
 	expect(contenido).toContain(
 		`DTSTART:${icsDateTime(new Date(2026, 5, 12, 19, 30))}`,
@@ -250,7 +251,7 @@ test("un evento a las 00:00 con hora explícita exporta DTSTART con hora, no VAL
 		startTime: "00:00",
 	});
 
-	const { contenido } = await exportar(page, "Add to calendar (.ics)");
+	const { contenido } = await exportar(page, "Download .ics");
 
 	expect(contenido).toContain(
 		`DTSTART:${icsDateTime(new Date(2026, 5, 20, 0, 0))}`,

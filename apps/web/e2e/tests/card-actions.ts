@@ -18,14 +18,24 @@ export async function openEventPage(page: Page, title?: string): Promise<void> {
 	await expect(page.locator("planu-event-page")).toBeVisible();
 }
 
+/** Delete, Leave and the .ics download live behind «⋯» (HU-1227). */
+export async function openMoreMenu(page: Page): Promise<void> {
+	await page
+		.locator("planu-event-page")
+		.getByRole("button", { name: "More actions" })
+		.click();
+}
+
 export async function cardAction(
 	page: Page,
 	action: "Edit" | "Share" | "Delete" | "Leave",
 	title?: string,
 ): Promise<void> {
 	await openEventPage(page, title);
+	const inMenu = action === "Delete" || action === "Leave";
+	if (inMenu) await openMoreMenu(page);
 	await page
 		.locator("planu-event-page")
-		.getByRole("button", { name: action, exact: true })
+		.getByRole(inMenu ? "menuitem" : "button", { name: action, exact: true })
 		.click();
 }

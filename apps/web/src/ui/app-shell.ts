@@ -81,6 +81,9 @@ const loadEventsView = () => import("./events/events-view.js");
 /** What the shell needs once it is up, in one lazy chunk (#795): see it. */
 const loadDeferred = () => import("./shell-deferred.js");
 
+/** The list, and an event's page: its top bar has the way back (HU-1227). */
+const NO_BACK_LINK = /(app|events\/(?!new$)[^/]+)$/;
+
 /** Application root: routing, header and session guard. */
 @customElement("planu-app")
 export class PlanuApp extends LitElement {
@@ -610,11 +613,12 @@ export class PlanuApp extends LitElement {
 		this.renderRoot.querySelector<HTMLElement>("main")?.focus();
 	}
 
-	/** Signed in, every page but the list has no other way back to it. */
+	/** Signed in, the pages with no other way back to the list get one. */
 	#renderBackLink() {
-		if (!this.user || window.location.pathname === HOME_PATH) return nothing;
+		if (!this.user || NO_BACK_LINK.test(window.location.pathname))
+			return nothing;
 		return html`<a class="back-link" href=${HOME_PATH} @click=${this.#onBackClick}>
-			<svg viewBox="0 0 448 512" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d=${ARROW_LEFT_PATH}></path></svg>
+			<svg viewBox="0 0 448 512" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d=${ARROW_LEFT_PATH}></path></svg>
 			${msg("Back to my plans")}
 		</a>`;
 	}
