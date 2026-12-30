@@ -2558,6 +2558,10 @@
   <source>For example, a concert. Planu will be able to suggest information. Your plan stays private: only the people you choose can see it.</source>
   <target>Por ejemplo, un concierto. Planu podrá sugerirte información. Tu plan sigue siendo privado: solo lo ve quien tú decidas</target>
 </trans-unit>
+<trans-unit id="s119c47995f626d57">
+  <source>The end was adjusted so it does not come before the start.</source>
+  <target>Se ha ajustado el fin para que no sea anterior al inicio.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
