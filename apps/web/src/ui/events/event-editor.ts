@@ -155,7 +155,7 @@ export class PlanuEventEditor extends LitElement {
 			min-inline-size: 0;
 		}
 
-		.dates > :is(wa-button, wa-callout, details) {
+		.dates > :is(wa-button, wa-callout, details, small) {
 			flex-basis: 100%;
 		}
 		`,
@@ -254,6 +254,9 @@ export class PlanuEventEditor extends LitElement {
 	/** Picking one day moved the end date: said under the question. */
 	@state() private endMatched = false;
 
+	/** A typed end was pulled back to the start: said under the end fields. */
+	@state() private endCorrected = false;
+
 	private readonly planField = new PlanField(this, {
 		onEdit: () => this.#onEdit(),
 	});
@@ -345,6 +348,7 @@ export class PlanuEventEditor extends LitElement {
 			this.leaveGuard.arm();
 			this.chosenHow = undefined;
 			this.endMatched = false;
+			this.endCorrected = false;
 			this.planField.reset();
 			this.hoursField.reset();
 		}
@@ -598,6 +602,7 @@ export class PlanuEventEditor extends LitElement {
 						? this.#renderClearDay(live)
 						: this.#renderClear("end", msg("Clear end"), live)
 				}
+				${this.#renderEndCorrected()}
 			</fieldset>
 		</fieldset>`;
 	}
@@ -628,6 +633,13 @@ export class PlanuEventEditor extends LitElement {
 			enterkeyhint="done"
 			.value=${dates.endTime}
 		></wa-input>`;
+	}
+
+	#renderEndCorrected() {
+		if (!this.endCorrected) return nothing;
+		return html`<small role="status" data-end-corrected
+			>${msg("The end was adjusted so it does not come before the start.")}</small
+		>`;
 	}
 
 	#renderClearDay(live: DateFields) {
@@ -738,6 +750,7 @@ export class PlanuEventEditor extends LitElement {
 		this.#writeDates(next);
 		this.typedDates = next;
 		this.endMatched = true;
+		this.endCorrected = false;
 	}
 
 	/**
@@ -763,6 +776,7 @@ export class PlanuEventEditor extends LitElement {
 		this.#writeDates(next);
 		this.typedDates = next;
 		this.endMatched = false;
+		this.endCorrected = false;
 		this.#onEdit();
 		// The button goes away with the value: keep the focus in its group.
 		this.renderRoot
@@ -830,7 +844,9 @@ export class PlanuEventEditor extends LitElement {
 			host.value ?? "",
 			{ endIsAuto: this.#endIsAuto, oneDay },
 		);
-		if (host.value !== value) host.value = value;
+		const corrected = (host.value ?? "") !== value;
+		if (corrected) host.value = value;
+		this.endCorrected = corrected && name.startsWith("end");
 		this.endMatched = false;
 		this.#endIsAuto = endIsAuto;
 		this.#writeDates(next);

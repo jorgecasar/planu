@@ -53,6 +53,7 @@ export const templates = {
 	s1076516a7f38dbe1: `Correo nuevo`,
 	s10acfd376219aaed: `Hora de cierre`,
 	s115e1ad830b43dcb: `Más acciones`,
+	s119c47995f626d57: `Se ha ajustado el fin para que no sea anterior al inicio.`,
 	s135f4db743765169: `Tu sesión ha caducado. Vuelve a iniciar sesión para leer enlaces o crea el evento a mano.`,
 	s138504e9b6cdd92e: `¿Cómo es?`,
 	s13a2e3afa0779b53: `Planes`,

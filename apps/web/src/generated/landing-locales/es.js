@@ -64,6 +64,7 @@ export const templates = {
 	s1076516a7f38dbe1: `Correo nuevo`,
 	s10acfd376219aaed: `Hora de cierre`,
 	s115e1ad830b43dcb: `Más acciones`,
+	s119c47995f626d57: `Se ha ajustado el fin para que no sea anterior al inicio.`,
 	s11fdceabe7befeff: `Accesibilidad`,
 	s130621ac4de5ec56: `Invita por correo y decide si cada persona solo mira o también puede editar. No hace falta que ya tenga cuenta: la invitación la espera 30 días para que cree su cuenta y la acepte, y puedes quitarle el acceso cuando quieras.`,
 	s131e699c9f87d65b: `/en/`,
