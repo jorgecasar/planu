@@ -197,10 +197,19 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
       - run: npm ci
       - run: npm run build --workspace @planu/functions
       - run: npm run typecheck --workspace @planu/functions
-      - run: npm test --workspace @planu/functions
+      - run: npm run test --workspace @planu/functions
+      - name: Tests de functions con emuladores
+        run: |
+          npx firebase emulators:exec --config firebase.e2e.json --project demo-planu \
+            --only firestore,storage \
+            "npm run test:emulators --workspace @planu/functions"
 
   # HU-436: dependency audit. Production dependencies only, and only high and
   # critical advisories, so a moderate one in a dev tool cannot block a PR.
