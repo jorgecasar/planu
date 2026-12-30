@@ -2498,6 +2498,10 @@
   <source>To calendar</source>
   <target>Al calendario</target>
 </trans-unit>
+<trans-unit id="sb403d601333e4e1c">
+  <source>Error and usage reports</source>
+  <target>Informes de errores y uso</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

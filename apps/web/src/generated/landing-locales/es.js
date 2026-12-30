@@ -466,6 +466,7 @@ export const templates = {
 	sb1e62bf55a8c09ab: `Días a incluir`,
 	sb2a807cb7b59349d: str`Hemos enviado un enlace a ${0}. Ábrelo para cambiar tu cuenta a esa dirección y después vuelve a iniciar sesión con ella.`,
 	sb2b4db3d5c19b087: `Esa página es demasiado grande para leerla. Pega su texto o crea el evento a mano.`,
+	sb403d601333e4e1c: `Informes de errores y uso`,
 	sb547e4a2ebfeae4d: `Algo ha fallado al leer ese enlace. Inténtalo de nuevo o crea el evento a mano.`,
 	sb570aebe23ae5fe1: `Puedes ir cuando quieras`,
 	sb59d68ed12d46377: `Cargando`,

@@ -138,7 +138,13 @@ export default defineConfig(({ mode, command }) => {
 						groups: [
 							{
 								name: "domain",
-								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|download-file|pending-share-link|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing))\.ts$/,
+								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|connectivity-controller|download-file|pending-share-link|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing))\.ts$/,
+							},
+							// `@consume` and the event it fires, always loaded together:
+							// one entry less in the shell's preload map.
+							{
+								name: "lit-context",
+								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$/,
 							},
 						],
 					},

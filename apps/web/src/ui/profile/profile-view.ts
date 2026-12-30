@@ -23,6 +23,7 @@ import type {
 import type { SharingPort } from "../../application/ports/sharing.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { authErrorMessage } from "../../domain/auth-errors.js";
+import { appConsent, type ConsentStore } from "../../domain/consent.js";
 import { SessionError } from "../../domain/session-error.js";
 import { sourceLocale } from "../../generated/locales/locale-codes.js";
 import { getLocale } from "../../i18n/localization.js";
@@ -42,6 +43,7 @@ import {
 } from "../../domain/connectivity.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { ReauthStep } from "./reauth-step.js";
+import { ReportsConsentRow } from "./reports-consent-row.js";
 
 /** Client-side wait between verification emails (spec 189, Q2b). */
 const RESEND_COOLDOWN_MS = 60_000;
@@ -164,6 +166,12 @@ export class PlanuProfileView extends LitElement {
 
 	#network = new ConnectivityController(this, () => this.connectivity);
 
+	/** The same store the consent banner answers to. */
+	@property({ attribute: false })
+	consent: ConsentStore = appConsent();
+
+	readonly #reports = new ReportsConsentRow(this, () => this.consent);
+
 	override render() {
 		const user = this.user ?? this.#deletingUser;
 		if (!user) return null;
@@ -195,45 +203,42 @@ export class PlanuProfileView extends LitElement {
 					@display-name-updated=${this.#onNameUpdated}
 				></planu-display-name-form>
 
-				<planu-export-data-button></planu-export-data-button>
-
 				${this.#renderPages(user)}
 
-				<div
-					slot="footer"
-					class="wa-stack wa-gap-s wa-align-items-start"
-				>
-					<div class="wa-cluster wa-gap-s">
-						<wa-button
-							variant="neutral"
-							appearance="outlined"
-							@click=${this.#onSignOut}
-						>
-							${msg("Sign out")}
-						</wa-button>
+				<div class="pages">${this.#reports.render()}</div>
 
-						<wa-button
-							variant="danger"
-							appearance="plain"
-							?disabled=${!this.#network.online}
-							@click=${this.#askDelete}
-						>
-							${msg("Delete account")}
-						</wa-button>
-						${
-							this.#network.online
-								? nothing
-								: html`<p data-offline>
-										${msg("Deleting your account needs a connection. Try again when you are back online.")}
-									</p>`
-						}
-					</div>
+				<planu-export-data-button></planu-export-data-button>
 
-					<div class="wa-cluster wa-gap-s wa-font-size-s">
-						<a href="${this.#legalHref("privacy")}" target="_blank" rel="noopener">${msg("Privacy")}</a>
-						<span aria-hidden="true">·</span>
-						<a href="${this.#legalHref("terms")}" target="_blank" rel="noopener">${msg("Terms")}</a>
-					</div>
+				<div class="pages wa-cluster wa-gap-s wa-font-size-s">
+					${this.#renderLegalLink("privacy", msg("Privacy"))}
+					<span aria-hidden="true">·</span>
+					${this.#renderLegalLink("terms", msg("Terms"))}
+				</div>
+
+				<div slot="footer" class="wa-cluster wa-gap-s">
+					<wa-button
+						variant="neutral"
+						appearance="outlined"
+						@click=${this.#onSignOut}
+					>
+						${msg("Sign out")}
+					</wa-button>
+
+					<wa-button
+						variant="danger"
+						appearance="plain"
+						?disabled=${!this.#network.online}
+						@click=${this.#askDelete}
+					>
+						${msg("Delete account")}
+					</wa-button>
+					${
+						this.#network.online
+							? nothing
+							: html`<p data-offline>
+									${msg("Deleting your account needs a connection. Try again when you are back online.")}
+								</p>`
+					}
 				</div>
 			</wa-card>
 
@@ -379,10 +384,10 @@ export class PlanuProfileView extends LitElement {
 	 * hay que calcularlo a partir del idioma que la interfaz sirve ahora
 	 * mismo, no del de la landing en la pestaña que lo abrió.
 	 */
-	#legalHref(page: "privacy" | "terms"): string {
+	#renderLegalLink(page: "privacy" | "terms", label: string) {
 		const locale = getLocale();
 		const prefix = locale === sourceLocale ? "" : `/${locale}`;
-		return `${prefix}/${page}.html`;
+		return html`<a href="${prefix}/${page}.html" target="_blank" rel="noopener">${label}</a>`;
 	}
 
 	/**
