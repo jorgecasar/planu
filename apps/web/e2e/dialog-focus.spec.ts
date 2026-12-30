@@ -79,6 +79,8 @@ test("the event editor page focuses the title and Back to my plans hands the key
 	await page.getByRole("link", { name: "Back to my plans" }).click();
 	await expectBackOnList(page);
 	await expect(page.getByLabel("Title")).toBeHidden();
+	// Tab needs something to land on: the list is painted after the URL changes.
+	await expect(page.getByText("You have no events yet.")).toBeVisible();
 	await page.keyboard.press("Tab");
 	const path = await focusPath(page);
 	expect(path.join(">")).not.toContain("planu-event-editor");
