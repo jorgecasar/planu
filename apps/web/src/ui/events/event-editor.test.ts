@@ -2465,7 +2465,7 @@ test("la casilla de evento público tiene etiqueta, ayuda asociada por aria-desc
 		if (!checkbox) return;
 		// It sits in a collapsed section: open it as a person would.
 		checkbox.closest("details")?.querySelector("summary")?.click();
-		const byRole = page.getByRole("checkbox", { name: "Open to the public" });
+		const byRole = page.getByRole("checkbox", { name: "It is a public event" });
 		expect(byRole.query()).toBe(checkbox);
 
 		const hintId = checkbox.getAttribute("aria-describedby");
@@ -2473,7 +2473,7 @@ test("la casilla de evento público tiene etiqueta, ayuda asociada por aria-desc
 		const hint = hintId ? el.shadowRoot?.getElementById(hintId) : null;
 		expect(hint).not.toBeNull();
 		expect(hint?.textContent?.trim()).toMatch(/private/i);
-		expect(hint?.textContent?.trim()).toMatch(/access/i);
+		expect(hint?.textContent?.trim()).toMatch(/suggest/i);
 
 		checkbox.click();
 		await el.updateComplete;
