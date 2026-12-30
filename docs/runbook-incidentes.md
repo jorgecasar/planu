@@ -95,7 +95,7 @@ Responder por escrito, con hora, y dejarlo en el registro del incidente:
 4. ¿Sigue el acceso abierto? ¿Desde cuándo?
 5. ¿Los datos estaban expuestos en claro? Recordatorio: la URL de
    `getDownloadURL()` de una imagen lleva un token portador y no depende de las
-   reglas (ver AGENTS.md, «Estado de seguridad»).
+   reglas (ver AGENTS.md, «Seguridad»).
 6. ¿Riesgo para las personas (suplantación, exposición de agenda o ubicación,
    daño reputacional)? ¿Alto riesgo? Decide el responsable con el asesor:
    TODO(owner).

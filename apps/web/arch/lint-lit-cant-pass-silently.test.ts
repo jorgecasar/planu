@@ -6,7 +6,7 @@
  * sat in `landing/legal.ts` for weeks, CI's "Calidad estática" step ran
  * `lit-analyzer src` every time, and it never once turned the job red. That
  * is the exact "test that can't fail" pattern AGENTS.md (sección
- * «Verificar de verdad», punto 2) already calls worse than no test at all —
+ * «Verificar de verdad») already calls worse than no test at all —
  * found here, not in the e2e suite this time.
  *
  * `--maxWarnings 0` makes warnings fail too. This watches that the flag
