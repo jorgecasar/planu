@@ -2447,8 +2447,8 @@
   <target>Aviso</target>
 </trans-unit>
 <trans-unit id="aw">
-  <source>It will arrive <x id="0" equiv-text="${lead}"/> before.</source>
-  <target>Llegará <x id="0" equiv-text="${lead}"/> antes.</target>
+  <source>It will arrive <x id="0" equiv-text="${lead}"/> before, on <x id="1" equiv-text="${day}"/> at <x id="2" equiv-text="${time}"/>.</source>
+  <target>Llegará <x id="0" equiv-text="${lead}"/> antes, el <x id="1" equiv-text="${day}"/> a las <x id="2" equiv-text="${time}"/>.</target>
 </trans-unit>
 <trans-unit id="ko">
   <source>This kind of alert is off.</source>
@@ -2501,6 +2501,14 @@
 <trans-unit id="s53b98a2c567d7715">
   <source>You go one of those days: you can choose which and add opening hours.</source>
   <target>Vas uno de esos días: puedes elegir cuál y añadir horarios.</target>
+</trans-unit>
+<trans-unit id="tp">
+  <source>That time has already passed.</source>
+  <target>Ese momento ya ha pasado.</target>
+</trans-unit>
+<trans-unit id="ao">
+  <source>It will arrive on <x id="0" equiv-text="${day}"/> at <x id="1" equiv-text="${time}"/>.</source>
+  <target>Llegará el <x id="0" equiv-text="${day}"/> a las <x id="1" equiv-text="${time}"/>.</target>
 </trans-unit>
 </body>
 </file>

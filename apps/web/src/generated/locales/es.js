@@ -8,7 +8,8 @@ import { str } from "@lit/localize";
 
 export const templates = {
 	al: `Aviso`,
-	aw: str`Llegará ${0} antes.`,
+	ao: str`Llegará el ${0} a las ${1}.`,
+	aw: str`Llegará ${0} antes, el ${1} a las ${2}.`,
 	ed: `planu puede avisarte de todos tus eventos. Puedes desactivarlo en los ajustes de avisos.`,
 	ko: `Este aviso está desactivado.`,
 	na: `Sin permiso en este dispositivo.`,
@@ -530,5 +531,6 @@ export const templates = {
 	sfec0f0a4b0d6450d: `El enlace está activo. Sólo se muestra al crearlo: regenéralo para obtener uno nuevo.`,
 	sff0d722ab790f408: `Salir del evento`,
 	to: `Activarlas`,
+	tp: `Ese momento ya ha pasado.`,
 	v: `Confirma tu correo`,
 };

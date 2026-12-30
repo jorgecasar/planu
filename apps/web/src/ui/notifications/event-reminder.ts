@@ -26,7 +26,10 @@ import type {
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
-import type { EventReminder } from "../../domain/event-reminder.js";
+import {
+	type EventReminder,
+	reminderMilestones,
+} from "../../domain/event-reminder.js";
 import {
 	LEAD_TIMES_MIN,
 	leadLabel,
@@ -226,12 +229,53 @@ export class PlanuEventReminder extends LitElement {
 			: this.#renderBlocked(settings);
 	}
 
+	/** The next alert still to come, in the browser's time zone, in words. */
+	#arrival(settings: NotificationSettings): string {
+		const leadMin = this.#lead(settings);
+		const kind = this.event.startDate ? "starting" : "expiring";
+		const next = reminderMilestones(
+			this.event,
+			{ startingLeadMin: leadMin, expiringLeadMin: leadMin },
+			Intl.DateTimeFormat().resolvedOptions().timeZone,
+		).find((m) => m.kind === kind && m.at.getTime() > Date.now());
+		if (!next) return msg("That time has already passed.", { id: "tp" });
+		return this.#arrivalSentence(next.at, leadMin);
+	}
+
+	#arrivalSentence(at: Date, leadMin: (typeof LEAD_TIMES_MIN)[number]): string {
+		const locale = getLocale();
+		const day = new Intl.DateTimeFormat(locale, {
+			weekday: "long",
+			day: "numeric",
+			month: "long",
+		}).format(at);
+		const time = new Intl.DateTimeFormat(locale, {
+			hour: "numeric",
+			minute: "2-digit",
+		}).format(at);
+		// An end date also has a reminder the day before, not tied to the lead.
+		if (this.#isDayBeforeReminder(at, leadMin)) {
+			return msg(str`It will arrive on ${day} at ${time}.`, { id: "ao" });
+		}
+		const lead = leadLabel(leadMin, locale);
+		return msg(str`It will arrive ${lead} before, on ${day} at ${time}.`, {
+			id: "aw",
+		});
+	}
+
+	#isDayBeforeReminder(at: Date, leadMin: number): boolean {
+		const { startDate, endDate, allDay } = this.event;
+		if (startDate || !endDate) return false;
+		// All-day events count from 09:00 local.
+		const end = allDay ? new Date(endDate).setHours(9, 0, 0, 0) : +endDate;
+		return at.getTime() !== end - leadMin * 60_000;
+	}
+
 	#renderArrival(settings: NotificationSettings) {
-		const lead = leadLabel(this.#lead(settings), getLocale());
 		return html`<wa-callout variant="neutral">
 			<div class="wa-stack">
 				<strong>${msg("Alert", { id: "al" })}</strong>
-				<span>${msg(str`It will arrive ${lead} before.`, { id: "aw" })}</span>
+				<span>${this.#arrival(settings)}</span>
 				${this.#renderLead(settings)}
 			</div>
 		</wa-callout>`;
