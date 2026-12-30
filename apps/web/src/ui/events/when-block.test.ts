@@ -418,10 +418,10 @@ test("nunca guarda solo «Empieza (opcional)» sin fecha en «Termina» (HU-786)
 	await el.updateComplete;
 
 	expect(repository.calls).toHaveLength(0);
-	const alertText = el.shadowRoot
-		?.querySelector('wa-callout[variant="danger"][role="alert"]')
-		?.textContent?.trim();
-	expect(alertText).toBe(
+	const alert = el.shadowRoot?.querySelector(
+		'[data-field-error="endDate"][role="alert"]',
+	);
+	expect(alert?.textContent?.trim()).toBe(
 		"Un evento con fecha de inicio necesita fecha de fin.",
 	);
 });

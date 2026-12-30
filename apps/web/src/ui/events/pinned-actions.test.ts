@@ -46,14 +46,21 @@ test("a save that fails far from its error brings it above the bar, every time",
 	};
 
 	for (let press = 0; press < 2; press++) {
-		window.scrollTo(0, 0);
+		window.scrollTo(0, document.body.scrollHeight);
+		// The field error lands next to the title, so start with it out of view.
+		expect(find('[name="title"]').getBoundingClientRect().bottom).toBeLessThan(
+			0,
+		);
 		// Without a title, which only the schema rejects here.
 		find("form").dispatchEvent(new SubmitEvent("submit", { cancelable: true }));
-		await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
-		// Within a pixel: the scroll position snaps to whole ones.
-		expect(find('[role="alert"]').getBoundingClientRect().bottom).toBeLessThan(
-			find(".actions").getBoundingClientRect().top + 1,
-		);
+		await vi.waitFor(() => {
+			const alert = find('[role="alert"]');
+			expect(alert.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+			// Within a pixel: the scroll position snaps to whole ones.
+			expect(alert.getBoundingClientRect().bottom).toBeLessThan(
+				find(".actions").getBoundingClientRect().top + 1,
+			);
+		});
 	}
 });
 
