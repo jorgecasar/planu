@@ -138,13 +138,22 @@ export default defineConfig(({ mode, command }) => {
 						groups: [
 							{
 								name: "domain",
-								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|connectivity-controller|download-file|pending-share-link|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing))\.ts$/,
+								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|connectivity-controller|download-file|pending-share-link|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing|username))\.ts$/,
 							},
 							// `@consume` and the event it fires, always loaded together:
 							// one entry less in the shell's preload map.
 							{
 								name: "lit-context",
-								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$/,
+								// The stale chunk reload rides along: `domain` is full.
+								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$|\/ui\/reload-on-stale-chunk\.ts$/,
+							},
+							// Out of `profile-view`, which is at its budget: a static
+							// import of a chunk costs less there than an `import()`.
+							{
+								name: "profile-form",
+								test: /\/(domain\/username|ui\/profile\/username-(form|messages))\.ts$/,
+								// Its Web Awesome imports are shared: they stay where they are.
+								includeDependenciesRecursively: false,
 							},
 						],
 					},
