@@ -455,6 +455,7 @@ export const templates = {
 	saeb3dfef02963c8a: `Imagen quitada`,
 	saf18935ca6a4f792: str`Te has unido a «${0}».`,
 	saf1d26b5543b2fb2: `Eres responsable de la exactitud de lo que introduces y de mantener las credenciales de tu cuenta para ti. Compartir un evento le da a la persona invitada el rol que elegiste —lector o editor— y nada más; puedes cambiar o retirar ese acceso en cualquier momento desde el diálogo de compartir del evento.`,
+	saf7a45a9c58220ab: `Cómo llegar`,
 	saf7b6785c8312e71: `Borrando…`,
 	sb04e81be80eac6ac: `El servicio no está disponible ahora mismo. Inténtalo más tarde.`,
 	sb060188bb28bfa9f: `Guardando…`,

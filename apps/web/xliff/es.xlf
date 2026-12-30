@@ -2502,6 +2502,10 @@
   <source>Error and usage reports</source>
   <target>Informes de errores y uso</target>
 </trans-unit>
+<trans-unit id="saf7a45a9c58220ab">
+  <source>Get directions</source>
+  <target>Cómo llegar</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
