@@ -2,7 +2,7 @@
 
 Mediciones tomadas al llevar `native.css` y `utilities.css` a cada shadow root
 con `apps/web/src/ui/styles/web-awesome.ts`. Las reglas vigentes están en
-[`AGENTS.md`](../AGENTS.md); esto es el detalle que las motivó.
+[`planu-web-awesome`](../.agents/skills/planu-web-awesome/SKILL.md); esto es el detalle que las motivó.
 
 Efectos de los resets, medidos con un volcado de estilos calculados del listado,
 el calendario, la agenda, el editor, el diálogo de compartir, el perfil y el

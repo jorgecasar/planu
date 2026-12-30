@@ -13,7 +13,7 @@ import { cookiesNotice, copyrightNotice } from "./legal.js";
  *    no pinta nada, así que los `<wa-icon>` salían como huecos vacíos.
  * 2. **`<wa-icon>` descarga los SVG de `ka-p.fontawesome.com`**, un origen que
  *    la CSP de `firebase.json` no permite y que rompería la línea base de «cero
- *    orígenes ajenos al arrancar» de AGENTS.md.
+ *    orígenes ajenos al arrancar» de planu-rendimiento.
  *
  * Los trazados son de Font Awesome Free 6 (CC BY 4.0), la misma biblioteca que
  * usa Web Awesome por defecto, así que la aplicación y la landing dibujan el

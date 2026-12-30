@@ -34,7 +34,7 @@ if (failures.length > 0) {
 	for (const failure of failures) console.error(`  - ${failure}`);
 	console.error(
 		"Adelgaza el chunk o carga menos de forma diferida; subir el tope en " +
-			"apps/web/build-budget.ts es la última opción (ver AGENTS.md, Rendimiento).",
+			"apps/web/build-budget.ts es la última opción (ver .agents/skills/planu-rendimiento).",
 	);
 	process.exit(1);
 }
