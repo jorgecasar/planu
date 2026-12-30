@@ -36,7 +36,10 @@ async function invite(page: Page, title: string, guest: string): Promise<void> {
 	await expect(page.getByText("Invitation sent.")).toBeVisible();
 	await page.keyboard.press("Escape");
 	// Sharing happens on the event's page: the next step starts from the list.
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.locator("planu-event-page")
+		.getByRole("link", { name: "Plans" })
+		.click();
 	await expectBackOnList(page);
 }
 

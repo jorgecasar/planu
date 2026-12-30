@@ -21,7 +21,6 @@ import {
 } from "../../application/context.js";
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import { hasPlannedTime } from "../../domain/build-ics.js";
 import {
 	appConnectivity,
 	type Connectivity,
@@ -34,16 +33,15 @@ import { editEventPath, HOME_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
 import type { NavigateRequest } from "../navigation.js";
-import {
-	canDelete,
-	canEdit,
-	canLeave,
-	canManageMembers,
-	roleFor,
-} from "../sharing/permissions.js";
+import { canEdit, canManageMembers, roleFor } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
 import { renderDescription } from "./description.js";
+import {
+	type EventPageActions,
+	eventPageActionStyles,
+	renderActionRow,
+	renderTopBar,
+} from "./event-page-actions.js";
 import { renderOpeningHours } from "./opening-hours-section.js";
 import { renderPlanLine } from "./plan-line.js";
 import { renderTagList } from "./tag-list.js";
@@ -119,11 +117,8 @@ export class PlanuEventPage extends LitElement {
 			planu-event-reminder {
 				margin-block-start: var(--wa-space-m);
 			}
-
-			.actions {
-				margin-block-start: var(--wa-space-l);
-			}
 		`,
+		eventPageActionStyles,
 	];
 
 	@property({ attribute: false }) event!: StoredEvent;
@@ -169,7 +164,9 @@ export class PlanuEventPage extends LitElement {
 		const uid = this.#uid;
 		const online = this.#network.online;
 		const role = roleFor(event, uid);
+		const actions = this.#actions(uid, online);
 		return html`
+			${renderTopBar(actions)}
 			${this.#renderCover()}
 			<h2 tabindex="-1">${event.title}</h2>
 			<div class="meta">
@@ -184,6 +181,8 @@ export class PlanuEventPage extends LitElement {
 				${renderPlanLine(event)}
 				${event.location ? html`<span>${event.location}</span>` : nothing}
 			</div>
+			${renderActionRow(actions)}
+			${online ? nothing : html`<p data-offline>${msg("Some actions need a connection")}</p>`}
 			${event.description ? renderDescription(event.description) : nothing}
 			${renderOpeningHours(event)}
 			${
@@ -214,46 +213,6 @@ export class PlanuEventPage extends LitElement {
 					: nothing
 			}
 			${role ? html`<planu-event-reminder .event=${event}></planu-event-reminder>` : nothing}
-			<div class="actions wa-cluster wa-gap-xs">
-				${
-					canEdit(event, uid)
-						? html`<wa-button data-action="edit" variant="brand" @click=${() => this.#navigate(editEventPath(this.event.id))}>${msg("Edit")}</wa-button>`
-						: nothing
-				}
-				${
-					canManageMembers(event, uid)
-						? html`<wa-button data-action="share" appearance="outlined" ?disabled=${!online} @click=${this.#openShare}>
-								${msg("Share")}
-							</wa-button>`
-						: nothing
-				}
-				${
-					// Only a plan —a day and a time— goes to the calendar (ADR 0032).
-					hasPlannedTime(event)
-						? html`<wa-button data-action="ics" appearance="outlined" @click=${() => downloadEventFile(event)}>
-									${msg("Add to calendar (.ics)")}
-								</wa-button>
-								<wa-button data-action="google" appearance="outlined" ?disabled=${!online} @click=${() => openInGoogleCalendar(event)}>
-									${msg("Add to Google Calendar")}
-								</wa-button>`
-						: nothing
-				}
-				${
-					canLeave(event, uid)
-						? html`<wa-button data-action="leave" variant="danger" appearance="outlined" ?disabled=${!online} @click=${this.#askLeave}>
-								${msg("Leave")}
-							</wa-button>`
-						: nothing
-				}
-				${
-					canDelete(event, uid)
-						? html`<wa-button data-action="delete" variant="danger" appearance="outlined" ?disabled=${!online} @click=${this.#delete}>
-								${msg("Delete")}
-							</wa-button>`
-						: nothing
-				}
-			</div>
-			${online ? nothing : html`<p data-offline>${msg("Some actions need a connection")}</p>`}
 			${this.#renderLeaveConfirm()}
 			${
 				canManageMembers(event, uid)
@@ -267,6 +226,19 @@ export class PlanuEventPage extends LitElement {
 					: nothing
 			}
 		`;
+	}
+
+	#actions(uid: string, online: boolean): EventPageActions {
+		return {
+			event: this.event,
+			uid,
+			online,
+			back: () => this.#navigate(HOME_PATH),
+			edit: () => this.#navigate(editEventPath(this.event.id)),
+			share: () => this.#openShare(),
+			leave: () => this.#askLeave(),
+			remove: () => this.#delete(),
+		};
 	}
 
 	override willUpdate(changed: Map<string, unknown>): void {
