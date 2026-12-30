@@ -20,6 +20,14 @@ function toRecord(data: DocumentData | undefined): UsernameRecord | undefined {
 	};
 }
 
+/** When the latest of these released names was left. */
+function latestReleasedAt(docs: { data(): DocumentData }[]): Date | undefined {
+	const times = docs.flatMap(
+		(doc) => toRecord(doc.data())?.releasedAt?.getTime() ?? [],
+	);
+	return times.length > 0 ? new Date(Math.max(...times)) : undefined;
+}
+
 /** `usernames` and `rateLimits` over the admin SDK: the only writer. */
 export function createFirestoreUsernameStore(
 	firestore: Firestore,
@@ -33,7 +41,13 @@ export function createFirestoreUsernameStore(
 			const ref = usernames.doc(username);
 			return firestore.runTransaction(async (transaction) => {
 				const existing = toRecord((await transaction.get(ref)).data());
-				const outcome = decideClaim(existing, uid, now);
+				// Only a former owner needs to know which name they left last.
+				const left =
+					existing?.releasedBy === uid
+						? await transaction.get(usernames.where("releasedBy", "==", uid))
+						: undefined;
+				const lastLeft = latestReleasedAt(left?.docs ?? []);
+				const outcome = decideClaim(existing, uid, now, lastLeft);
 				if (outcome !== "claimed") return outcome;
 				const held = await transaction.get(
 					usernames.where("ownerUid", "==", uid),

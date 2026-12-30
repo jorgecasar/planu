@@ -24,6 +24,7 @@ interface Module {
 		existing: Existing | undefined,
 		uid: string,
 		now: Date,
+		lastReleasedAt?: Date,
 	) => DecideResult;
 }
 
@@ -296,15 +297,29 @@ describe("HU-1128 reserve username", () => {
 			expect(mod.decideClaim(existing, UID, NOW)).toBe("claimed");
 		});
 
-		it("returns claimed for a released name the caller may take back", async () => {
+		it("returns claimed for the last name the caller released during the 90-day wait", async () => {
 			await expect(import(MODULE_PATH)).resolves.toBeDefined();
 			const mod = await loadModule();
+			const releasedAt = new Date(NOW.getTime() - 5 * DAY_MS);
 			const existing: Existing = {
 				ownerUid: UID,
-				releasedAt: new Date(NOW.getTime() - 5 * DAY_MS),
+				releasedAt,
 				releasedBy: UID,
 			};
-			expect(mod.decideClaim(existing, UID, NOW)).toBe("claimed");
+			expect(mod.decideClaim(existing, UID, NOW, releasedAt)).toBe("claimed");
+		});
+
+		it("returns taken for an earlier name the caller released during the 90-day wait", async () => {
+			await expect(import(MODULE_PATH)).resolves.toBeDefined();
+			const mod = await loadModule();
+			const releasedAt = new Date(NOW.getTime() - 5 * DAY_MS);
+			const lastReleasedAt = new Date(NOW.getTime() - 1 * DAY_MS);
+			const existing: Existing = {
+				ownerUid: UID,
+				releasedAt,
+				releasedBy: UID,
+			};
+			expect(mod.decideClaim(existing, UID, NOW, lastReleasedAt)).toBe("taken");
 		});
 	});
 });
