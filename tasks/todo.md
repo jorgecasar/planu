@@ -1670,7 +1670,12 @@ garantiza conflictos.
     (`git diff origin/main origin/<rama> --name-only`), y ni ésa detecta que un
     merge ha desaparecido de la historia.
 
-- [ ] **T43 · El diálogo se queda translúcido al reabrirlo** · S · sin dependencias
+- [x] **T43 · El diálogo se queda translúcido al reabrirlo** · S · sin dependencias
+  - **Cerrada sin cambios en la aplicación (#1134):** desde #761 el editor es
+    una página, no un `wa-dialog`, y la segunda apertura sale sin violaciones de
+    axe. `npx playwright test editor-reopen.spec.ts --repeat-each=5` → salida 0,
+    5 de 5. Con el editor a opacidad 0,3 el mismo test falla por
+    `color-contrast`, así que detecta el síntoma.
   - Síntoma: abrir el editor de eventos, cerrarlo y volver a abrirlo deja el
     contenido del `wa-dialog` a opacidad parcial. Axe mide entonces contrastes
     de entre **1,3:1 y 4,4:1** sobre el propio título del diálogo y sobre la
