@@ -24,11 +24,6 @@ type InputHost = HTMLElement & {
 	updateComplete?: Promise<unknown>;
 };
 
-type RadioGroupHost = HTMLElement & {
-	value: string;
-	updateComplete?: Promise<unknown>;
-};
-
 type DrawerHost = HTMLElement & {
 	open: boolean;
 	updateComplete?: Promise<unknown>;
@@ -163,13 +158,6 @@ function getFiltersToggle(view: ViewProbe): HTMLElement | null {
 	);
 }
 
-function getViewSelector(view: ViewProbe): RadioGroupHost | null {
-	return (
-		view.shadowRoot?.querySelector<RadioGroupHost>("wa-radio-group.views") ??
-		null
-	);
-}
-
 function getSortSelect(view: ViewProbe): HTMLElement | null {
 	return (
 		view.shadowRoot?.querySelector<HTMLElement>('wa-select[name="sort"]') ??
@@ -191,9 +179,7 @@ function findSearch(view: ViewProbe): InputHost | null {
 
 function getActiveListing(view: ViewProbe): HTMLElement | null {
 	return (
-		view.shadowRoot?.querySelector<HTMLElement>(
-			"planu-event-groups, planu-calendar-view",
-		) ?? null
+		view.shadowRoot?.querySelector<HTMLElement>("planu-event-groups") ?? null
 	);
 }
 
@@ -260,10 +246,6 @@ function findContentWrapper(
 	return view;
 }
 
-function getViewRadios(group: RadioGroupHost): HTMLElement[] {
-	return [...group.querySelectorAll<HTMLElement>("wa-radio")];
-}
-
 function listCardsCount(view: ViewProbe): number {
 	const groups = view.shadowRoot?.querySelector("planu-event-groups");
 	return groups?.shadowRoot?.querySelectorAll("planu-event-card").length ?? 0;
@@ -283,23 +265,6 @@ async function setSearch(view: ViewProbe, value: string): Promise<void> {
 	}
 	await host.updateComplete;
 	await view.updateComplete;
-	await nextFrames();
-}
-
-async function selectView(
-	view: ViewProbe,
-	mode: "grid" | "calendar",
-): Promise<void> {
-	const group = getViewSelector(view);
-	if (!group) throw new Error("View selector not found");
-	await group.updateComplete;
-	group.value = mode;
-	group.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-	await view.updateComplete;
-	const active = getActiveListing(view) as
-		| (HTMLElement & { updateComplete?: Promise<unknown> })
-		| null;
-	await active?.updateComplete;
 	await nextFrames();
 }
 
@@ -323,114 +288,36 @@ afterEach(async () => {
 	await page.viewport(INITIAL_WIDTH, INITIAL_HEIGHT);
 });
 
-test("on desktop the view selector sits horizontally in a header row above the rail and list", async () => {
-	for (const [width, height] of [
-		[1024, 768],
-		[1280, 800],
-		[1440, 900],
-	] as const) {
-		document.body.replaceChildren();
-		await setViewport(width, height);
-		const ownerId = uniqueOwnerId();
-		const view = await mountView(sampleEvents(ownerId), ownerId);
-
-		const rail = findFilterRail(view);
-		const views = getViewSelector(view);
-		const search = findSearch(view);
-		const sort = getSortSelect(view);
-		const list = getActiveListing(view);
-
-		expect(countAcrossRoots(view, "wa-radio-group.views"), `${width}px`).toBe(
-			1,
-		);
-		expect(rail, `${width}px rail`).not.toBeNull();
-		expect(views, `${width}px views`).not.toBeNull();
-		expect(search, `${width}px search`).not.toBeNull();
-		expect(sort, `${width}px no sort`).toBeNull();
-		expect(list, `${width}px list`).not.toBeNull();
-		expect(getDrawer(view), `${width}px no drawer`).toBeNull();
-		expect(views?.checkVisibility(), `${width}px views visible`).toBe(true);
-		expect(
-			composedContains(rail as Element, views),
-			`${width}px views out of rail`,
-		).toBe(false);
-
-		const viewsRect = views?.getBoundingClientRect() as DOMRect;
-		const railRect = rail?.getBoundingClientRect() as DOMRect;
-		const searchRect = search?.getBoundingClientRect() as DOMRect;
-		const listRect = list?.getBoundingClientRect() as DOMRect;
-
-		expect(viewsRect.bottom, `${width}px views above rail`).toBeLessThanOrEqual(
-			railRect.top + 4,
-		);
-		expect(
-			viewsRect.bottom,
-			`${width}px views above search`,
-		).toBeLessThanOrEqual(searchRect.top + 4);
-		expect(viewsRect.bottom, `${width}px views above list`).toBeLessThanOrEqual(
-			listRect.top + 4,
-		);
-
-		// Horizontal row of two view choices (cards / calendar).
-		const radios = getViewRadios(views as RadioGroupHost);
-		expect(radios, `${width}px two view options`).toHaveLength(2);
-		const [r0, r1] = radios.map((r) => r.getBoundingClientRect()) as [
-			DOMRect,
-			DOMRect,
-		];
-		expect(
-			Math.abs(r0.top - r1.top),
-			`${width}px horizontal view options`,
-		).toBeLessThanOrEqual(6);
-		expect(r1.left, `${width}px option 2 right of 1`).toBeGreaterThan(r0.left);
-	}
-});
-
-test("on desktop search sits above cards and calendar beside the rail", async () => {
+test("on desktop search sits above the list beside the rail", async () => {
 	await setViewport(1280, 800);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
 
-	for (const mode of ["grid", "calendar"] as const) {
-		await selectView(view, mode);
-		const rail = findFilterRail(view);
-		const views = getViewSelector(view);
-		const search = findSearch(view);
-		const sort = getSortSelect(view);
-		const active = getActiveListing(view);
+	const rail = findFilterRail(view);
+	const search = findSearch(view);
+	const active = getActiveListing(view);
 
-		expect(countAcrossRoots(view, 'wa-input[type="search"]'), mode).toBe(1);
-		expect(countAcrossRoots(view, 'wa-select[name="sort"]'), mode).toBe(0);
-		expect(rail, `${mode} rail`).not.toBeNull();
-		expect(search, `${mode} search`).not.toBeNull();
-		expect(sort, `${mode} no sort`).toBeNull();
-		expect(active, `${mode} active view`).not.toBeNull();
-		expect(search?.checkVisibility(), `${mode} search visible`).toBe(true);
+	expect(countAcrossRoots(view, 'wa-input[type="search"]')).toBe(1);
+	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(0);
+	expect(rail, "rail").not.toBeNull();
+	expect(search, "search").not.toBeNull();
+	expect(getSortSelect(view), "no sort").toBeNull();
+	expect(active, "active view").not.toBeNull();
+	expect(search?.checkVisibility(), "search visible").toBe(true);
+	expect(composedContains(rail as Element, search), "search").toBe(false);
 
-		expect(composedContains(rail as Element, search), `${mode} search`).toBe(
-			false,
-		);
+	const railRect = rail?.getBoundingClientRect() as DOMRect;
+	const searchRect = search?.getBoundingClientRect() as DOMRect;
+	const activeRect = active?.getBoundingClientRect() as DOMRect;
 
-		const railRect = rail?.getBoundingClientRect() as DOMRect;
-		const viewsRect = views?.getBoundingClientRect() as DOMRect;
-		const searchRect = search?.getBoundingClientRect() as DOMRect;
-		const activeRect = active?.getBoundingClientRect() as DOMRect;
-
-		expect(
-			searchRect.left,
-			`${mode} search right of rail`,
-		).toBeGreaterThanOrEqual(railRect.right - 2);
-		expect(
-			searchRect.bottom,
-			`${mode} search above ${mode}`,
-		).toBeLessThanOrEqual(activeRect.top + 4);
-		expect(viewsRect.bottom, `${mode} views above search`).toBeLessThanOrEqual(
-			searchRect.top + 4,
-		);
-	}
+	expect(searchRect.left, "search right of rail").toBeGreaterThanOrEqual(
+		railRect.right - 2,
+	);
+	expect(searchRect.bottom, "search above list").toBeLessThanOrEqual(
+		activeRect.top + 4,
+	);
 
 	// Filtering from the top bar updates both the listing and exported calendar.
-	await selectView(view, "grid");
 	const exporter = view.shadowRoot?.querySelector<ExportHost>(
 		'planu-calendar-export[mode="agenda"]',
 	);
@@ -442,7 +329,7 @@ test("on desktop search sits above cards and calendar beside the rail", async ()
 	expect(exporter?.events).toHaveLength(1);
 });
 
-test("below 1024px view selector and search stay outside the drawer and above the list", async () => {
+test("below 1024px search stays outside the drawer and above the list", async () => {
 	for (const [width, height] of [
 		[390, 844],
 		[768, 900],
@@ -454,7 +341,6 @@ test("below 1024px view selector and search stay outside the drawer and above th
 		const view = await mountView(sampleEvents(ownerId), ownerId);
 
 		const drawer = getDrawer(view);
-		const views = getViewSelector(view);
 		const search = findSearch(view);
 		const sort = getSortSelect(view);
 		const list = getActiveListing(view);
@@ -468,14 +354,9 @@ test("below 1024px view selector and search stay outside the drawer and above th
 		expect(getFiltersToggle(view)?.checkVisibility(), `${width}px toggle`).toBe(
 			true,
 		);
-		expect(views?.checkVisibility(), `${width}px views visible`).toBe(true);
 		expect(search?.checkVisibility(), `${width}px search visible`).toBe(true);
 		expect(sort, `${width}px no sort`).toBeNull();
 
-		expect(
-			composedContains(drawer as Element, views),
-			`${width}px views out of drawer`,
-		).toBe(false);
 		expect(
 			composedContains(drawer as Element, search),
 			`${width}px search out of drawer`,
@@ -485,14 +366,9 @@ test("below 1024px view selector and search stay outside the drawer and above th
 			`${width}px export stays in drawer`,
 		).toBe(true);
 
-		const viewsRect = views?.getBoundingClientRect() as DOMRect;
 		const searchRect = search?.getBoundingClientRect() as DOMRect;
 		const listRect = list?.getBoundingClientRect() as DOMRect;
 
-		expect(
-			viewsRect.bottom,
-			`${width}px views above search`,
-		).toBeLessThanOrEqual(searchRect.top + 4);
 		expect(
 			searchRect.bottom,
 			`${width}px search above list`,
@@ -510,54 +386,34 @@ test("on a 1920px viewport the content is capped at 1440px and centred", async (
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
 
-	for (const mode of ["grid", "calendar"] as const) {
-		await selectView(view, mode);
-		const rail = findFilterRail(view);
-		const views = getViewSelector(view);
-		const search = findSearch(view);
-		const sort = getSortSelect(view);
-		const active = getActiveListing(view);
+	const rail = findFilterRail(view);
+	const search = findSearch(view);
+	const active = getActiveListing(view);
 
-		expect(rail, `${mode} rail`).not.toBeNull();
-		expect(active, `${mode} active`).not.toBeNull();
-		const wrapper = findContentWrapper(
-			view,
-			rail as Element,
-			active as Element,
-		);
-		const wrapperRect = wrapper.getBoundingClientRect();
-		const rightMargin = window.innerWidth - wrapperRect.right;
+	expect(rail, "rail").not.toBeNull();
+	expect(active, "active").not.toBeNull();
+	const wrapper = findContentWrapper(view, rail as Element, active as Element);
+	const wrapperRect = wrapper.getBoundingClientRect();
+	const rightMargin = window.innerWidth - wrapperRect.right;
 
-		expect(wrapperRect.width, `${mode} max width 1440`).toBeLessThanOrEqual(
-			1444,
-		);
-		expect(wrapperRect.left, `${mode} centred left margin`).toBeGreaterThan(
-			150,
-		);
-		expect(
-			Math.abs(wrapperRect.left - rightMargin),
-			`${mode} centred margins match`,
-		).toBeLessThanOrEqual(8);
+	expect(wrapperRect.width, "max width 1440").toBeLessThanOrEqual(1444);
+	expect(wrapperRect.left, "centred left margin").toBeGreaterThan(150);
+	expect(
+		Math.abs(wrapperRect.left - rightMargin),
+		"centred margins match",
+	).toBeLessThanOrEqual(8);
 
-		expect(sort, `${mode} no sort`).toBeNull();
-		const viewsRect = views?.getBoundingClientRect() as DOMRect;
-		const searchRect = search?.getBoundingClientRect() as DOMRect;
-		expect(viewsRect.left, `${mode} views inside cap`).toBeGreaterThanOrEqual(
-			wrapperRect.left - 4,
-		);
-		expect(viewsRect.right, `${mode} views inside cap`).toBeLessThanOrEqual(
-			wrapperRect.right + 4,
-		);
-		expect(searchRect.left, `${mode} search inside cap`).toBeGreaterThanOrEqual(
-			wrapperRect.left - 4,
-		);
-		expect(searchRect.right, `${mode} search inside cap`).toBeLessThanOrEqual(
-			wrapperRect.right + 4,
-		);
-	}
+	expect(getSortSelect(view), "no sort").toBeNull();
+	const searchRect = search?.getBoundingClientRect() as DOMRect;
+	expect(searchRect.left, "search inside cap").toBeGreaterThanOrEqual(
+		wrapperRect.left - 4,
+	);
+	expect(searchRect.right, "search inside cap").toBeLessThanOrEqual(
+		wrapperRect.right + 4,
+	);
 });
 
-test("at 320px there is no horizontal overflow across cards and calendar", async () => {
+test("at 320px there is no horizontal overflow", async () => {
 	await setViewport(320, 640);
 	const ownerId = uniqueOwnerId();
 	const events = [
@@ -573,39 +429,30 @@ test("at 320px there is no horizontal overflow across cards and calendar", async
 	];
 	const view = await mountView(events, ownerId);
 
-	for (const mode of ["grid", "calendar"] as const) {
-		await selectView(view, mode);
-		expect(
-			document.documentElement.scrollWidth,
-			`${mode} document overflow`,
-		).toBeLessThanOrEqual(document.documentElement.clientWidth);
-		expect(view.scrollWidth, `${mode} host overflow`).toBeLessThanOrEqual(
-			view.clientWidth + 1,
-		);
+	expect(
+		document.documentElement.scrollWidth,
+		"document overflow",
+	).toBeLessThanOrEqual(document.documentElement.clientWidth);
+	expect(view.scrollWidth, "host overflow").toBeLessThanOrEqual(
+		view.clientWidth + 1,
+	);
 
-		expect(getSortSelect(view), `${mode} no sort`).toBeNull();
-		const controls = [
-			getViewSelector(view),
-			findSearch(view),
-			getFiltersToggle(view),
-		];
-		for (const control of controls) {
-			expect(control, `${mode} control present`).not.toBeNull();
-			expect(control?.checkVisibility(), `${mode} control visible`).toBe(true);
-			const rect = control?.getBoundingClientRect() as DOMRect;
-			expect(rect.left, `${mode} control left`).toBeGreaterThanOrEqual(-1);
-			expect(rect.right, `${mode} control right`).toBeLessThanOrEqual(321);
-		}
+	expect(getSortSelect(view), "no sort").toBeNull();
+	for (const control of [findSearch(view), getFiltersToggle(view)]) {
+		expect(control, "control present").not.toBeNull();
+		expect(control?.checkVisibility(), "control visible").toBe(true);
+		const rect = control?.getBoundingClientRect() as DOMRect;
+		expect(rect.left, "control left").toBeGreaterThanOrEqual(-1);
+		expect(rect.right, "control right").toBeLessThanOrEqual(321);
 	}
 });
 
-test("resizing across 1023px and 1024px preserves view and search without duplicating controls", async () => {
+test("resizing across 1023px and 1024px preserves search without duplicating controls", async () => {
 	await setViewport(1023, 768);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
 
 	await openDrawer(view);
-	await selectView(view, "calendar");
 	await setSearch(view, "MARKER_RESIZE_HU1000");
 
 	await setViewport(1024, 768);
@@ -615,17 +462,12 @@ test("resizing across 1023px and 1024px preserves view and search without duplic
 	await nextFrames();
 
 	expect(getDrawer(view)).toBeNull();
-	expect(countAcrossRoots(view, "wa-radio-group.views")).toBe(1);
 	expect(countAcrossRoots(view, 'wa-input[type="search"]')).toBe(1);
 	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(0);
 	expect(countAcrossRoots(view, 'planu-calendar-export[mode="agenda"]')).toBe(
 		1,
 	);
-	expect(getViewSelector(view)?.value).toBe("calendar");
 	expect(findSearch(view)?.value).toBe("MARKER_RESIZE_HU1000");
-	expect(
-		composedContains(findFilterRail(view) as Element, getViewSelector(view)),
-	).toBe(false);
 	expect(
 		composedContains(findFilterRail(view) as Element, findSearch(view)),
 	).toBe(false);
@@ -638,9 +480,7 @@ test("resizing across 1023px and 1024px preserves view and search without duplic
 
 	expect(findFilterRail(view)).toBeNull();
 	expect(getDrawer(view)?.open).toBe(false);
-	expect(countAcrossRoots(view, "wa-radio-group.views")).toBe(1);
 	expect(countAcrossRoots(view, 'wa-input[type="search"]')).toBe(1);
 	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(0);
-	expect(getViewSelector(view)?.value).toBe("calendar");
 	expect(findSearch(view)?.value).toBe("MARKER_RESIZE_HU1000");
 });

@@ -494,14 +494,6 @@
   <source>Next month</source>
   <target>Mes siguiente</target>
 </trans-unit>
-<trans-unit id="s34022f765b0a05c7">
-  <source>1 event without a date is not shown on the calendar</source>
-  <target>1 evento sin fecha no aparece en el calendario</target>
-</trans-unit>
-<trans-unit id="s1c45652ec847e711">
-  <source><x id="0" equiv-text="${count}"/> events without a date are not shown on the calendar</source>
-  <target><x id="0" equiv-text="${count}"/> eventos sin fecha no aparecen en el calendario</target>
-</trans-unit>
 <trans-unit id="s6b110a1e196bec9e">
   <source>Showing <x id="0" equiv-text="${title}"/></source>
   <target>Mostrando <x id="0" equiv-text="${title}"/></target>
@@ -517,18 +509,6 @@
 <trans-unit id="se43128d1f8f2571d">
   <source>Show 1 past event</source>
         <target>Ver 1 evento pasado</target>
-</trans-unit>
-<trans-unit id="s6f5d93a17b8bdc24">
-  <source>Cards</source>
-        <target>Tarjetas</target>
-</trans-unit>
-<trans-unit id="sbb980b38227e171f">
-  <source>Calendar</source>
-        <target>Calendario</target>
-</trans-unit>
-<trans-unit id="s7f59f507e02a2f38">
-  <source>View</source>
-        <target>Vista</target>
 </trans-unit>
 <trans-unit id="s904eb581ea5ae530">
   <source>No event could be found in that text. Add the date and the place, or create the event by hand.</source>
@@ -889,10 +869,6 @@
 <trans-unit id="sdaf17fa4c7579a42">
   <source>Your session ended before your account was fully deleted. Sign in again and delete it once more to finish.</source>
         <target>Tu sesión terminó antes de que tu cuenta se borrara del todo. Vuelve a iniciar sesión y bórrala otra vez para terminar.</target>
-</trans-unit>
-<trans-unit id="s577abcdb86aa77ae">
-  <source>Continued:</source>
-        <target>Continuación:</target>
 </trans-unit>
 <trans-unit id="s63d040e37887f17e">
   <source>Today</source>
@@ -2501,6 +2477,18 @@
 <trans-unit id="sb403d601333e4e1c">
   <source>Error and usage reports</source>
   <target>Informes de errores y uso</target>
+</trans-unit>
+<trans-unit id="s600763fa14f04e23">
+  <source>Plan on day <x id="0" equiv-text="${day.getDate()}"/></source>
+  <target>Plan el día <x id="0" equiv-text="${day.getDate()}"/></target>
+</trans-unit>
+<trans-unit id="s49e05ab8ea55b767">
+  <source>1 plan</source>
+  <target>1 plan</target>
+</trans-unit>
+<trans-unit id="s2e6fe71cea2de5ad">
+  <source><x id="0" equiv-text="${count}"/> plans</source>
+  <target><x id="0" equiv-text="${count}"/> planes</target>
 </trans-unit>
 </body>
 </file>

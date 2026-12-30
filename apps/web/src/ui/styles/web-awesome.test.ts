@@ -9,7 +9,7 @@ import "../app-shell.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { PROFILE_PATH } from "../auth/guard.js";
 import "../auth/login-view.js";
-import "../calendar/calendar-view.js";
+import "../calendar/month-menu.js";
 import "../events/event-card.js";
 import "../events/event-editor.js";
 import "../events/event-groups.js";
@@ -90,7 +90,6 @@ const HEADINGS: [string, object, string][] = [
 	["planu-profile-view", { user: USER }, DIALOG],
 	["planu-event-card", OWN, "h3"],
 	["planu-event-groups", { sections: ONE }, "h2"],
-	["planu-calendar-view", { headingLevel: 2 }, "h2"],
 	// The body only exists while the dialog is open (GH-206).
 	["planu-share-dialog", { ...OWN, open: true }, "h3"],
 	["planu-share-dialog", OWN, DIALOG],
@@ -268,7 +267,7 @@ test("wa-stack and wa-cluster lay out inside a shadow root", async () => {
 });
 
 test("wa-visually-hidden clips its text to one pixel inside a shadow root", async () => {
-	const root = await mount("planu-calendar-view", { events: [EVENT] });
+	const root = await mount("planu-month-calendar", { events: [EVENT] });
 	const hidden = root.querySelectorAll(".wa-visually-hidden");
 	expect(hidden.length).toBeGreaterThan(0);
 	for (const el of hidden) {
@@ -325,12 +324,7 @@ const LISTS: [string, object, object][] = [
 	["planu-event-card", { event: FRESH, user: USER }, {}],
 	["planu-share-dialog", { ...OWN, open: true }, {}],
 	["planu-invitations-inbox", {}, { invites: [INVITE] }],
-	["planu-calendar-view", { events: [EVENT] }, {}],
-	[
-		"planu-calendar-view",
-		{ events: [DATED], month: new Date(), today: new Date() },
-		{},
-	],
+	["planu-month-menu", { events: [DATED] }, { selected: new Date() }],
 ];
 
 test.each(LISTS)(

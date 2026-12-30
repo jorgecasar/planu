@@ -1,0 +1,37 @@
+:host {
+	display: block;
+	min-inline-size: 0;
+}
+
+.toggle {
+	inline-size: 100%;
+}
+
+.panel {
+	display: none;
+	margin-block-start: var(--wa-space-xs);
+}
+
+.panel.open {
+	display: block;
+}
+
+.day-plans {
+	margin-block-start: var(--wa-space-s);
+}
+
+a {
+	overflow-wrap: anywhere;
+}
+
+/* Desktop: the month is fixed beside the list, so there is nothing to open. */
+@media (min-width: 1024px) {
+	.toggle {
+		display: none;
+	}
+
+	.panel {
+		display: block;
+		margin-block-start: 0;
+	}
+}

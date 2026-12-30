@@ -81,10 +81,15 @@ async function createUndatedEvent(page: Page, title: string): Promise<void> {
 	await expectBackOnList(page);
 }
 
-/** The view switch sits in the listing's header since HU-1000. */
-async function switchTo(page: Page, view: string): Promise<void> {
-	await page.getByRole("radio", { name: view, exact: true }).click();
+/** Below 1024px the month is behind a button (HU-1176); above, it is fixed. */
+async function openMonth(page: Page): Promise<void> {
+	const toggle = page.locator("planu-month-menu button[aria-expanded]");
+	if (await toggle.isVisible()) await toggle.click();
+	await expect(page.locator("planu-month-calendar")).toBeVisible();
 }
+
+const todayCell = (page: Page) =>
+	page.locator('planu-month-calendar [aria-current="date"]');
 
 /**
  * Espera a que no quede ninguna animación en vuelo.
@@ -114,52 +119,24 @@ async function settle(page: Page): Promise<void> {
 	);
 }
 
-test("el conmutador lleva a las dos vistas", async ({ page }) => {
-	await signUp(page);
-	await createEventToday(page, "Concierto de verano");
-
-	// La rejilla de tarjetas es la de siempre: quien no toque el conmutador no
-	// puede encontrarse la pantalla cambiada.
-	await expect(page.locator("planu-event-groups")).toBeVisible();
-
-	await switchTo(page, "Calendar");
-	await expect(page.locator("planu-calendar-view")).toBeVisible();
-	await expect(page.locator("planu-event-groups")).toHaveCount(0);
-
-	await switchTo(page, "Cards");
-	await expect(page.locator("planu-event-groups")).toBeVisible();
-	await expect(page.locator("planu-calendar-view")).toHaveCount(0);
-});
-
-test("cualquiera de las dos vistas sobrevive a la recarga", async ({
+test("choosing a day lists its plans and offers a new one", async ({
 	page,
 }) => {
-	// Las dos, y no sólo una: persistir «calendar» como «grid» pasaba
-	// desapercibido probando una sola. Cada vuelta parte de la vista anterior,
-	// así que también se comprueba que se puede volver a Tarjetas.
 	await signUp(page);
 	await createEventToday(page, "Concierto de verano");
+	await openMonth(page);
 
-	for (const [view, element] of [
-		["Calendar", "planu-calendar-view"],
-		["Cards", "planu-event-groups"],
-	]) {
-		await switchTo(page, view as string);
-		await expect(page.locator(element as string)).toBeVisible();
+	await todayCell(page).click();
+	await expect(
+		page
+			.locator("planu-month-menu")
+			.getByRole("link", { name: "Concierto de verano" }),
+	).toBeVisible();
 
-		await page.reload();
-
-		await expect(
-			page.locator(element as string),
-			`vista ${view}`,
-		).toBeVisible();
-		// Y el conmutador dice dónde está: dejarlo marcando otra cosa sería peor
-		// que no recordar nada.
-		await expect(
-			page.getByRole("radio", { name: view as string, exact: true }),
-			`vista ${view}`,
-		).toBeChecked();
-	}
+	await page.getByRole("button", { name: /^Plan on day / }).click();
+	await expect(page.getByLabel("Day", { exact: true })).toHaveValue(
+		dayFromToday(0),
+	);
 });
 
 test("los filtros se aplican en el calendario", async ({ page }) => {
@@ -169,85 +146,40 @@ test("los filtros se aplican en el calendario", async ({ page }) => {
 	await signUp(page);
 	await createEventToday(page, "Concierto de verano");
 	await createEventToday(page, "Feria del libro");
-	await switchTo(page, "Calendar");
+	await openMonth(page);
+	await todayCell(page).click();
 
-	const grid = page.locator("planu-calendar-view li");
-	await expect(grid.filter({ hasText: "Concierto de verano" })).toHaveCount(1);
-	await expect(grid.filter({ hasText: "Feria del libro" })).toHaveCount(1);
+	const plans = page.locator("planu-month-menu li a");
+	await expect(plans).toHaveCount(2);
 
 	await page.getByLabel("Search").fill("Concierto");
 
-	await expect(grid.filter({ hasText: "Concierto de verano" })).toHaveCount(1);
-	await expect(grid.filter({ hasText: "Feria del libro" })).toHaveCount(0);
+	await expect(plans).toHaveText(["Concierto de verano"]);
 });
 
-test("elegir un evento sin fecha en el calendario abre el editor", async ({
+test("el listado con el mes abierto no tiene violaciones de accesibilidad", async ({
 	page,
 }) => {
-	// La rejilla emite `planu-event-picked` y no decide nada: es la vista de
-	// eventos la que abre el editor. Sin esto, un evento sin fecha se anuncia en
-	// el calendario y no se puede alcanzar desde él.
-	await signUp(page);
-	await createUndatedEvent(page, "Algún día");
-	await switchTo(page, "Calendar");
-
-	await page
-		.getByRole("button", {
-			name: "1 event without a date is not shown on the calendar",
-		})
-		.click();
-	await page.getByRole("button", { name: "Algún día" }).click();
-
-	await expect(page.getByLabel("Title")).toHaveValue("Algún día");
-});
-
-test("las dos vistas no tienen violaciones de accesibilidad", async ({
-	page,
-}) => {
-	// Criterio de aceptación de F5 y del checkpoint C. Un solo test para las
-	// dos: el escenario es el mismo y montarlo dos veces cuesta dos altas.
 	await signUp(page);
 	await createEventToday(page, "Concierto de verano");
 	await createUndatedEvent(page, "Algún día");
+	await openMonth(page);
+	await todayCell(page).click();
+	await settle(page);
 
-	for (const [view, element] of [
-		["Cards", "planu-event-groups"],
-		["Calendar", "planu-calendar-view"],
-	]) {
-		await switchTo(page, view as string);
-		// Afirmar **qué** se está escaneando, y no sólo que se escaneó dos
-		// veces: con el conmutador roto, este bucle mediría Tarjetas dos veces
-		// y pasaría igual.
-		await expect(
-			page.locator(element as string),
-			`vista ${view}`,
-		).toBeVisible();
-		await settle(page);
-
-		const results = await axeBuilder(page).analyze();
-		expect(results.violations, `vista ${view}`).toEqual([]);
-		// Sin esto, una vista que no llegara a pintarse daría cero violaciones
-		// sobre cero elementos y el test no distinguiría eso de estar limpia.
-		expect(results.passes.length, `vista ${view}`).toBeGreaterThan(0);
-	}
+	const results = await axeBuilder(page).analyze();
+	expect(results.violations).toEqual([]);
+	// Sin esto, una vista que no llegara a pintarse daría cero violaciones
+	// sobre cero elementos y el test no distinguiría eso de estar limpia.
+	expect(results.passes.length).toBeGreaterThan(0);
 });
 
-test("el orden de encabezados no se rompe al cambiar de vista", async ({
-	page,
-}) => {
-	// h1 planu → h2 grupo o mes → h3 tarjeta. El mes del calendario no es
-	// un encabezado por sí mismo —el nivel depende de dónde se monte— y quien lo
-	// monta tiene que dárselo; sin eso queda fuera de la navegación por
-	// encabezados y axe no dice nada.
+test("el orden de encabezados no se rompe con el mes", async ({ page }) => {
+	// h1 planu → h2 grupo → h3 tarjeta; el mes no es un encabezado.
 	await signUp(page);
 	await createEventToday(page, "Concierto de verano");
+	await openMonth(page);
 
-	await switchTo(page, "Calendar");
-	await expect(
-		page.locator("planu-calendar-view h2#month-title"),
-	).toBeVisible();
-
-	await switchTo(page, "Cards");
 	// Por rol y nivel, que es lo que oye quien navega por encabezados: el
 	// selector CSS encontraría además los encabezados de los diálogos que la
 	// tarjeta trae dentro y que nadie está viendo.
@@ -272,7 +204,7 @@ test.describe("navegador en alemán, interfaz en inglés", () => {
 		// y **eso** es lo que manda.
 		await signUp(page);
 		await createEventToday(page, "Concierto de verano");
-		await switchTo(page, "Calendar");
+		await openMonth(page);
 
 		const hoy = new Date();
 		const enIngles = new Intl.DateTimeFormat("en", { weekday: "long" }).format(
@@ -282,52 +214,25 @@ test.describe("navegador en alemán, interfaz en inglés", () => {
 			hoy,
 		);
 
-		const dia = page.locator('planu-calendar-view [aria-current="date"]');
+		const dia = todayCell(page);
 		await expect(dia).toContainText(enIngles);
 		await expect(dia).not.toContainText(enAleman);
 	});
 });
 
-// --- Hour in the month (T49) -------------------------------------------------
+// --- Order by hour (T49) -----------------------------------------------------
 
-test("la hora se ve en la celda del mes cuando el evento la tiene", async ({
-	page,
-}) => {
-	await signUp(page);
-	await createEventTodayWithTime(page, "Cena de hoy", "19:30", "23:00");
-	await switchTo(page, "Calendar");
-
-	const grid = page.locator("planu-calendar-view li");
-	await expect(grid.filter({ hasText: "7:30 PM Cena de hoy" })).toHaveCount(1);
-});
-
-test("un evento de día completo no muestra hora en la celda del mes", async ({
-	page,
-}) => {
-	await signUp(page);
-	await createEventToday(page, "Feria del libro");
-	await switchTo(page, "Calendar");
-
-	const grid = page.locator("planu-calendar-view li");
-	await expect(grid.filter({ hasText: "Feria del libro" })).toHaveText(
-		"Feria del libro",
-	);
-});
-
-test("dos eventos de hoy salen ordenados por hora en la celda del mes", async ({
-	page,
-}) => {
+test("los planes de hoy salen ordenados por hora", async ({ page }) => {
 	await signUp(page);
 	await createEventTodayWithTime(page, "Tarde", "18:00", "19:00");
 	await createEventTodayWithTime(page, "Temprano", "09:00", "10:00");
-	await switchTo(page, "Calendar");
+	await openMonth(page);
+	await todayCell(page).click();
 
-	// Today's cell is found by its `aria-current="date"` mark, and within it
-	// the order of the `<li>`s: that's where the two events live.
-	const items = page
-		.locator('planu-calendar-view [aria-current="date"] li')
-		.allTextContents();
-	await expect.poll(() => items).toEqual(["9:00 AM Temprano", "6:00 PM Tarde"]);
+	await expect(page.locator("planu-month-menu li a")).toHaveText([
+		"Temprano",
+		"Tarde",
+	]);
 });
 
 // --- Hour-aware range filter (T50) -------------------------------------------

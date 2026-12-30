@@ -166,6 +166,9 @@ export class PlanuEventEditor extends LitElement {
 	/** Present in edit mode. */
 	@property({ attribute: false }) event: StoredEvent | undefined;
 
+	/** The day a new plan opens on, when the person already chose it. */
+	@property({ attribute: false }) day: Date | undefined;
+
 	/** Values proposed by the AI to prefill a new event. */
 	@property({ attribute: false }) draft: Partial<PlanuEvent> | undefined;
 
@@ -799,7 +802,7 @@ export class PlanuEventEditor extends LitElement {
 	 * before HU-786 — opens with its default end, so saving completes it.
 	 */
 	#shownDates(): DateFields {
-		const initial = { ...this.event, ...this.draft };
+		const initial = { startDate: this.day, ...this.event, ...this.draft };
 		return followStart(toDateFields(initial), !initial.endDate);
 	}
 

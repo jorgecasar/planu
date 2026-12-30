@@ -290,7 +290,6 @@ function controlCounts(view: ViewProbe): Record<string, number> {
 		tagGroup: filterRoot?.querySelectorAll("wa-checkbox-group").length ?? 0,
 		musicTag:
 			filterRoot?.querySelectorAll('wa-checkbox[value="music"]').length ?? 0,
-		views: countAcrossRoots("wa-radio-group.views"),
 		sort: countAcrossRoots('wa-select[name="sort"]'),
 		exporter: countAcrossRoots('planu-calendar-export[mode="agenda"]'),
 	};
@@ -457,10 +456,7 @@ test("at 1024px the left rail is a labelled region with filters and export inlin
 		).toBe(true);
 	}
 
-	const outsideControls = [
-		findSearch(view),
-		view.shadowRoot?.querySelector("wa-radio-group.views"),
-	];
+	const outsideControls = [findSearch(view)];
 	for (const control of outsideControls) {
 		expect(control).not.toBeNull();
 		expect(control?.checkVisibility()).toBe(true);
@@ -582,7 +578,6 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 		const drawer = getDrawer(view);
 		const toggle = getFiltersToggle(view);
 		const search = findSearch(view);
-		const views = view.shadowRoot?.querySelector("wa-radio-group.views");
 		const sort = view.shadowRoot?.querySelector('wa-select[name="sort"]');
 		const exporter = view.shadowRoot?.querySelector(
 			'planu-calendar-export[mode="agenda"]',
@@ -594,10 +589,8 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 		expect(toggle).not.toBeNull();
 		expect(toggle?.checkVisibility()).toBe(true);
 		expect(search?.checkVisibility()).toBe(true);
-		expect(views?.checkVisibility()).toBe(true);
 		expect(sort).toBeNull();
 		expect(composedContains(drawer as Element, search)).toBe(false);
-		expect(composedContains(drawer as Element, views)).toBe(false);
 
 		expect(
 			drawer?.contains(
@@ -652,7 +645,6 @@ test("crossing from 1023px to 1024px preserves filter values, closes an open dra
 		toTime: 1,
 		tagGroup: 1,
 		musicTag: 1,
-		views: 1,
 		sort: 0,
 		exporter: 1,
 	});
@@ -713,7 +705,6 @@ test("crossing from 1024px to 1023px preserves filter values, renders a closed d
 		toTime: 1,
 		tagGroup: 1,
 		musicTag: 1,
-		views: 1,
 		sort: 0,
 		exporter: 1,
 	});

@@ -8,8 +8,8 @@ import "@awesome.me/webawesome/dist/styles/themes/default.css";
 import axe from "axe-core";
 import { expect, test } from "vitest";
 import type { StoredEvent } from "../../domain/event.js";
-import "./calendar-view.js";
-import type { PlanuCalendarView } from "./calendar-view.js";
+import "./month-calendar.js";
+import type { PlanuMonthCalendar } from "./month-calendar.js";
 
 function local(text: string): Date {
 	return new Date(text.includes("T") ? text : `${text}T12:00`);
@@ -42,9 +42,9 @@ const EVENTS: StoredEvent[] = [
 ];
 
 async function mount(
-	setup: (view: PlanuCalendarView) => void = () => {},
-): Promise<PlanuCalendarView> {
-	const el = document.createElement("planu-calendar-view") as PlanuCalendarView;
+	setup: (view: PlanuMonthCalendar) => void = () => {},
+): Promise<PlanuMonthCalendar> {
+	const el = document.createElement("planu-month-calendar");
 	el.locale = "es";
 	el.month = local("2026-06-15");
 	el.today = local("2026-06-17");
@@ -55,7 +55,7 @@ async function mount(
 	return el;
 }
 
-function cells(el: PlanuCalendarView): HTMLElement[] {
+function cells(el: PlanuMonthCalendar): HTMLElement[] {
 	return [
 		...(el.shadowRoot?.querySelectorAll<HTMLElement>('[role="gridcell"]') ??
 			[]),
@@ -63,7 +63,7 @@ function cells(el: PlanuCalendarView): HTMLElement[] {
 }
 
 /** The cell that has the roving focus. */
-function tabbable(el: PlanuCalendarView): HTMLElement | null {
+function tabbable(el: PlanuMonthCalendar): HTMLElement | null {
 	return (
 		el.shadowRoot?.querySelector<HTMLElement>(
 			'[role="gridcell"][tabindex="0"]',
@@ -76,7 +76,7 @@ function tabbable(el: PlanuCalendarView): HTMLElement | null {
  * so you can check whether it was consumed.
  */
 async function press(
-	el: PlanuCalendarView,
+	el: PlanuMonthCalendar,
 	key: string,
 	modifiers: KeyboardEventInit = {},
 ): Promise<KeyboardEvent> {
@@ -93,7 +93,7 @@ async function press(
 	return domEvent;
 }
 
-function status(el: PlanuCalendarView): string {
+function status(el: PlanuMonthCalendar): string {
 	return el.shadowRoot?.querySelector('[role="status"]')?.textContent ?? "";
 }
 
@@ -173,46 +173,20 @@ test("la fecha completa llega al árbol de accesibilidad, no sólo al textConten
 	// carries `aria-hidden` so it isn't repeated afterward.
 	expect(accessibleName(empty as Element)).toBe("martes, 2 de junio de 2026");
 
-	// With events, the date first and the titles after.
+	// With events, the date first and how many after.
 	expect(accessibleName(busy as Element)).toBe(
-		"miércoles, 10 de junio de 2026 Feria del libro Sin fecha",
+		"miércoles, 10 de junio de 2026 2 plans",
 	);
 
 	el.remove();
 });
 
-test("por defecto el título del mes no es un encabezado", async () => {
-	// The level depends on where the grid is mounted, so fixing it here would
-	// break the heading order of any page other than the one it was designed
-	// for. Without a level, it's a paragraph and names the grid via
-	// `aria-labelledby`.
+test("el título del mes no es un encabezado", async () => {
+	// It only names the grid via `aria-labelledby`; a heading here would
+	// break the order of the page it is mounted in.
 	const el = await mount();
 
 	expect(el.shadowRoot?.querySelector("#month-title")?.localName).toBe("p");
-	el.remove();
-});
-
-test("el nivel del encabezado llega por atributo, que es como lo monta la vista", async () => {
-	// The events view passes it as `heading-level="2"`, that is, by
-	// **attribute**: without `type: Number` the property would hold the
-	// string `"2"`, the `switch` would fall to the default case, and the
-	// month would stay a paragraph, outside heading navigation. Assigning the
-	// property wouldn't test that.
-	const el = await mount();
-	el.setAttribute("heading-level", "2");
-	await el.updateComplete;
-
-	const title = el.shadowRoot?.querySelector("#month-title");
-	expect(title?.localName).toBe("h2");
-	expect(accessibleName(title as Element)).toBe("junio de 2026");
-
-	// And it still names the grid: the `id` is what labels it.
-	expect(
-		el.shadowRoot
-			?.querySelector('[role="grid"]')
-			?.getAttribute("aria-labelledby"),
-	).toBe("month-title");
-
 	el.remove();
 });
 
@@ -238,9 +212,6 @@ test("la rejilla tiene los roles que espera un lector de pantalla", async () => 
 	const grid = el.shadowRoot?.querySelector('[role="grid"]');
 
 	expect(grid?.getAttribute("aria-labelledby")).toBe("month-title");
-	// Cells aren't edited from here, and saying so keeps a screen reader from
-	// offering an editing mode that doesn't exist.
-	expect(grid?.getAttribute("aria-readonly")).toBe("true");
 	expect(el.shadowRoot?.querySelector("#month-title")?.textContent).toBe(
 		"junio de 2026",
 	);
@@ -300,66 +271,17 @@ test("hoy se marca con aria-current y sólo hoy", async () => {
 	el.remove();
 });
 
-test("los eventos se pintan como entradas compactas en su día", async () => {
+test("los días con planes llevan una marca, también en el relleno", async () => {
 	const el = await mount();
-	const tenth = cells(el).find((cell) => cell.dataset["key"] === "20260610");
+	const marked = (key: string) =>
+		cells(el)
+			.find((cell) => cell.dataset["key"] === key)
+			?.querySelector(".mark") != null;
 
-	expect(
-		[...(tenth?.querySelectorAll("li") ?? [])].map((item) => item.textContent),
-	).toEqual(["Feria del libro", "Sin fecha"]);
-
-	// And the one that crosses the month's edge is also in the filler cells.
-	const july = cells(el).find((cell) => cell.dataset["key"] === "20260701");
-	expect(july?.textContent).toContain("Congreso");
-
-	el.remove();
-});
-
-// ── Order and hour in the cell (T49) ────────────────────────────────────────
-
-test("dos eventos con hora salen ordenados por hora dentro de la celda", async () => {
-	const el = await mount((view) => {
-		view.events = [
-			event("1", "Tarde", "2026-06-10T18:00", undefined, false),
-			event("2", "Temprano", "2026-06-10T09:00", undefined, false),
-		];
-	});
-	const tenth = cells(el).find((cell) => cell.dataset["key"] === "20260610");
-
-	expect(
-		[...(tenth?.querySelectorAll("li") ?? [])].map((item) => item.textContent),
-	).toEqual(["9:00 Temprano", "18:00 Tarde"]);
-
-	el.remove();
-});
-
-test("un evento de día completo no muestra ninguna hora en su celda", async () => {
-	const el = await mount((view) => {
-		view.events = [event("1", "Feria", "2026-06-10", undefined, true)];
-	});
-	const tenth = cells(el).find((cell) => cell.dataset["key"] === "20260610");
-
-	expect(tenth?.querySelector("li")?.textContent).toBe("Feria");
-
-	el.remove();
-});
-
-test("un congreso de varios días sólo muestra la hora en el día en que empieza", async () => {
-	const el = await mount((view) => {
-		view.events = [
-			event("1", "Congreso", "2026-06-10T09:00", "2026-06-12T18:00", false),
-		];
-		view.month = local("2026-06-15");
-	});
-
-	const start = cells(el).find((cell) => cell.dataset["key"] === "20260610");
-	const middle = cells(el).find((cell) => cell.dataset["key"] === "20260611");
-	const end = cells(el).find((cell) => cell.dataset["key"] === "20260612");
-
-	expect(start?.querySelector("li")?.textContent).toBe("9:00 Congreso");
-	// "Continued:" is the screen-reader cue for a day that isn't the first.
-	expect(middle?.querySelector("li")?.textContent).toBe("Continued: Congreso");
-	expect(end?.querySelector("li")?.textContent).toBe("Continued: Congreso");
+	expect(marked("20260610")).toBe(true);
+	// The one that crosses the month's edge is also in the filler cells.
+	expect(marked("20260701")).toBe(true);
+	expect(marked("20260602")).toBe(false);
 
 	el.remove();
 });
@@ -581,124 +503,27 @@ test("un mes sin nada que ver por teclado sigue teniendo punto de tabulación", 
 	el.remove();
 });
 
-test("a los eventos sin fecha se puede llegar, no sólo contarlos", async () => {
-	// Just counting them left them announced but unreachable: the user knew
-	// they existed and had no way to open them from the calendar.
-	const el = await mount((view) => {
-		view.events = [
-			{
-				id: "4",
-				title: "Algún día",
-				startDate: null,
-				endDate: null,
-				memberIds: [],
-				roles: {},
-				allDay: true,
-				isPublic: false,
-				tags: [],
-			},
-			{
-				id: "5",
-				title: "Otro día",
-				startDate: null,
-				endDate: null,
-				memberIds: [],
-				roles: {},
-				allDay: true,
-				isPublic: false,
-				tags: [],
-			},
-		];
-	});
-
-	const detalle = el.shadowRoot?.querySelector(".undated");
-	expect(detalle?.getAttribute("summary")).toContain("2");
-
-	// Expanded, because that's where the user actually reaches them.
-	(detalle as HTMLElement & { open: boolean }).open = true;
-	await el.updateComplete;
-	await new Promise((listo) => requestAnimationFrame(() => listo(null)));
-
-	const botones = [...(detalle?.querySelectorAll("wa-button") ?? [])];
-	expect(botones.map((b) => b.textContent?.trim())).toEqual([
-		"Algún día",
-		"Otro día",
-	]);
-
-	// And that they take up space: finding them with `querySelector` doesn't
-	// prove they can be clicked. With the list hidden, the assertion above
-	// would still pass.
-	for (const boton of botones) {
-		expect(boton.getBoundingClientRect().width).toBeGreaterThan(0);
-	}
-
-	el.remove();
-});
-
-test("elegir un evento sin fecha lo anuncia hacia fuera", async () => {
-	// The grid doesn't know what to do with an event —opening the editor is a
-	// decision for whoever mounts it, and that's T21— so it just says so.
-	const el = await mount((view) => {
-		view.events = [
-			{
-				id: "4",
-				title: "Algún día",
-				startDate: null,
-				endDate: null,
-				memberIds: [],
-				roles: {},
-				allDay: true,
-				isPublic: false,
-				tags: [],
-			},
-		];
-	});
-
-	const recibidos: string[] = [];
-	el.addEventListener("planu-event-picked", (event) => {
-		recibidos.push((event as CustomEvent<{ title: string }>).detail.title);
-	});
-
-	el.shadowRoot?.querySelector<HTMLElement>(".undated wa-button")?.click();
-
-	expect(recibidos).toEqual(["Algún día"]);
-	el.remove();
-});
-
-test("sin eventos sin fecha no hay ni rastro del aviso", async () => {
+test("elegir un día lo avisa hacia fuera, con clic y con teclado", async () => {
 	const el = await mount();
-	expect(el.shadowRoot?.querySelector(".undated")).toBeNull();
-	el.remove();
-});
-
-// --- Polish (GH-190) ----------------------------------------------------------
-
-test("un evento de varios días se pinta plano por el lado en que continúa", async () => {
-	const el = await mount((view) => {
-		view.events = [
-			event("1", "Congreso", "2026-06-29", "2026-07-02"),
-			event("2", "Feria", "2026-06-10", "2026-06-10"),
-		];
+	const chosen: number[] = [];
+	el.addEventListener("planu-day-selected", (domEvent) => {
+		chosen.push((domEvent as CustomEvent<Date>).detail.getDate());
 	});
-	const chip = (key: number) =>
-		el.shadowRoot?.querySelector(`[data-key="${key}"] li`);
-	const flow = (key: number) => [...(chip(key)?.classList ?? [])];
 
-	expect(flow(20260629)).toEqual(["to-after"]);
-	expect(flow(20260630)).toEqual(["from-before", "to-after"]);
-	expect(flow(20260702)).toEqual(["from-before"]);
-	expect(chip(20260630)?.textContent).toContain("Continued:");
-	expect(chip(20260629)?.textContent).not.toContain("Continued:");
-	expect(flow(20260610)).toEqual([]);
-	expect(
-		getComputedStyle(chip(20260630) as Element).borderStartStartRadius,
-	).toBe("0px");
+	cells(el)
+		.find((cell) => cell.dataset["key"] === "20260610")
+		?.click();
+	await el.updateComplete;
+	await press(el, "Enter");
+	await press(el, " ");
+
+	expect(chosen).toEqual([10, 10, 10]);
 	el.remove();
 });
 
-function button(el: PlanuCalendarView, name: string): HTMLElement {
+function button(el: PlanuMonthCalendar, name: string): HTMLElement {
 	const found = [...(el.shadowRoot?.querySelectorAll("wa-button") ?? [])].find(
-		(b) => b.textContent?.trim() === name,
+		(b) => b.textContent?.includes(name),
 	);
 	if (!found) throw new Error(`No button ${name}`);
 	return found as HTMLElement;
@@ -736,20 +561,16 @@ test("hoy se marca con un disco de color, no sólo con un subrayado", async () =
 	el.remove();
 });
 
-test("el disco de hoy no baja sus eventos respecto al resto de la semana", async () => {
+test("el disco de hoy no baja su marca respecto al resto de la semana", async () => {
 	const el = await mount((view) => {
-		view.events = [
-			event("1", "Ayer", "2026-06-16", "2026-06-16"),
-			event("2", "Hoy", "2026-06-17", "2026-06-17"),
-			event("3", "Viaje", "2026-06-16", "2026-06-18"),
-		];
+		view.events = [event("1", "Viaje", "2026-06-16", "2026-06-18")];
 	});
-	const firstChipTop = (key: number) =>
+	const markTop = (key: number) =>
 		el.shadowRoot
-			?.querySelector(`[data-key="${key}"] li`)
+			?.querySelector(`[data-key="${key}"] .mark`)
 			?.getBoundingClientRect().top;
-	expect(firstChipTop(20260617)).toBe(firstChipTop(20260616));
-	expect(firstChipTop(20260618)).toBe(firstChipTop(20260616));
+	expect(markTop(20260617)).toBe(markTop(20260616));
+	expect(markTop(20260618)).toBe(markTop(20260616));
 	el.remove();
 });
 
@@ -762,14 +583,5 @@ test("a 390 px la barra de navegación no se sale del margen", async () => {
 	for (const b of el.shadowRoot?.querySelectorAll(".toolbar wa-button") ?? []) {
 		expect(b.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
 	}
-	el.remove();
-});
-
-test("en un móvil los títulos de la celda se parten en líneas", async () => {
-	const el = await mount((view) => {
-		view.style.inlineSize = "342px";
-	});
-	const li = el.shadowRoot?.querySelector("li") as Element;
-	expect(getComputedStyle(li).whiteSpace).toBe("normal");
 	el.remove();
 });

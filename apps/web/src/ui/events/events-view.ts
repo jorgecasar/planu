@@ -2,19 +2,17 @@ import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 // For the event page: in a chunk of its own it grows the shell's preload map.
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
-import "@awesome.me/webawesome/dist/components/radio/radio.js";
 import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
-import { html, LitElement, unsafeCSS } from "lit";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
 import { collectTags } from "../../domain/tags.js";
 import { cloudReachable } from "./ai-model-session.js";
-import "../calendar/calendar-view.js";
+import "../calendar/month-menu.js";
 
 import {
 	type EventsSnapshot,
@@ -31,14 +29,7 @@ import {
 	type OwnershipFilter,
 } from "../../domain/filter-events.js";
 import { homeSections } from "../../domain/home-sections.js";
-import {
-	parseViewMode,
-	type ViewMode,
-	viewOptions,
-} from "../../domain/view-mode.js";
 import { getLocale } from "../../i18n/localization.js";
-
-import { readViewMode, writeViewMode } from "../view-preferences.js";
 
 import "./calendar-export.js";
 import "./empty-state.js";
@@ -123,18 +114,6 @@ export class PlanuEventsView extends LitElement {
 	@state() private aiAvailable = false;
 	/** Invitations waiting in the inbox: the empty state points there. */
 	@state() private pendingInvites = 0;
-
-	/**
-	 * The chosen view, recovered from the previous session.
-	 *
-	 * It's read in the field initializer with the intention that the first
-	 * render already comes out the way the user left it. **That intention has
-	 * no oracle**: moving it to `connectedCallback` doesn't break any test,
-	 * and a one-frame jump isn't something the suite knows how to check. It's
-	 * left where it is because it costs nothing, not because it's been proven
-	 * necessary.
-	 */
-	@state() private view: ViewMode = readViewMode();
 
 	/** Which removal the focus is waiting on; a newer one replaces it. */
 	#removalToken = 0;
@@ -238,20 +217,10 @@ export class PlanuEventsView extends LitElement {
 		);
 		// The card doesn't know where editing happens: it emits and this view
 		// sends it to the event's own page (`/app/events/:id/edit`).
-		// The monthly grid emits `planu-event-picked` when the user picks one
-		// of the undated events that don't fit any cell, and it deliberately
-		// doesn't decide what to do with it. Here it's decided: **edit it**,
-		// which is the same thing clicking the card does in the
-		// card grid. The alternative —taking the calendar to the event's
-		// month— doesn't exist: an undated event has no month to go to, and
-		// giving it one is exactly what the user would have to decide in the
-		// editor.
-		for (const type of ["planu-edit-event", "planu-event-picked"]) {
-			this.addEventListener(type, (domEvent) => {
-				const { id } = (domEvent as CustomEvent<StoredEvent>).detail;
-				this.#navigateTo(editEventPath(id));
-			});
-		}
+		this.addEventListener("planu-edit-event", (domEvent) => {
+			const { id } = (domEvent as CustomEvent<StoredEvent>).detail;
+			this.#navigateTo(editEventPath(id));
+		});
 	}
 
 	override render() {
@@ -274,21 +243,6 @@ export class PlanuEventsView extends LitElement {
 		// e2e only checks that a filter reduces things down to one VEVENT.
 		return html`
       <div class="layout">
-        <wa-radio-group
-          class="views"
-          label=${msg("View")}
-          orientation="horizontal"
-          .value=${this.view}
-          @change=${this.#onView}
-        >
-          ${viewOptions().map(
-						(option) =>
-							html`<wa-radio appearance="button" value=${option.value}>
-                ${option.label}
-              </wa-radio>`,
-					)}
-        </wa-radio-group>
-
         <planu-event-filters
           .ownerId=${this.user?.uid}
           .availableTags=${knownTags}
@@ -302,6 +256,12 @@ export class PlanuEventsView extends LitElement {
             ></planu-calendar-export>
           </div>
         </planu-event-filters>
+
+        ${
+					all.length > 0
+						? html`<planu-month-menu .events=${visible}></planu-month-menu>`
+						: nothing
+				}
 
         <div class="listing">
           <planu-push-ask-card
@@ -345,35 +305,17 @@ export class PlanuEventsView extends LitElement {
 		return this.#renderView(visible);
 	}
 
-	/**
-	 * `visible`, not the whole snapshot: **the filter belongs to the screen,
-	 * not to the card grid**. Both views receive the same list, and the
-	 * "nothing matches" message comes out before this split for both too.
-	 */
 	#renderView(visible: StoredEvent[]) {
-		// The **interface's** language, not the browser's (see
-		// `i18n/localization.ts`): without it `Intl` would write German month
-		// and day names inside an English screen. It also governs the
-		// collation of alphabetical order in `homeSections`.
-		const locale = getLocale();
-
-		if (this.view === "calendar") {
-			// `heading-level="2"` because the page's tree is h1 planu → h2
-			// group → h3 card, and the month takes the group's place.
-			return html`<planu-calendar-view
-        heading-level="2"
-        .events=${visible}
-        .locale=${locale}
-      ></planu-calendar-view>`;
-		}
-
 		// The clock is an input and this view is the boundary where it's read,
 		// so `homeSections` can be tested with a fixed instant. No timer: an
 		// event that ends while the page is open moves to "past" on the next
 		// render, rather than reordering the screen under the cursor.
+		//
+		// The **interface's** language, not the browser's: it governs the
+		// collation of alphabetical order in `homeSections`.
 		const sections = homeSections(visible, {
 			now: new Date(),
-			locale,
+			locale: getLocale(),
 		});
 		return html`<planu-event-groups
       .sections=${sections}
@@ -464,25 +406,6 @@ export class PlanuEventsView extends LitElement {
 		this.range = { from: detail.from, to: detail.to };
 		this.ownership = detail.ownership;
 		this.tags = detail.tags;
-	}
-
-	/**
-	 * Reassigning `.value` on every render makes `wa-radio-group` respond
-	 * with `change`, and without comparing beforehand this would reassign the
-	 * state, trigger another render and start all over again.
-	 *
-	 * The value goes through `parseViewMode` even though it comes from our
-	 * own radios: it's the same sanitization applied to whatever arrives
-	 * from `localStorage`, so there aren't two paths by which the state
-	 * could end up with different values.
-	 */
-	#onView(domEvent: Event): void {
-		const group = domEvent.target as HTMLElement & { value?: string };
-		const chosen = parseViewMode(group.value);
-		if (chosen === this.view) return;
-
-		this.view = chosen;
-		writeViewMode(chosen);
 	}
 
 	/** "New event" is a page of its own (`/app/events/new`, #761). */

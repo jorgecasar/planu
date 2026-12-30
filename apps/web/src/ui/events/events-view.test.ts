@@ -66,23 +66,16 @@ function activeChain(view: Element): Element[] {
 	return chain;
 }
 
-test("vista en la cabecera, sin selector de orden y exportar en «Filtros»", () => {
+test("sin selector de orden y exportar en «Filtros»", () => {
 	const filters = el.shadowRoot?.querySelector("planu-event-filters");
-	const drawer = filters?.shadowRoot?.querySelector("wa-drawer");
-	const views = el.shadowRoot?.querySelector("wa-radio-group.views");
 	const exporter = el.shadowRoot?.querySelector("planu-calendar-export");
 
-	expect(views).not.toBeNull();
 	expect(exporter).not.toBeNull();
 	expect(el.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
 	expect(el.shadowRoot?.querySelector("wa-select")).toBeNull();
 	expect(
 		filters?.shadowRoot?.querySelector('wa-select[name="sort"]'),
 	).toBeNull();
-
-	// View stays outside the filters drawer and host.
-	expect(drawer?.contains(views ?? null) ?? false).toBe(false);
-	expect(filters?.contains(views ?? null) ?? false).toBe(false);
 
 	// Export remains inside the «Filters» drawer.
 	expect(exporter?.closest("planu-event-filters")).toBe(filters);
@@ -358,75 +351,22 @@ test("desde el estado vacío, crear va a mano y la IA a las opciones de /app/eve
 	view.remove();
 });
 
-test("editar desde una tarjeta o elegir un evento sin fecha lleva a su página de edición", async () => {
+test("editar desde una tarjeta lleva a su página de edición", async () => {
 	const event = stored("a");
-	for (const type of ["planu-edit-event", "planu-event-picked"]) {
-		const view = await mountView("ready", [event]);
-		const seen = navigations(view);
-		view.dispatchEvent(new CustomEvent(type, { detail: event }));
-		await view.updateComplete;
-		expect(seen).toEqual([{ path: "/app/events/a/edit" }]);
-		view.remove();
-	}
-});
-
-test("cambiar la vista ofrece tarjetas y calendario, y agenda cae a tarjetas", async () => {
-	localStorage.removeItem("planu.events.view");
-	const view = await mountView("ready", [stored("a")]);
-	const group = view.shadowRoot?.querySelector(
-		"wa-radio-group",
-	) as HTMLElement & { value: string };
-	const options = [...group.querySelectorAll("wa-radio")].map((radio) =>
-		radio.getAttribute("value"),
-	);
-	expect(options).toEqual(["grid", "calendar"]);
-
-	const choose = async (value: string) => {
-		group.value = value;
-		group.dispatchEvent(new Event("change"));
-		await view.updateComplete;
-	};
-
-	expect(view.shadowRoot?.querySelector("planu-event-groups")).not.toBeNull();
-
-	await choose("calendar");
-	expect(view.shadowRoot?.querySelector("planu-calendar-view")).not.toBeNull();
-	expect(localStorage.getItem("planu.events.view")).toBe("calendar");
-
-	// Retired "agenda" and any unknown value fall back to cards ("grid").
-	await choose("agenda");
-	expect(view.shadowRoot?.querySelector("planu-agenda-view")).toBeNull();
-	expect(view.shadowRoot?.querySelector("planu-event-groups")).not.toBeNull();
-	expect(localStorage.getItem("planu.events.view")).toBe("grid");
-
-	await choose("nonsense");
-	expect(view.shadowRoot?.querySelector("planu-event-groups")).not.toBeNull();
+	const view = await mountView("ready", [event]);
+	const seen = navigations(view);
+	view.dispatchEvent(new CustomEvent("planu-edit-event", { detail: event }));
+	await view.updateComplete;
+	expect(seen).toEqual([{ path: "/app/events/a/edit" }]);
 	view.remove();
-	localStorage.removeItem("planu.events.view");
 });
 
-test("no hay selector de orden ni en tarjetas ni en calendario", async () => {
-	localStorage.removeItem("planu.events.view");
+test("no hay selector de orden", async () => {
 	const view = await mountView("ready", [stored("a")]);
 	try {
-		expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
-		expect(view.shadowRoot?.querySelector("wa-select")).toBeNull();
-
-		const group = view.shadowRoot?.querySelector(
-			"wa-radio-group.views",
-		) as HTMLElement & { value: string };
-		group.value = "calendar";
-		group.dispatchEvent(new Event("change"));
-		await view.updateComplete;
-
-		expect(
-			view.shadowRoot?.querySelector("planu-calendar-view"),
-		).not.toBeNull();
-		expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
 		expect(view.shadowRoot?.querySelector("wa-select")).toBeNull();
 	} finally {
 		view.remove();
-		localStorage.removeItem("planu.events.view");
 	}
 });
 
@@ -491,63 +431,6 @@ test("una preferencia antigua de orden en localStorage no rompe la vista ni camb
 			"early",
 			"late",
 		]);
-	} finally {
-		view.remove();
-		localStorage.removeItem("planu.events.view");
-		localStorage.removeItem("planu.events.sort");
-	}
-});
-
-test("en calendario una preferencia antigua de orden en localStorage mantiene la vista y el orden por hora", async () => {
-	const now = new Date();
-	const morning = new Date(
-		now.getFullYear(),
-		now.getMonth(),
-		now.getDate(),
-		9,
-		0,
-	);
-	const evening = new Date(
-		now.getFullYear(),
-		now.getMonth(),
-		now.getDate(),
-		18,
-		0,
-	);
-
-	localStorage.setItem("planu.events.view", "calendar");
-	localStorage.setItem("planu.events.sort", "startDate:desc");
-
-	const view = await mountView("ready", [
-		stored("late", {
-			title: "MARKER_EVENING_HU1202",
-			startDate: evening,
-			endDate: null,
-			allDay: false,
-		}),
-		stored("early", {
-			title: "MARKER_MORNING_HU1202",
-			startDate: morning,
-			endDate: null,
-			allDay: false,
-		}),
-	]);
-	try {
-		expect(view.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
-		const calendar = view.shadowRoot?.querySelector<
-			HTMLElement & { updateComplete: Promise<unknown> }
-		>("planu-calendar-view");
-		expect(calendar).not.toBeNull();
-		await calendar?.updateComplete;
-		const todayCell = calendar?.shadowRoot?.querySelector(
-			'[aria-current="date"]',
-		);
-		const items = [...(todayCell?.querySelectorAll("li") ?? [])].map(
-			(item) => item.textContent?.trim() ?? "",
-		);
-		expect(items).toHaveLength(2);
-		expect(items[0]).toContain("MARKER_MORNING_HU1202");
-		expect(items[1]).toContain("MARKER_EVENING_HU1202");
 	} finally {
 		view.remove();
 		localStorage.removeItem("planu.events.view");
