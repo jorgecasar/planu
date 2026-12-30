@@ -28,6 +28,8 @@ export interface DirectoryEntry {
 export interface PublicProfile {
 	displayName: string;
 	photoURL: string;
+	/** Claimed username, written by the server only. */
+	username?: string;
 }
 
 /** One live, undecided invitation — the shape `share-dialog.ts` shows. */
@@ -59,6 +61,8 @@ export interface ReceivedInvite extends InviteEventDetails {
 	eventTitle: string;
 	inviteeUid: string;
 	invitedByName: string;
+	/** The inviter's uid, to read their public profile. */
+	invitedBy?: string;
 	role: EventRole;
 	/** `null` while the server timestamp is pending. */
 	createdAt?: Date | null;

@@ -488,6 +488,9 @@ export function createSharingAdapter(
 								eventTitle: String(data["eventTitle"] ?? ""),
 								inviteeUid: String(data["inviteeUid"] ?? ""),
 								invitedByName: String(data["invitedByName"] ?? ""),
+								...(typeof data["invitedBy"] === "string"
+									? { invitedBy: data["invitedBy"] }
+									: {}),
 								role: data["role"] === "editor" ? "editor" : "viewer",
 								...("createdAt" in data
 									? { createdAt: readDate(data["createdAt"]) }

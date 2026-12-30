@@ -25,6 +25,7 @@ const SHARING = {
 	watchReceivedInvites: vi.fn(),
 	acceptInvite: fakes.acceptInvite,
 	declineInvite: fakes.declineInvite,
+	findProfiles: vi.fn().mockResolvedValue(new Map()),
 };
 
 function invite(id: string, eventTitle: string, role = "viewer") {
@@ -97,6 +98,45 @@ test("muestra cada invitación pendiente con el título destacado, quién invita
 	expect(viewerText).not.toMatch(/\b(edit|editor)\b/i);
 	expect(editorText).toContain("Ana");
 	expect(editorText).toMatch(/\b(edit|editor)\b/i);
+});
+
+test("shows the inviter username next to the name when the profile has one (HU-1249)", async () => {
+	fakes.invites = [
+		{
+			...invite("inv-1", "Cena"),
+			invitedBy: "ana-uid",
+			invitedByName: "Ana",
+		} as ReceivedInvite & { invitedBy?: string },
+	];
+	SHARING.findProfiles.mockResolvedValue(
+		new Map([
+			["ana-uid", { displayName: "Ana", photoURL: "", username: "ana" }],
+		]),
+	);
+	const el = await mount();
+	await el.updateComplete;
+
+	expect(SHARING.findProfiles).toHaveBeenCalledWith(["ana-uid"]);
+	expect(itemText(el, "Cena")).toContain("Ana · @ana");
+});
+
+test("without an inviter username the invitation looks as before (HU-1249)", async () => {
+	fakes.invites = [
+		{
+			...invite("inv-1", "Cena"),
+			invitedBy: "ana-uid",
+			invitedByName: "Ana",
+		} as ReceivedInvite & { invitedBy?: string },
+	];
+	SHARING.findProfiles.mockResolvedValue(
+		new Map([["ana-uid", { displayName: "Ana", photoURL: "" }]]),
+	);
+	const el = await mount();
+	await el.updateComplete;
+
+	const text = itemText(el, "Cena");
+	expect(text).toContain("Ana");
+	expect(text).not.toContain("@ana");
 });
 
 test("sin invitaciones pendientes no pinta nada", async () => {
