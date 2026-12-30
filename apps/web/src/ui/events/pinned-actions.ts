@@ -1,15 +1,24 @@
 import { css, type ReactiveController, type ReactiveElement } from "lit";
 
-/** For the host's `styles`: on a phone its `.actions` stay at the bottom. */
+/**
+ * For the host's `styles`: its `.actions` stand apart from the form, and on a
+ * phone they stay at the bottom.
+ */
 export const pinnedActionsStyles = css`
+	.actions {
+		padding: var(--wa-space-s);
+		/* System colours keep the bar visible where no theme is loaded. */
+		border-block-start: var(--wa-border-width-s, thin) solid
+			var(--wa-color-surface-border, GrayText);
+		background: var(--wa-color-surface-raised, Canvas);
+	}
+
 	@media (max-width: 40rem) {
 		.actions {
 			position: sticky;
 			inset-block-end: 0;
 			z-index: 1;
-			padding-block: var(--wa-space-s)
-				calc(var(--wa-space-s) + env(safe-area-inset-bottom));
-			background: var(--wa-color-surface-default);
+			padding-block-end: calc(var(--wa-space-s) + env(safe-area-inset-bottom));
 		}
 	}
 `;
