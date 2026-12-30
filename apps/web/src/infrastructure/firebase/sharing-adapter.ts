@@ -1,6 +1,7 @@
 /**
  * `SharingPort` adapter: the one file, along with its test, that knows
  * inviting, listing and managing an event's people touches Firestore.
+ * `UsernamePort` lives here too: it reads the same `userProfiles` copy.
  *
  * Moved here from the user directory and invitations modules, which used to
  * call Firestore directly (they now live in `firestore-schema/`) — see
@@ -39,6 +40,10 @@ import type {
 	ShareLinkStatus,
 	SharingPort,
 } from "../../application/ports/sharing.js";
+import type {
+	UsernameClaim,
+	UsernamePort,
+} from "../../application/ports/username.js";
 import {
 	isOfferExpired,
 	offerExpiresAt,
@@ -64,13 +69,13 @@ import { startAppCheck } from "./app-check.js";
 const FUNCTIONS_REGION = "europe-west1";
 
 /**
- * Calls a share link function. Like the cloud AI adapter: the SDK loads on
- * first use, and App Check is awaited because the function enforces it.
+ * Calls a function that enforces App Check. Like the cloud AI adapter: the SDK
+ * loads on first use, and App Check is awaited first.
  */
-async function callShareLink<Result>(
+async function callFunction<Result>(
 	app: FirebaseApp,
 	name: string,
-	data: { eventId: string; token?: string },
+	data: { eventId: string; token?: string } | { username: string },
 ): Promise<Result> {
 	await startAppCheck(app, APP_CHECK_SITE_KEY);
 	const { getFunctions, httpsCallable } = await import("firebase/functions");
@@ -108,17 +113,58 @@ function shareLinkMethods(
 		createShareLink: async (eventId) =>
 			toCreatedShareLink(
 				eventId,
-				await callShareLink(app, "createShareLink", { eventId }),
+				await callFunction(app, "createShareLink", { eventId }),
 			),
 		getShareLinkStatus: (eventId) =>
-			callShareLink<ShareLinkStatus>(app, "getShareLinkStatus", { eventId }),
+			callFunction<ShareLinkStatus>(app, "getShareLinkStatus", { eventId }),
 		revokeShareLink: (eventId) =>
-			callShareLink<{ revoked: boolean }>(app, "revokeShareLink", { eventId }),
+			callFunction<{ revoked: boolean }>(app, "revokeShareLink", { eventId }),
 		redeemShareLink: (eventId, token) =>
-			callShareLink<{ role: string }>(app, "redeemShareLink", {
+			callFunction<{ role: string }>(app, "redeemShareLink", {
 				eventId,
 				token,
 			}),
+	};
+}
+
+/** The refusals the person can do something about, by callable error code. */
+const CLAIM_REFUSALS: Partial<Record<string, UsernameClaim>> = {
+	"functions/already-exists": { kind: "taken" },
+	"functions/resource-exhausted": { kind: "daily-limit" },
+};
+
+async function claimUsername(
+	app: FirebaseApp,
+	username: string,
+): Promise<UsernameClaim> {
+	try {
+		const claimed = await callFunction<{ username: string }>(
+			app,
+			"reserveUsername",
+			{ username },
+		);
+		return { kind: "ok", username: claimed.username };
+	} catch (error) {
+		const { code } = Object(error) as { code?: unknown };
+		const refusal = CLAIM_REFUSALS[String(code)];
+		if (refusal) return refusal;
+		throw error;
+	}
+}
+
+/** `UsernamePort` for the account `uid`. */
+export function createUsernameAdapter(
+	app: FirebaseApp,
+	firestore: Firestore,
+	uid: string,
+): UsernamePort {
+	return {
+		readUsername: async () => {
+			const profile = await getDoc(doc(firestore, PROFILES_COLLECTION, uid));
+			const username: unknown = profile.data()?.["username"];
+			return typeof username === "string" ? username : "";
+		},
+		claimUsername: (username) => claimUsername(app, username),
 	};
 }
 

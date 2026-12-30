@@ -2510,6 +2510,54 @@
   <source>It will arrive on <x id="0" equiv-text="${day}"/> at <x id="1" equiv-text="${time}"/>.</source>
   <target>Llegará el <x id="0" equiv-text="${day}"/> a las <x id="1" equiv-text="${time}"/>.</target>
 </trans-unit>
+<trans-unit id="s03f42eea72154959">
+  <source>Username</source>
+  <target>Nombre de usuario</target>
+</trans-unit>
+<trans-unit id="se2d2fd8af84a63a8">
+  <source>Username saved.</source>
+  <target>Nombre de usuario guardado.</target>
+</trans-unit>
+<trans-unit id="sd813ae617ab38f80">
+  <source>Save username</source>
+  <target>Guardar nombre de usuario</target>
+</trans-unit>
+<trans-unit id="sa7af8d4b5a9b94d3">
+  <source>Use at least 3 characters.</source>
+  <target>Usa al menos 3 caracteres.</target>
+</trans-unit>
+<trans-unit id="sb5bb877ff7f29f45">
+  <source>Use 30 characters at most.</source>
+  <target>Usa como máximo 30 caracteres.</target>
+</trans-unit>
+<trans-unit id="s4b58040980607427">
+  <source>Use only letters, numbers, dots and underscores.</source>
+  <target>Usa solo letras, números, puntos y guiones bajos.</target>
+</trans-unit>
+<trans-unit id="s416bd7fd3b7128e9">
+  <source>Do not start with a dot or an underscore.</source>
+  <target>No empieces por un punto ni por un guion bajo.</target>
+</trans-unit>
+<trans-unit id="s1525dce245085eea">
+  <source>Do not end with a dot or an underscore.</source>
+  <target>No termines en un punto ni en un guion bajo.</target>
+</trans-unit>
+<trans-unit id="s3d2cb0d97df7f206">
+  <source>Do not put two dots or underscores together.</source>
+  <target>No juntes dos puntos ni guiones bajos.</target>
+</trans-unit>
+<trans-unit id="s75a3fee18671b1ff">
+  <source>This username is reserved.</source>
+  <target>Este nombre de usuario está reservado.</target>
+</trans-unit>
+<trans-unit id="sd5a58adec4ad9c48">
+  <source>This username is already taken.</source>
+  <target>Este nombre de usuario ya está en uso.</target>
+</trans-unit>
+<trans-unit id="sa88e8f5b5a90a8aa">
+  <source>You have reached the daily limit for changing your username.</source>
+  <target>Has alcanzado el límite diario de cambios de nombre de usuario.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

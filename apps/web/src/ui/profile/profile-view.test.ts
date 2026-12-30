@@ -122,6 +122,12 @@ test("una cuenta verificada no ve el aviso ni la opción de cambiar el email", a
 	expect(button(el, "Delete account")).toBeDefined();
 });
 
+test("la vista de la cuenta incluye el formulario para elegir el nombre de usuario", async () => {
+	const el = await mount({ ...UNVERIFIED, emailVerified: true });
+
+	expect(el.shadowRoot?.querySelector("planu-username-form")).not.toBeNull();
+});
+
 test("el aviso dice que hay que confirmar el correo para empezar a usar planu y a qué dirección fue", async () => {
 	const el = await mount(UNVERIFIED);
 

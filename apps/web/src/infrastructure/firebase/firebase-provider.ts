@@ -44,6 +44,7 @@ import {
 import { shareLinkPreviewContext } from "../../application/ports/share-link-preview.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { suggestedInfoContext } from "../../application/ports/suggested-info.js";
+import { usernameContext } from "../../application/ports/username.js";
 import { syncPushRegistration } from "../../application/push-registration.js";
 import { appConsent } from "../../domain/consent.js";
 import {
@@ -294,6 +295,9 @@ export class PlanuFirebaseProvider extends LitElement {
 	// `share-dialog.ts` and `profile-view.ts` never construct it themselves.
 	readonly #sharing = new ContextProvider(this, { context: sharingContext });
 
+	// Built with the sharing adapter, one per session: it is bound to a uid.
+	readonly #username = new ContextProvider(this, { context: usernameContext });
+
 	// `noopAnalytics` up front: analytics doesn't depend on the session, so
 	// there's no "still checking" state to distinguish, unlike `#user`.
 	readonly #analytics = new ContextProvider(this, {
@@ -509,7 +513,7 @@ export class PlanuFirebaseProvider extends LitElement {
 				{ FirebaseImageStore },
 				{ createAccountDataAdapter },
 				exportModule,
-				{ createSharingAdapter },
+				{ createSharingAdapter, createUsernameAdapter },
 				{ EventsController },
 			] = await Promise.all([
 				loadDataServices(this.#core.app, user.uid),
@@ -554,6 +558,9 @@ export class PlanuFirebaseProvider extends LitElement {
 				},
 			);
 			this.#sharing.setValue(sharing);
+			this.#username.setValue(
+				createUsernameAdapter(this.#core.app, firestore, user.uid),
+			);
 			this.#accountExport.setValue(
 				exportModule.createAccountExportAdapter(
 					firestore,

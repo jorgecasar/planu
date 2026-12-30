@@ -37,6 +37,7 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "./change-email-form.js";
 import "./display-name-form.js";
 import "./export-data-button.js";
+import "./username-form.js";
 import {
 	appConnectivity,
 	type Connectivity,
@@ -203,6 +204,8 @@ export class PlanuProfileView extends LitElement {
 					@display-name-updated=${this.#onNameUpdated}
 				></planu-display-name-form>
 
+				${this.#renderUsername(user)}
+
 				${this.#renderPages(user)}
 
 				<div class="pages">${this.#reports.render()}</div>
@@ -244,6 +247,12 @@ export class PlanuProfileView extends LitElement {
 
 			${this.#renderDeleteDialog(user)}
 		`;
+	}
+
+	/** `reserveUsername` refuses an unverified account. */
+	#renderUsername(user: SessionUser) {
+		if (!user.emailVerified) return nothing;
+		return html`<planu-username-form class="wa-stack pages"></planu-username-form>`;
 	}
 
 	/** Pages reached only from here; the server still guards the admin one. */
