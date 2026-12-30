@@ -17,7 +17,8 @@ components. Del prototipo se conservan el concepto, el modelo de datos, las
 reglas de seguridad —reescritas, ver más abajo— y el proyecto de Firebase
 `planu-app`.
 
-La especificación de producto original está en [`docs/blueprint.md`](docs/blueprint.md);
+La especificación vigente es [`SPEC.md`](SPEC.md). La original del prototipo está
+en [`docs/blueprint.md`](docs/blueprint.md);
 del prototipo, sólo su identidad visual (paleta, tipografías) se revisó y se
 decidió adoptar, en el [ADR 0008](docs/adr/0008-identidad-visual.md) — el resto
 del documento sigue sin revisar para esta reescritura. El modelo de datos real
@@ -27,19 +28,20 @@ prototipo: se mantiene al día con `apps/web/src/domain/event.ts` y
 
 ## Stack
 
-Monorepo con npm workspaces (`apps/*`, `packages/*`). Hoy sólo existe
-`apps/web`.
+Monorepo con npm workspaces (`apps/*`, `packages/*`): `apps/web` es la
+aplicación y `apps/functions` las Cloud Functions. `packages/` aún no existe.
+Node 24 o superior.
 
 | Capa | Elección |
 | --- | --- |
 | Componentes | Lit 3 (web components) |
 | Librería de UI | Web Awesome 3 (`@awesome.me/webawesome`) |
-| Build y dev server | Vite 7 |
+| Build y dev server | Vite 8 |
 | Lenguaje | TypeScript 5.9, `@tsconfig/strictest` |
-| Tests unitarios | Vitest 4 en modo browser (Playwright/Chromium) |
+| Tests unitarios | Vitest 5; la web, en modo browser (Playwright/Chromium) |
 | Tests e2e | Playwright + axe-core |
 | Lint y formato | Biome 2, `lit-analyzer` |
-| Backend | Firebase: Auth, Firestore, Storage |
+| Backend | Firebase: Auth, Firestore, Storage, Cloud Functions |
 | Despliegue | Firebase Hosting clásico, proyecto `planu-app` |
 
 ### Detalles de configuración que no son obvios
@@ -70,8 +72,8 @@ Monorepo con npm workspaces (`apps/*`, `packages/*`). Hoy sólo existe
    deja al editor sin guardar ni subir imágenes. El patrón es deliberado —con
    `@tsconfig/strictest`, estrechar sobre variables locales es lo que evita el
    `!` más abajo, porque `this.firestore` pierde el estrechamiento tras el
-   primer `await`— y hay 26 campos `@consume` en el proyecto, así que sembrar
-   `biome-ignore` en cada uno sería peor.
+   primer `await`— y hay decenas de campos `@consume` en el proyecto, así que
+   sembrar `biome-ignore` en cada uno sería peor.
 
 **Si `npm run lint` sale con 1 sin mostrar ningún hallazgo, reintenta.** Con
 `vcs.enabled` Biome consulta git para respetar `.gitignore`, y si el índice está
@@ -135,21 +137,16 @@ No es portabilidad; Firebase se queda.
 `main.ts` fija el idioma antes de cargar la interfaz. `apps/web/arch/layers.test.ts`
 (`npm run test:arch`) vigila estas fronteras y que la raíz de `src/` no reciba
 carpetas nuevas.
-Existen las cuatro capas, y
-`application/ports/` tiene siete puertos: sesión (T36), analítica (T31),
-borrado de cuenta (T32), repositorio de eventos y almacén de imágenes
-(T37/T38), compartición (`SharingPort`) y modelo de IA (`AiModelPort`). Ningún
-fichero de `ui/` importa ya Firebase. Todo lo que conoce al proveedor vive en
-`infrastructure/firebase/`, incluidos `firebase-provider.ts` —la raíz de
-composición: inicializa la app y publica los contextos— y `config.ts`; hasta
-GH-108 vivían en un
-`src/firebase/` aparte. Los contextos que consume la interfaz se definen en
-`application/context.ts`, junto a los de los puertos, para que ningún
-componente importe de `infrastructure/`. Fuera de ahí ya no queda nada
-acoplado: desde GH-185, Sentry vive en `infrastructure/sentry/`, sin
-Firebase, y `infrastructure/firebase/observability.ts` añade
-`firebase/performance` y arranca las dos mitades. Desde T39, la interfaz
-vive entera en `src/ui/`, organizada por funcionalidad dentro de ella.
+Existen las cuatro capas. Cada dependencia externa entra por un puerto de
+`application/ports/` (sesión, repositorio de eventos, imágenes, compartición,
+modelo de IA y los demás que hay en la carpeta). Ningún fichero de `ui/` importa
+Firebase. Todo lo que conoce al proveedor vive en `infrastructure/firebase/`,
+incluidos `firebase-provider.ts` —la raíz de composición: inicializa la app y
+publica los contextos— y `config.ts`. Los contextos que consume la interfaz se
+definen en `application/context.ts`, junto a los de los puertos, para que ningún
+componente importe de `infrastructure/`. Sentry vive aparte, en
+`infrastructure/sentry/`, sin Firebase. La interfaz vive entera en `src/ui/`,
+organizada por funcionalidad.
 
 **La regla, y no es opcional: toda tarea que toque un componente acoplado lo
 deja tras su puerto antes de darse por hecha.** Es lo que hace incremental la
@@ -168,39 +165,12 @@ Lo vigilan dos cosas, no la buena voluntad:
    en Node, sin emuladores, junto a la calidad estática.
 
 **La métrica de progreso son los ficheros acoplados, no las entradas de la
-lista.** Hoy son **24 ficheros**, todos en `infrastructure/firebase/**`
-—trece fuentes y once tests—. GH-108 trasladó ahí los siete de
-`src/firebase/`, y la lista perdió una entrada; el recuento bajó de 25 a 24
-porque `context.ts` sólo importaba Firebase para tipar tres contextos que
-nadie consumía, y sin ellos pasó a `application/`. GH-185 quitó la última
-entrada ajena, `observability/index.ts`, sin mover el recuento: liberó ese
-fichero y añadió `infrastructure/firebase/observability.ts`. GH-109 (#294)
-absorbió `storage.ts` y su test en `image-store.ts` y su test, sin fichero
-nuevo (24 → 22). El tope está
-fijado en `arch/boundary.test.ts`: migrar un componente acoplado lo baja,
-pero un adaptador nuevo bajo `infrastructure/firebase/` —el único sitio donde el
-acoplamiento es intencional— puede subirlo, siempre con su motivo
-documentado en el propio comentario del test. Ya ha pasado varias veces, de
-19 (tras T36) a 27 (tras T32) y a 29 (tras T38 y T37); después, de 29 a 28
-con la migración a `SharingPort`: tres ficheros ya acoplados
-(`sharing/user-directory.ts`, `sharing/share-dialog.ts`,
-`profile/profile-view.ts`) pasaron tras ese puerto nuevo (mismo patrón que
-`AccountDataPort`, T32), con dos ficheros de adaptador nuevos compensando
-parte de los tres que se liberaron. De ahí bajó a 24: GH-107 (#121) puso
-`ai-event-generator.ts` y su test tras `AiModelPort` a cambio de un
-adaptador (28 → 27), GH-106 (#122) llevó la sugerencia de etiquetas por el
-mismo puerto y liberó `event-editor.ts` (27 → 26), y GH-105 (#159) llevó
-`sharing/invitations.ts` e `invitations-inbox.ts` tras `SharingPort` sin
-fichero nuevo (26 → 24). GH-100 (#161) lo subió a 25 con
-`account-data-adapter.test.ts`, que prueba el borrado de cuenta sin
-emulador. GH-300 fundió `collection-controller.ts` y su test en
-`events-controller.ts`, su único consumidor (22 → 20). GH-244 lo subió a 21 con
-`firebase-provider.test.ts`: la raíz de composición no tenía test y el suyo no
-puede vivir fuera de `infrastructure/firebase/`. HU-429 lo subió a 22 con
-`observability.test.ts`: la puerta que arranca Sentry y Performance sólo tras
-el consentimiento no tenía test. HU-447 lo subió a 24 con
-`account-export-adapter.ts` y su test. Nunca por una entrada añadida a la lista para esquivar el
-recuento, sólo por ficheros nuevos en el sitio al que pertenecen.
+lista.** Hoy son **31 ficheros**, todos en `infrastructure/firebase/**`. El tope
+está en `arch/boundary.test.ts` (`TOPE_ACOPLADOS`): migrar un componente acoplado
+lo baja; un adaptador nuevo bajo `infrastructure/firebase/` —el único sitio donde
+el acoplamiento es intencional— puede subirlo, siempre con su motivo en el
+comentario del test, que guarda el historial. Nunca se sube por una entrada
+añadida a la lista para esquivar el recuento.
 
 Y el vigilante vigila **la puerta además de la lista**: comprueba que siga
 existiendo exactamente un `override` que impone la regla y otro que exime, y que
@@ -217,9 +187,12 @@ de política sin dependencias, y sólo lo detectó una revisión.
 | Qué | Dónde |
 | --- | --- |
 | Aplicación web | `apps/web/src/` |
+| Cloud Functions | `apps/functions/src/` |
+| Scripts de desarrollo y operación | `scripts/` |
+| Trabajo pendiente | issues de GitHub, con sus criterios de aceptación |
 | Tests unitarios | junto al fuente, `*.test.ts` |
 | Tests e2e | `apps/web/e2e/` |
-| Paquetes compartidos | `packages/` (vacío por ahora) |
+| Paquetes compartidos | `packages/` (todavía no existe) |
 | Documentación general | `docs/` |
 | Decisiones arquitectónicas | `docs/adr/` |
 | Plan de trabajo vigente | `tasks/plan.md` |
@@ -266,9 +239,9 @@ Lo que sí funciona es comparar contenido:
 git diff origin/main origin/<rama> --name-only    # vacío = ya está en main
 ```
 
-Y aplasta **antes** de abrir la PR: es la convención de este repo, y así el
-mensaje del commit lo escribe quien conoce el cambio, no el formulario de
-GitHub.
+Cada commit de la rama tiene un solo propósito y no hace falta aplastarlos a
+mano: GitHub los aplasta al fusionar. El título de la PR es el mensaje que queda
+en `main`, así que se escribe como un commit convencional.
 
 ## Comandos
 
@@ -286,7 +259,9 @@ npm run lint        # Biome: formato y lint
 npm run lint:fix    # Biome con autoarreglo
 npm run lint:lit    # lit-analyzer sobre las plantillas
 npm run typecheck   # tsc --noEmit
-npm run emulators   # emuladores de Firebase (auth, firestore, storage)
+npm run test:rules  # reglas de Firestore y Storage (necesita emuladores)
+npm run test:arch   # fronteras entre capas y configuración; sin emuladores
+npm run emulators   # emuladores de Firebase (auth, firestore, storage), proyecto demo-planu
 ```
 
 `npm test` y los dos `test:e2e*` necesitan el navegador de Playwright:
@@ -318,103 +293,33 @@ global y no se toca desde aquí.
 directorio. Probarla contra el servidor de desarrollo comprobaría una página que
 no es la que se publica, que es la definición de test vacuo de este repo.
 
-**Los e2e de la landing comprueban también la presentación, no sólo el DOM.**
-Se publicó una landing **sin un solo estilo** y ninguno de los doce tests que
-tenía se enteró: miraban encabezados, landmarks, `hreflang` y axe —que no se
-queja de una página sin CSS, porque el HTML semántico es accesible igual—. Dos
-fallos se colaron por ese hueco: faltaba la hoja de Web Awesome entera, y nueve
-clases (`wa-text-3xl`, `wa-button--brand`…) estaban **inventadas** con la
-convención de otro framework. Por eso ahora hay un test que recorre las clases
-`wa-*` del marcado y falla si alguna no casa con ninguna regla **de la hoja de
-Web Awesome** —no del CSS en línea: con él contando, `landing.css` llegó a
-definir esas clases inventadas y el test las daba por buenas—, más tres que
-leen `getComputedStyle` del hero, los botones y la rejilla.
-
-Web Awesome sí tiene utilidades de texto, y son las que se usan:
-`wa-heading-*` (familia, peso y tamaño de título), `wa-body-*`,
-`wa-font-size-*`, `wa-font-weight-*` y `wa-color-text-*`, en
-`utilities/text.css`. Los botones sin JavaScript también existen: `native.css`
-estiliza `a.wa-button`, con `wa-brand`/`wa-neutral`/`wa-danger` para la variante,
-`wa-outlined`/`wa-plain` para la apariencia y `wa-size-*` para el tamaño. En la
-landing `<wa-button>` no sirve —el custom element no se definiría nunca—, así que
-va `<a class="wa-button wa-brand wa-size-l">`. **No se inventan ni se redefinen
-clases `wa-*`**: lo propio va en clases propias, y la marca, en los tokens
-`--wa-*` de `ui/styles/theme-planu.css`. Antes de usar una clase `wa-*`, compruébala:
-`grep -r <clase> node_modules/@awesome.me/webawesome/dist/styles/`. Las de
-layout se declaran como `[class*='wa-stack']`, así que busca el nombre, no
-`.nombre`.
-
-La identidad visual (ADR 0008) es un tema de Web Awesome propio,
-`wa-theme-planu`, en `apps/web/src/ui/styles/theme-planu.css`: vive en la capa
-`wa-theme` y parte del tema por defecto, que aporta los tokens que no nombra.
-`index.html`, `app.html` y las páginas de la landing llevan esa clase en
-`<html>`. No se pisan tokens desde fuera del tema ni se añade otro `:root`:
-un cambio de paleta, tipografía o escala va en ese fichero. Las `@font-face`
-están aparte, en `fonts.css`. La landing compila el tema dentro de la hoja de
-Web Awesome (`scripts/build-landing.js`).
-
-**Dentro de la aplicación, `native.css` y `utilities.css` llegan a cada shadow
-root por `ui/styles/web-awesome.ts`.** `main.ts` los carga en el documento, pero una
-hoja del documento no atraviesa un shadow root, y toda la interfaz vive dentro de
-uno: sin el módulo, los títulos no piden `--wa-font-family-heading` —y Fredoka
-no llega a descargarse—, los enlaces salen en el azul del navegador, el
-`<input type=file>` en Arial y `wa-stack` no apila nada. Web Awesome no documenta
-una vía propia para esto. Todo componente con shadow root pone `webAwesomeStyles`
-lo primero en su `static styles`; cada `CSSResult` construye su `CSSStyleSheet`
-una vez y Lit adopta ese mismo objeto en todas las raíces, así que se parsea una
-sola vez. Las reglas conservan sus capas `wa-native` y `wa-utilities`, de modo
-que cualquier regla sin capa del componente gana.
-
-Efectos de esos resets, medidos con un volcado de estilos calculados del listado,
-el calendario, la agenda, el editor, el diálogo de compartir, el perfil y el
-acceso, antes y después:
-
-- **`box-sizing`, corregido.** `native.css` pone `*` en `box-sizing: inherit` y
-  cuenta con que `html` sea `border-box`. La aplicación cuelga del `<slot>` de
-  `planu-firebase-provider`, que no tenía ninguna regla: conservaba el
-  `content-box` inicial y la herencia, que sigue el árbol aplanado, lo bajaba a
-  toda la aplicación; y, desde fuera, esa regla gana al
-  `:host { box-sizing: border-box }` de cada `wa-*`. Se corrige en el origen: el
-  proveedor pone `slot { box-sizing: inherit }` y la cadena de `native.css` llega
-  entera, sin ninguna regla global `*` en `web-awesome.ts`. Medido en el listado
-  a 1280 px con la cuenta sembrada (`npm run seed`): en `main`, 263 de 553
-  elementos eran `content-box` (todos simples, ningún `wa-*`); sin el remedio,
-  369 (196 `wa-*`, entre ellos los seis `wa-radio`).
-- **Márgenes de `p`, corregido.** `native.css` los pone a 0 y sólo añade
-  `--wa-content-spacing` abajo si hay un hermano detrás, así que el 1em de arriba
-  y abajo del navegador desaparece. Donde dependían de él se pone explícito: el
-  cuerpo del diálogo de borrar cuenta y el de reautenticación llevan
-  `wa-stack`, y el aviso de «sólo tú, por ahora», la introducción del generador
-  de IA y los párrafos del estado vacío, `margin-block: var(--wa-space-m)`:
-  18 px frente a los 16 px del navegador, 2 px más en esos tres sitios.
-- **Desplazamientos visuales, aceptados.** Medidos con una sonda de estilos
-  calculados (panel de 1000 px, antes en `main` y después en esta rama):
-  rejilla del calendario 483 a 438 px de alto, celda 89 a 80, tarjeta 275 a 267,
-  título de la tarjeta (h3) 32 a 24, h1 de la cabecera 32 a 24 con el texto en
-  20 px y peso 700 a 600, h1 del acceso 51 a 49 con 32 a 41 px y peso 700 a 600.
-  Vienen de `border-box` en toda la aplicación y del interlineado y tamaños de
-  títulos de `native.css`; no se midió por separado cuánto aporta cada uno.
-- **`li`, corregido.** Recibe un margen de 1,125 em; se quita con la clase real
-  `wa-list-plain` en cada `<ul>` sin viñetas (seis sitios, uno por lista).
-- **Títulos, aceptado.** Pasan a los tamaños y al interlineado de `native.css`:
-  el h1 del acceso de 32 a 41 px, el h2 de la ficha de perfil de 24 a 32 px, h3
-  de las tarjetas con la misma familia pero interlineado condensado. Peso 600, que
-  con la cara variable de Fredoka (400 a 700) resuelve a 600.
-- **`text-wrap`, aceptado.** `balance` en títulos y `pretty` en párrafos.
-- **Formularios, aceptado.** Un `<input>` que sigue a su `<label>` gana
-  `margin-block-start: 0.5em` (los campos de fichero).
-
-Lo vigila `ui/styles/web-awesome.test.ts`, componente por componente (la lista sale
-de las fuentes, no de una lista a mano), y un test por cada arreglo de arriba.
-Coste, medido con `npm run build` antes y después: el chunk de `app-shell` pasa de
-236,21 a 280,72 kB (+44,51 kB en bruto, +7,98 kB con gzip) y no cambia nada más; las
-dos hojas viajan **dos veces**: como texto dentro del JS y ya en `app-*.css` por
-`main.ts`. El CSS del documento (`app-*.css`, 144,55 kB) no cambia.
-
 Ese servidor **no hace fallback a `index.html` a propósito**: la landing es
 multipágina y un fallback haría responder 200 a cualquier ruta inexistente,
 incluidas las tres que el `hreflang` promete —y comprobar que existen es justo
 uno de los tests.
+
+**Web Awesome: las reglas.** Los e2e de la landing comprueban también la
+presentación (`getComputedStyle` y que cada clase `wa-*` exista en la hoja de Web
+Awesome), porque una vez se publicó sin estilos y con clases inventadas.
+
+- **No se inventan ni se redefinen clases `wa-*`.** Antes de usar una,
+  compruébala: `grep -r <clase> node_modules/@awesome.me/webawesome/dist/styles/`
+  (las de layout se declaran como `[class*='wa-stack']`: busca el nombre, sin
+  punto). Lo propio va en clases propias.
+- Texto: `wa-heading-*`, `wa-body-*`, `wa-font-size-*`, `wa-font-weight-*` y
+  `wa-color-text-*`.
+- En la landing no sirve `<wa-button>`, que nunca se definiría: va
+  `<a class="wa-button wa-brand wa-size-l">`.
+- La marca es el tema `wa-theme-planu`
+  (`apps/web/src/ui/styles/theme-planu.css`, ADR 0008), puesto en `<html>`.
+  Paleta, tipografía y escala se cambian sólo ahí, sin otro `:root`; las
+  `@font-face` van en `fonts.css`.
+- **Todo componente con shadow root pone `webAwesomeStyles`
+  (`ui/styles/web-awesome.ts`) lo primero en `static styles`**: las hojas del
+  documento no atraviesan el shadow root. Lo vigila `web-awesome.test.ts`.
+- Sus resets cambian valores del navegador (`box-sizing`, márgenes de `p` y
+  `li`, títulos). Qué se corrigió y con qué medidas, en
+  [`docs/web-awesome-resets.md`](docs/web-awesome-resets.md).
 
 **Lo que se publica es `dist/`, no `apps/web/dist`.** El `predeploy` de
 `firebase.json` corre `build:landing`, que construye la aplicación y luego copia
@@ -482,8 +387,10 @@ Por defecto, **Baseline widely available** sin fallback. Todo lo que no lo sea
 va detrás de detección de disponibilidad y degrada a una ruta que sí funcione
 en cualquier navegador moderno.
 
-Hoy la única excepción es la IA integrada, y la resuelve el SDK de Firebase AI
-Logic. Sin ella y sin derecho a la nube, el aviso remite al alta manual.
+Hoy las excepciones son dos. La IA integrada la resuelve el SDK de Firebase AI
+Logic; sin ella y sin derecho a la nube, el aviso remite al alta manual. Las
+herramientas WebMCP ([ADR 0039](docs/adr/0039-webmcp-lectura-en-el-navegador.md)
+y [0040](docs/adr/0040-webmcp-crear-eventos.md)) siguen un borrador del estándar.
 
 ## Idiomas
 
@@ -551,8 +458,8 @@ convertir (`apps/functions/src/ai-pricing.ts` es una copia vigilada por un test)
 
 ## Despliegue
 
-**Un push a `main` que pase la verificación despliega.** Hosting, reglas e
-índices, en un solo `firebase deploy`. Todo vive en
+**Un push a `main` que pase la verificación y los e2e despliega.** Hosting,
+Functions, reglas e índices, en un solo `firebase deploy`. Todo vive en
 `.github/workflows/ci.yml`; el porqué, en
 [`docs/adr/0004`](docs/adr/0004-despliegue-continuo.md).
 
@@ -560,9 +467,11 @@ convertir (`apps/functions/src/ai-pricing.ts` es una copia vigilada por un test)
 reales, así que no existe el dato que un entorno de preproducción viene a
 proteger. Se llegó a montar y se deshizo; el motivo y lo que habrá que hacer al
 lanzar están en [`docs/adr/0005`](docs/adr/0005-sin-entornos-de-preview.md).
-La consecuencia a tener presente es que **la CSP y las cabeceras de caché no las
-prueba nadie automáticamente**: los e2e corren contra `npm run dev` y nunca ven
-la configuración de hosting. Se comprueban a mano tras desplegar.
+La consecuencia a tener presente es que **ningún test sirve la CSP ni las
+cabeceras de caché antes de publicar**: los e2e corren contra `npm run dev`.
+`arch/hosting-headers.test.ts` vigila lo que pide `firebase.json`, y tras
+desplegar el workflow avisa si producción no sirve las cabeceras de seguridad,
+sin marcar el job en rojo. Lo demás se comprueba a mano.
 
 Tres cosas que no son obvias y que conviene no deshacer:
 
@@ -719,13 +628,12 @@ el mismo `skills add` añadiéndolo a `--agent`: el lock no cambia.
   utilizable la skill `browser-testing-with-devtools`.
 
 Están registrados con scope local, fuera del repo: un clon nuevo debe volver a
-registrarlos (ver `CLAUDE.md`).
+registrarlos (ver «Tras clonar»).
 
 ### Búsqueda semántica (qmd)
 
-**No está montada.** `docs/` sólo tiene los dos ficheros heredados de planu, que
-no son corpus suficiente. Merece la pena montarla cuando haya ADRs y
-especificaciones; `scripts/setup-skills.js` ya contempla el reindexado si
+**qmd no está montada**: la consulta semántica del repo se hace con el RAG de
+`kj` (`kj rag query`). `scripts/setup-skills.js` reindexa qmd si algún día
 aparece `.qmd/index.yml`.
 
 ## Cómo trabajar aquí
@@ -812,6 +720,10 @@ convergencia, todo antes de que exista un PR.**
    encendidas» arriba) llevan además `security-auditor` en paralelo al
    `code-reviewer`, no en su lugar.
 
+CI exige además, en cada PR, el veredicto publicado de una revisión de otra IA
+(`kj review`, workflow `kj-verdicts.yml`) y rechaza la atribución a una IA en
+commits, título o descripción (`kj-no-ai-attribution.yml`).
+
 ### Verificar de verdad
 
 1. **Comprueba el código de salida, no la salida.** Leer «Tests passed» en un
@@ -824,6 +736,34 @@ convergencia, todo antes de que exista un PR.**
    condición se cumplía sola.
 3. **Nunca `biome check --write` a ciegas.** Hay autofixes marcados como seguros
    que borran código en uso; ver el punto 4 de la configuración.
+
+### Flujo de trabajo de los agentes
+
+El estado vivo (cola, quién tiene qué, bloqueos) está en la issue #1129
+«Coordinación Mac y NUC». Las reglas estables son estas.
+
+1. **Terminar antes que empezar.** Al quedar libre, por este orden: arreglar una PR en rojo, resolver rechazos, fusionar lo aprobado y, solo entonces, coger otra issue.
+2. **Límite de issues en curso:** 5 en el Mac y 2 en el NUC, contando las que esperan revisión o CI. Si se llega al límite, se ayuda a cerrar lo abierto.
+3. **Nada de esperar mirando.** CI, tests y revisiones van en segundo plano, y mientras tanto se avanza en otra issue que no toque los mismos ficheros.
+4. **Toda espera caduca.** Si un proceso pasa de 20 minutos, se corta y se reintenta una vez. Si vuelve a fallar, se anota el bloqueo y se sigue con otra.
+5. **Cola de revisión visible.** Primero lo más antiguo, y no se escribe más código si ya hay 3 issues esperando revisión.
+6. **Issues pequeñas,** de una sola PR.
+
+Antes de tocar código:
+
+1. Comprueba que Docker responde (`docker info`). Sin él, Sonar no analiza.
+2. Consulta el RAG sobre cada fichero que vayas a cambiar.
+3. No pongas la tarjeta en curso si no puedes trabajarla ya (cuota, bloqueos).
+
+Antes de pedir revisión:
+
+1. Ejecuta los tests afectados, typecheck y lint, y no la pidas en rojo.
+2. Repasa el diff: nada borrado sin querer, traducciones conservadas tras
+   resolver conflictos.
+3. Comprueba estados y errores: cambio de usuario, desmontaje, promesas que
+   fallan.
+4. Cada criterio de aceptación tiene un test que fallaría sin el cambio.
+5. Si el diff es grande, pártelo en commits revisables por separado.
 
 ### Y además
 
@@ -846,18 +786,13 @@ convergencia, todo antes de que exista un PR.**
   Logic híbrido, implementado desde imagen y desde texto pegado.
 - ~~Convención de nombres para las imágenes en Storage~~ — **resuelto**: ver
   «Estado de seguridad» más abajo, `events/{userId}/{fileName}`.
-- **Arquitectura hexagonal, implantada.** El alcance está fijado
-  en [`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md):
-  tres puertos —sesión, repositorio de eventos, almacén de imágenes— más
-  analítica y borrado de cuenta. Los cinco viven ya tras su puerto, y se
-  sumaron dos fuera de ese alcance, compartición y modelo de IA; desde
-  GH-185 no queda nada acoplado fuera de `infrastructure/firebase/**`.
-  La frontera de `src/ui/` está cerrada y vigilada por `layers.test.ts`. Ver T39 en `tasks/todo.md`.
-- **Backfill de `memberIds` en eventos de la fase 1.** Sigue sin entregarse:
-  exige `firebase-admin` (cae en «preguntar primero») y, antes de eso, saber
-  si la base `planu` tiene documentos heredados sin ese campo — la primera
-  pregunta abierta de `SPEC.md`, todavía sin comprobar. Bloquea el despliegue
-  con datos reales, no el desarrollo (ver Checkpoint A en `tasks/plan.md`).
+- ~~Arquitectura hexagonal~~ — **implantada**; el alcance inicial está en
+  [`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md) y
+  la frontera la vigilan `layers.test.ts` y `boundary.test.ts`.
+- **Backfill de `memberIds` en eventos de la fase 1.** El script y su
+  [runbook](docs/runbook-backfill-member-ids.md) existen; no consta que se haya
+  ejecutado en producción. Es una escritura con `firebase-admin`, así que se
+  pregunta primero.
 - **Zona horaria entre invitados.** El
   [ADR 0010](docs/adr/0010-all-day-flag-y-zona-horaria.md) añadió la bandera
   `allDay` pero dejó la zona horaria pospuesta: toda fecha se guarda y se lee
@@ -882,6 +817,8 @@ los instala; se copiaron a mano desde `addyosmani/agent-skills`).
 | `/code-simplify` | Reducir complejidad sin cambiar comportamiento |
 | `/launch` | Checklist de prelanzamiento y decisión go/no-go |
 | `/webperf` | Auditoría de rendimiento web |
+
+Además hay un `/parallel` y los comandos `/kj-*` de `kj`, en la misma carpeta.
 
 ### Subagentes
 
