@@ -226,6 +226,10 @@ test("a viewer guest sees the event but cannot touch it", async ({
 	);
 	await expect(guestPage.getByRole("button", { name: "Share" })).toHaveCount(0);
 	await guestPage.keyboard.press("Escape");
+	// The menu fades out: scanning mid-animation reports its half-faded colours.
+	await expect(
+		guestPage.getByRole("menuitem", { name: "Leave", exact: true }),
+	).toBeHidden();
 
 	const results = await axeBuilder(guestPage).analyze();
 	expect(results.violations).toEqual([]);
