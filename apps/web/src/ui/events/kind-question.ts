@@ -61,9 +61,21 @@ export class PlanuKindQuestion extends LitElement {
 	override render() {
 		return html`<fieldset class="wa-stack wa-gap-xs">
 			<legend>${msg("What is this event like?")}</legend>
-			<div class="wa-cluster wa-gap-xs">
-				${this.#renderAnswer("multiDay", msg("Lasts all those days"))}
-				${this.#renderAnswer("window", msg("Any day in the period"))}
+			<div class="wa-stack wa-gap-s">
+				${this.#renderAnswer(
+					"multiDay",
+					msg("Lasts all those days"),
+					msg(
+						"It takes up every day from start to end, with no day to choose.",
+					),
+				)}
+				${this.#renderAnswer(
+					"window",
+					msg("Any day in the period"),
+					msg(
+						"You go one of those days: you can choose which and add opening hours.",
+					),
+				)}
 			</div>
 			${
 				this.failed
@@ -75,13 +87,20 @@ export class PlanuKindQuestion extends LitElement {
 		</fieldset>`;
 	}
 
-	#renderAnswer(kind: EventKind, label: string) {
-		return html`<wa-button
-			data-kind=${kind}
-			appearance="outlined"
-			?disabled=${this.busy}
-			@click=${() => this.#save(kind)}
-		>${label}</wa-button>`;
+	#renderAnswer(kind: EventKind, label: string, explanation: string) {
+		const explanationId = `${kind}-explanation`;
+		return html`<div class="wa-cluster wa-gap-xs">
+			<wa-button
+				data-kind=${kind}
+				appearance="outlined"
+				aria-describedby=${explanationId}
+				?disabled=${this.busy}
+				@click=${() => this.#save(kind)}
+			>${label}</wa-button>
+			<span id=${explanationId} class="wa-body-s wa-color-text-quiet"
+				>${explanation}</span
+			>
+		</div>`;
 	}
 
 	async #save(kind: EventKind): Promise<void> {

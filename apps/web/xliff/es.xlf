@@ -2494,6 +2494,14 @@
   <source>Get directions</source>
   <target>Cómo llegar</target>
 </trans-unit>
+<trans-unit id="s7f5aa9352ccc2137">
+  <source>It takes up every day from start to end, with no day to choose.</source>
+  <target>Ocupa todos los días de principio a fin, sin elegir ninguno.</target>
+</trans-unit>
+<trans-unit id="s53b98a2c567d7715">
+  <source>You go one of those days: you can choose which and add opening hours.</source>
+  <target>Vas uno de esos días: puedes elegir cuál y añadir horarios.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
