@@ -176,3 +176,28 @@ test("un texto compartido desde otra app no se pierde cuando no hay IA", async (
 		"MARKER_SHARED_TEXT_PLAN",
 	);
 });
+
+test("un texto compartido sin IA abre el editor con el borrador y sin aviso de generado por IA", async () => {
+	clearAvailability();
+	expectSharedImage(
+		Promise.resolve(
+			"MARKER_SHARED_TEXT_PLAN_NO_AI_NOTICE Cena el viernes a las 20:00",
+		),
+	);
+	const el = await mount(online);
+
+	await vi.waitFor(() => expect(option(el, "manual")).not.toBeNull());
+	await new Promise((resolve) => setTimeout(resolve, 80));
+	await el.updateComplete;
+
+	const editor = editorOf(el);
+	expect(editor?.open).toBe(true);
+	expect(JSON.stringify(editor?.draft ?? {})).toContain(
+		"MARKER_SHARED_TEXT_PLAN_NO_AI_NOTICE",
+	);
+
+	const notice = editor?.shadowRoot?.querySelector("wa-callout");
+	const noticeText = notice?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+	expect(noticeText).not.toContain("Generated");
+	expect(noticeText).not.toContain("AI");
+});

@@ -121,7 +121,8 @@ export class PlanuNewEventPage extends LitElement {
 	/** The day `?date=` asks to plan on. */
 	@state() private day: Date | undefined;
 	@state() private draft: Partial<PlanuEvent> | undefined;
-	@state() private draftSource: InferenceSourceName | undefined;
+	/** `null` outside the AI modes and the sample: nothing generated the draft. */
+	@state() private draftSource: InferenceSourceName | null | undefined;
 	@state() private draftUsage: CloudAiUsage | undefined;
 	@state() private coverUploadFailed = false;
 	@state() private failedUrls: readonly string[] = [];
@@ -175,7 +176,7 @@ export class PlanuNewEventPage extends LitElement {
 			});
 		}
 		this.draft = this.mode === "sample" ? sampleEventDraft() : undefined;
-		this.draftSource = undefined;
+		this.draftSource = this.mode && this.mode !== "manual" ? undefined : null;
 		this.draftUsage = undefined;
 		this.coverUploadFailed = false;
 		this.failedUrls = [];
@@ -200,16 +201,15 @@ export class PlanuNewEventPage extends LitElement {
 			return;
 		}
 		const input = classifyPasteInput(item);
-		const mode = input.kind === "link" ? "link" : "text";
-		const value = "url" in input ? input.url : item;
-		if (this.#aiOffered) {
-			if (this.mode !== mode) this.#choose(mode, true);
-			this.generatorText = value;
-			return;
-		}
 		// No AI to read it: the editor opens with it, under the reason.
-		this.#choose(undefined, true);
-		this.draft = { description: value };
+		const mode = this.#aiOffered
+			? input.kind === "link"
+				? "link"
+				: "text"
+			: undefined;
+		this.#choose(mode, true);
+		this.generatorText = input.kind === "link" ? input.url : item;
+		if (!mode) this.draft = { description: this.generatorText };
 	}
 
 	/** A lone link pasted as text: same field value, now as a link. */
@@ -246,7 +246,7 @@ export class PlanuNewEventPage extends LitElement {
 	/** Offline, the AI is offered only when its model is already on the device. */
 	get #aiOffered(): boolean {
 		return (
-			this.aiAvailable === true &&
+			!!this.aiAvailable &&
 			!aiNeedsNetwork(this.#network.online, this.localAvailability)
 		);
 	}
@@ -312,40 +312,53 @@ export class PlanuNewEventPage extends LitElement {
 
 	/** Nothing to press until the check ends, so no control comes and goes. */
 	#renderOptions() {
-		if (this.aiAvailable === undefined) {
-			return html`<p role="status">
-				<wa-spinner></wa-spinner>
-				${msg("Checking whether the AI is available…")}
-			</p>`;
-		}
 		const offered = this.#aiOffered;
-		return html`<div class="wa-stack wa-gap-m">
+		// The live region stays mounted, so what it receives is announced.
+		return html`<div class="wa-stack wa-gap-m" aria-live="polite">
 			${
-				offered
-					? html`<wa-textarea
-								label=${msg("Paste a link or a text")}
-								rows="4"
-								.value=${this.pasted}
-								@input=${this.#onPaste}
-							></wa-textarea>
-							<wa-button
-								data-fill
-								variant="brand"
-								?disabled=${this.pasted.trim() === ""}
-								@click=${this.#fill}
-							>
-								${msg("Fill it in for me")}
-							</wa-button>
-							<wa-button
-								data-mode="image"
-								variant="brand"
-								appearance="outlined"
-								@click=${() => this.#choose("image")}
-							>
-								${msg("Upload a photo of a poster")}
-							</wa-button>`
-					: this.#renderAiUnavailable()
+				this.aiAvailable === undefined
+					? html`<p><wa-spinner></wa-spinner> ${msg("Checking whether the AI is available…")}</p>`
+					: this.#renderChoices(offered)
 			}
+		</div>`;
+	}
+
+	#renderChoices(offered: boolean) {
+		return html`${
+			offered
+				? html`<wa-textarea
+							label=${msg("Paste a link or a text")}
+							rows="4"
+							.value=${this.pasted}
+							@input=${this.#onPaste}
+						></wa-textarea>
+						<wa-button
+							data-fill
+							variant="brand"
+							?disabled=${this.pasted.trim() === ""}
+							@click=${this.#fill}
+						>
+							${msg("Fill it in for me")}
+						</wa-button>
+						<wa-button
+							data-mode="image"
+							variant="brand"
+							appearance="outlined"
+							@click=${() => this.#choose("image")}
+						>
+							${msg("Upload a photo of a poster")}
+						</wa-button>`
+				: // Available but not offered only happens without a network.
+					html`<p data-ai-unavailable>${
+						this.aiAvailable
+							? msg(
+									"You are offline and the AI needs a connection. You can write the plan yourself.",
+								)
+							: msg(
+									"The AI is not available in this browser or device. You can write the plan yourself.",
+								)
+					}</p>`
+		}
 			<wa-button
 				data-mode="manual"
 				variant=${offered ? "neutral" : "brand"}
@@ -353,27 +366,11 @@ export class PlanuNewEventPage extends LitElement {
 				@click=${() => this.#choose("manual")}
 			>
 				${msg("I'll write it myself")}
-			</wa-button>
-		</div>`;
+			</wa-button>`;
 	}
 
 	#onPaste(event: Event): void {
 		this.pasted = (event.target as HTMLTextAreaElement).value;
-	}
-
-	#renderAiUnavailable() {
-		// Available but not offered only happens without a network.
-		return html`<p data-ai-unavailable>
-			${
-				this.aiAvailable
-					? msg(
-							"You are offline and the AI needs a connection. You can write the plan yourself.",
-						)
-					: msg(
-							"The AI is not available in this browser or device. You can write the plan yourself.",
-						)
-			}
-		</p>`;
 	}
 
 	/** Back to the options, like the browser's; a link, for `LeaveGuard` to ask. */
