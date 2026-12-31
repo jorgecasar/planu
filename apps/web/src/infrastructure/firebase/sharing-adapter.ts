@@ -31,6 +31,7 @@ import {
 import type { SessionUser } from "../../application/ports/session.js";
 import type {
 	CreatedShareLink,
+	DecidedInvite,
 	DirectoryEntry,
 	EmailOfferSummary,
 	InviteOffer,
@@ -282,6 +283,36 @@ function readEventDetails(data: Record<string, unknown>): InviteEventDetails {
 	return details;
 }
 
+function toReceivedInvite(
+	id: string,
+	data: Record<string, unknown>,
+): ReceivedInvite {
+	return {
+		id,
+		eventId: String(data["eventId"] ?? ""),
+		eventTitle: String(data["eventTitle"] ?? ""),
+		inviteeUid: String(data["inviteeUid"] ?? ""),
+		invitedByName: String(data["invitedByName"] ?? ""),
+		...(typeof data["invitedBy"] === "string"
+			? { invitedBy: data["invitedBy"] }
+			: {}),
+		role: data["role"] === "editor" ? "editor" : "viewer",
+		...("createdAt" in data ? { createdAt: readDate(data["createdAt"]) } : {}),
+		...readEventDetails(data),
+	};
+}
+
+/** Empty for a pending one, or a tombstone (ADR 0015): neither is history. */
+function toDecidedInvite(
+	id: string,
+	data: Record<string, unknown>,
+): DecidedInvite[] {
+	const status = data["status"];
+	if (status !== "accepted" && status !== "declined") return [];
+	const decidedAt = readDate(data["decidedAt"]);
+	return [{ ...toReceivedInvite(id, data), status, decidedAt }];
+}
+
 /**
  * The copy taken from the event document itself, for `restoreAccessOffer`:
  * the stored values pass through as they are, timestamps included.
@@ -517,24 +548,22 @@ export function createSharingAdapter(
 				),
 				(snapshot) => {
 					onChange(
-						snapshot.docs.map((row) => {
-							const data = row.data();
-							return {
-								id: row.id,
-								eventId: String(data["eventId"] ?? ""),
-								eventTitle: String(data["eventTitle"] ?? ""),
-								inviteeUid: String(data["inviteeUid"] ?? ""),
-								invitedByName: String(data["invitedByName"] ?? ""),
-								...(typeof data["invitedBy"] === "string"
-									? { invitedBy: data["invitedBy"] }
-									: {}),
-								role: data["role"] === "editor" ? "editor" : "viewer",
-								...("createdAt" in data
-									? { createdAt: readDate(data["createdAt"]) }
-									: {}),
-								...readEventDetails(data),
-							};
-						}),
+						snapshot.docs.map((row) => toReceivedInvite(row.id, row.data())),
+					);
+				},
+				() => {},
+			);
+		},
+
+		watchDecidedInvites(uid, onChange) {
+			return onSnapshot(
+				query(
+					collection(firestore, INVITES_COLLECTION),
+					where("inviteeUid", "==", uid),
+				),
+				(snapshot) => {
+					onChange(
+						snapshot.docs.flatMap((row) => toDecidedInvite(row.id, row.data())),
 					);
 				},
 				() => {},

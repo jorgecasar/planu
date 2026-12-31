@@ -6,7 +6,9 @@ import { customElement, state } from "lit/decorators.js";
  * The inbox (GH-804): the invitations waiting on this person, each answered
  * from here with `<planu-invitations-inbox>`.
  *
- * Pending only, with no read or unread state: an invitation has no field to
+ * The answered ones follow, in `<planu-invite-history>` (HU-1331).
+ *
+ * No read or unread state: an invitation has no field to
  * hold one, and `firestore.rules` lets the invitee write nothing to it but the
  * decision. A decided invitation already leaves the list, so everything here
  * is, in effect, unread. Recent notices other than invitations do not exist
@@ -41,8 +43,14 @@ export class PlanuInboxPage extends LitElement {
 	/** Offers the invitation notice (HU-955); by hand too. */
 	readonly #pushAsk = document.createElement("planu-push-ask-card");
 
+	/** The answered ones (HU-1331), by hand too. */
+	readonly #history = document.createElement("planu-invite-history");
+
 	constructor() {
 		super();
+		this.#history.addEventListener("planu-invites-focus-out", () =>
+			this.#heading()?.focus(),
+		);
 		this.#pushAsk.addEventListener("planu-push-ask-close", () =>
 			this.#heading()?.focus(),
 		);
@@ -144,6 +152,7 @@ export class PlanuInboxPage extends LitElement {
 							</div>`
 						: nothing
 				}
+				${this.#history}
 			</section>
 		`;
 	}
