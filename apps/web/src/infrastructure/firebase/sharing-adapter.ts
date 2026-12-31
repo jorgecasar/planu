@@ -39,6 +39,7 @@ import type {
 	ReceivedInvite,
 	ShareLinkStatus,
 	SharingPort,
+	UsernameInvite,
 } from "../../application/ports/sharing.js";
 import type {
 	UsernameClaim,
@@ -75,7 +76,10 @@ const FUNCTIONS_REGION = "europe-west1";
 async function callFunction<Result>(
 	app: FirebaseApp,
 	name: string,
-	data: { eventId: string; token?: string } | { username: string },
+	data:
+		| { eventId: string; token?: string }
+		| { username: string }
+		| { eventId: string; username: string; role: EventRole },
 ): Promise<Result> {
 	await startAppCheck(app, APP_CHECK_SITE_KEY);
 	const { getFunctions, httpsCallable } = await import("firebase/functions");
@@ -133,6 +137,17 @@ const CLAIM_REFUSALS: Partial<Record<string, UsernameClaim>> = {
 	"functions/resource-exhausted": { kind: "daily-limit" },
 };
 
+/** The refusal for this callable error; anything else is rethrown. */
+function refusalOf<Refusal>(
+	refusals: Partial<Record<string, Refusal>>,
+	error: unknown,
+): Refusal {
+	const { code } = Object(error) as { code?: unknown };
+	const refusal = refusals[String(code)];
+	if (refusal) return refusal;
+	throw error;
+}
+
 async function claimUsername(
 	app: FirebaseApp,
 	username: string,
@@ -145,10 +160,27 @@ async function claimUsername(
 		);
 		return { kind: "ok", username: claimed.username };
 	} catch (error) {
-		const { code } = Object(error) as { code?: unknown };
-		const refusal = CLAIM_REFUSALS[String(code)];
-		if (refusal) return refusal;
-		throw error;
+		return refusalOf(CLAIM_REFUSALS, error);
+	}
+}
+
+/** `inviteByUsername` refusals by callable error code. */
+const INVITE_REFUSALS: Partial<Record<string, UsernameInvite>> = {
+	"functions/not-found": { kind: "not-found" },
+	"functions/already-exists": { kind: "has-access" },
+	"functions/resource-exhausted": { kind: "daily-limit" },
+	"functions/invalid-argument": { kind: "invalid" },
+};
+
+async function inviteByUsername(
+	app: FirebaseApp,
+	invite: { eventId: string; username: string; role: EventRole },
+): Promise<UsernameInvite> {
+	try {
+		await callFunction(app, "inviteByUsername", invite);
+		return { kind: "ok" };
+	} catch (error) {
+		return refusalOf(INVITE_REFUSALS, error);
 	}
 }
 
@@ -301,6 +333,9 @@ export function createSharingAdapter(
 
 	return {
 		...shareLinkMethods(app),
+
+		inviteByUsername: (eventId, username, role) =>
+			inviteByUsername(app, { eventId, username, role }),
 
 		async findUserByEmail(email: string): Promise<DirectoryEntry | null> {
 			const snapshot = await getDoc(

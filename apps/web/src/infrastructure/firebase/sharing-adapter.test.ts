@@ -1192,3 +1192,103 @@ describe("share links are reached only through the sharing port's adapter", () =
 		).rejects.toBe(failure);
 	});
 });
+
+describe("inviteByUsername() (HU-1284)", () => {
+	type InviteByUsernameAdapter = {
+		inviteByUsername?: (
+			eventId: string,
+			username: string,
+			role: "viewer" | "editor",
+		) => Promise<{
+			kind: "ok" | "not-found" | "has-access" | "daily-limit" | "invalid";
+		}>;
+	};
+
+	const makeAdapter = () =>
+		adapterModule.createSharingAdapter(
+			app,
+			FAKE_FIRESTORE,
+			vi.fn() as WriteRecorder,
+		) as InviteByUsernameAdapter;
+
+	test("the adapter exposes inviteByUsername", () => {
+		const adapter = makeAdapter();
+
+		expect(typeof adapter.inviteByUsername).toBe("function");
+	});
+
+	test("attests with App Check, calls inviteByUsername in europe-west1 and returns ok", async () => {
+		const adapter = makeAdapter();
+		callable.mockResolvedValueOnce({ data: { ok: true } });
+
+		expect(typeof adapter.inviteByUsername).toBe("function");
+		const result = await adapter.inviteByUsername?.(
+			"MARKER_EVENT_HU1284",
+			"ana",
+			"editor",
+		);
+
+		expect(initializeAppCheck).toHaveBeenCalledBefore(callable);
+		expect(getFunctions).toHaveBeenCalledWith(app, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"inviteByUsername",
+		);
+		expect(callable).toHaveBeenCalledWith({
+			eventId: "MARKER_EVENT_HU1284",
+			username: "ana",
+			role: "editor",
+		});
+		expect(result).toEqual({ kind: "ok" });
+	});
+
+	test.each([
+		["functions/not-found", "not-found"],
+		["functions/already-exists", "has-access"],
+		["functions/resource-exhausted", "daily-limit"],
+		["functions/invalid-argument", "invalid"],
+	] as const)(
+		"maps callable error %s to { kind: %s }",
+		async (code, expectedKind) => {
+			const adapter = makeAdapter();
+			callable.mockRejectedValueOnce(Object.assign(new Error(code), { code }));
+
+			expect(typeof adapter.inviteByUsername).toBe("function");
+			const result = await adapter.inviteByUsername?.(
+				"MARKER_EVENT_HU1284",
+				"ana",
+				"viewer",
+			);
+
+			expect(initializeAppCheck).toHaveBeenCalledBefore(callable);
+			expect(result).toEqual({ kind: expectedKind });
+		},
+	);
+
+	test("rethrows unmapped callable errors such as permission-denied", async () => {
+		const adapter = makeAdapter();
+		const failure = Object.assign(
+			new Error("You cannot invite to this event"),
+			{
+				code: "functions/permission-denied",
+			},
+		);
+		callable.mockRejectedValueOnce(failure);
+
+		expect(typeof adapter.inviteByUsername).toBe("function");
+		await expect(
+			adapter.inviteByUsername?.("MARKER_EVENT_HU1284", "ana", "viewer"),
+		).rejects.toBe(failure);
+	});
+
+	test("rethrows unexpected errors without a callable error code", async () => {
+		const adapter = makeAdapter();
+		const failure = new Error("network down");
+		callable.mockRejectedValueOnce(failure);
+
+		expect(typeof adapter.inviteByUsername).toBe("function");
+		await expect(
+			adapter.inviteByUsername?.("MARKER_EVENT_HU1284", "ana", "viewer"),
+		).rejects.toBe(failure);
+	});
+});
