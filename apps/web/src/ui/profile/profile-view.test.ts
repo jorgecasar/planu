@@ -1,12 +1,22 @@
+import { ContextProvider } from "@lit/context";
 import { afterEach, expect, test, vi } from "vitest";
+import {
+	type EventsStatus,
+	eventsContext,
+	eventsInterestContext,
+	sessionContext,
+	userContext,
+} from "../../application/context.js";
 import type { AccountDataPort } from "../../application/ports/account-data.js";
 import type {
 	SessionPort,
 	SessionUser,
 } from "../../application/ports/session.js";
 import type { SharingPort } from "../../application/ports/sharing.js";
+import type { StoredEvent } from "../../domain/event.js";
 import { SessionError } from "../../domain/session-error.js";
 import { DeletionGuard } from "../auth/deletion-guard.js";
+import type { PlanuCalendarExport } from "../events/calendar-export.js";
 import "./profile-view.js";
 import type { PlanuProfileView } from "./profile-view.js";
 
@@ -892,4 +902,143 @@ test("un email largo se parte en el móvil en vez de desbordar la tarjeta", asyn
 	const dl = el.shadowRoot?.querySelector("dl");
 	if (!dl) throw new Error("No dl");
 	expect(dl.scrollWidth).toBeLessThanOrEqual(dl.clientWidth);
+});
+
+const VERIFIED: SessionUser = { ...UNVERIFIED, emailVerified: true };
+
+function storedPlan(
+	id: string,
+	overrides: Partial<StoredEvent> = {},
+): StoredEvent {
+	return {
+		id,
+		title: `Plan ${id}`,
+		description: "",
+		location: "",
+		startDate: new Date(2026, 6, 15, 18, 0),
+		endDate: new Date(2026, 6, 15, 20, 0),
+		imageUrl: "",
+		userId: VERIFIED.uid,
+		memberIds: [VERIFIED.uid],
+		roles: {},
+		allDay: false,
+		isPublic: false,
+		tags: [],
+		createdAt: null,
+		...overrides,
+	};
+}
+
+/** Finds `<planu-calendar-export mode="agenda">` in `root` or any nested shadow root. */
+function findCalendarExport(root: Element): PlanuCalendarExport | null {
+	const shadow = root.shadowRoot;
+	if (!shadow) return null;
+	const direct = shadow.querySelector<PlanuCalendarExport>(
+		'planu-calendar-export[mode="agenda"]',
+	);
+	if (direct) return direct;
+	for (const child of shadow.querySelectorAll("*")) {
+		const found = findCalendarExport(child);
+		if (found) return found;
+	}
+	return null;
+}
+
+async function mountWithEvents(
+	events: StoredEvent[],
+	options: { status?: EventsStatus; user?: SessionUser } = {},
+) {
+	const setEventsInterest = vi.fn();
+	const host = document.createElement("div");
+	new ContextProvider(host, {
+		context: userContext,
+		initialValue: options.user ?? VERIFIED,
+	});
+	new ContextProvider(host, {
+		context: sessionContext,
+		initialValue: fakeSession(),
+	});
+	new ContextProvider(host, {
+		context: eventsContext,
+		initialValue: { status: options.status ?? "ready", events },
+	});
+	new ContextProvider(host, {
+		context: eventsInterestContext,
+		initialValue: setEventsInterest,
+	});
+	document.body.append(host);
+	const el = document.createElement("planu-profile-view") as PlanuProfileView;
+	host.append(el);
+	await el.updateComplete;
+	return { host, el, setEventsInterest };
+}
+
+test("Mi cuenta ofrece exportar el calendario en modo agenda con todos los planes", async () => {
+	const own = storedPlan("own-1", { title: "MARKER_OWN_PLAN_HU1258" });
+	const shared = storedPlan("shared-1", {
+		title: "MARKER_SHARED_PLAN_HU1258",
+		userId: "u2",
+		memberIds: [VERIFIED.uid, "u2"],
+		roles: { [VERIFIED.uid]: "viewer" },
+	});
+	const { el } = await mountWithEvents([own, shared]);
+
+	const exporter = findCalendarExport(el);
+	expect(exporter).not.toBeNull();
+	await exporter?.updateComplete;
+
+	expect(exporter?.mode).toBe("agenda");
+	expect(exporter?.events.map((plan) => plan.id)).toEqual([
+		"own-1",
+		"shared-1",
+	]);
+	expect(
+		exporter?.shadowRoot?.querySelector('wa-button[slot="trigger"]'),
+	).toHaveProperty("disabled", false);
+
+	const downloaded: { blob?: Blob; name?: string } = {};
+	vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+		downloaded.blob = blob as Blob;
+		return "blob:planu-profile-export";
+	});
+	vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+	vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+		this: HTMLAnchorElement,
+	) {
+		downloaded.name = this.download;
+	});
+
+	exporter?.shadowRoot
+		?.querySelector("wa-dropdown")
+		?.dispatchEvent(
+			new CustomEvent("wa-select", { detail: { item: { value: "ics" } } }),
+		);
+	await exporter?.updateComplete;
+
+	expect(downloaded.name).toBe("planu-agenda.ics");
+	const content = (await downloaded.blob?.text()) ?? "";
+	expect(content).toContain("MARKER_OWN_PLAN_HU1258");
+	expect(content).toContain("MARKER_SHARED_PLAN_HU1258");
+});
+
+test("sin planes, Mi cuenta mantiene la exportación del calendario deshabilitada", async () => {
+	const { el } = await mountWithEvents([]);
+
+	const exporter = findCalendarExport(el);
+	expect(exporter).not.toBeNull();
+	await exporter?.updateComplete;
+
+	expect(exporter?.events).toHaveLength(0);
+	expect(
+		exporter?.shadowRoot?.querySelector('wa-button[slot="trigger"]'),
+	).toHaveProperty("disabled", true);
+});
+
+test("Mi cuenta pide la suscripción de planes al montarse y la suelta al salir", async () => {
+	const { el, setEventsInterest } = await mountWithEvents([]);
+
+	expect(setEventsInterest).toHaveBeenCalledWith(true);
+
+	el.remove();
+	expect(setEventsInterest).toHaveBeenLastCalledWith(false);
 });

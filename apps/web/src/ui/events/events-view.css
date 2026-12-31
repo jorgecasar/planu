@@ -35,12 +35,6 @@ planu-event-filters {
 	display: block;
 }
 
-.list-options {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--wa-space-l);
-}
-
 /* Below the rail breakpoint the controls stay compact, so the first cards fit
    on a phone. Labels are hidden from sight only: the controls keep their names. */
 @media (max-width: 1023.98px) {

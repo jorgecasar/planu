@@ -29,11 +29,6 @@ type DrawerHost = HTMLElement & {
 	updateComplete?: Promise<unknown>;
 };
 
-type ExportHost = HTMLElement & {
-	events: readonly StoredEvent[];
-	updateComplete?: Promise<unknown>;
-};
-
 let nextOwnerSeq = 0;
 
 function uniqueOwnerId(): string {
@@ -317,16 +312,14 @@ test("on desktop search sits above the list beside the rail", async () => {
 		activeRect.top + 4,
 	);
 
-	// Filtering from the top bar updates both the listing and exported calendar.
-	const exporter = view.shadowRoot?.querySelector<ExportHost>(
-		'planu-calendar-export[mode="agenda"]',
-	);
+	// Filtering from the top bar updates the listing; calendar export moved to My account.
+	expect(
+		view.shadowRoot?.querySelector('planu-calendar-export[mode="agenda"]'),
+	).toBeNull();
 	expect(listCardsCount(view)).toBe(3);
-	expect(exporter?.events).toHaveLength(3);
 
 	await setSearch(view, "MARKER_SEARCH_HU1000");
 	expect(listCardsCount(view)).toBe(1);
-	expect(exporter?.events).toHaveLength(1);
 });
 
 test("below 1024px search stays outside the drawer and above the list", async () => {
@@ -361,10 +354,7 @@ test("below 1024px search stays outside the drawer and above the list", async ()
 			composedContains(drawer as Element, search),
 			`${width}px search out of drawer`,
 		).toBe(false);
-		expect(
-			composedContains(drawer as Element, exporter),
-			`${width}px export stays in drawer`,
-		).toBe(true);
+		expect(exporter, `${width}px no export in list`).toBeNull();
 
 		const searchRect = search?.getBoundingClientRect() as DOMRect;
 		const listRect = list?.getBoundingClientRect() as DOMRect;
@@ -465,7 +455,7 @@ test("resizing across 1023px and 1024px preserves search without duplicating con
 	expect(countAcrossRoots(view, 'wa-input[type="search"]')).toBe(1);
 	expect(countAcrossRoots(view, 'wa-select[name="sort"]')).toBe(0);
 	expect(countAcrossRoots(view, 'planu-calendar-export[mode="agenda"]')).toBe(
-		1,
+		0,
 	);
 	expect(findSearch(view)?.value).toBe("MARKER_RESIZE_HU1000");
 	expect(

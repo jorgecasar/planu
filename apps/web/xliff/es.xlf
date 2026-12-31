@@ -986,10 +986,6 @@
   <source>To your calendar</source>
         <target>A tu calendario</target>
 </trans-unit>
-<trans-unit id="s0a9d22745b8bd0a6">
-  <source>Download an event, or your filtered agenda, as an .ics file. A single event can also go to Google Calendar in one click.</source>
-        <target>Descarga un evento, o tu agenda filtrada, como fichero .ics. Un evento suelto también puede ir a Google Calendar con un clic.</target>
-</trans-unit>
 <trans-unit id="s66fbbdea930fd506">
   <source>How to start</source>
         <target>Cómo empezar</target>
@@ -2561,6 +2557,10 @@
 <trans-unit id="s119c47995f626d57">
   <source>The end was adjusted so it does not come before the start.</source>
   <target>Se ha ajustado el fin para que no sea anterior al inicio.</target>
+</trans-unit>
+<trans-unit id="s1011d012560db162">
+  <source>Download a plan, or all your plans, as an .ics file. A single plan can also go to Google Calendar in one click.</source>
+  <target>Descarga un plan, o todos tus planes, como fichero .ics. Un plan suelto también puede ir a Google Calendar con un clic.</target>
 </trans-unit>
 </body>
 </file>

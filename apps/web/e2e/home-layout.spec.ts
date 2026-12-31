@@ -131,15 +131,17 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	expect(results.violations).toEqual([]);
 });
 
-test("exportar queda en el cajón de «Filters»", async ({ page }) => {
+test("exportar está en «My account», no en «Filters»", async ({ page }) => {
 	await page.setViewportSize(PHONE);
 	await signUpVerified(page);
 	// HU-1256: the filters only exist once there is a plan.
 	await createEvent(page, "Plan to export");
 
+	const exporter = page.getByRole("button", { name: "Export calendar" });
 	await openFilters(page);
-	await expect(
-		page.getByRole("button", { name: "Export calendar" }),
-	).toBeVisible();
+	await expect(exporter).toHaveCount(0);
 	await closeFilters(page);
+
+	await page.getByRole("link", { name: "My account" }).click();
+	await expect(exporter).toBeVisible();
 });

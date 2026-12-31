@@ -221,7 +221,7 @@ function features(): TemplateResult {
 						"calendar-days",
 						msg("To your calendar"),
 						msg(
-							"Download an event, or your filtered agenda, as an .ics file. A single event can also go to Google Calendar in one click.",
+							"Download a plan, or all your plans, as an .ics file. A single plan can also go to Google Calendar in one click.",
 						),
 						{
 							src: msg("/assets/landing/export-en.webp"),

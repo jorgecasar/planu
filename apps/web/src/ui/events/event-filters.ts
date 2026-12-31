@@ -199,9 +199,7 @@ export class PlanuEventFilters extends LitElement {
 	}
 
 	/**
-	 * Ownership, dates, tags and list options: the drawer or rail body. How the
-	 * list is shown (view, order, export) is slotted in by whoever holds the
-	 * list, so the toolbar stays one row (#777).
+	 * Ownership, dates and tags: the drawer or rail body.
 	 */
 	#renderPanel(orientation: "horizontal" | "vertical") {
 		return html`<div class="drawer-body">
@@ -218,9 +216,7 @@ export class PlanuEventFilters extends LitElement {
 				</wa-radio>
 			</wa-radio-group>
 
-			${this.#renderDates()} ${this.#renderTags()}
-			<slot name="list-options"></slot>
-		</div>`;
+			${this.#renderDates()} ${this.#renderTags()}		</div>`;
 	}
 
 	#renderDates() {

@@ -155,6 +155,14 @@ export default defineConfig(({ mode, command }) => {
 								// Its Web Awesome imports are shared: they stay where they are.
 								includeDependenciesRecursively: false,
 							},
+							// Same reason, for the account's export. It shares the chunk of
+							// the exporter it wraps, so the preload map gains no entry.
+							{
+								// Short: the name is repeated in the shell's preload map.
+								name: "ics",
+								test: /\/(domain\/(build-ics|google-calendar-url)|ui\/(events\/calendar-export|profile\/account-calendar-export))\.ts$/,
+								includeDependenciesRecursively: false,
+							},
 						],
 					},
 				},

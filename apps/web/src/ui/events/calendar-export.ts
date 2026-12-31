@@ -91,7 +91,7 @@ export class PlanuCalendarExport extends LitElement {
 	`,
 	];
 
-	/** What gets exported. In the agenda these are the already-filtered events. */
+	/** What gets exported. In the agenda these are all the account's plans. */
 	@property({ attribute: false }) events: readonly CalendarEvent[] = [];
 
 	/**
