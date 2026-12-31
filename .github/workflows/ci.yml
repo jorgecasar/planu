@@ -251,6 +251,7 @@ jobs:
       VITE_AI_CLOUD_FALLBACK: "false"
       VITE_APP_CHECK_SITE_KEY: ${{ vars.VITE_APP_CHECK_SITE_KEY }}
       VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      VITE_WEBMCP_ORIGIN_TRIAL_TOKEN: ${{ vars.VITE_WEBMCP_ORIGIN_TRIAL_TOKEN }}
       VITE_RELEASE: ${{ github.sha }}
       SENTRY_UPLOAD: "true"
       SENTRY_ORG: jorge-del-casar
