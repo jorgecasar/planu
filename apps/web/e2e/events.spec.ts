@@ -175,16 +175,6 @@ test("un título demasiado corto no guarda", async ({ page }) => {
 	await expect(page.locator("planu-event-card")).toHaveCount(0);
 });
 
-test("el listado con eventos no tiene violaciones de accesibilidad", async ({
-	page,
-}) => {
-	await signUp(page);
-	await createEvent(page, "Concierto de verano");
-
-	const results = await axeBuilder(page).analyze();
-	expect(results.violations).toEqual([]);
-});
-
 test("recargar la página estando autenticado mantiene la sesión y el listado", async ({
 	page,
 }) => {

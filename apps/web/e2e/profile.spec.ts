@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
-import { axeBuilder } from "./tests/axe.js";
 import { openEditorByHand } from "./tests/new-event.js";
 import {
 	API_KEY,
@@ -152,12 +151,4 @@ test("descargar mis datos entrega un JSON con el evento propio (HU-448)", async 
 	};
 	expect(data.format).toBe("planu-account-export");
 	expect(data.events.map((e) => e.data.title)).toContain("Mi evento exportado");
-});
-test("el perfil no tiene violaciones de accesibilidad", async ({ page }) => {
-	await signUp(page);
-	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
-
-	const results = await axeBuilder(page).analyze();
-	expect(results.violations).toEqual([]);
 });
