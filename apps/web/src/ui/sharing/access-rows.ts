@@ -116,7 +116,7 @@ export function renderPerson(
 				// next to the person it is about.
 				confirming
 					? html`<div class="confirm">
-							<span>${msg(str`Remove ${person.name} from this event? They are not notified.`)}</span>
+							<span>${msg(str`Remove ${person.name} from this plan? They are not notified.`)}</span>
 							<wa-button
 								data-action="cancel-remove"
 								size="s"
