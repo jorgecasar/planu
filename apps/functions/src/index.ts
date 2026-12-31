@@ -5,6 +5,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { getRemoteConfig } from "firebase-admin/remote-config";
 import { getStorage } from "firebase-admin/storage";
 import { logger } from "firebase-functions";
+import { defineSecret } from "firebase-functions/params";
 import {
 	onDocumentCreated,
 	onDocumentWritten,
@@ -43,6 +44,7 @@ import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
+import { handleReportProblem } from "./report-problem.js";
 import { handleReserveUsername } from "./reserve-username.js";
 import {
 	handleEventWritten,
@@ -387,6 +389,29 @@ export const inviteByUsername = onCall(
 	(request) =>
 		handleInviteByUsername(request, {
 			store: createFirestoreInviteStore(getFirestore(app, "planu")),
+			now: new Date(),
+		}),
+);
+
+/** Write access to the issues of the private reports repository (ADR 0048). */
+const githubReportsToken = defineSecret("GITHUB_REPORTS_TOKEN");
+
+/**
+ * Sends a problem or an idea to a private GitHub repository (HU-1352). App
+ * Check enforced; verification, the input and the daily limits are checked in
+ * `handleReportProblem`.
+ */
+export const reportProblem = onCall(
+	{
+		region: FUNCTIONS_REGION,
+		enforceAppCheck: true,
+		secrets: [githubReportsToken],
+	},
+	(request) =>
+		handleReportProblem(request, {
+			store: createFirestoreShareLinkStore(getFirestore(app, "planu")),
+			token: githubReportsToken.value(),
+			fetch,
 			now: new Date(),
 		}),
 );
