@@ -1,23 +1,16 @@
 import { css, type ReactiveController, type ReactiveElement } from "lit";
 
-/** For the host's `styles`: on a phone its `.actions` stay at the bottom. */
-export const pinnedActionsStyles = css`
-	@media (max-width: 40rem) {
-		.actions {
-			position: sticky;
-			inset-block-end: 0;
-			z-index: 1;
-			padding-block: var(--wa-space-s)
-				calc(var(--wa-space-s) + env(safe-area-inset-bottom));
-			background: var(--wa-color-surface-default);
-		}
-	}
-`;
+/**
+ * For the host's `styles`: its `.actions` stand apart from the form, and on a
+ * phone they stay at the bottom. The system colours keep the bar visible where
+ * no theme is loaded.
+ */
+export const pinnedActionsStyles = css`.actions{padding:var(--wa-space-s);border-top:thin solid var(--wa-color-surface-border,GrayText);background:var(--wa-color-surface-raised,Canvas)}@media(max-width:40rem){.actions{padding-bottom:calc(var(--wa-space-s) + env(safe-area-inset-bottom));bottom:0;position:sticky;z-index:1}}`;
 
 /** The height to reserve: none unless the media query above pins the bar. */
-function pinnedHeight(bar: Element): string {
+function pinnedHeight(bar: HTMLElement): string {
 	if (getComputedStyle(bar).position !== "sticky") return "";
-	return `${Math.ceil(bar.getBoundingClientRect().height)}px`;
+	return `${bar.offsetHeight}px`;
 }
 
 function reserve(height: string): void {
@@ -32,7 +25,7 @@ function reserve(height: string): void {
  * `--planu-bottom-bar` to its own offset.
  */
 export class PinnedActions implements ReactiveController {
-	#bar: Element | null = null;
+	#bar: HTMLElement | null = null;
 
 	readonly #resize = new ResizeObserver(() => {
 		if (this.#bar) reserve(pinnedHeight(this.#bar));
@@ -48,14 +41,14 @@ export class PinnedActions implements ReactiveController {
 	}
 
 	hostUpdated(): void {
-		this.#watch(this.host.renderRoot.querySelector(".actions"));
+		this.#watch(this.host.renderRoot.querySelector<HTMLElement>(".actions"));
 	}
 
 	hostDisconnected(): void {
 		this.#watch(null);
 	}
 
-	#watch(bar: Element | null): void {
+	#watch(bar: HTMLElement | null): void {
 		if (bar === this.#bar) return;
 		this.#resize.disconnect();
 		this.#bar = bar;
