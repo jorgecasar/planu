@@ -234,7 +234,7 @@ export class PlanuInvitationsInbox extends LitElement {
 				?disabled=${this.busyWith !== ""}
 				@click=${() => (accepted ? this.#openEvent(invite) : this.#undoDecline(invite))}
 			>
-				${accepted ? msg("Open event") : msg("Undo")}
+				${accepted ? msg("Open plan") : msg("Undo")}
 			</wa-button>
 		</div>`;
 	}
@@ -297,8 +297,8 @@ export class PlanuInvitationsInbox extends LitElement {
 					<p>
 						${
 							invite.role === "editor"
-								? msg(str`${who} invited you to edit this event.`)
-								: msg(str`${who} invited you to see this event.`)
+								? msg(str`${who} invited you to edit this plan.`)
+								: msg(str`${who} invited you to see this plan.`)
 						}
 					</p>
 					<div class="details">
