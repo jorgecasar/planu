@@ -490,9 +490,16 @@ test("an invitation changes nothing until it is accepted or declined", async ({
 	await toInbox.click();
 	await expect(guestPage.getByText("invited you to see")).toBeVisible();
 
-	// Declining leaves no trace, and the event stays with its owner.
+	// Declining gives no access: the offer only moves to the history (HU-1331),
+	// and the event stays with its owner.
 	await guestPage.getByRole("button", { name: "Decline" }).click();
 	await expect(guestPage.getByText("invited you to see")).toHaveCount(0);
+	await expect(
+		guestPage
+			.locator("planu-invite-history")
+			.getByRole("listitem")
+			.filter({ hasText: title_ }),
+	).toContainText("Declined");
 	await backToPlans(guestPage);
 	await expect(
 		guestPage.getByRole("heading", { name: title_, exact: true }),
