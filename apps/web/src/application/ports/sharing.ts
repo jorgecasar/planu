@@ -68,6 +68,12 @@ export interface ReceivedInvite extends InviteEventDetails {
 	createdAt?: Date | null;
 }
 
+/** An invitation the invitee already answered (HU-1331). */
+export interface DecidedInvite extends ReceivedInvite {
+	status: "accepted" | "declined";
+	decidedAt: Date | null;
+}
+
 /**
  * What it takes to offer an event, to a uid or to an email with no account.
  * When and where are copied from the event (GH-791): the invitee cannot read
@@ -187,6 +193,15 @@ export interface SharingPort {
 	): () => void;
 
 	/**
+	 * Watches the invitations `uid` accepted or declined, as above. Optional:
+	 * a port without it has no history, and the inbox shows none.
+	 */
+	watchDecidedInvites?(
+		uid: string,
+		onChange: (invites: DecidedInvite[]) => void,
+	): () => void;
+
+	/**
 	 * Joins the event and marks the invitation accepted, atomically. With the
 	 * invitee's `email`, also spends any email offer of the same event to it:
 	 * the rules refuse a join that leaves one behind (GH-147).
@@ -204,7 +219,7 @@ export interface SharingPort {
 	/** Declines invitation `id`. The record stays, so it can be reconsidered later. */
 	declineInvite(id: string): Promise<void>;
 
-	/** Puts an invitation the invitee just declined back to pending. */
+	/** Puts an invitation the invitee declined back to pending. */
 	undoDeclineInvite(id: string): Promise<void>;
 
 	/**

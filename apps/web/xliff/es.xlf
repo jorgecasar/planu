@@ -2646,6 +2646,38 @@
   <source>Opens on <x id="0" equiv-text="${day}"/></source>
   <target>Abre el <x id="0" equiv-text="${day}"/></target>
 </trans-unit>
+<trans-unit id="s4d4d99c2eacc436a">
+  <source>Invitation history</source>
+  <target>Historial de invitaciones</target>
+</trans-unit>
+<trans-unit id="se0d1d6bd81fc1980">
+  <source>Accepted</source>
+  <target>Aceptada</target>
+</trans-unit>
+<trans-unit id="s9b6901ac422f46a7">
+  <source>Declined</source>
+  <target>Rechazada</target>
+</trans-unit>
+<trans-unit id="s6ae0557d716646fb">
+  <source>Invited on <x id="0" equiv-text="${formatDay(createdAt)}"/></source>
+  <target>Invitación del <x id="0" equiv-text="${formatDay(createdAt)}"/></target>
+</trans-unit>
+<trans-unit id="sf2c3cd0b5be9b255">
+  <source>Answered on <x id="0" equiv-text="${formatDay(decidedAt)}"/></source>
+  <target>Respondida el <x id="0" equiv-text="${formatDay(decidedAt)}"/></target>
+</trans-unit>
+<trans-unit id="see6a318ee9ff5847">
+  <source>Move back to pending</source>
+  <target>Volver a pendiente</target>
+</trans-unit>
+<trans-unit id="sdc2014c00758da72">
+  <source>Invitation from <x id="0" equiv-text="${who}"/> to edit this plan.</source>
+  <target>Invitación de <x id="0" equiv-text="${who}"/> para editar este plan.</target>
+</trans-unit>
+<trans-unit id="s9789330aa2404afd">
+  <source>Invitation from <x id="0" equiv-text="${who}"/> to view this plan.</source>
+  <target>Invitación de <x id="0" equiv-text="${who}"/> para ver este plan.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
