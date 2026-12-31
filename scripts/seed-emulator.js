@@ -24,7 +24,9 @@
  * La cuenta queda verificada antes de sembrar —ver `seed-session.js`—: las
  * reglas exigen `isVerified()` y una cuenta recién creada no lo está.
  */
+import { randomUUID } from "node:crypto";
 import { openVerifiedSession } from "./seed-session.js";
+import { createEventWrites, deleteEventWrites } from "./seed-writes.js";
 
 const PROYECTO = "demo-planu";
 const BASE_DE_DATOS = "planu";
@@ -168,6 +170,33 @@ const auth = {
 	Authorization: `Bearer ${idToken}`,
 };
 
+// `:commit` takes the document itself in `update` and the bare name in `delete`.
+const aEscrituraRest = (w) =>
+	w.delete ? { delete: w.delete.name } : { update: w.update.document };
+
+const commit = (writes) =>
+	json(`${FIRESTORE}:commit`, {
+		method: "POST",
+		headers: auth,
+		body: JSON.stringify({ writes: writes.map(aEscrituraRest) }),
+	});
+
+// A missing quota document means the account has not created any event yet.
+async function leerCuota() {
+	const url = `${FIRESTORE}/userQuotas/${uid}`;
+	const respuesta = await fetch(url, { headers: auth });
+	if (respuesta.status === 404) return null;
+	const cuerpo = await respuesta.json();
+	if (!respuesta.ok) {
+		throw new Error(`${respuesta.status} ${url}\n${JSON.stringify(cuerpo)}`);
+	}
+	const { events, lastEventId } = cuerpo.fields;
+	return {
+		events: Number(events.integerValue),
+		lastEventId: lastEventId.stringValue,
+	};
+}
+
 const existentes = await json(`${FIRESTORE}:runQuery`, {
 	method: "POST",
 	headers: auth,
@@ -184,12 +213,13 @@ const existentes = await json(`${FIRESTORE}:runQuery`, {
 		},
 	}),
 });
-const previos = existentes.filter((fila) => fila.document);
+// Shared events also match the query, and only their owner can delete them.
+const previos = existentes.filter(
+	(fila) => fila.document?.fields.userId.stringValue === uid,
+);
 for (const fila of previos) {
-	await fetch(`http://localhost:8181/v1/${fila.document.name}`, {
-		method: "DELETE",
-		headers: auth,
-	});
+	const eventId = fila.document.name.split("/").at(-1);
+	await commit(deleteEventWrites(uid, eventId, await leerCuota()));
 }
 console.log(`borrados ${previos.length} eventos previos`);
 
@@ -205,48 +235,46 @@ for (const [
 	tags,
 	hecho,
 ] of EVENTOS) {
-	await json(`${FIRESTORE}/events`, {
-		method: "POST",
-		headers: auth,
-		body: JSON.stringify({
-			fields: {
-				title: { stringValue: title },
-				description: {
-					stringValue: "Sembrado para probar el orden y la agrupación.",
-				},
-				location: { stringValue: location },
-				imageUrl: { stringValue: "" },
-				userId: { stringValue: uid },
-				memberIds: { arrayValue: { values: [{ stringValue: uid }] } },
-				roles: { mapValue: { fields: {} } },
-				tags: { arrayValue: { values: tags.map((t) => ({ stringValue: t })) } },
-				allDay: { booleanValue: allDay },
-				startDate:
-					ini === null
-						? { nullValue: null }
-						: {
-								timestampValue: dia(
-									ini,
-									horaIni?.[0] ?? 10,
-									horaIni?.[1] ?? 0,
-									allDay,
-								),
-							},
-				endDate:
-					fin === null
-						? { nullValue: null }
-						: {
-								timestampValue: dia(
-									fin,
-									horaFin?.[0] ?? 20,
-									horaFin?.[1] ?? 0,
-									allDay,
-								),
-							},
-				createdAt: { timestampValue: creado(hecho) },
+	const evento = {
+		id: randomUUID(),
+		fields: {
+			title: { stringValue: title },
+			description: {
+				stringValue: "Sembrado para probar el orden y la agrupación.",
 			},
-		}),
-	});
+			location: { stringValue: location },
+			imageUrl: { stringValue: "" },
+			userId: { stringValue: uid },
+			memberIds: { arrayValue: { values: [{ stringValue: uid }] } },
+			roles: { mapValue: { fields: {} } },
+			tags: { arrayValue: { values: tags.map((t) => ({ stringValue: t })) } },
+			allDay: { booleanValue: allDay },
+			startDate:
+				ini === null
+					? { nullValue: null }
+					: {
+							timestampValue: dia(
+								ini,
+								horaIni?.[0] ?? 10,
+								horaIni?.[1] ?? 0,
+								allDay,
+							),
+						},
+			endDate:
+				fin === null
+					? { nullValue: null }
+					: {
+							timestampValue: dia(
+								fin,
+								horaFin?.[0] ?? 20,
+								horaFin?.[1] ?? 0,
+								allDay,
+							),
+						},
+			createdAt: { timestampValue: creado(hecho) },
+		},
+	};
+	await commit(createEventWrites(uid, evento, await leerCuota()));
 	n += 1;
 }
 
