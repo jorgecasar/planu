@@ -29,7 +29,14 @@ import { createSharingAdapter } from "../src/infrastructure/firebase/sharing-ada
 
 /** No callable is used here, so the app is never dereferenced. */
 const adapterFor = (firestore: Firestore) =>
-	createSharingAdapter({} as FirebaseApp, firestore);
+	createSharingAdapter(
+		{} as FirebaseApp,
+		firestore,
+		undefined,
+		// The adapter's own writes to a plan are all the owner's here; accepting
+		// signs with the invitee named in the invite (HU-1356).
+		() => OWNER,
+	);
 
 const OWNER = "owner-uid";
 const GUEST = "guest-uid";

@@ -58,6 +58,7 @@ import {
 	inviteId,
 	inviteTombstone,
 } from "../firestore-schema/invitations.js";
+import { writtenBy } from "../firestore-schema/updated-by.js";
 import {
 	DIRECTORY_COLLECTION,
 	emailHash,
@@ -303,6 +304,7 @@ export function createSharingAdapter(
 	app: FirebaseApp,
 	firestore: Firestore,
 	record: WriteRecorder = () => {},
+	writerUid: () => string | undefined = () => undefined,
 ): SharingPort {
 	/** The owner's email offers for one event: what the rules let them list. */
 	const offersQuery = (eventId: string, invitedBy: string) =>
@@ -565,6 +567,7 @@ export function createSharingAdapter(
 			batch.update(doc(firestore, "events", invite.eventId), {
 				memberIds: arrayUnion(invite.inviteeUid),
 				[`roles.${invite.inviteeUid}`]: invite.role,
+				...writtenBy(invite.inviteeUid),
 			});
 			batch.update(doc(firestore, INVITES_COLLECTION, invite.id), {
 				status: "accepted",
@@ -644,7 +647,10 @@ export function createSharingAdapter(
 			removedUid?: string,
 		): Promise<string | undefined> {
 			const batch = writeBatch(firestore);
-			batch.update(doc(firestore, "events", eventId), membership);
+			batch.update(doc(firestore, "events", eventId), {
+				...membership,
+				...writtenBy(writerUid()),
+			});
 			let knownEmail: string | undefined;
 
 			if (removedUid) {

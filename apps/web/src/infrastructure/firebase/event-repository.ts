@@ -27,6 +27,7 @@ import {
 	inviteId,
 	inviteTombstone,
 } from "../firestore-schema/invitations.js";
+import { writtenBy } from "../firestore-schema/updated-by.js";
 import { PENDING_INVITES_BY_EMAIL_COLLECTION } from "../firestore-schema/user-directory.js";
 import { USER_QUOTAS_COLLECTION } from "../firestore-schema/user-quota.js";
 
@@ -124,14 +125,18 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 
 	readonly #graceMs: number;
 
+	readonly #writerUid: () => string | undefined;
+
 	constructor(
 		firestore: Firestore,
 		online: () => boolean = () => appConnectivity().online(),
 		graceMs = 4000,
+		writerUid: () => string | undefined = () => undefined,
 	) {
 		this.#firestore = firestore;
 		this.#online = online;
 		this.#graceMs = graceMs;
+		this.#writerUid = writerUid;
 	}
 
 	async create(values: PlanuEvent, ownerUid: string): Promise<CreatedEvent> {
@@ -154,6 +159,7 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 			userId: ownerUid,
 			memberIds: [ownerUid],
 			roles: {},
+			...writtenBy(ownerUid),
 			createdAt: serverTimestamp(),
 		};
 		if (!this.#online()) {
@@ -191,7 +197,7 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// is what the share dialog is for.
 		const write = setDoc(
 			doc(this.#firestore, "events", id),
-			updateContent(values),
+			{ ...updateContent(values), ...writtenBy(this.#writerUid()) },
 			{
 				merge: true,
 			},
@@ -283,6 +289,7 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		batch.update(ref, {
 			memberIds: arrayRemove(uid),
 			[`roles.${uid}`]: deleteField(),
+			...writtenBy(uid),
 		});
 		batch.set(
 			doc(this.#firestore, INVITES_COLLECTION, inviteId(id, uid)),

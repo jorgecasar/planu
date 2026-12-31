@@ -135,6 +135,7 @@ export function createFirestoreShareLinkStore(
 				transaction.update(eventRef, {
 					memberIds: [...memberIds, uid],
 					roles: { ...roles, [uid]: LINK_ROLE },
+					updatedBy: uid,
 				});
 				return { role: LINK_ROLE };
 			});

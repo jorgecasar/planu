@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import {
 	assertFails,
 	assertSucceeds,
-	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
@@ -16,11 +15,8 @@ import {
 	getDocs,
 	query,
 	serverTimestamp,
-	setDoc,
 	Timestamp,
-	updateDoc,
 	where,
-	writeBatch,
 } from "firebase/firestore";
 import {
 	afterAll,
@@ -30,6 +26,12 @@ import {
 	expect,
 	test,
 } from "vitest";
+import {
+	initializeTestEnvironment,
+	setDoc,
+	updateDoc,
+	writeBatch,
+} from "./support/stamped-writes.js";
 
 const VICTIM = "victima-uid";
 const ATTACKER = "atacante-uid";
@@ -1435,6 +1437,8 @@ describe("the set an editor may write is pinned", () => {
 		roles: { roles: { [VIEWER]: "editor", [EDITOR]: "editor" } },
 		createdAt: { createdAt: Timestamp.fromDate(new Date("2099-01-01")) },
 		isPublic: { isPublic: true },
+		// HU-1356: nobody signs a write with someone else's uid.
+		updatedBy: { updatedBy: VICTIM },
 	};
 
 	test("every field the document may hold is classified as content or not", () => {

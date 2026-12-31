@@ -375,4 +375,19 @@ describe("toStoredEvent", () => {
 	])("descarta el documento sin lanzar cuando %s", (_label, extra) => {
 		expect(toStoredEvent({ ...BASE_DOCUMENT, ...extra })).toBeNull();
 	});
+
+	test("reads a legacy document without updatedBy and preserves updatedBy when present (HU-1356)", () => {
+		const legacy = toStoredEvent(BASE_DOCUMENT) as {
+			updatedBy?: unknown;
+		} | null;
+		const withWriter = toStoredEvent({
+			...BASE_DOCUMENT,
+			updatedBy: "MARKER_MAPPER_WRITER_HU1356",
+		}) as { updatedBy?: unknown } | null;
+
+		expect(legacy).not.toBeNull();
+		expect(legacy?.updatedBy).toBeUndefined();
+		expect(withWriter).not.toBeNull();
+		expect(withWriter?.updatedBy).toBe("MARKER_MAPPER_WRITER_HU1356");
+	});
 });

@@ -920,6 +920,7 @@ describe("FirebaseEventRepository", () => {
 			{
 				memberIds: { arrayRemove: "guest-1" },
 				"roles.guest-1": "DELETE_FIELD",
+				updatedBy: "guest-1",
 			},
 		);
 		expect(batch.set).toHaveBeenCalledWith(

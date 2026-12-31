@@ -27,6 +27,7 @@ import {
 	inviteId,
 	inviteTombstone,
 } from "../firestore-schema/invitations.js";
+import { writtenBy } from "../firestore-schema/updated-by.js";
 import {
 	DIRECTORY_COLLECTION,
 	emailHash,
@@ -123,7 +124,11 @@ export function createAccountDataAdapter(
 
 			// Leaving writes the tombstone in the same batch (ADR 0015).
 			const batch = writeBatch(firestore);
-			batch.update(doc(firestore, "events", eventId), { memberIds, roles });
+			batch.update(doc(firestore, "events", eventId), {
+				memberIds,
+				roles,
+				...writtenBy(uid),
+			});
 			batch.set(
 				doc(firestore, INVITES_COLLECTION, inviteId(eventId, uid)),
 				inviteTombstone(

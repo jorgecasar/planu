@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import {
 	assertFails,
 	assertSucceeds,
-	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
@@ -11,10 +10,7 @@ import {
 	deleteField,
 	doc,
 	getDoc,
-	setDoc,
 	Timestamp,
-	updateDoc,
-	writeBatch,
 } from "firebase/firestore";
 import {
 	afterAll,
@@ -24,6 +20,12 @@ import {
 	expect,
 	test,
 } from "vitest";
+import {
+	initializeTestEnvironment,
+	setDoc,
+	updateDoc,
+	writeBatch,
+} from "./support/stamped-writes.js";
 
 // HU-921 / ADR 0032: Firestore rules for event kind, plannedAt and
 // plannedDurationMin. Optional (in hasOnly, never in hasAll), validated
