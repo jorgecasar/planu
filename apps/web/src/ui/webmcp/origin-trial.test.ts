@@ -6,6 +6,7 @@ import type {
 	Plugin,
 } from "vite";
 import { describe, expect, test } from "vitest";
+import ciWorkflow from "../../../../../.github/workflows/ci.yml?raw";
 import appHtml from "../../../app.html?raw";
 import viteConfigSource from "../../../vite.config.ts?raw";
 
@@ -147,6 +148,14 @@ describe("originTrialMeta", () => {
 	test("vite.config.ts configures originTrialMeta from VITE_WEBMCP_ORIGIN_TRIAL_TOKEN", () => {
 		expect(viteConfigSource).toMatch(/originTrialMeta\s*\(/);
 		expect(viteConfigSource).toContain("VITE_WEBMCP_ORIGIN_TRIAL_TOKEN");
+	});
+
+	test("the deploy job passes the token variable to the build", () => {
+		const deployJob = ciWorkflow.slice(ciWorkflow.indexOf("\n  deploy:"));
+
+		expect(deployJob).toMatch(
+			/VITE_WEBMCP_ORIGIN_TRIAL_TOKEN: \$\{\{ vars\.VITE_WEBMCP_ORIGIN_TRIAL_TOKEN \}\}/,
+		);
 	});
 
 	test("app.html does not hardcode an origin-trial meta tag", () => {
