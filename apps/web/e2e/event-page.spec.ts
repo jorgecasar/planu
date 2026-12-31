@@ -57,6 +57,10 @@ test("pulsar la tarjeta abre la página del evento con todas sus acciones", asyn
 		).toBeVisible();
 	}
 	await page.keyboard.press("Escape");
+	// The menu fades out: axe would measure the contrast of half-gone items.
+	await expect(
+		page.getByRole("menuitem", { name: "Delete", exact: true }),
+	).toBeHidden();
 	await expect(
 		page.getByRole("list", { name: "Tags" }).getByText("música"),
 	).toBeVisible();
