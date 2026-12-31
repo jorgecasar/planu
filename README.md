@@ -2,7 +2,9 @@
 
 Planificador de eventos personales. Creas eventos con título, descripción,
 ubicación, fechas e imagen; los buscas por texto y los acotas por rango de
-fechas. **Tus eventos son privados: nadie más los ve.**
+fechas. **Tus eventos son privados por defecto: sólo tú los ves y los
+cambias**, salvo que invites a alguien como lector o editor
+([ADR 0006](docs/adr/0006-sharing-with-invited-members.md)).
 
 Como atajo puedes subir la foto de un cartel y dejar que la IA extraiga los
 campos. Lo que devuelva no se guarda solo: prerrellena el formulario y tú
@@ -10,7 +12,7 @@ confirmas.
 
 ## Empezar
 
-Necesitas **Node 20 o superior** y, para los emuladores, **Java 11 o superior**.
+Necesitas **Node 24 o superior** y, para los emuladores, **Java 25 o superior**.
 
 ```bash
 npm run setup                  # dependencias + skills del agente
@@ -51,12 +53,13 @@ Los tests con navegador necesitan `npx playwright install chromium`.
 
 ## Cómo está montado
 
-Monorepo con npm workspaces; hoy sólo existe `apps/web`.
+Monorepo con npm workspaces: `apps/web` (la aplicación) y `apps/functions`
+(Cloud Functions).
 
-- **Lit 3** y **Web Awesome 3** para la interfaz, **Vite 7** para el build.
-- **Firebase** como único backend: Auth, Firestore y Storage. Sin servidor
-  propio, así que **las reglas de seguridad son la única frontera real** — de
-  ahí que tengan sus propios tests.
+- **Lit 3** y **Web Awesome 3** para la interfaz, **Vite 8** para el build.
+- **Firebase** como único backend: Auth, Firestore, Storage y Cloud Functions.
+  El cliente lee y escribe los datos directamente, así que **las reglas de
+  seguridad son su frontera** — de ahí que tengan sus propios tests.
 - **Firebase AI Logic** en modo híbrido para la generación desde imagen: usa la
   IA integrada del navegador si existe y la nube si no. La nube está **cerrada
   por defecto** porque factura por token.
