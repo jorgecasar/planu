@@ -15,20 +15,11 @@ Functions, reglas e índices, en un solo `firebase deploy`. Todo vive en
 `.github/workflows/ci.yml`; el porqué, en
 [`docs/adr/0004`](../../../docs/adr/0004-despliegue-continuo.md).
 
-**El TTL de la información sugerida no viaja con el despliegue.** Las demás
-colecciones que caducan lo declaran en `firestore.indexes.json`; `suggestedInfo`
+**El TTL de la información sugerida se declara como los demás.** `suggestedInfo`
 ([`ADR 0035`](../../../docs/adr/0035-informacion-sugerida-de-eventos-publicos.md))
-todavía no, y que Firestore borre sus entradas por `expiresAt` lo activa una
-persona, una sola vez por proyecto:
-
-```bash
-gcloud firestore fields ttls update expiresAt \
-  --collection-group=suggestedInfo --database=planu --project=planu-app \
-  --enable-ttl
-```
-
-El borrado no es inmediato: la aplicación ya trata como ausente una entrada
-caducada.
+declara en `firestore.indexes.json`, igual que las otras colecciones que caducan,
+que Firestore borre sus entradas por `expiresAt`. El borrado no es inmediato: la
+aplicación ya trata como ausente una entrada caducada.
 
 **No hay entornos ni canales de preview**, y es deliberado: no hay usuarios
 reales, así que no existe el dato que un entorno de preproducción viene a
