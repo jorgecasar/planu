@@ -1,6 +1,6 @@
 import type { Plugin } from "vite";
 
-const TOKEN_VARIABLE = "VITE_WEBMCP_ORIGIN_TRIAL_TOKEN";
+const VARIABLE_NAME = "VITE_WEBMCP_ORIGIN_TRIAL_TOKEN";
 const EXPECTED_ORIGIN = "https://planu-app.web.app:443";
 const EXPECTED_FEATURE = "WebMCP";
 
@@ -10,7 +10,7 @@ const PAYLOAD_OFFSET = LENGTH_OFFSET + 4;
 
 // Never pass the token, or anything decoded from it, into the message.
 function brokenToken(reason: string): Error {
-	return new Error(`${TOKEN_VARIABLE} is broken: ${reason}.`);
+	return new Error(`${VARIABLE_NAME} is broken: ${reason}.`);
 }
 
 function decodeBase64(token: string): Uint8Array {
