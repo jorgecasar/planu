@@ -30,7 +30,7 @@ export type NotifyDeletedOutcome = "sent" | "past" | "no-recipients";
  * Same rule as `effectiveEnd` in the web app. An all-day date is stored as the
  * writer's local midnight, so its day ends 24 hours later.
  */
-function endOf(event: Data): number | undefined {
+export function endOf(event: Data): number | undefined {
 	const start = toDate(event["startDate"])?.getTime();
 	const end = toDate(event["endDate"])?.getTime();
 	const last =
@@ -63,9 +63,9 @@ function allowsNotices(settings: Data | undefined): boolean {
 	);
 }
 
-async function devicesOf(
+export async function devicesOf(
 	uid: string,
-	deps: NotifyEventDeletedDeps,
+	deps: Pick<NotifyEventDeletedDeps, "getSettings" | "listPushTokens">,
 ): Promise<readonly string[]> {
 	const settings = await deps.getSettings(uid);
 	requireTimeZone(settings, uid);

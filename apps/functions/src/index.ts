@@ -21,6 +21,7 @@ import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
 } from "./firestore-admin-stores.js";
+import { createChangeNoticeStore } from "./firestore-change-notice-store.js";
 import { createFirestoreInviteStore } from "./firestore-invite-store.js";
 import {
 	createFirestoreScheduleDeps,
@@ -35,6 +36,7 @@ import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { handleInviteByUsername } from "./invite-by-username.js";
 import { logDeletedUser } from "./log-deleted-user.js";
+import { handleEventChanged } from "./notify-event-changed.js";
 import { handleEventDeleted } from "./notify-event-deleted.js";
 import {
 	handleInvitationCreated,
@@ -187,7 +189,8 @@ export const onEventReminderWritten = onDocumentWritten(
 
 /**
  * Recalculates everyone's next alert when an event is written (HU-1048), and
- * tells the other members when it was deleted (HU-1337).
+ * tells the other members when it was deleted (HU-1337) or when its dates or
+ * place changed (HU-1316).
  */
 export const onEventWritten = onDocumentWritten(
 	{
@@ -204,12 +207,21 @@ export const onEventWritten = onDocumentWritten(
 			transactionScope(firestore),
 		);
 		const { before, after } = event.data ?? {};
-		if (!before?.exists || after?.exists) return;
-		const outcome = await handleEventDeleted(before.data(), {
-			...noticeDeps(firestore),
-			now: () => new Date(),
-		});
-		logger.info("Deleted plan notice", { outcome });
+		if (!before?.exists) return;
+		const now = () => new Date();
+		const deps = { ...noticeDeps(firestore), now };
+		if (!after?.exists) {
+			const outcome = await handleEventDeleted(before.data(), deps);
+			logger.info("Deleted plan notice", { outcome });
+			return;
+		}
+		const outcome = await handleEventChanged(
+			event.params.eventId,
+			before.data(),
+			after.data(),
+			{ ...deps, ...createChangeNoticeStore(firestore, now) },
+		);
+		logger.info("Changed plan notice", { outcome });
 	}),
 );
 
