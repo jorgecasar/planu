@@ -9,7 +9,7 @@ import type { PlanuEvent } from "../domain/event.js";
 
 vi.hoisted(() => {
 	const env = {
-		VITE_FIREBASE_API_KEY: "demo-api-key",
+		VITE_FIREBASE_API_KEY: "x",
 		VITE_FIREBASE_AUTH_DOMAIN: "planu-app.firebaseapp.com",
 		VITE_FIREBASE_PROJECT_ID: "planu-app",
 		VITE_FIREBASE_STORAGE_BUCKET: "planu-app.firebasestorage.app",
