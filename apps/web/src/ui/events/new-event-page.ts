@@ -90,12 +90,6 @@ export class PlanuNewEventPage extends LitElement {
 			h2 {
 				margin-block: 0 var(--wa-space-m);
 			}
-
-			.options {
-				display: flex;
-				flex-direction: column;
-				gap: var(--wa-space-m);
-			}
 		`,
 	];
 
@@ -119,8 +113,8 @@ export class PlanuNewEventPage extends LitElement {
 	#network = new ConnectivityController(this, () => this.connectivity);
 
 	@state() private mode: NewEventMode | undefined;
-	@state() private aiAvailable = false;
-	@state() private checkingAi = true;
+	/** `undefined` while it is being checked. */
+	@state() private aiAvailable: boolean | undefined;
 	/** Rendered only once defined: it reads what was shared as it connects. */
 	@state() private generatorReady = false;
 	@state() private localAvailability: ModelAvailability | undefined;
@@ -154,14 +148,14 @@ export class PlanuNewEventPage extends LitElement {
 	override connectedCallback(): void {
 		super.connectedCallback();
 		this.#readMode();
+		const checked = this.#refreshAiAvailability();
 		const shared = claimShared();
 		if (shared) {
 			this.readingShare = true;
-			void this.#receive(shared);
+			void this.#receive(shared, checked);
 		}
 		window.addEventListener("popstate", this.#onPopState);
 		this.setEventsInterest?.(true);
-		void this.#refreshAiAvailability();
 	}
 
 	override disconnectedCallback(): void {
@@ -192,8 +186,12 @@ export class PlanuNewEventPage extends LitElement {
 	}
 
 	/** The shared item decides the mode: the address only guessed it. */
-	async #receive(shared: Promise<File | string | null>): Promise<void> {
+	async #receive(
+		shared: Promise<File | string | null>,
+		checked: Promise<void>,
+	): Promise<void> {
 		const item = await shared;
+		await checked;
 		this.readingShare = false;
 		if (!item || !this.isConnected) return;
 		if (typeof item !== "string") {
@@ -203,8 +201,15 @@ export class PlanuNewEventPage extends LitElement {
 		}
 		const input = classifyPasteInput(item);
 		const mode = input.kind === "link" ? "link" : "text";
-		if (this.mode !== mode) this.#choose(mode, true);
-		this.generatorText = input.kind === "link" ? input.url : item;
+		const value = "url" in input ? input.url : item;
+		if (this.#aiOffered) {
+			if (this.mode !== mode) this.#choose(mode, true);
+			this.generatorText = value;
+			return;
+		}
+		// No AI to read it: the editor opens with it, under the reason.
+		this.#choose(undefined, true);
+		this.draft = { description: value };
 	}
 
 	/** A lone link pasted as text: same field value, now as a link. */
@@ -236,22 +241,25 @@ export class PlanuNewEventPage extends LitElement {
 		if (!this.isConnected) return;
 		this.localAvailability = local;
 		this.aiAvailable = available;
-		this.checkingAi = false;
 	}
 
 	/** Offline, the AI is offered only when its model is already on the device. */
 	get #aiOffered(): boolean {
 		return (
-			this.aiAvailable &&
+			this.aiAvailable === true &&
 			!aiNeedsNetwork(this.#network.online, this.localAvailability)
 		);
 	}
 
-	#choose(mode: NewEventMode, replace = false): void {
-		const url = `${NEW_EVENT_PATH}?mode=${mode}`;
+	/** Without a mode, the options. */
+	#choose(mode?: NewEventMode, replace = false): void {
+		const url = mode ? `${NEW_EVENT_PATH}?mode=${mode}` : NEW_EVENT_PATH;
 		if (replace) window.history.replaceState(null, "", url);
 		else window.history.pushState(null, "", url);
+		// Choosing from the options keeps what the editor already holds there.
+		const kept = this.mode ? undefined : this.draft;
 		this.#readMode();
+		this.draft ??= kept;
 	}
 
 	override render() {
@@ -302,68 +310,58 @@ export class PlanuNewEventPage extends LitElement {
 		`;
 	}
 
+	/** Nothing to press until the check ends, so no control comes and goes. */
 	#renderOptions() {
+		if (this.aiAvailable === undefined) {
+			return html`<p role="status">
+				<wa-spinner></wa-spinner>
+				${msg("Checking whether the AI is available…")}
+			</p>`;
+		}
 		const offered = this.#aiOffered;
-		return html`<div class="options">
-			${this.checkingAi ? nothing : this.#renderPaste(offered)}
-			${this.#renderAiStatus(offered)}
+		return html`<div class="wa-stack wa-gap-m">
+			${
+				offered
+					? html`<wa-textarea
+								label=${msg("Paste a link or a text")}
+								rows="4"
+								.value=${this.pasted}
+								@input=${this.#onPaste}
+							></wa-textarea>
+							<wa-button
+								data-fill
+								variant="brand"
+								?disabled=${this.pasted.trim() === ""}
+								@click=${this.#fill}
+							>
+								${msg("Fill it in for me")}
+							</wa-button>
+							<wa-button
+								data-mode="image"
+								variant="brand"
+								appearance="outlined"
+								@click=${() => this.#choose("image")}
+							>
+								${msg("Upload a photo of a poster")}
+							</wa-button>`
+					: this.#renderAiUnavailable()
+			}
 			<wa-button
-				data-mode="image"
-				variant="brand"
-				appearance="outlined"
-				?disabled=${!offered}
-				@click=${() => this.#choose("image")}
+				data-mode="manual"
+				variant=${offered ? "neutral" : "brand"}
+				appearance=${offered ? "outlined" : "accent"}
+				@click=${() => this.#choose("manual")}
 			>
-				${msg("Upload a photo of a poster")}
+				${msg("I'll write it myself")}
 			</wa-button>
-			${this.#renderManual(!offered && !this.checkingAi)}
 		</div>`;
-	}
-
-	#renderPaste(offered: boolean) {
-		return html`<wa-textarea
-				label=${msg("Paste a link or a text")}
-				rows="4"
-				?disabled=${!offered}
-				.value=${this.pasted}
-				@input=${this.#onPaste}
-			></wa-textarea>
-			<wa-button
-				data-fill
-				variant="brand"
-				appearance=${offered ? "accent" : "outlined"}
-				?disabled=${!offered || this.pasted.trim() === ""}
-				@click=${this.#fill}
-			>
-				${msg("Fill it in for me")}
-			</wa-button>`;
-	}
-
-	/** Without the AI, writing it yourself is the main action. */
-	#renderManual(primary: boolean) {
-		return html`<wa-button
-			data-mode="manual"
-			variant=${primary ? "brand" : "neutral"}
-			appearance=${primary ? "accent" : "outlined"}
-			@click=${() => this.#choose("manual")}
-		>
-			${msg("I'll write it myself")}
-		</wa-button>`;
 	}
 
 	#onPaste(event: Event): void {
 		this.pasted = (event.target as HTMLTextAreaElement).value;
 	}
 
-	/** While checking, a loading indicator; without the AI, the reason. */
-	#renderAiStatus(offered: boolean) {
-		if (this.checkingAi) {
-			return html`<p role="status">
-				<wa-spinner></wa-spinner>
-				${msg("Checking whether the AI is available…")}
-			</p>`;
-		}
-		if (offered) return nothing;
+	#renderAiUnavailable() {
 		// Available but not offered only happens without a network.
 		return html`<p data-ai-unavailable>
 			${
@@ -383,8 +381,7 @@ export class PlanuNewEventPage extends LitElement {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 			return;
 		event.preventDefault();
-		window.history.pushState(null, "", NEW_EVENT_PATH);
-		this.#readMode();
+		this.#choose();
 	}
 
 	/** A field the AI already knows: the form fills in before the full draft. */

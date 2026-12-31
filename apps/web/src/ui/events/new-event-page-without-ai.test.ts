@@ -99,8 +99,10 @@ test("sin conexión y sin modelo local, escribir a mano es la acción principal 
 	expect(manual?.getAttribute("appearance")).not.toBe("outlined");
 	expect(manual?.getAttribute("appearance")).not.toBe("plain");
 
-	expect(option(el, "image")?.hasAttribute("disabled")).toBe(true);
-	expect(option(el, "image")?.getAttribute("appearance")).not.toBe("accent");
+	// Sin IA ofrecida no se muestran los controles de IA ni el campo de pegar.
+	expect(option(el, "image")).toBeNull();
+	expect(el.shadowRoot?.querySelector("[data-fill]")).toBeNull();
+	expect(el.shadowRoot?.querySelector("wa-textarea")).toBeNull();
 
 	const notice =
 		el.shadowRoot?.querySelector("[data-ai-unavailable]")?.textContent ?? "";
@@ -124,13 +126,9 @@ test("cuando el navegador o dispositivo no tiene IA y no hay nube, escribir a ma
 	expect(manual?.getAttribute("appearance")).not.toBe("outlined");
 	expect(manual?.getAttribute("appearance")).not.toBe("plain");
 
-	expect(option(el, "image")?.hasAttribute("disabled")).toBe(true);
-	for (const selector of ["wa-textarea", "[data-fill]"]) {
-		expect(
-			el.shadowRoot?.querySelector(selector)?.hasAttribute("disabled"),
-		).toBe(true);
-	}
-	expect(option(el, "image")?.getAttribute("appearance")).not.toBe("accent");
+	expect(option(el, "image")).toBeNull();
+	expect(el.shadowRoot?.querySelector("[data-fill]")).toBeNull();
+	expect(el.shadowRoot?.querySelector("wa-textarea")).toBeNull();
 
 	const notice =
 		el.shadowRoot?.querySelector("[data-ai-unavailable]")?.textContent ?? "";

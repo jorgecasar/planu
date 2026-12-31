@@ -344,13 +344,8 @@ test("sin conexión y sin modelo local, Escribirlo yo es la acción principal y 
 	expect(manual?.getAttribute("appearance")).not.toBe("outlined");
 	expect(manual?.getAttribute("appearance")).not.toBe("plain");
 
-	const fill = fillButtonOf(el);
-	expect(fill?.hasAttribute("disabled")).toBe(true);
-	expect(fill?.getAttribute("appearance")).not.toBe("accent");
-
-	const poster = posterControlOf(el);
-	expect(poster?.hasAttribute("disabled")).toBe(true);
-	expect(poster?.getAttribute("appearance")).not.toBe("accent");
+	expect(fillButtonOf(el)).toBeFalsy();
+	expect(posterControlOf(el)).toBeFalsy();
 
 	const notice =
 		el.shadowRoot?.querySelector("[data-ai-unavailable]")?.textContent ?? "";
@@ -376,8 +371,8 @@ test("sin IA en el navegador ni en la nube, Escribirlo yo es la acción principa
 	expect(manual?.getAttribute("appearance")).not.toBe("outlined");
 	expect(manual?.getAttribute("appearance")).not.toBe("plain");
 
-	expect(fillButtonOf(el)?.hasAttribute("disabled")).toBe(true);
-	expect(posterControlOf(el)?.hasAttribute("disabled")).toBe(true);
+	expect(fillButtonOf(el)).toBeFalsy();
+	expect(posterControlOf(el)).toBeFalsy();
 
 	const notice =
 		el.shadowRoot?.querySelector("[data-ai-unavailable]")?.textContent ?? "";
