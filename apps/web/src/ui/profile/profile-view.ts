@@ -45,6 +45,7 @@ import {
 } from "../../domain/connectivity.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { ReauthStep } from "./reauth-step.js";
+import { reportProblemLink } from "./report-problem-link.js";
 import { ReportsConsentRow } from "./reports-consent-row.js";
 
 /** Client-side wait between verification emails (spec 189, Q2b). */
@@ -214,6 +215,9 @@ export class PlanuProfileView extends LitElement {
 				<planu-account-calendar-export class="wa-stack pages"></planu-account-calendar-export>
 
 				<planu-export-data-button></planu-export-data-button>
+
+				${reportProblemLink()}
+
 
 				<div class="pages wa-cluster wa-gap-s wa-font-size-s">
 					${this.#renderLegalLink("privacy", msg("Privacy"))}
