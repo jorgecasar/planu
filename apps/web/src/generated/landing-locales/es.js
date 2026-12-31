@@ -202,6 +202,7 @@ export const templates = {
 	s43f362e966cc0fee: `Avisos de invitaciones`,
 	s43fa258987732dea: `Los registros anonimizados de uso de IA —el modelo, el número de tokens y la fecha de cada generación en la nube— se conservan para dimensionar el servicio; una vez borrada tu cuenta ya no la identifican.`,
 	s44a7e8d208ea8c86: `El foco del teclado es visible y la aplicación tiene un enlace de salto al contenido principal.`,
+	s44f87c21d186fcea: `Repetir`,
 	s457d59d649765619: `Saltar al contenido principal`,
 	s46d6587089bd0356: `Mes siguiente`,
 	s4728375134792559: `planu es un producto gratuito, sin plan de pago. Estos términos describen qué significa eso en la práctica, no una plantilla escrita para un modelo de negocio que no tenemos.`,

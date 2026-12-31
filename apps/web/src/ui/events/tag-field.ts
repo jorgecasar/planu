@@ -186,6 +186,11 @@ export class TagField {
  * For the host's `styles`: the markup lives in the host's shadow root. The
  * tag input's label is for screen readers only: the section's summary already
  * says "Tags".
+ *
+ * Kept here, not in the CSS, where comments ship with the bundle: the tag's
+ * text is the plain colour because the default neutral is below AA and a part
+ * can't take the per-tag hue; its remove button is a finger-sized target
+ * (WCAG 2.5.5).
  */
 export const tagFieldStyles = css`
 	.tags {
@@ -208,14 +213,11 @@ export const tagFieldStyles = css`
 		clip-path: inset(50%);
 	}
 
-	/* Plain text colour: the default neutral is below AA, and a part can't
-	   take the per-tag hue. */
 	wa-tag-input::part(tag) {
 		block-size: auto;
 		color: var(--wa-color-text-normal);
 	}
 
-	/* A finger-sized target (WCAG 2.5.5). */
 	wa-tag-input::part(tag__remove-button__button) {
 		min-inline-size: 2.75rem;
 		min-block-size: 2.75rem;

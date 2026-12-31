@@ -25,6 +25,7 @@ export interface EventPageActions {
 	online: boolean;
 	back: () => void;
 	edit: () => void;
+	repeat: () => void;
 	share: () => void;
 	leave: () => void;
 	remove: () => void;
@@ -32,9 +33,6 @@ export interface EventPageActions {
 
 export const eventPageActionStyles = css`
 	.top-bar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
 		margin-block-end: var(--wa-space-s);
 	}
 
@@ -54,6 +52,7 @@ function followInApp(click: MouseEvent, go: () => void): void {
 function onSelect(select: Event, actions: EventPageActions): void {
 	const { value } = (select as CustomEvent<{ item: { value: string } }>).detail
 		.item;
+	if (value === "repeat") actions.repeat();
 	if (value === "ics") downloadEventFile(actions.event);
 	if (value === "leave") actions.leave();
 	if (value === "delete") actions.remove();
@@ -66,7 +65,7 @@ function renderMoreMenu(actions: EventPageActions) {
 	const ics = hasPlannedTime(event);
 	const leave = canLeave(event, uid);
 	const remove = canDelete(event, uid);
-	if (!ics && !leave && !remove) return nothing;
+	if (!uid && !ics && !leave && !remove) return nothing;
 	return html`<wa-dropdown
 		placement="bottom-end"
 		@wa-select=${(select: Event) => onSelect(select, actions)}
@@ -75,6 +74,12 @@ function renderMoreMenu(actions: EventPageActions) {
 			<span aria-hidden="true">⋯</span>
 			<span class="wa-visually-hidden">${msg("More actions")}</span>
 		</wa-button>
+		${
+			// Whoever can see the plan can repeat it, a viewer too.
+			uid
+				? html`<wa-dropdown-item data-action="repeat" value="repeat">${msg("Repeat")}</wa-dropdown-item>`
+				: nothing
+		}
 		${
 			ics
 				? html`<wa-dropdown-item data-action="ics" value="ics">${msg("Download .ics")}</wa-dropdown-item>`
@@ -94,7 +99,7 @@ function renderMoreMenu(actions: EventPageActions) {
 }
 
 export function renderTopBar(actions: EventPageActions) {
-	return html`<div class="top-bar">
+	return html`<div class="top-bar wa-split">
 		<a href=${HOME_PATH} @click=${(click: MouseEvent) => followInApp(click, actions.back)}>
 			<span aria-hidden="true">‹</span> ${msg("Plans")}
 		</a>

@@ -54,6 +54,13 @@ function pruneHours(values: PlanuEvent): PlanuEvent {
 	return rest;
 }
 
+/** A focal point means nothing without a cover: the schema's default goes. */
+function pruneFocus(values: PlanuEvent): PlanuEvent {
+	if (values.imageUrl || !values.coverFocus) return values;
+	const { coverFocus, ...rest } = values;
+	return rest;
+}
+
 /**
  * Creates or updates an event. Resolves with the id of the event created,
  * or `undefined` after an update; rejects with whatever the repository threw.
@@ -77,7 +84,10 @@ export async function saveEvent(
 	// An event is born with its creator as sole member and no guests: the
 	// rules reject any other way of starting.
 	const isFirst = request.isFirstEvent();
-	const created = await repository.create(normalized, request.ownerUid);
+	const created = await repository.create(
+		pruneFocus(normalized),
+		request.ownerUid,
+	);
 	if (isFirst) {
 		analytics.trackFirstEventCreated();
 	}

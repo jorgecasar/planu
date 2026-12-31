@@ -169,6 +169,7 @@ export const templates = {
 	s42cbead900e54575: `No se pudieron cargar tus ajustes.`,
 	s42e8b326fcbd98d0: `Añade los detalles a mano para empezar.`,
 	s43f362e966cc0fee: `Avisos de invitaciones`,
+	s44f87c21d186fcea: `Repetir`,
 	s457d59d649765619: `Saltar al contenido principal`,
 	s46d6587089bd0356: `Mes siguiente`,
 	s476f1e9206981660: `Tu plan (opcional)`,

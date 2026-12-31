@@ -159,9 +159,9 @@ test("«Google Calendar» abre la plantilla en otra pestaña sin opener", async 
 	expect([target, features]).toEqual(["_blank", "noopener"]);
 });
 
-test("el dueño puede editar, compartir y borrar", async () => {
+test("el dueño puede editar, compartir, repetir y borrar", async () => {
 	const el = await mount(event());
-	expect(actions(el)).toEqual(["delete", "edit", "share"]);
+	expect(actions(el).sort()).toEqual(["delete", "edit", "repeat", "share"]);
 	expect($(el, "wa-badge")).toBeNull();
 });
 
@@ -169,24 +169,31 @@ test("sólo un plan, con día y hora, se añade al calendario", async () => {
 	const el = await mount(
 		event({ startDate: new Date(2026, 5, 12, 20), allDay: false }),
 	);
-	expect(actions(el)).toEqual(["ics", "delete", "edit", "share", "google"]);
+	expect(actions(el).sort()).toEqual([
+		"delete",
+		"edit",
+		"google",
+		"ics",
+		"repeat",
+		"share",
+	]);
 });
 
-test("un invitado editor puede editar y salir, y lo dice la etiqueta", async () => {
+test("un invitado editor puede editar, repetir y salir, y lo dice la etiqueta", async () => {
 	const el = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "editor" } }),
 		"u2",
 	);
-	expect(actions(el)).toEqual(["leave", "edit"]);
+	expect(actions(el).sort()).toEqual(["edit", "leave", "repeat"]);
 	expect($(el, "wa-badge")?.textContent?.trim()).toBe("Shared: you can edit");
 });
 
-test("un invitado lector sólo puede salir", async () => {
+test("un invitado lector puede repetir y salir", async () => {
 	const el = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
 		"u2",
 	);
-	expect(actions(el)).toEqual(["leave"]);
+	expect(actions(el).sort()).toEqual(["leave", "repeat"]);
 	expect($(el, "planu-event-editor")).toBeNull();
 	expect($(el, "wa-badge")?.textContent?.trim()).toBe("Shared: view only");
 });

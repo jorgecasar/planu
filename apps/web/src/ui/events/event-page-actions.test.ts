@@ -190,36 +190,36 @@ test("la fila muestra Editar, Compartir y un único botón de calendario que abr
 	expect(rowActions(viewerUnplanned)).toEqual([]);
 });
 
-test("Borrar, Salir y Descargar .ics van dentro de «⋯» con los mismos permisos", async () => {
+test("Repetir, Borrar, Salir y Descargar .ics van dentro de «⋯» con los mismos permisos", async () => {
 	const ownerPlanned = await mount(planned(), "u1");
-	expect(menuActions(ownerPlanned).sort()).toEqual(["delete", "ics"]);
+	expect(menuActions(ownerPlanned).sort()).toEqual(["delete", "ics", "repeat"]);
 
 	const ownerUnplanned = await mount(event(), "u1");
-	expect(menuActions(ownerUnplanned)).toEqual(["delete"]);
+	expect(menuActions(ownerUnplanned).sort()).toEqual(["delete", "repeat"]);
 
 	const editorPlanned = await mount(
 		planned({ memberIds: ["u1", "u2"], roles: { u2: "editor" } }),
 		"u2",
 	);
-	expect(menuActions(editorPlanned).sort()).toEqual(["ics", "leave"]);
+	expect(menuActions(editorPlanned).sort()).toEqual(["ics", "leave", "repeat"]);
 
 	const editorUnplanned = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "editor" } }),
 		"u2",
 	);
-	expect(menuActions(editorUnplanned)).toEqual(["leave"]);
+	expect(menuActions(editorUnplanned).sort()).toEqual(["leave", "repeat"]);
 
 	const viewerPlanned = await mount(
 		planned({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
 		"u2",
 	);
-	expect(menuActions(viewerPlanned).sort()).toEqual(["ics", "leave"]);
+	expect(menuActions(viewerPlanned).sort()).toEqual(["ics", "leave", "repeat"]);
 
 	const viewerUnplanned = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
 		"u2",
 	);
-	expect(menuActions(viewerUnplanned)).toEqual(["leave"]);
+	expect(menuActions(viewerUnplanned).sort()).toEqual(["leave", "repeat"]);
 });
 
 test("las acciones dentro de «⋯» descargan el .ics, borran y abren el diálogo de salir", async () => {

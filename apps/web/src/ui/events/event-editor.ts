@@ -204,6 +204,9 @@ export class PlanuEventEditor extends LitElement {
 	 */
 	@property({ type: Boolean }) isSample = false;
 
+	/** Whether `draft` copies another plan: nothing generated it. */
+	@property({ attribute: false }) copy = false;
+
 	/**
 	 * Whether the account has no events yet, so creating one now is its
 	 * first (T31's `first_event_created`). Decided by the view from the
@@ -411,7 +414,7 @@ export class PlanuEventEditor extends LitElement {
 			>
 				${editing ? html`<h2>${msg("Edit plan")}</h2>` : nothing}
 				${
-					this.draft
+					this.draft && !this.copy
 						? html`<wa-callout variant="neutral">
 								${
 									this.isSample
@@ -477,7 +480,8 @@ export class PlanuEventEditor extends LitElement {
 		const { tags = [], imageUrl = "" } = { ...this.event, ...this.draft };
 		return (
 			this.#touched ||
-			(this.draft !== undefined && !this.isSample) ||
+			// A sample or a copy can be had again: only edits to it are lost.
+			(this.draft && !this.isSample && !this.copy) ||
 			this.tagField.tags.join("\n") !== normalizeTags(tags).join("\n") ||
 			this.coverField.imageUrl !== imageUrl
 		);
