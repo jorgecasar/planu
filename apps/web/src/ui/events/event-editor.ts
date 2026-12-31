@@ -511,11 +511,14 @@ export class PlanuEventEditor extends LitElement {
 						.value=${initial.title ?? ""}
 					></wa-input>
 
+					${renderHowQuestion(how, this.endMatched, this.#onHowChange, this.event)}
 					${this.#renderWhen(dates, live, how === "single")}
-					${renderHowQuestion(how, this.endMatched, this.#onHowChange)}
-					${this.#renderHours(initial, live)}
-					${this.#renderPlan(initial, live)}
-					${this.#renderStartWarning(initial, live)}
+					${
+						how === "window"
+							? [this.#renderHours(initial), this.#renderPlan(initial, live)]
+							: nothing
+					}
+					${this.#renderStartWarning(initial, live, how)}
 
 					<wa-input
 						name="location"
@@ -687,7 +690,6 @@ export class PlanuEventEditor extends LitElement {
 
 	/** Only "I pick which day I go" has a planned day. */
 	#renderPlan(initial: Partial<PlanuEvent>, live: DateFields) {
-		if (this.#selectedHow(initial, live) !== "window") return nothing;
 		const warning = planWarning(
 			this.openingHours ?? this.hoursField.current(initial),
 			this.planField.day(initial),
@@ -697,8 +699,7 @@ export class PlanuEventEditor extends LitElement {
 	}
 
 	/** ADR 0041: only a period event has shifts and closed days. */
-	#renderHours(initial: Partial<PlanuEvent>, live: DateFields) {
-		if (this.#selectedHow(initial, live) !== "window") return nothing;
+	#renderHours(initial: Partial<PlanuEvent>) {
 		return renderSection(
 			"hours",
 			msg("Opening hours"),
@@ -745,8 +746,11 @@ export class PlanuEventEditor extends LitElement {
 	}
 
 	/** Without a planned day, a one-day period is judged by its start. */
-	#renderStartWarning(initial: Partial<PlanuEvent>, live: DateFields) {
-		const how = this.#selectedHow(initial, live);
+	#renderStartWarning(
+		initial: Partial<PlanuEvent>,
+		live: DateFields,
+		how: How,
+	) {
 		// A planned day is warned about next to its own fields.
 		if (how === "window" && this.planField.day(initial)) return nothing;
 		if (spansSeveralDays(fromDateFields(live))) return nothing;

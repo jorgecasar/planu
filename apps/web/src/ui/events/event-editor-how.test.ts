@@ -1,7 +1,9 @@
+import { render } from "lit";
 import { afterEach, expect, test } from "vitest";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import "./event-editor.js";
 import type { PlanuEventEditor } from "./event-editor.js";
+import { renderHowFolded } from "./how-question.js";
 
 type Updatable = HTMLElement & {
 	value?: string | null;
@@ -147,6 +149,16 @@ function readOption(element: HTMLElement): RadioOption {
 	};
 }
 
+async function revealHow(el: PlanuEventEditor): Promise<void> {
+	const details = el.shadowRoot?.querySelector<HTMLDetailsElement>(
+		'details[data-field="kind"]',
+	);
+	if (details && !details.open) {
+		details.open = true;
+	}
+	await el.updateComplete;
+}
+
 async function readHowControl(
 	el: PlanuEventEditor,
 ): Promise<HowControl | null> {
@@ -165,7 +177,11 @@ async function readHowControl(
 		multiDayEl.closest<HTMLElement>(
 			'wa-radio-group, [role="radiogroup"], fieldset',
 		) ?? multiDayEl.parentElement;
-	if (!container || !isVisible(container)) return null;
+	if (!container) return null;
+	if (!isVisible(container)) {
+		await revealHow(el);
+	}
+	if (!isVisible(container)) return null;
 
 	await settleRadioGroup(container);
 	if (!isVisible(container)) return null;
@@ -272,6 +288,59 @@ async function submitAndWaitForClose(el: PlanuEventEditor): Promise<void> {
 	await closed;
 	await el.updateComplete;
 }
+
+test("en plan nuevo el orden es título, 'What is it like?' y después los campos de fecha y hora", async () => {
+	const el = await mount((editor) => {
+		editor.open = true;
+	});
+
+	const order = [
+		...(el.shadowRoot?.querySelectorAll("form [name], form details") ?? []),
+	].map((n) => n.getAttribute("data-field") ?? n.getAttribute("name"));
+
+	expect(order.slice(0, 5)).toEqual([
+		"title",
+		"kind",
+		"startDate",
+		"startTime",
+		"endTime",
+	]);
+});
+
+test("al editar, 'What is it like?' se muestra plegada con la opción actual y 'Cambiar'", async () => {
+	const el = await mount((editor) => {
+		editor.event = storedEvent({ kind: "window" });
+		editor.open = true;
+	});
+
+	const details = el.shadowRoot?.querySelector<HTMLDetailsElement>(
+		'details[data-field="kind"]',
+	);
+	expect(details).not.toBeNull();
+	expect(details?.open).toBe(false);
+
+	const summary = normalizedText(details?.querySelector("summary"));
+	expect(summary).toContain("What is it like?");
+	expect(summary).toContain("I pick which day I go");
+	expect(summary).toContain("Change");
+
+	// The question is still inside, available after opening.
+	await revealHow(el);
+	const control = await readHowControl(el);
+	expect(control?.window.checked).toBe(true);
+});
+
+test("renderHowFolded pinta la pregunta plegada con la opción actual y el control para cambiar", () => {
+	const container = document.createElement("div");
+	render(renderHowFolded("multiDay", document.createElement("div")), container);
+
+	const details = container.querySelector("details");
+	expect(details?.hasAttribute("open")).toBe(false);
+	const summary = normalizedText(details?.querySelector("summary"));
+	expect(summary).toContain("What is it like?");
+	expect(summary).toContain("Several days in a row");
+	expect(summary).toContain("Change");
+});
 
 test("el editor muestra siempre una sola pregunta 'What is it like?' con tres opciones y ejemplo", async () => {
 	const el = await mount((editor) => {

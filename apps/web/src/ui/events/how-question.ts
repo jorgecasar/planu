@@ -4,13 +4,15 @@ import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
 import { msg } from "@lit/localize";
 import { css, html, nothing } from "lit";
 import type { EventKind } from "../../domain/event-plan.js";
+import { renderSection } from "./form-section.js";
 
 /** The editor's three answers; `single` is stored as no `kind`. */
 export type How = "single" | EventKind;
 
 export const howQuestionStyles = css`
-	wa-radio small {
-		display: block;
+	summary .wa-color-text-link {
+		margin-inline-start: auto;
+		padding-inline: var(--wa-space-s);
 	}
 `;
 
@@ -20,39 +22,51 @@ export function selectHow(kind: How | undefined, spansDays: boolean): How {
 	return spansDays ? "window" : "single";
 }
 
-function renderOption(value: How, title: string, example: string) {
+/** Built per call: `msg()` must not freeze the language on import. */
+function optionTitle(how: How): string {
+	return {
+		single: msg("One day"),
+		multiDay: msg("Several days in a row"),
+		window: msg("I pick which day I go"),
+	}[how];
+}
+
+function renderOption(value: How, example: string) {
 	return html`<wa-radio value=${value}>
-		${title}
-		<small class="wa-color-text-quiet">${example}</small>
+		${optionTitle(value)}
+		<div class="wa-caption-s">${example}</div>
 	</wa-radio>`;
+}
+
+/** When editing, the question folds into its answer. */
+export function renderHowFolded(selected: How, question: unknown) {
+	return renderSection(
+		"kind",
+		html`<span class="wa-cluster wa-gap-2xs">
+				<span class="wa-color-text-quiet">${msg("What is it like?")}</span>
+				${optionTitle(selected)}
+			</span>
+			<span class="wa-color-text-link">${msg("Change")}</span>`,
+		false,
+		question,
+	);
 }
 
 export function renderHowQuestion(
 	selected: How,
 	endMatched: boolean,
 	onChange: (event: Event) => void,
+	saved: object | undefined,
 ) {
-	return html`<wa-radio-group
+	const question = html`<wa-radio-group
 			name="kind"
 			label=${msg("What is it like?")}
 			.value=${selected}
 			@change=${onChange}
 		>
-			${renderOption(
-				"single",
-				msg("One day"),
-				msg("A dinner, an appointment, a concert"),
-			)}
-			${renderOption(
-				"multiDay",
-				msg("Several days in a row"),
-				msg("I go to all of them: a trip, a festival"),
-			)}
-			${renderOption(
-				"window",
-				msg("I pick which day I go"),
-				msg("Open for a while: an exhibition, a market"),
-			)}
+			${renderOption("single", msg("A dinner, an appointment, a concert"))}
+			${renderOption("multiDay", msg("I go to all of them: a trip, a festival"))}
+			${renderOption("window", msg("Open for a while: an exhibition, a market"))}
 		</wa-radio-group>
 		${
 			endMatched && selected === "single"
@@ -61,4 +75,6 @@ export function renderHowQuestion(
 					>`
 				: nothing
 		}`;
+	// A saved plan already has its answer.
+	return saved ? renderHowFolded(selected, question) : question;
 }

@@ -1870,10 +1870,10 @@ test("arriba quedan título, fechas y lugar; el resto, plegado", async () => {
 
 	expect(order.slice(0, 8)).toEqual([
 		"title",
+		"kind",
 		"startDate",
 		"startTime",
 		"endTime",
-		"kind",
 		"location",
 		"description",
 		"tags",
