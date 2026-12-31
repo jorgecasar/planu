@@ -515,6 +515,12 @@
         }
       },
       {
+        "path": "/eventChangeNotices/{eventId}_{uid}",
+        "definition": {
+          "description": "When one person was last told that one plan changed, to send at most one alert per hour. Server only, through the admin SDK: closed to every client. Written by onEventWritten (apps/functions/src/firestore-change-notice-store.ts)."
+        }
+      },
+      {
         "path": "/pushTokens/{tokenId}",
         "definition": {
           "description": "Push notification tokens. Created only by a verified account for itself, read (get and list) and deleted only by the account it belongs to, verified or not; never updated.",

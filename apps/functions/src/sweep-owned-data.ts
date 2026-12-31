@@ -45,7 +45,7 @@ async function releaseUsernames(
 /**
  * Deletes what a deleted account left behind that it owned: its events, its
  * write counter, its notification settings, its share links, its push tokens,
- * its event reminders and scheduled sends (and anonymises its AI usage records),
+ * its event reminders, scheduled sends and change notices (and anonymises its AI usage records),
  * releases its usernames and deletes everything under `events/{uid}/` in Storage. It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
  * second run on a clean account finds nothing and does nothing.
@@ -126,7 +126,7 @@ export async function sweepOwnedData(
 	);
 	// Its alerts on any event, its own or someone else's (HU-1049).
 	const alerts = await Promise.all(
-		["eventReminders", "scheduledSends"].map((name) =>
+		["eventReminders", "scheduledSends", "eventChangeNotices"].map((name) =>
 			firestore.collection(name).where("userId", "==", uid).get(),
 		),
 	);
