@@ -305,7 +305,7 @@ export class PlanuProfileView extends LitElement {
 								<div class="wa-stack">
 								<p>
 									${msg(
-										"This permanently deletes your account: every event you own, their cover images, and your entry in the directory. Any event you shared will disappear for the people you invited — they will no longer see it.",
+										"This permanently deletes your account: every plan you own, their cover images, and your entry in the directory. Any plan you shared will disappear for the people you invited — they will no longer see it.",
 									)}
 								</p>
 								<p>
@@ -381,7 +381,7 @@ export class PlanuProfileView extends LitElement {
 			case "listing":
 				return msg("Finding what belongs to your account…");
 			case "deleting-events":
-				return msg(str`Deleting events: ${step.done} of ${step.total}…`);
+				return msg(str`Deleting plans: ${step.done} of ${step.total}…`);
 			case "deleting-directory":
 				return msg("Removing your files and directory entry…");
 			case "deleting-account":

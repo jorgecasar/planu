@@ -32,7 +32,7 @@ export class PlanuNewPlanLink extends LitElement {
 	override render() {
 		if (!this.user || !isVerified(this.user)) return nothing;
 		const offline = !this.#network.online;
-		const why = msg("Creating an event needs a connection.");
+		const why = msg("Creating a plan needs a connection.");
 
 		return html`<style>
 				planu-new-plan-link {

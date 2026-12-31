@@ -642,14 +642,6 @@
   <source>privacy policy</source>
   <target>política de privacidad</target>
 </trans-unit>
-<trans-unit id="sf074ff000bff75f4">
-  <source>planu — Plan your events, privately</source>
-  <target>planu — Planifica tus eventos, en privado</target>
-</trans-unit>
-<trans-unit id="s38514c79d527a38b">
-  <source>Create, search and filter events with title, description, location, dates and cover image. Private by default — only you can see yours.</source>
-  <target>Crea, busca y filtra eventos con título, descripción, ubicación, fechas e imagen de portada. Privados por defecto — solo tú puedes verlos.</target>
-</trans-unit>
 <trans-unit id="s0faffed25d0153fe">
   <source>From time</source>
         <target>Desde la hora</target>
@@ -670,10 +662,6 @@
   <source>Delete account</source>
         <target>Borrar cuenta</target>
 </trans-unit>
-<trans-unit id="s92d5a679e3f179fc">
-  <source>This permanently deletes your account: every event you own, their cover images, and your entry in the directory. Any event you shared will disappear for the people you invited — they will no longer see it.</source>
-        <target>Esto borra tu cuenta de forma permanente: todos los eventos de los que eres propietario, sus imágenes de portada y tu entrada en el directorio. Cualquier evento que hayas compartido desaparecerá para las personas que invitaste — dejarán de verlo.</target>
-</trans-unit>
 <trans-unit id="s15563f48caae3853">
   <source>Type your email — <x id="0" equiv-text="${user.email ?? &quot;&quot;}"/> — to confirm.</source>
         <target>Escribe tu correo — <x id="0" equiv-text="${user.email ?? &quot;&quot;}"/> — para confirmar.</target>
@@ -693,10 +681,6 @@
 <trans-unit id="s85b1860d882845a7">
   <source>Finding what belongs to your account…</source>
         <target>Buscando lo que pertenece a tu cuenta…</target>
-</trans-unit>
-<trans-unit id="sa4646d0dca5b3ef5">
-  <source>Deleting events: <x id="0" equiv-text="${step.done}"/> of <x id="1" equiv-text="${step.total}"/>…</source>
-        <target>Borrando eventos: <x id="0" equiv-text="${step.done}"/> de <x id="1" equiv-text="${step.total}"/>…</target>
 </trans-unit>
 <trans-unit id="s7525c0a80cbe885f">
   <source>Deleting your account…</source>
@@ -822,10 +806,6 @@
   <source>The link could not be copied.</source>
         <target>No se pudo copiar el enlace.</target>
 </trans-unit>
-<trans-unit id="s27865a85802e2413">
-  <source>Plan your events. Share them only with the people you choose.</source>
-        <target>Planifica tus eventos. Compártelos solo con quien tú elijas.</target>
-</trans-unit>
 <trans-unit id="s03ebcef8b69b314a">
   <source>Dinners, get-togethers, group plans: keep each one with its place, dates, tags and image. It's yours alone until you invite someone as a viewer or an editor.</source>
         <target>Cenas, quedadas, planes de grupo: guarda cada uno con su lugar, sus fechas, sus etiquetas y su imagen. Es solo tuyo hasta que invitas a alguien como lector o como editor.</target>
@@ -858,21 +838,9 @@
   <source>Private until you say so</source>
         <target>Privado hasta que tú digas</target>
 </trans-unit>
-<trans-unit id="s1c7c33b0164f41e8">
-  <source>Your events stay yours alone. Only the people you invite can see them.</source>
-        <target>Tus eventos son solo tuyos. Solo los ve quien tú invites.</target>
-</trans-unit>
 <trans-unit id="s7d6bc5565c84ba91">
   <source>Viewer or editor, you choose</source>
         <target>Lector o editor, tú eliges</target>
-</trans-unit>
-<trans-unit id="sb1a545473055d686">
-  <source>From a poster or a text to an event</source>
-        <target>De un cartel o un texto al evento</target>
-</trans-unit>
-<trans-unit id="s0c9e35f751f21889">
-  <source>Upload a photo of a poster or paste an announcement and planu fills in the event for you. You review it before saving. It works in browsers with built-in AI, like desktop Chrome, and the reading happens on your device.</source>
-        <target>Sube un cartel o pega un anuncio y planu rellena el evento. Revísalo antes de guardar. Funciona en navegadores con IA integrada, como Chrome de escritorio, y se lee en tu dispositivo.</target>
 </trans-unit>
 <trans-unit id="sbe63aa873406877f">
   <source>To your calendar</source>
@@ -885,10 +853,6 @@
 <trans-unit id="s96fce55b23c12771">
   <source>With your email or Google. If you use email, confirm it from the message we send you.</source>
         <target>Con tu correo o con Google. Si usas correo, confírmalo desde el mensaje que te enviamos.</target>
-</trans-unit>
-<trans-unit id="scbc41b88ab4bf791">
-  <source>Add your first event</source>
-        <target>Añade tu primer evento</target>
 </trans-unit>
 <trans-unit id="sa794e3cda5258531">
   <source>Write it yourself or, if your browser supports it, let the AI read a poster or a text for you. Give it a title, a place, dates with or without a time, up to 10 tags and an image.</source>
@@ -906,14 +870,6 @@
   <source>Invitation sent again.</source>
         <target>Invitación enviada de nuevo.</target>
 </trans-unit>
-<trans-unit id="sdf8dbf248f74a4fb">
-  <source>Your events, your rules</source>
-        <target>Tus eventos, tus reglas</target>
-</trans-unit>
-<trans-unit id="s629234359812440e">
-  <source>You read, edit, invite, remove access and delete the event.</source>
-        <target>Lees, editas, invitas, quitas el acceso y borras el evento.</target>
-</trans-unit>
 <trans-unit id="s923d266bc3ecf142">
   <source>Reads and edits the content. Can't invite or delete.</source>
         <target>Lee y edita el contenido. No puede invitar ni borrar.</target>
@@ -921,10 +877,6 @@
 <trans-unit id="s5ed636b6ad43f214">
   <source>Only reads.</source>
         <target>Solo lee.</target>
-</trans-unit>
-<trans-unit id="s696353dc90b7af16">
-  <source>Anyone can leave an event that was shared with them, and you can delete your account whenever you want.</source>
-        <target>Cualquiera puede salir de un evento que le hayan compartido, y tú puedes borrar tu cuenta cuando quieras.</target>
 </trans-unit>
 <trans-unit id="s7e4aab0df8ec7197">
   <source>Offers by email</source>
@@ -938,33 +890,17 @@
   <source>/assets/landing/hero-en.webp</source>
         <target>/assets/landing/hero-es.webp</target>
 </trans-unit>
-<trans-unit id="s2e5a5ada1a114707">
-  <source>The planu event list with sample events: cover image, date and place on each card</source>
-        <target>La lista de eventos de planu con eventos de ejemplo: imagen de portada, fecha y lugar en cada tarjeta</target>
-</trans-unit>
 <trans-unit id="s9da1c26232ea8233">
   <source>/assets/landing/share-en.webp</source>
         <target>/assets/landing/share-es.webp</target>
-</trans-unit>
-<trans-unit id="s048b0b1343f0dddf">
-  <source>The planu share dialog for an event: the owner, and a guest invited as a viewer</source>
-        <target>El diálogo de compartir de planu para un evento: la persona propietaria y un invitado como lector</target>
 </trans-unit>
 <trans-unit id="s99b0dbf041d97f22">
   <source>/assets/landing/export-en.webp</source>
         <target>/assets/landing/export-es.webp</target>
 </trans-unit>
-<trans-unit id="s047639120dc5608f">
-  <source>The planu event list with the Export calendar menu open, offering to download an .ics file</source>
-        <target>La lista de eventos de planu con el menú “Exportar el calendario” abierto, que ofrece descargar un fichero .ics</target>
-</trans-unit>
 <trans-unit id="s614d14bdcd4e5519">
   <source>/assets/landing/hero-mobile-en.webp</source>
         <target>/assets/landing/hero-mobile-es.webp</target>
-</trans-unit>
-<trans-unit id="s0492a9deb411cb86">
-  <source>Start with your first event</source>
-        <target>Empieza con tu primer evento</target>
 </trans-unit>
 <trans-unit id="s205b3e04ad286caa">
   <source>Already have an account?</source>
@@ -1037,10 +973,6 @@
 <trans-unit id="s6191058392c244a7">
   <source>The name is too long.</source>
   <target>El nombre es demasiado largo.</target>
-</trans-unit>
-<trans-unit id="s2a89f1ca8b007e97">
-  <source>planu, the private event planner</source>
-  <target>planu, el planificador de eventos privado</target>
 </trans-unit>
 <trans-unit id="se724e8e0ccb7f52c">
   <source>Display name</source>
@@ -1429,10 +1361,6 @@
 <trans-unit id="s64df1ed05f6ea057">
   <source>Some actions need a connection</source>
   <target>Algunas acciones necesitan conexión</target>
-</trans-unit>
-<trans-unit id="s940ce7626e57b4c9">
-  <source>Creating an event needs a connection.</source>
-  <target>Crear un evento necesita conexión.</target>
 </trans-unit>
 <trans-unit id="s84f9d24dab994101">
   <source>Deleting your account needs a connection. Try again when you are back online.</source>
@@ -1874,10 +1802,6 @@
   <source>planu can alert you about all your events, before they start and end, and when someone invites you. You can turn it off in the notification settings.</source>
   <target>planu puede avisarte de todos tus eventos, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
-<trans-unit id="s144a29d88cb1c880">
-  <source>With your permission, this device could show the notifications you turn on above: invitations, and every event about to end or start.</source>
-  <target>Con tu permiso, este dispositivo podrá mostrar los avisos que actives arriba: invitaciones y todos los eventos a punto de acabar o empezar.</target>
-</trans-unit>
 <trans-unit id="s94897403a345f617">
   <source>Your answer could not be saved. Please try again.</source>
   <target>No se ha guardado. Inténtalo de nuevo.</target>
@@ -2049,10 +1973,6 @@
 <trans-unit id="s6456dd4a944a4aa5">
   <source>The end date is now the same as the start date.</source>
   <target>La fecha de fin es ahora la misma que la de inicio.</target>
-</trans-unit>
-<trans-unit id="s95633436a1c878f0">
-  <source>You are offline. You cannot create events; changes are sent later.</source>
-  <target>Estás sin conexión. No puedes crear eventos; los cambios se envían cuando vuelva la conexión.</target>
 </trans-unit>
 <trans-unit id="sbcdfe7517bdde3e6">
   <source>That link can't be read. Use a web address such as https://example.com/event.</source>
@@ -2609,6 +2529,86 @@
 <trans-unit id="s6cb60d70460fee98">
   <source>This is a sample plan. Change anything you like, then save it.</source>
   <target>Esto es un plan de ejemplo. Cambia lo que quieras y guárdalo.</target>
+</trans-unit>
+<trans-unit id="s640c249ff0cc1dac">
+  <source>Create, search and filter plans with title, description, location, dates and cover image. Private by default — only you can see yours.</source>
+  <target>Crea, busca y filtra planes con título, descripción, ubicación, fechas e imagen de portada. Privados por defecto — solo tú puedes verlos.</target>
+</trans-unit>
+<trans-unit id="s8c7de7907feaed71">
+  <source>planu, your private planner</source>
+  <target>planu, tu planificador privado</target>
+</trans-unit>
+<trans-unit id="sd9409db3ae13aeeb">
+  <source>Your plans, organised. Share them only with the people you choose.</source>
+  <target>Tus planes, en orden. Compártelos solo con quien tú elijas.</target>
+</trans-unit>
+<trans-unit id="scb0ae3b873697b47">
+  <source>The planu plan list with sample plans: cover image, date and place on each card</source>
+  <target>La lista de planes de planu con planes de ejemplo: imagen de portada, fecha y lugar en cada tarjeta</target>
+</trans-unit>
+<trans-unit id="s79f1a9e566fcf15f">
+  <source>Your plans stay yours alone. Only the people you invite can see them.</source>
+  <target>Tus planes son solo tuyos. Solo los ve quien tú invites.</target>
+</trans-unit>
+<trans-unit id="s68c152e095667fd2">
+  <source>The planu share dialog for a plan: the owner, and a guest invited as a viewer</source>
+  <target>El diálogo de compartir de planu para un plan: la persona propietaria y un invitado como lector</target>
+</trans-unit>
+<trans-unit id="se9d8bf6dcb9350ef">
+  <source>From a poster or a text to a plan</source>
+  <target>De un cartel o un texto al plan</target>
+</trans-unit>
+<trans-unit id="s0761bbd95865de54">
+  <source>Upload a photo of a poster or paste an announcement and planu fills in the plan for you. You review it before saving. It works in browsers with built-in AI, like desktop Chrome, and the reading happens on your device.</source>
+  <target>Sube un cartel o pega un anuncio y planu rellena el plan. Revísalo antes de guardar. Funciona en navegadores con IA integrada, como Chrome de escritorio, y se lee en tu dispositivo.</target>
+</trans-unit>
+<trans-unit id="s666338dff19db8ee">
+  <source>The planu plan list with the Export calendar menu open, offering to download an .ics file</source>
+  <target>La lista de planes de planu con el menú “Exportar el calendario” abierto, que ofrece descargar un fichero .ics</target>
+</trans-unit>
+<trans-unit id="sec86984be22ffabc">
+  <source>Add your first plan</source>
+  <target>Añade tu primer plan</target>
+</trans-unit>
+<trans-unit id="s8c0601d199922622">
+  <source>Your plans, your rules</source>
+  <target>Tus planes, tus reglas</target>
+</trans-unit>
+<trans-unit id="s96d4458577c466b3">
+  <source>You read, edit, invite, remove access and delete the plan.</source>
+  <target>Lees, editas, invitas, quitas el acceso y borras el plan.</target>
+</trans-unit>
+<trans-unit id="sc3199eb37c4c86c3">
+  <source>Anyone can leave a plan that was shared with them, and you can delete your account whenever you want.</source>
+  <target>Cualquiera puede salir de un plan que le hayan compartido, y tú puedes borrar tu cuenta cuando quieras.</target>
+</trans-unit>
+<trans-unit id="s9d9384ec6a7fd8b1">
+  <source>Start with your first plan</source>
+  <target>Empieza con tu primer plan</target>
+</trans-unit>
+<trans-unit id="s2ef4130fc98a1eb8">
+  <source>planu — Your plans, privately</source>
+  <target>planu — Tus planes, en privado</target>
+</trans-unit>
+<trans-unit id="s8bc8935fe38de5b0">
+  <source>Creating a plan needs a connection.</source>
+  <target>Crear un plan necesita conexión.</target>
+</trans-unit>
+<trans-unit id="s4a30f0a10505bc51">
+  <source>You are offline. You cannot create plans; changes are sent later.</source>
+  <target>Estás sin conexión. No puedes crear planes; los cambios se envían cuando vuelva la conexión.</target>
+</trans-unit>
+<trans-unit id="sec0e168a60c6c3f0">
+  <source>This permanently deletes your account: every plan you own, their cover images, and your entry in the directory. Any plan you shared will disappear for the people you invited — they will no longer see it.</source>
+  <target>Esto borra tu cuenta de forma permanente: todos los planes de los que eres propietario, sus imágenes de portada y tu entrada en el directorio. Cualquier plan que hayas compartido desaparecerá para las personas que invitaste — dejarán de verlo.</target>
+</trans-unit>
+<trans-unit id="s1bff38ef2915f314">
+  <source>Deleting plans: <x id="0" equiv-text="${step.done}"/> of <x id="1" equiv-text="${step.total}"/>…</source>
+  <target>Borrando planes: <x id="0" equiv-text="${step.done}"/> de <x id="1" equiv-text="${step.total}"/>…</target>
+</trans-unit>
+<trans-unit id="sbac1d0753c3c8735">
+  <source>With your permission, this device could show the notifications you turn on above: invitations, and every plan about to end or start.</source>
+  <target>Con tu permiso, este dispositivo podrá mostrar los avisos que actives arriba: invitaciones y todos los planes a punto de acabar o empezar.</target>
 </trans-unit>
 </body>
 </file>
