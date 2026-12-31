@@ -179,6 +179,16 @@ function readOption(element: HTMLElement): RadioOption {
 	};
 }
 
+async function revealHow(el: PlanuEventEditor): Promise<void> {
+	const details = el.shadowRoot?.querySelector<HTMLDetailsElement>(
+		'details[data-field="kind"]',
+	);
+	if (details && !details.open) {
+		details.open = true;
+	}
+	await el.updateComplete;
+}
+
 async function readKindControl(
 	el: PlanuEventEditor,
 ): Promise<KindControl | null> {
@@ -197,7 +207,11 @@ async function readKindControl(
 		multiDayEl.closest<HTMLElement>(
 			'wa-radio-group, [role="radiogroup"], fieldset',
 		) ?? multiDayEl.parentElement;
-	if (!container || !isVisible(container)) return null;
+	if (!container) return null;
+	if (!isVisible(container)) {
+		await revealHow(el);
+	}
+	if (!isVisible(container)) return null;
 
 	await settleRadioGroup(container);
 	if (!isVisible(container)) return null;
