@@ -42,19 +42,20 @@ y el proyecto de Firebase; se descarta todo el código de interfaz.
 
 | Capa | Elección |
 | --- | --- |
+| Entorno | Node 24 o superior; monorepo con npm workspaces |
 | Componentes | Lit 3.3 |
-| Librería de UI | Web Awesome 3.11 |
-| Build | Vite 7 |
+| Librería de UI | Web Awesome 3.16 |
+| Build | Vite 8 |
 | Lenguaje | TypeScript 5.9 con `@tsconfig/strictest` |
 | Enrutado | `@lit-labs/router` 0.1 |
 | Estado compartido | `@lit/context` |
 | Validación | Zod 4 |
-| Backend | Firebase 12: Auth, Firestore, Storage |
+| Backend | Firebase 13: Auth, Firestore, Storage y Cloud Functions |
 | IA | Firebase AI Logic híbrido (`firebase/ai`) |
 | Analítica | Firebase Analytics (GA4), tras su puerto propio |
 | Observabilidad | Sentry: errores y rendimiento real de usuario |
 | Landing | `@lit-labs/ssr`, sólo como dependencia de build; 0 KB en el navegador |
-| Tests unitarios | Vitest 4 en navegador real (Playwright/Chromium) |
+| Tests unitarios | Vitest 5; la web, en navegador real (Playwright/Chromium) |
 | Tests e2e | Playwright + axe-core |
 | Calidad | Biome 2, `lit-analyzer` |
 | Despliegue | Firebase Hosting clásico, proyecto `planu-app` |
@@ -89,46 +90,30 @@ npm run emulators           # emuladores: auth 9099, firestore 8181, storage 919
 
 ## Estructura
 
-La migración a arquitectura hexagonal está en marcha —ver
-[`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md)—,
-así que conviven dos organizaciones: por capa donde ya se migró, por
-funcionalidad donde no.
+Arquitectura hexagonal —ver
+[`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md)—:
+las capas y lo que puede importar cada una están en `AGENTS.md`.
 
 ```
 apps/web/
-  app.html                  Única entrada de Vite; la SPA vive bajo /app
+  app.html                  Entrada de Vite para la SPA, que vive bajo /app
   src/
-    main.ts                 Punto de entrada: idioma, tema y arranque
-    app-shell.ts            Router, cabecera y guarda de sesión
-    domain/                 Modelo (Zod) y reglas puras: filter-events,
-                             sort-events, tags, format-dates, build-ics,
-                             google-calendar-url, ai-policy, pick-locale…
-    application/            Casos de uso y sus puertos: ports/session,
-                             event-repository, image-store, account-data,
-                             analytics; sign-in, sign-up, delete-account…
-    infrastructure/firebase/  Adaptadores. El único sitio con `firebase/*`:
-                             config, firebase-provider, session-adapter,
-                             event-repository, image-store, sharing-adapter,
-                             analytics-adapter, account-data-adapter,
-                             observability (Performance; arranca las dos)
-    infrastructure/sentry/  Errores con Sentry, sin Firebase
-    auth/                   login-view, guard
-    events/                 events-view, event-card, event-editor,
-                             event-filters, ai-event-generator,
-                             generate-from-text, suggest-tags, empty-state
-    calendar/               calendar-view, agenda-view, month-grid,
-                             agenda-days, calendar-export
-    sharing/                user-directory, share-dialog, invitations-inbox,
-                             permissions
-    ui/profile/             profile-view (incluye el borrado de cuenta)
-    landing/                landing, legal (privacidad/términos), estilos
-                             propios — prerrenderizada, sin JavaScript
-    lib/                    types (esquema Zod de persistencia), utilidades
+    main.ts                 Punto de entrada
+    domain/                 Modelo (Zod) y reglas puras
+    application/            Casos de uso y sus puertos (ports/)
+    infrastructure/         Adaptadores; firebase/ es el único sitio con
+                            `firebase/*`
+    ui/                     app-shell y los componentes por funcionalidad:
+                            admin, auth, calendar, consent, events, inbox,
+                            install, landing, notifications, profile,
+                            settings, sharing, styles, webmcp
+    i18n/, generated/       Idiomas y ficheros generados
+  arch/                   Guardas de arquitectura
+  rules/                  Tests de reglas de seguridad
   e2e/                    Tests end to end, contra `npm run dev`
   e2e-landing/            Tests end to end de la landing, contra `dist/`
-scripts/
-  build-landing.js        Prerender de la landing + presupuesto de bytes
-packages/                 Paquetes compartidos (vacío)
+apps/functions/           Cloud Functions y migraciones de datos
+scripts/                  Construcción, semillas y administración
 docs/                     Documentación; docs/adr/ decisiones
 tasks/                    plan.md y todo.md
 ```
@@ -137,7 +122,7 @@ Reglas de seguridad en la raíz: `firestore.rules`, `storage.rules`.
 
 ## Modelo de datos
 
-Un evento (`apps/web/src/lib/types.ts`; detalle completo de campos, tipos y
+Un evento (`apps/web/src/domain/event.ts`; detalle completo de campos, tipos y
 límites en [`docs/backend.json`](docs/backend.json) y en `firestore.rules`):
 
 | Campo | Tipo | Notas |
@@ -145,7 +130,12 @@ límites en [`docs/backend.json`](docs/backend.json) y en `firestore.rules`):
 | `title`, `description`, `location` | `string` | `title` con mínimo 3 caracteres |
 | `startDate`, `endDate` | fecha o `null` | opcionales; ver la semántica de rango sin fecha en `filter-events.ts` |
 | `allDay` | `boolean` | por defecto `true`; un evento anterior a esta bandera se lee como día completo |
-| `imageUrl` | `string` | portada en Storage, o vacío |
+| `kind` | `"multiDay" \| "window"`, opcional | qué significa un rango de fechas |
+| `plannedAt`, `plannedDurationMin` | fecha o `null`; entero | opcionales; cuándo se piensa ir, de 15 a 1440 minutos |
+| `shifts`, `closedDays` | listas, opcionales | horarios de apertura y días de cierre ([ADR 0041](docs/adr/0041-horarios-de-apertura-en-el-evento.md)) |
+| `isPublic` | `boolean` | por defecto `false` |
+| `imageUrl`, `coverFocus` | `string`; punto | portada en Storage, o vacío, y su encuadre |
+| `updatedBy` | `string`, opcional | quién hizo el último cambio |
 | `tags` | `string[]` | de cero a diez, normalizadas (recortadas, en minúsculas, sin duplicados) |
 | `userId` | `string` | dueño, fijado al `uid` de quien crea, inmutable |
 | `memberIds` | `string[]` | incluye al dueño; es lo que consulta el listado con `array-contains` |
@@ -154,13 +144,18 @@ límites en [`docs/backend.json`](docs/backend.json) y en `firestore.rules`):
 
 Colecciones auxiliares, sin equivalente en la fase 1:
 
-- `eventInvites/{eventId}_{uid}`: invitación pendiente a un evento —título,
-  quién invita, a quién y con qué rol—; se borra al aceptarla o rechazarla.
-  No hay historial: ver «Fases siguientes».
+- `eventInvites/{eventId}_{uid}`: invitación a un evento —título, quién invita,
+  a quién, con qué rol y en qué estado—; se conserva una vez decidida.
+- `eventInvitesByEmail`: ofertas a un email que aún no tiene cuenta.
 - `userDirectory/{sha256(email)}`: traduce un email a `uid` para poder
   invitar por email. Ver [ADR 0007](docs/adr/0007-client-side-user-directory.md).
-- `userProfiles/{uid}`: nombre y foto públicos de cada usuario, para pintar la
-  lista de invitados de un evento sin exponer emails de terceros.
+- `userProfiles/{uid}`: nombre, foto y nombre de usuario públicos, para pintar
+  la lista de invitados de un evento sin exponer emails de terceros.
+- `userQuotas`, `notificationSettings`, `eventReminders`, `scheduledSends`,
+  `pushTokens` y `suggestedInfo`: cuota de escritura, avisos e información
+  sugerida.
+- `eventShareLinks`, `rateLimits`, `aiQuota`, `aiUsage` y `adminAudit`: enlaces
+  para compartir, límites, consumo de IA y auditoría del panel.
 
 ## Estilo de código
 
@@ -171,7 +166,7 @@ Markdown en español. Elementos personalizados con prefijo `planu-`.
 import "@awesome.me/webawesome/dist/components/card/card.js";
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { StoredEvent } from "../lib/types.js";
+import type { StoredEvent } from "../../domain/event.js";
 
 /** A single event's card in the listing. */
 @customElement("planu-event-card")
@@ -303,10 +298,10 @@ unitario, y todo recorrido de usuario tiene e2e.
 
 | Riesgo | Mitigación |
 | --- | --- |
-| Coste de Gemini en la nube sin control | App Check obligatorio (sin configurar todavía); límite de tamaño de imagen; medir `contextUsage` antes de abrir a terceros |
+| Coste de Gemini en la nube sin control | La nube pasa por una función con App Check, claim `premium` y tope diario ([ADR 0003](docs/adr/0003-generacion-con-ia-hibrida.md)); límite de tamaño de imagen |
 | `wa-date-picker` es Pro | Se usa `wa-input` con `type="date"`/`type="time"` nativos del navegador, sin componente de calendario |
 | Gemini Nano rinde peor que el Gemini de la nube | El resultado siempre pasa por el editor: el usuario revisa antes de guardar. Verificado con sesiones reales del autor (ver `tasks/todo.md`, T23) |
-| Eventos de la fase 1 sin `memberIds` | Quedan ilegibles bajo las reglas de compartición hasta un backfill que sigue sin entregarse — bloquea el despliegue con datos reales, no el desarrollo (ver Checkpoint A en `tasks/plan.md`) |
+| Eventos de la fase 1 sin `memberIds` | Ilegibles bajo las reglas de compartición sin el backfill `scripts/backfill-member-ids.js`; pendiente de comprobar que se haya ejecutado en producción |
 
 ## Preguntas abiertas
 
@@ -314,12 +309,16 @@ unitario, y todo recorrido de usuario tiene e2e.
    comprobar si existen documentos sin `userId`; bajo las reglas vigentes
    quedarían ilegibles para todo el mundo. Ligada a la siguiente: los eventos
    de la propia fase 1 de este proyecto, que sí tienen `userId` pero no
-   `memberIds`, tienen el mismo problema, y su backfill sigue sin entregarse.
-2. **App Check.** Requiere elegir proveedor de atestación y habilitar Blaze. Es
-   requisito de bloqueo antes de abrir la nube a más cuentas que las dos con el claim `premium` y, desde
-   noviembre de 2026, antes de usar Firebase AI Logic en la nube en absoluto.
-3. **Recuperación de contraseña.** Sigue sin `sendPasswordResetEmail`: quien
-   olvide su clave se queda sin autoservicio.
+   `memberIds`, tienen el mismo problema: el backfill existe
+   (`scripts/backfill-member-ids.js`), pero no consta aquí que se haya ejecutado.
+2. **App Check. Resuelta en el código:** reCAPTCHA Enterprise en
+   `apps/web/src/infrastructure/firebase/app-check.ts`, `enforceAppCheck: true`
+   en las funciones invocables de `apps/functions/src/index.ts` y la clave en
+   `.github/workflows/ci.yml` (`VITE_APP_CHECK_SITE_KEY`). Pendiente: la
+   exigencia en la consola de Firebase no se puede comprobar desde el repo.
+3. **Recuperación de contraseña. Resuelta:**
+   `apps/web/src/application/request-password-reset.ts`, usada desde
+   `ui/auth/login-view.ts`.
 4. **Confidencialidad real de las imágenes.** La URL de descarga sigue siendo
    un token portador: quien la tenga accede a la imagen sin sesión, y expulsar
    a alguien de un evento no revoca el acceso a su portada ya vista. Cerrarlo
@@ -350,18 +349,9 @@ todavía falta.
 
 Lo que queda fuera de este documento porque aún no se ha entregado:
 
-- **Registro de invitaciones**, especificado en
-  [`docs/spec-invitation-activity.md`](docs/spec-invitation-activity.md): hoy
-  una invitación es un aviso efímero que se acepta o se rechaza y desaparece,
-  sin dejar historial consultable.
-- **Cierre de la arquitectura hexagonal**, especificado en
-  [`docs/spec-arquitectura-hexagonal.md`](docs/spec-arquitectura-hexagonal.md):
-  el puerto de sesión ya está entregado; los de repositorio de eventos y
-  almacén de imágenes sólo migraron el editor, no el listado ni la tarjeta; y
-  cerrar la frontera a `src/ui/` no se ha empezado.
-- **Flujo único de creación de evento**, especificado en
-  [`docs/spec-flujo-creacion-evento.md`](docs/spec-flujo-creacion-evento.md):
-  el desplegable «Nuevo evento» (crear a mano / generar con IA) se sustituye
-  por un único botón que abre siempre el mismo formulario, con la oferta de
-  IA embebida al principio en vez de en un diálogo aparte.
+- **Historial de invitaciones en la bandeja**, especificado en parte en
+  [`docs/spec-invitation-activity.md`](docs/spec-invitation-activity.md) y en
+  los ADR 0013 y 0015: las invitaciones decididas ya se conservan, pero la
+  bandeja aún no las muestra
+  ([#1331](https://github.com/jorgecasar/planu/issues/1331)).
 </content>
