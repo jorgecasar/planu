@@ -248,7 +248,7 @@ test("las acciones dentro de «⋯» descargan el .ics, borran y abren el diálo
 		"u2",
 	);
 	await chooseMenuAction(viewer, "leave");
-	const dialog = $(viewer, 'wa-dialog[label="Leave event"]') as
+	const dialog = $(viewer, 'wa-dialog[label="Leave plan"]') as
 		| (HTMLElement & { open?: boolean })
 		| null;
 	expect(dialog?.open).toBe(true);

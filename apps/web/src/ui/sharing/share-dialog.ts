@@ -317,7 +317,7 @@ export class PlanuShareDialog extends LitElement {
 					<wa-select
 						name="role"
 						label=${msg("Role")}
-						hint=${msg("Viewer: can see the event. Editor: can also change its details. Neither can invite, remove people or delete the event.")}
+						hint=${msg("Viewer: can see the plan. Editor: can also change its details. Neither can invite, remove people or delete the plan.")}
 						value="viewer"
 					>
 						<wa-option value="viewer">${msg("Viewer")}</wa-option>
@@ -517,12 +517,12 @@ export class PlanuShareDialog extends LitElement {
 			const invited = await sharing.findUserByEmail(email);
 
 			if (invited?.uid === event.userId) {
-				this.error = msg("You already own this event.");
+				this.error = msg("You already own this plan.");
 				return;
 			}
 
 			if (invited && event.memberIds?.includes(invited.uid)) {
-				this.error = msg("That person is already in this event.");
+				this.error = msg("That person is already in this plan.");
 				return;
 			}
 
@@ -530,7 +530,7 @@ export class PlanuShareDialog extends LitElement {
 			// invitations, the first to accept gets in and the rest are told to
 			// try again for something retrying will never fix.
 			if (this.#atCapacity()) {
-				this.error = msg("This event has reached its limit of guests.");
+				this.error = msg("This plan has reached its limit of guests.");
 				return;
 			}
 
@@ -672,7 +672,7 @@ export class PlanuShareDialog extends LitElement {
 
 		this.error = "";
 		if (this.#atCapacity()) {
-			this.error = msg("This event has reached its limit of guests.");
+			this.error = msg("This plan has reached its limit of guests.");
 			return;
 		}
 		this.busy = true;
@@ -731,7 +731,7 @@ export class PlanuShareDialog extends LitElement {
 
 		this.error = "";
 		if (this.#atCapacity()) {
-			this.error = msg("This event has reached its limit of guests.");
+			this.error = msg("This plan has reached its limit of guests.");
 			return;
 		}
 		this.busy = true;

@@ -65,7 +65,7 @@ test("closing the tab gets the browser's warning, saving does not", async ({
 		);
 	expect(await unload()).toBe(true);
 
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	expect(await unload()).toBe(false);

@@ -183,7 +183,7 @@ test("si el evento desaparece sin que lo borre esta página, lo dice", async () 
 	el.eventsSnapshot = { status: "ready", events: [] };
 	el.requestUpdate();
 	await el.updateComplete;
-	expect(el.querySelector("h2")?.textContent).toMatch(/Event not found/);
+	expect(el.querySelector("h2")?.textContent).toMatch(/Plan not found/);
 	expect(navigations).toEqual([]);
 });
 
@@ -191,7 +191,7 @@ test("un id que no existe enseña «Evento no encontrado» con un enlace a la li
 	for (const rest of ["nope/edit", "nope", "nope/other"]) {
 		const { el, navigations } = await mount(rest);
 		expect(el.querySelector("h2")?.textContent).toMatch(
-			/Event not found|Evento no encontrado/,
+			/Plan not found|Plan no encontrado/,
 		);
 		expect(el.querySelector("a[href='/app']")).not.toBeNull();
 		expect(navigations).toEqual([]);

@@ -25,7 +25,7 @@ test("la casilla de acto público se titula It is a public event", async () => {
 		expect(checkbox).not.toBeNull();
 		if (!checkbox) return;
 		const label = checkbox.closest("label");
-		expect(label?.textContent?.trim()).toBe("It is a public event");
+		expect(label?.textContent?.trim()).toBe("It is a public plan");
 	} finally {
 		el.remove();
 	}

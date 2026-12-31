@@ -73,7 +73,7 @@ async function invite(
 }
 
 const ROLE_HELP =
-	"Viewer: can see the event. Editor: can also change its details. Neither can invite, remove people or delete the event.";
+	"Viewer: can see the plan. Editor: can also change its details. Neither can invite, remove people or delete the plan.";
 
 test("the role selector is described by one line naming both roles (GH-270)", async () => {
 	const el = document.createElement("planu-share-dialog");
@@ -366,7 +366,7 @@ test("«Invite again» does not call the port when the event is full (GH-320)", 
 
 	await vi.waitFor(() => expect(el.shadowRoot?.innerHTML).toContain("alert"));
 	expect(el.shadowRoot?.textContent).toContain(
-		"This event has reached its limit of guests.",
+		"This plan has reached its limit of guests.",
 	);
 	expect(sharing.restoreAccessOffer).not.toHaveBeenCalled();
 });
@@ -511,7 +511,7 @@ test("«Undo» does not call the port when the event is full (GH-321)", async ()
 
 	await vi.waitFor(() => expect(el.shadowRoot?.innerHTML).toContain("alert"));
 	expect(el.shadowRoot?.textContent).toContain(
-		"This event has reached its limit of guests.",
+		"This plan has reached its limit of guests.",
 	);
 	expect(sharing.inviteToEvent).not.toHaveBeenCalled();
 });
@@ -611,7 +611,7 @@ test("the owner's own address is refused", async () => {
 	const sharing = fakeSharing(async () => ana);
 
 	expect(await invite(sharing, OWNER.email)).toContain(
-		"You already own this event",
+		"You already own this plan",
 	);
 	expect(sharing.inviteToEvent).not.toHaveBeenCalled();
 	expect(sharing.offerInviteByEmail).not.toHaveBeenCalled();
@@ -623,7 +623,7 @@ test("someone already in the event is refused", async () => {
 	const shared = { ...EVENT, memberIds: [OWNER.uid, bea.uid] };
 
 	expect(await invite(sharing, "bea@example.com", shared)).toContain(
-		"already in this event",
+		"already in this plan",
 	);
 	expect(sharing.inviteToEvent).not.toHaveBeenCalled();
 	expect(sharing.offerInviteByEmail).not.toHaveBeenCalled();

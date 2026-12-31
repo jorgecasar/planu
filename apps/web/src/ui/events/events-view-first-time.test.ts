@@ -94,7 +94,7 @@ test("sin planes, en español: «Apunta tu primer plan», «Nuevo plan», IA y e
 		].map((button) => button.textContent?.trim() ?? "");
 		expect(buttons).toContain("Nuevo plan");
 		expect(buttons).toContain("Generar con IA");
-		expect(buttons).toContain("O prueba con un evento de ejemplo");
+		expect(buttons).toContain("O prueba con un plan de ejemplo");
 	} finally {
 		view.remove();
 	}

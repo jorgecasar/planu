@@ -28,7 +28,7 @@ test("events list, empty and with an event, passes on desktop and mobile", async
 
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Summer concert");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Summer concert" }),
 	).toBeVisible();

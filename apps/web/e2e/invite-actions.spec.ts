@@ -14,7 +14,7 @@ async function inviteGuest(page: Page) {
 	await signIn(page, owner);
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await page.getByRole("heading", { name: title }).waitFor();
 
 	await cardAction(page, "Share");

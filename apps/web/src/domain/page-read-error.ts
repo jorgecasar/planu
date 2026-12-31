@@ -78,47 +78,47 @@ export function explainPageReason(reason: PageReadErrorReason): string {
 	switch (reason) {
 		case "invalid-url":
 			return msg(
-				"That link is not valid. Check it, or create the event by hand.",
+				"That link is not valid. Check it, or create the plan by hand.",
 			);
 		case "blocked-address":
 			return msg(
-				"That address cannot be opened. Use a public web page, or create the event by hand.",
+				"That address cannot be opened. Use a public web page, or create the plan by hand.",
 			);
 		case "too-large":
 			return msg(
-				"That page is too large to read. Paste its text instead, or create the event by hand.",
+				"That page is too large to read. Paste its text instead, or create the plan by hand.",
 			);
 		case "unreadable":
 			return msg(
-				"That page could not be read. Paste its text instead, or create the event by hand.",
+				"That page could not be read. Paste its text instead, or create the plan by hand.",
 			);
 		case "timeout":
 			return msg(
-				"That page took too long to answer. Try again, or create the event by hand.",
+				"That page took too long to answer. Try again, or create the plan by hand.",
 			);
 		case "signed-out":
 			return msg(
-				"Your session has expired. Sign in again to read links, or create the event by hand.",
+				"Your session has expired. Sign in again to read links, or create the plan by hand.",
 			);
 		case "rate-limited":
 			return msg(
-				"You have read too many links for now. Try again later or create the event by hand.",
+				"You have read too many links for now. Try again later or create the plan by hand.",
 			);
 		case "app-check":
 			return msg(
-				"This app could not be verified. Reload the page and try again, or create the event by hand.",
+				"This app could not be verified. Reload the page and try again, or create the plan by hand.",
 			);
 		case "offline":
 			return msg(
-				"You seem to be offline. Reading a link needs a connection. Try again later or create the event by hand.",
+				"You seem to be offline. Reading a link needs a connection. Try again later or create the plan by hand.",
 			);
 		case "service":
 			return msg(
-				"The link reader is not responding right now. Try again in a few minutes or create the event by hand.",
+				"The link reader is not responding right now. Try again in a few minutes or create the plan by hand.",
 			);
 		case "unknown":
 			return msg(
-				"Something went wrong while reading that link. Try again or create the event by hand.",
+				"Something went wrong while reading that link. Try again or create the plan by hand.",
 			);
 	}
 }

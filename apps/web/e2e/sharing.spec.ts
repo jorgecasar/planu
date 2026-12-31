@@ -23,7 +23,7 @@ async function createEvent(page: Page, title: string): Promise<void> {
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	await expectBackOnList(page);
 }
@@ -610,7 +610,7 @@ test("removing a guest and inviting them again gives the same role back once the
 	await remove.click();
 	// The menu fades out, and axe measures colours on whatever is painted.
 	await expect(remove).toBeHidden();
-	await expect(page.getByText(/Remove .* from this event\?/)).toBeVisible();
+	await expect(page.getByText(/Remove .* from this plan\?/)).toBeVisible();
 	await expectNoViolations(page);
 	await page.getByRole("button", { name: "Remove", exact: true }).click();
 	await expect(page.getByText(/Access removed for/)).toBeVisible();

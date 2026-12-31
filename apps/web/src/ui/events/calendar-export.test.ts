@@ -173,7 +173,7 @@ test("sin eventos no dice que les falten fechas: dice que no hay eventos", async
 	await select(el, "ics");
 
 	const aviso = el.shadowRoot?.querySelector("wa-callout")?.textContent ?? "";
-	expect(aviso).toContain("no events to export");
+	expect(aviso).toContain("no plans to export");
 	expect(aviso).not.toContain("no dates");
 
 	el.remove();

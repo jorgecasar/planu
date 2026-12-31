@@ -83,8 +83,8 @@ async function openPlanPage(page: Page, isPublic: boolean): Promise<void> {
 	await page.getByLabel("Location").fill("Madrid");
 	await page.getByText("Image, link and open to anyone").click();
 	await page.getByLabel("More information (link)").fill(INFO_URL);
-	if (isPublic) await page.getByLabel("It is a public event").check();
-	await page.getByRole("button", { name: "Save event" }).click();
+	if (isPublic) await page.getByLabel("It is a public plan").check();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 	await page.getByRole("link", { name: "Concert night", exact: true }).click();
 	await expect(

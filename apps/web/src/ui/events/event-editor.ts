@@ -407,16 +407,16 @@ export class PlanuEventEditor extends LitElement {
 		return html`
 			<section
 				class=${editing ? "editing" : ""}
-				aria-label=${editing ? msg("Edit event") : msg("New event")}
+				aria-label=${editing ? msg("Edit plan") : msg("New plan")}
 			>
-				${editing ? html`<h2>${msg("Edit event")}</h2>` : nothing}
+				${editing ? html`<h2>${msg("Edit plan")}</h2>` : nothing}
 				${
 					this.draft
 						? html`<wa-callout variant="neutral">
 								${
 									this.isSample
 										? msg(
-												"This is a sample event. Change anything you like, then save it.",
+												"This is a sample plan. Change anything you like, then save it.",
 											)
 										: html`${describeInferenceSource(this.draftSource)}.
 											${msg("Review the details before saving.")}`
@@ -435,7 +435,7 @@ export class PlanuEventEditor extends LitElement {
 				${
 					this.coverUploadFailed && this.draft
 						? html`<wa-callout variant="warning" data-cover-upload-failed role="status">
-								${msg("The cover image couldn't be uploaded. The event is ready to review; you can add a cover by hand.")}
+								${msg("The cover image couldn't be uploaded. The plan is ready to review; you can add a cover by hand.")}
 							</wa-callout>`
 						: nothing
 				}
@@ -563,7 +563,7 @@ export class PlanuEventEditor extends LitElement {
 							type="submit"
 							?disabled=${this.saving || this.coverField.uploading}
 						>
-							${this.saving ? msg("Saving…") : msg("Save event")}
+							${this.saving ? msg("Saving…") : msg("Save plan")}
 						</wa-button>
 					</div>
 				</form>
@@ -973,7 +973,7 @@ export class PlanuEventEditor extends LitElement {
 		if (this.event === undefined && !this.connectivity.online()) {
 			this.#fail(
 				msg(
-					"You are offline. A new event needs a connection; you can still edit the ones you have.",
+					"You are offline. A new plan needs a connection; you can still edit the ones you have.",
 				),
 			);
 			return;
@@ -990,7 +990,7 @@ export class PlanuEventEditor extends LitElement {
 			this.#close();
 		} catch {
 			// The user sees the failure and can try again.
-			this.#fail(msg("The event could not be saved. Please try again."));
+			this.#fail(msg("The plan could not be saved. Please try again."));
 		} finally {
 			this.saving = false;
 		}

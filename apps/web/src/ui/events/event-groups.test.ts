@@ -269,7 +269,7 @@ test("el rótulo del pliegue tiene singular de verdad", async () => {
 	const uno = await mount((groupsEl) => {
 		groupsEl.sections = groups({ past: [event("Pasado")] });
 	});
-	expect(details(uno)?.getAttribute("summary")).toBe("Show 1 past event");
+	expect(details(uno)?.getAttribute("summary")).toBe("Show 1 past plan");
 	uno.remove();
 
 	const dos = await mount((groupsEl) => {
@@ -277,7 +277,7 @@ test("el rótulo del pliegue tiene singular de verdad", async () => {
 	});
 	expect(
 		dos.shadowRoot?.querySelector("wa-details")?.getAttribute("summary"),
-	).toBe("Show 2 past events");
+	).toBe("Show 2 past plans");
 	dos.remove();
 });
 

@@ -206,7 +206,7 @@ test("sin conexión con los datos, la vista avisa con una alerta", async () => {
 	const view = await mountView("error");
 	const alert = view.shadowRoot?.querySelector('wa-callout[role="alert"]');
 	expect(alert?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-		"No se pudieron cargar tus eventos. Revisa la conexión y recarga la página. Recargar",
+		"No se pudieron cargar tus planes. Revisa la conexión y recarga la página. Recargar",
 	);
 	view.remove();
 });
@@ -225,12 +225,12 @@ test("cada filtro que vacía la lista dice su propio motivo", async () => {
 
 	await filter(view, { ownership: "shared" });
 	expect(emptyMessage(view)).toBe(
-		"Todavía nadie ha compartido un evento contigo.",
+		"Todavía nadie ha compartido un plan contigo.",
 	);
 
 	await filter(view, { ownership: "mine", searchTerm: "zzz" });
 	expect(emptyMessage(view)).toBe(
-		"Ningún evento coincide con la búsqueda, las etiquetas o el filtro de fechas.",
+		"Ningún plan coincide con la búsqueda, las etiquetas o el filtro de fechas.",
 	);
 
 	view.eventsSnapshot = {
@@ -238,7 +238,7 @@ test("cada filtro que vacía la lista dice su propio motivo", async () => {
 		events: [stored("b", { userId: "u2", memberIds: ["u1", "u2"] })],
 	};
 	await filter(view, { ownership: "mine" });
-	expect(emptyMessage(view)).toBe("Todavía no has creado ningún evento.");
+	expect(emptyMessage(view)).toBe("Todavía no has creado ningún plan.");
 	view.remove();
 });
 
@@ -313,7 +313,7 @@ test("con invitaciones pendientes no dice «no tienes eventos» ni ofrece crear 
 		await view.updateComplete;
 		expect(view.shadowRoot?.querySelector("planu-empty-state")).toBeNull();
 		expect(emptyMessage(view)).toBe(
-			"Acepta la invitación para ver su evento aquí.",
+			"Acepta la invitación para ver su plan aquí.",
 		);
 		const link = view.shadowRoot?.querySelector<HTMLAnchorElement>(
 			`.empty a[href="${INBOX_PATH}"]`,
@@ -472,4 +472,174 @@ test("with no card left to take the focus, a removal sends it to the search fiel
 	);
 
 	await vi.waitFor(() => expect(activeChain(el)).toContain(search));
+});
+
+// ── Drawer results button (HU-1257) ─────────────────────────────────────────
+
+type FilterHost = HTMLElement & { updateComplete: Promise<unknown> };
+type DrawerHost = HTMLElement & { open: boolean };
+type CheckboxHost = HTMLElement & { updateComplete?: Promise<unknown> };
+
+const settle = (): Promise<void> =>
+	new Promise((resolve) => {
+		setTimeout(resolve, 0);
+	});
+
+async function mountViewForUser(
+	uid: string,
+	events: ReturnType<typeof stored>[],
+): Promise<ViewProbe> {
+	const view = document.createElement(
+		"planu-events-view",
+	) as unknown as ViewProbe;
+	view.eventsSnapshot = { status: "ready", events };
+	view.user = { uid };
+	document.body.append(view);
+	await view.updateComplete;
+	const filters = view.shadowRoot?.querySelector<FilterHost>(
+		"planu-event-filters",
+	);
+	await filters?.updateComplete;
+	return view;
+}
+
+async function openFiltersDrawer(view: ViewProbe): Promise<{
+	filters: FilterHost;
+	drawer: DrawerHost;
+}> {
+	const filters = view.shadowRoot?.querySelector<FilterHost>(
+		"planu-event-filters",
+	);
+	if (!filters) throw new Error("planu-event-filters not found");
+	await filters.updateComplete;
+	const drawer = filters.shadowRoot?.querySelector<DrawerHost>("wa-drawer");
+	if (!drawer) throw new Error("wa-drawer not found");
+	const shown = new Promise((resolve) => {
+		drawer.addEventListener("wa-after-show", resolve, { once: true });
+	});
+	filters.shadowRoot
+		?.querySelector<HTMLElement>("wa-button.filters-toggle")
+		?.click();
+	await shown;
+	await filters.updateComplete;
+	return { filters, drawer };
+}
+
+async function toggleTag(
+	view: ViewProbe,
+	filters: FilterHost,
+	tag: string,
+): Promise<void> {
+	const host = filters.shadowRoot?.querySelector<CheckboxHost>(
+		`wa-checkbox[value="${tag}"]`,
+	);
+	if (!host) throw new Error(`Tag checkbox "${tag}" not found`);
+	await host.updateComplete;
+	host.shadowRoot?.querySelector("input")?.click();
+	await settle();
+	await filters.updateComplete;
+	await view.updateComplete;
+	await filters.updateComplete;
+}
+
+function drawerButtonByLabel(
+	drawer: DrawerHost,
+	label: string,
+): HTMLElement | null {
+	const buttons = drawer.querySelectorAll<HTMLElement>("wa-button, button");
+	for (const button of buttons) {
+		if (button.textContent?.replace(/\s+/g, " ").trim() === label) {
+			return button;
+		}
+	}
+	return null;
+}
+
+async function visibleCardIds(view: ViewProbe): Promise<string[]> {
+	await view.updateComplete;
+	const groups = view.shadowRoot?.querySelector<
+		HTMLElement & { updateComplete: Promise<unknown> }
+	>("planu-event-groups");
+	if (!groups) return [];
+	await groups.updateComplete;
+	return [
+		...(groups.shadowRoot?.querySelectorAll<
+			HTMLElement & { event: { id: string } }
+		>("planu-event-card") ?? []),
+	].map((card) => card.event.id);
+}
+
+test("en español, el botón del cajón de filtros dice «Ver N planes», se actualiza en vivo y cierra el cajón", async () => {
+	const uid = "MARKER_HU1257_ES_PLURAL";
+	const view = await mountViewForUser(uid, [
+		stored("a", { userId: uid, memberIds: [uid], tags: ["musica"] }),
+		stored("b", { userId: uid, memberIds: [uid], tags: ["musica"] }),
+		stored("c", { userId: uid, memberIds: [uid], tags: ["arte"] }),
+	]);
+	try {
+		const { filters, drawer } = await openFiltersDrawer(view);
+		expect(drawerButtonByLabel(drawer, "Ver 3 planes")).not.toBeNull();
+
+		await toggleTag(view, filters, "musica");
+		const seeTwo = drawerButtonByLabel(drawer, "Ver 2 planes");
+		expect(seeTwo).not.toBeNull();
+		expect(drawerButtonByLabel(drawer, "Ver 3 planes")).toBeNull();
+
+		seeTwo?.click();
+		await vi.waitFor(() => expect(drawer.open).toBe(false));
+		expect(await visibleCardIds(view)).toEqual(["a", "b"]);
+	} finally {
+		view.remove();
+	}
+});
+
+test("en español, con un solo resultado el botón dice «Ver 1 plan» en singular", async () => {
+	const uid = "MARKER_HU1257_ES_SINGULAR";
+	const view = await mountViewForUser(uid, [
+		stored("a", { userId: uid, memberIds: [uid], tags: ["musica"] }),
+		stored("b", { userId: uid, memberIds: [uid], tags: ["arte"] }),
+	]);
+	try {
+		const { filters, drawer } = await openFiltersDrawer(view);
+		await toggleTag(view, filters, "arte");
+
+		const seeOne = drawerButtonByLabel(drawer, "Ver 1 plan");
+		expect(seeOne).not.toBeNull();
+		expect(drawerButtonByLabel(drawer, "Ver 1 planes")).toBeNull();
+
+		seeOne?.click();
+		await vi.waitFor(() => expect(drawer.open).toBe(false));
+		expect(await visibleCardIds(view)).toEqual(["b"]);
+	} finally {
+		view.remove();
+	}
+});
+
+test("en español, sin resultados el botón ofrece «Quitar filtros» y al pulsarlo limpia los filtros", async () => {
+	const uid = "MARKER_HU1257_ES_EMPTY";
+	const view = await mountViewForUser(uid, [
+		stored("a", { userId: uid, memberIds: [uid], tags: ["musica"] }),
+		stored("b", { userId: uid, memberIds: [uid], tags: ["arte"] }),
+	]);
+	try {
+		const { filters, drawer } = await openFiltersDrawer(view);
+		await toggleTag(view, filters, "musica");
+		await toggleTag(view, filters, "arte");
+
+		const removeFilters = drawerButtonByLabel(drawer, "Quitar filtros");
+		expect(removeFilters).not.toBeNull();
+		expect(drawerButtonByLabel(drawer, "Ver 0 planes")).toBeNull();
+
+		removeFilters?.click();
+		await settle();
+		await filters.updateComplete;
+		await view.updateComplete;
+		await filters.updateComplete;
+
+		expect(await visibleCardIds(view)).toEqual(["a", "b"]);
+		expect(drawerButtonByLabel(drawer, "Quitar filtros")).toBeNull();
+		expect(drawerButtonByLabel(drawer, "Ver 2 planes")).not.toBeNull();
+	} finally {
+		view.remove();
+	}
 });

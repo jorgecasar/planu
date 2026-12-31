@@ -23,10 +23,10 @@ const button = (el: PlanuEmptyState, label: string): HTMLElement =>
 test("explica que no hay eventos y ofrece crear a mano y un ejemplo", async () => {
 	const el = await mount(false);
 
-	expect(el.shadowRoot?.textContent).toContain("You have no events yet.");
+	expect(el.shadowRoot?.textContent).toContain("You have no plans yet.");
 	expect(buttonLabels(el)).toEqual([
-		"Create your first event",
-		"Try a sample event instead",
+		"Create your first plan",
+		"Try a sample plan instead",
 	]);
 
 	el.remove();
@@ -36,9 +36,9 @@ test("con IA disponible también se ofrece generar con IA", async () => {
 	const el = await mount(true);
 
 	expect(buttonLabels(el)).toEqual([
-		"Create your first event",
+		"Create your first plan",
 		"Generate with AI",
-		"Try a sample event instead",
+		"Try a sample plan instead",
 	]);
 
 	el.remove();
@@ -57,7 +57,7 @@ test("crear a mano emite planu-create-event y no decide nada más", async () => 
 	const seen: string[] = [];
 	el.addEventListener("planu-create-event", () => seen.push("create"));
 
-	button(el, "Create your first event").click();
+	button(el, "Create your first plan").click();
 
 	expect(seen).toEqual(["create"]);
 	el.remove();
@@ -82,7 +82,7 @@ test("probar un ejemplo emite planu-try-sample, y no lo hace por su cuenta", asy
 	// Nobody has clicked anything yet: the invitation doesn't act on its own.
 	expect(seen).toEqual([]);
 
-	button(el, "Try a sample event instead").click();
+	button(el, "Try a sample plan instead").click();
 
 	expect(seen).toEqual(["sample"]);
 	el.remove();

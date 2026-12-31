@@ -11,6 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { type DateRangePreset, rangeFor } from "../../domain/date-ranges.js";
 import {
 	countDrawerFilters,
 	type DateRange,
@@ -19,6 +20,7 @@ import {
 import { MediaQueryController, RAIL_QUERY } from "../media-query.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import styles from "./event-filters.css?inline";
+import { renderResultsButton } from "./results-button.js";
 
 export interface FiltersChange extends DateRange {
 	searchTerm: string;
@@ -40,6 +42,9 @@ function readValue(event: globalThis.Event): string {
 	return source?.value ?? "";
 }
 
+/** A preset, or the dates typed by hand («Choose dates», the default). */
+type When = DateRangePreset | "custom";
+
 /** Text search, date range, and which inbox to show. */
 /**
  * What the person typed, kept while the page lives: creating or editing an
@@ -50,6 +55,7 @@ let remembered:
 	| {
 			ownerId: string;
 			searchTerm: string;
+			when: When;
 			from: string;
 			fromTime: string;
 			to: string;
@@ -68,6 +74,7 @@ export class PlanuEventFilters extends LitElement {
 	@state() private drawerOpen = false;
 
 	@state() private searchTerm = "";
+	@state() private when: When = "custom";
 	@state() private from = "";
 	@state() private fromTime = "";
 	@state() private to = "";
@@ -77,6 +84,9 @@ export class PlanuEventFilters extends LitElement {
 
 	/** Whose filters these are, so they are kept for that person only. */
 	@property({ attribute: false }) ownerId: string | undefined;
+
+	/** Plans the current filters leave; unset until the list has loaded. */
+	@property({ attribute: false }) matchCount: number | undefined;
 
 	#restored = false;
 
@@ -88,6 +98,7 @@ export class PlanuEventFilters extends LitElement {
 		const back = remembered?.ownerId === this.ownerId ? remembered : undefined;
 		if (!back) return;
 		this.searchTerm = back.searchTerm;
+		this.when = back.when;
 		this.from = back.from;
 		this.fromTime = back.fromTime;
 		this.to = back.to;
@@ -148,6 +159,7 @@ export class PlanuEventFilters extends LitElement {
 					@wa-after-hide=${this.#onDrawerHidden}
 				>
 					${this.#renderPanel("horizontal")}
+					${this.#renderResults()}
 				</wa-drawer>
 
 				<wa-button
@@ -164,6 +176,7 @@ export class PlanuEventFilters extends LitElement {
 	get #filtered(): boolean {
 		return (
 			this.searchTerm !== "" ||
+			this.when !== "custom" ||
 			this.from !== "" ||
 			this.to !== "" ||
 			this.ownership !== "all" ||
@@ -177,7 +190,7 @@ export class PlanuEventFilters extends LitElement {
 			name="search"
 			autocomplete="off"
 			label=${msg("Search")}
-			placeholder=${msg("Search events")}
+			placeholder=${msg("Search plans")}
 			enterkeyhint="search"
 			.value=${this.searchTerm}
 			@input=${this.#onSearch}
@@ -216,7 +229,28 @@ export class PlanuEventFilters extends LitElement {
 				</wa-radio>
 			</wa-radio-group>
 
-			${this.#renderDates()} ${this.#renderTags()}		</div>`;
+			${this.#renderWhen()}
+			${this.when === "custom" ? this.#renderDates() : nothing}
+			${this.#renderTags()}		</div>`;
+	}
+
+	/** Toggle buttons: a second radio group would pose as another «Show». */
+	#renderWhen() {
+		const options: [When, string][] = [
+			["weekend", msg("This weekend")],
+			["month", msg("This month")],
+			["custom", msg("Choose dates")],
+		];
+		return html`<div class="wa-stack wa-gap-2xs" role="group" aria-label=${msg("When")}>
+			${options.map(
+				([value, label]) => html`<button
+					type="button"
+					class=${this.when === value ? "wa-brand" : "wa-outlined"}
+					aria-pressed=${this.when === value}
+					@click=${() => this.#pickWhen(value)}
+				>${label}</button>`,
+			)}
+		</div>`;
 	}
 
 	#renderDates() {
@@ -262,6 +296,18 @@ export class PlanuEventFilters extends LitElement {
 	#openDrawer(): void {
 		this.drawerOpen = true;
 	}
+
+	#renderResults() {
+		if (this.matchCount === undefined) return nothing;
+		return renderResultsButton(this.matchCount, {
+			show: this.#closeDrawer,
+			clear: this.#reset,
+		});
+	}
+
+	readonly #closeDrawer = (): void => {
+		this.drawerOpen = false;
+	};
 
 	/** Escape, the close button and the backdrop close it from inside; the
 	 * state follows, or the next «Filters» click would set `open` to the value
@@ -317,7 +363,7 @@ export class PlanuEventFilters extends LitElement {
 
 		return html`<wa-checkbox-group
 			label=${msg("Tags")}
-			hint=${msg("An event must have all the tags you pick.")}
+			hint=${msg("A plan must have all the tags you pick.")}
 			orientation="horizontal"
 		>
 			${repeat(
@@ -390,8 +436,23 @@ export class PlanuEventFilters extends LitElement {
 		this.#emit();
 	}
 
+	#pickWhen(chosen: When): void {
+		this.when = chosen;
+		this.#emit();
+	}
+
 	#clear(): void {
+		this.#reset();
+		// The button leaves the DOM now: without this, focus falls to the body
+		// and a keyboard user is thrown back to the top of the page.
+		this.shadowRoot
+			?.querySelector<HTMLElement>("wa-input[type=search]")
+			?.focus();
+	}
+
+	readonly #reset = (): void => {
 		this.searchTerm = "";
+		this.when = "custom";
 		this.from = "";
 		this.fromTime = "";
 		this.to = "";
@@ -399,12 +460,7 @@ export class PlanuEventFilters extends LitElement {
 		this.ownership = "all";
 		this.tags = [];
 		this.#emit();
-		// The button leaves the DOM now: without this, focus falls to the body
-		// and a keyboard user is thrown back to the top of the page.
-		this.shadowRoot
-			?.querySelector<HTMLElement>("wa-input[type=search]")
-			?.focus();
-	}
+	};
 
 	/**
 	 * An empty time means the whole day. A single date without a time also
@@ -415,6 +471,9 @@ export class PlanuEventFilters extends LitElement {
 	 * something that happened at 20:00:30.
 	 */
 	#dateRange(): DateRange {
+		// Worked out on every emit, so a restored preset follows today.
+		if (this.when !== "custom") return rangeFor(this.when, new Date());
+
 		const { from, fromTime, to, toTime } = this;
 		const start = from || (!toTime && to);
 		const end = to || (!fromTime && from);
@@ -432,6 +491,7 @@ export class PlanuEventFilters extends LitElement {
 			remembered = {
 				ownerId: this.ownerId,
 				searchTerm: this.searchTerm,
+				when: this.when,
 				from: this.from,
 				fromTime: this.fromTime,
 				to: this.to,

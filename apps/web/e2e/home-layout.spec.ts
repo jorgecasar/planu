@@ -25,7 +25,7 @@ async function createEvent(
 		await page.getByRole("textbox", { name: "Tags" }).fill(tag);
 		await page.getByRole("textbox", { name: "Tags" }).press("Enter");
 	}
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 	// HU-1201: here an undated plan lands in the folded ideas group.
 	if (!extra.start) await page.locator(".undated wa-details summary").click();
