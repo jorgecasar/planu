@@ -95,11 +95,11 @@ describe("privacy policy (HU-1034)", () => {
 		);
 	});
 
-	it("lists invitations, plans about to end or start, and cancelled shared plans in Notifications", () => {
+	it("lists invitations, plans about to end or start, and changed or cancelled shared plans in Notifications", () => {
 		const text = sectionText(mount(privacyPage()), "Notifications");
 
 		expect(text).toContain(
-			"We send invitations, plans about to end or start, and cancelled shared plans.",
+			"We send invitations, plans about to end or start, and shared plans that change or are cancelled.",
 		);
 		expect(text).not.toContain(
 			"Only invitation notifications are sent for now.",
