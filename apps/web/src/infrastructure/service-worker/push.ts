@@ -10,9 +10,9 @@ import {
 } from "./push-alerts.js";
 
 /**
- * Invitation pushes (HU-896), event alerts (HU-1017) and deleted plans
- * (HU-1337): what the worker shows, and where a tap leads. The text is fixed; ids taken from the push are never
- * shown, and only ever an encoded part of an app path.
+ * Invitation pushes (HU-896), event alerts (HU-1017), deleted plans (HU-1337)
+ * and changed ones (HU-1316): what the worker shows, and where a tap leads.
+ * The text is fixed; ids taken from the push are never shown, and only ever an encoded part of an app path.
  */
 
 interface AppWindow {

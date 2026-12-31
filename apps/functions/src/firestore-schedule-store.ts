@@ -17,7 +17,12 @@ const removeStaleDocs = (firestore: Firestore, eventId: string) =>
 			await transaction.get(firestore.collection("events").doc(eventId))
 		).data();
 		const found = await Promise.all(
-			["eventReminders", "scheduledSends", "eventAttendance"].map((name) =>
+			[
+				"eventReminders",
+				"scheduledSends",
+				"eventAttendance",
+				"eventChangeNotices",
+			].map((name) =>
 				transaction.get(
 					firestore.collection(name).where("eventId", "==", eventId),
 				),

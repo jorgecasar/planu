@@ -163,7 +163,21 @@ export class TagSuggestionController implements ReactiveController {
 		}
 	}
 
-	/** The button, the download's progress and what the AI proposed. */
+	/**
+	 * The button, the download's progress and what the AI proposed. Comments
+	 * stay out of the template: HTML ones ship, in a budgeted chunk.
+	 *
+	 * The button is deliberately explicit: automatic on typing would require a
+	 * debounce with cancellation, and tying it to save —the earlier design— let
+	 * a suggestion in flight apply to a different event if the editor reopened
+	 * in the meantime. Hidden entirely without AI, just like "Generate with
+	 * AI": a button that always fails is worse than no button.
+	 *
+	 * The AI list is deliberately distinct from "Suggested tags": that one
+	 * filters the known vocabulary by what's being typed; this one is proposed
+	 * by the AI on request, and conflating the two would be worse than keeping
+	 * them separate.
+	 */
 	render({
 		available,
 		full,
@@ -172,13 +186,6 @@ export class TagSuggestionController implements ReactiveController {
 		onAccept,
 	}: TagSuggestionView) {
 		return html`
-			<!-- The button is deliberately explicit: automatic on typing
-			     would require a debounce with cancellation, and tying it to
-			     save —the earlier design— let a suggestion in flight apply
-			     to a different event if the editor reopened in the
-			     meantime. Hidden entirely without AI, just like "Generate
-			     with AI": a button that always fails is worse than no
-			     button. -->
 			${
 				available
 					? html`<wa-button
@@ -213,11 +220,6 @@ export class TagSuggestionController implements ReactiveController {
 					: nothing
 			}
 
-			<!-- Deliberately distinct from "Suggested tags": that one
-			     filters the known vocabulary by what's being typed; this
-			     one is proposed by the AI when the button above is
-			     clicked, and conflating the two sections would be worse
-			     than keeping them separate. -->
 			${renderTagList(
 				"ai-suggestions",
 				msg("Tags suggested by AI"),

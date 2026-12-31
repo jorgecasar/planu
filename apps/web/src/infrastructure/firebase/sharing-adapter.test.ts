@@ -2,6 +2,10 @@ import type { FirebaseApp } from "firebase/app";
 import type { Firestore } from "firebase/firestore";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SessionUser } from "../../application/ports/session.js";
+import type {
+	ReceivedInvite,
+	SharingPort,
+} from "../../application/ports/sharing.js";
 import type { WriteRecorder } from "./sharing-adapter.js";
 
 /** Never dereferenced for real: every SDK call this adapter makes is mocked. */
@@ -1294,5 +1298,162 @@ describe("inviteByUsername() (HU-1284)", () => {
 		await expect(
 			adapter.inviteByUsername?.("MARKER_EVENT_HU1284", "ana", "viewer"),
 		).rejects.toBe(failure);
+	});
+});
+
+describe("watchDecidedInvites() (HU-1331)", () => {
+	type DecidedInviteRecord = ReceivedInvite & {
+		status: "accepted" | "declined";
+		decidedAt?: Date | null;
+	};
+
+	type SharingPortWithHistory = SharingPort & {
+		watchDecidedInvites?: (
+			uid: string,
+			onChange: (invites: DecidedInviteRecord[]) => void,
+		) => () => void;
+	};
+
+	const makeAdapter = () =>
+		createSharingAdapter(FAKE_FIRESTORE) as SharingPortWithHistory;
+	const ts = (date: Date) => ({ toDate: () => date });
+	const row = (id: string, data: Record<string, unknown>) => ({
+		id,
+		data: () => data,
+	});
+
+	beforeEach(() => {
+		onSnapshotMock.mockReset();
+	});
+
+	test("subscribes to the invitee's eventInvites and maps accepted and declined records with both dates", () => {
+		const unsubscribe = vi.fn();
+		onSnapshotMock.mockReturnValue(unsubscribe);
+		const onChange = vi.fn();
+		const adapter = makeAdapter();
+
+		expect(typeof adapter.watchDecidedInvites).toBe("function");
+		const stop = adapter.watchDecidedInvites?.("MARKER_GUEST_UID", onChange);
+		expect(stop).toBe(unsubscribe);
+
+		const [listened, onNext, onError] = onSnapshotMock.mock.calls[0] as [
+			{ from: { path: string }; clauses: unknown[][] },
+			(snapshot: { docs: ReturnType<typeof row>[] }) => void,
+			(error: unknown) => void,
+		];
+		expect(listened.from).toEqual({ path: "eventInvites" });
+		expect(listened.clauses).toContainEqual([
+			"inviteeUid",
+			"==",
+			"MARKER_GUEST_UID",
+		]);
+		expect(listened.clauses).not.toContainEqual(["status", "==", "pending"]);
+		expect(typeof onError).toBe("function");
+
+		const created1 = new Date(2027, 0, 5, 10, 0);
+		const decided1 = new Date(2027, 0, 6, 15, 30);
+		const created2 = new Date(2027, 1, 10, 9, 0);
+
+		onNext({
+			docs: [
+				row("e1_guest", {
+					eventId: "e1",
+					eventTitle: "Summer Concert",
+					inviteeUid: "MARKER_GUEST_UID",
+					invitedBy: "MARKER_OWNER_1",
+					invitedByName: "Ana",
+					role: "editor",
+					status: "accepted",
+					createdAt: ts(created1),
+					decidedAt: ts(decided1),
+				}),
+				row("e2_guest", {
+					eventId: "e2",
+					eventTitle: "Team Dinner",
+					inviteeUid: "MARKER_GUEST_UID",
+					invitedByName: "Carlos",
+					role: "viewer",
+					status: "declined",
+					createdAt: ts(created2),
+					decidedAt: null,
+				}),
+			],
+		});
+
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([
+			expect.objectContaining({
+				id: "e1_guest",
+				eventId: "e1",
+				eventTitle: "Summer Concert",
+				inviteeUid: "MARKER_GUEST_UID",
+				invitedBy: "MARKER_OWNER_1",
+				invitedByName: "Ana",
+				role: "editor",
+				status: "accepted",
+				createdAt: created1,
+				decidedAt: decided1,
+			}),
+			expect.objectContaining({
+				id: "e2_guest",
+				eventId: "e2",
+				eventTitle: "Team Dinner",
+				inviteeUid: "MARKER_GUEST_UID",
+				invitedByName: "Carlos",
+				role: "viewer",
+				status: "declined",
+				createdAt: created2,
+				decidedAt: null,
+			}),
+		]);
+	});
+
+	test("excludes pending invitations and ADR 0015 removed tombstones from history", () => {
+		onSnapshotMock.mockReturnValue(() => {});
+		const onChange = vi.fn();
+		const adapter = makeAdapter();
+
+		expect(typeof adapter.watchDecidedInvites).toBe("function");
+		adapter.watchDecidedInvites?.("MARKER_GUEST_UID", onChange);
+
+		const onNext = onSnapshotMock.mock.calls[0]?.[1] as (snapshot: {
+			docs: ReturnType<typeof row>[];
+		}) => void;
+
+		onNext({
+			docs: [
+				row("e1_guest", {
+					eventId: "e1",
+					eventTitle: "Still Pending",
+					inviteeUid: "MARKER_GUEST_UID",
+					invitedByName: "Ana",
+					role: "viewer",
+					status: "pending",
+					createdAt: ts(new Date(2027, 0, 1)),
+					decidedAt: null,
+				}),
+				row("e2_guest", {
+					eventId: "e2",
+					inviteeUid: "MARKER_GUEST_UID",
+					invitedBy: "MARKER_OWNER_1",
+					status: "removed",
+					decidedAt: ts(new Date(2027, 0, 2)),
+				}),
+				row("e3_guest", {
+					eventId: "e3",
+					eventTitle: "Kept Declined",
+					inviteeUid: "MARKER_GUEST_UID",
+					invitedByName: "Bea",
+					role: "editor",
+					status: "declined",
+					createdAt: ts(new Date(2027, 0, 3)),
+					decidedAt: ts(new Date(2027, 0, 4)),
+				}),
+			],
+		});
+
+		const emitted = (onChange.mock.calls[0]?.[0] ??
+			[]) as DecidedInviteRecord[];
+		expect(emitted.map((item) => item.id)).toEqual(["e3_guest"]);
+		expect(emitted[0]?.status).toBe("declined");
 	});
 });

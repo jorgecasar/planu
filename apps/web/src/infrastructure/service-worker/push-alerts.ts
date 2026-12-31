@@ -8,6 +8,7 @@ type Kind = "starting" | "expiring";
 interface Texts {
 	invitation: string;
 	deleted: string;
+	changed: string;
 	one: Readonly<Record<Kind, string>>;
 	many: Readonly<Record<Kind | "mixed", (count: number) => string>>;
 }
@@ -17,6 +18,7 @@ export const TEXTS: Readonly<Record<string, Texts>> = {
 	en: {
 		invitation: "You have a new invitation",
 		deleted: "A shared plan has been cancelled",
+		changed: "A shared plan has changed",
 		one: {
 			starting: "A plan is about to start",
 			expiring: "A plan is about to expire",
@@ -30,6 +32,7 @@ export const TEXTS: Readonly<Record<string, Texts>> = {
 	es: {
 		invitation: "Tienes una invitación nueva",
 		deleted: "Un plan compartido se ha cancelado",
+		changed: "Un plan compartido ha cambiado",
 		one: {
 			starting: "Un plan está a punto de empezar",
 			expiring: "Un plan está a punto de caducar",
@@ -93,6 +96,13 @@ export function noticeOf(data: unknown): Notice {
 	// A deleted plan has no page left: the tap opens the plan list (HU-1337).
 	if (field(data, "kind") === "deleted") {
 		return { body: (texts) => texts.deleted, target: { home: true } };
+	}
+	if (field(data, "kind") === "changed") {
+		const eventId = eventIdOf(data);
+		return {
+			body: (texts) => texts.changed,
+			target: eventId ? { eventId } : { home: true },
+		};
 	}
 	const inviteId = textOf(data, "inviteId");
 	const kind = kindOf(data);
