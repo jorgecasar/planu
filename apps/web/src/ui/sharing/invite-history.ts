@@ -140,8 +140,8 @@ export class PlanuInviteHistory extends LitElement {
 				<p>
 					${
 						invite.role === "editor"
-							? msg(str`${who} invited you to edit this plan.`)
-							: msg(str`${who} invited you to see this plan.`)
+							? msg(str`Invitation from ${who} to edit this plan.`)
+							: msg(str`Invitation from ${who} to view this plan.`)
 					}
 				</p>
 				<p><strong>${status === "accepted" ? msg("Accepted") : msg("Declined")}</strong></p>

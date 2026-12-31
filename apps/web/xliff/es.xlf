@@ -2666,6 +2666,14 @@
   <source>Move back to pending</source>
   <target>Volver a pendiente</target>
 </trans-unit>
+<trans-unit id="sdc2014c00758da72">
+  <source>Invitation from <x id="0" equiv-text="${who}"/> to edit this plan.</source>
+  <target>Invitación de <x id="0" equiv-text="${who}"/> para editar este plan.</target>
+</trans-unit>
+<trans-unit id="s9789330aa2404afd">
+  <source>Invitation from <x id="0" equiv-text="${who}"/> to view this plan.</source>
+  <target>Invitación de <x id="0" equiv-text="${who}"/> para ver este plan.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
