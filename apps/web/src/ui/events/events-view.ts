@@ -235,7 +235,7 @@ export class PlanuEventsView extends LitElement {
 
 		return html`
       <div class=${firstTime ? "layout first-time" : "layout"}>
-        ${firstTime ? nothing : this.#renderFilters(all)}
+        ${firstTime ? nothing : this.#renderFilters(all, visible.length)}
 
         ${
 					all.length > 0
@@ -270,9 +270,11 @@ export class PlanuEventsView extends LitElement {
 			root.querySelector<HTMLElement>("planu-empty-state, .empty a")?.focus();
 	}
 
-	#renderFilters(all: StoredEvent[]) {
+	#renderFilters(all: StoredEvent[], matches: number) {
+		const ready = this.eventsSnapshot?.status === "ready";
 		return html`<planu-event-filters
       .ownerId=${this.user?.uid}
+      .matchCount=${ready ? matches : undefined}
       .availableTags=${collectTags(all)}
       @planu-filters-change=${this.#onFilters}
     ></planu-event-filters>`;

@@ -20,6 +20,7 @@ import {
 import { MediaQueryController, RAIL_QUERY } from "../media-query.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import styles from "./event-filters.css?inline";
+import { renderResultsButton } from "./results-button.js";
 
 export interface FiltersChange extends DateRange {
 	searchTerm: string;
@@ -83,6 +84,9 @@ export class PlanuEventFilters extends LitElement {
 
 	/** Whose filters these are, so they are kept for that person only. */
 	@property({ attribute: false }) ownerId: string | undefined;
+
+	/** Plans the current filters leave; unset until the list has loaded. */
+	@property({ attribute: false }) matchCount: number | undefined;
 
 	#restored = false;
 
@@ -155,6 +159,7 @@ export class PlanuEventFilters extends LitElement {
 					@wa-after-hide=${this.#onDrawerHidden}
 				>
 					${this.#renderPanel("horizontal")}
+					${this.#renderResults()}
 				</wa-drawer>
 
 				<wa-button
@@ -292,6 +297,18 @@ export class PlanuEventFilters extends LitElement {
 		this.drawerOpen = true;
 	}
 
+	#renderResults() {
+		if (this.matchCount === undefined) return nothing;
+		return renderResultsButton(this.matchCount, {
+			show: this.#closeDrawer,
+			clear: this.#reset,
+		});
+	}
+
+	readonly #closeDrawer = (): void => {
+		this.drawerOpen = false;
+	};
+
 	/** Escape, the close button and the backdrop close it from inside; the
 	 * state follows, or the next «Filters» click would set `open` to the value
 	 * it already has. The target check ignores nested `wa-after-hide`. */
@@ -425,6 +442,15 @@ export class PlanuEventFilters extends LitElement {
 	}
 
 	#clear(): void {
+		this.#reset();
+		// The button leaves the DOM now: without this, focus falls to the body
+		// and a keyboard user is thrown back to the top of the page.
+		this.shadowRoot
+			?.querySelector<HTMLElement>("wa-input[type=search]")
+			?.focus();
+	}
+
+	readonly #reset = (): void => {
 		this.searchTerm = "";
 		this.when = "custom";
 		this.from = "";
@@ -434,12 +460,7 @@ export class PlanuEventFilters extends LitElement {
 		this.ownership = "all";
 		this.tags = [];
 		this.#emit();
-		// The button leaves the DOM now: without this, focus falls to the body
-		// and a keyboard user is thrown back to the top of the page.
-		this.shadowRoot
-			?.querySelector<HTMLElement>("wa-input[type=search]")
-			?.focus();
-	}
+	};
 
 	/**
 	 * An empty time means the whole day. A single date without a time also

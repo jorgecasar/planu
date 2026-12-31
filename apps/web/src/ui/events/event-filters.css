@@ -21,6 +21,10 @@ wa-drawer::part(title) {
 	font-family: var(--wa-font-family-heading);
 }
 
+wa-button.results {
+	inline-size: 100%;
+}
+
 /* Desktop rail (HU-978): everything inline, with its own scroll when
    taller than the window. */
 aside {
