@@ -4,24 +4,26 @@
  *
  * `NotificationSettingsPort` (HU-825) lives here too: the export reads the same
  * document, and the cap on files coupled to Firebase leaves no room for one more.
- * The same cap puts `PushRegistrationPort` (HU-901) and `EventReminderPort`
- * (HU-1015) here.
+ * The same cap puts `PushRegistrationPort` (HU-901), `EventReminderPort`
+ * (HU-1015) and `EventAttendancePort` (HU-1323) here.
  */
 
 import type { FirebaseApp } from "firebase/app";
-import type { Firestore } from "firebase/firestore";
+import type { DocumentData, Firestore } from "firebase/firestore";
 import {
 	collection,
 	deleteDoc,
 	doc,
 	getDoc,
 	getDocs,
+	onSnapshot,
 	query,
 	serverTimestamp,
 	setDoc,
 	where,
 } from "firebase/firestore";
 import type { AccountExportPort } from "../../application/ports/account-export.js";
+import type { EventAttendancePort } from "../../application/ports/event-attendance.js";
 import type { EventReminderPort } from "../../application/ports/event-reminder.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import type { PushRegistrationPort } from "../../application/ports/push-registration.js";
@@ -34,6 +36,10 @@ import type {
 	ShareLinkDates,
 } from "../../domain/account-export.js";
 import { appConnectivity } from "../../domain/connectivity.js";
+import {
+	eventAttendanceInputSchema,
+	eventAttendanceSchema,
+} from "../../domain/event-attendance.js";
 import {
 	eventReminderSchema,
 	parseEventReminder,
@@ -105,6 +111,64 @@ export function createEventReminderAdapter(
 		},
 		async delete(eventId, uid) {
 			const write = deleteDoc(reminderRef(firestore, eventId, uid));
+			await boundedWrite(write, online, graceMs);
+		},
+	};
+}
+
+const attendanceRef = (firestore: Firestore, eventId: string, uid: string) =>
+	doc(firestore, "eventAttendance", `${eventId}_${uid}`);
+
+const toAttendance = (data: DocumentData) =>
+	eventAttendanceSchema.parse({
+		...data,
+		updatedAt: data["updatedAt"]?.toDate() ?? null,
+	});
+
+/** A stored answer that does not parse reaches `onError`, never dropped. */
+function observeAttendance(
+	firestore: Firestore,
+	...[eventId, onChange, onError]: Parameters<EventAttendancePort["observe"]>
+): () => void {
+	// The rules only allow listing with a filter on one `eventId`.
+	const answers = query(
+		collection(firestore, "eventAttendance"),
+		where("eventId", "==", eventId),
+	);
+	return onSnapshot(
+		answers,
+		(snapshot) => {
+			try {
+				onChange(snapshot.docs.map((d) => toAttendance(d.data())));
+			} catch (error) {
+				onError(error as Error);
+			}
+		},
+		onError,
+	);
+}
+
+export function createEventAttendanceAdapter(
+	firestore: Firestore,
+	online: () => boolean = () => appConnectivity().online(),
+	graceMs = 4000,
+): EventAttendancePort {
+	return {
+		observe: (...args) => observeAttendance(firestore, ...args),
+		async save(eventId, uid, attendance) {
+			const { answer, guests } = eventAttendanceInputSchema.parse(attendance);
+			const write = setDoc(attendanceRef(firestore, eventId, uid), {
+				eventId,
+				userId: uid,
+				answer,
+				// The whole document is replaced, so a no drops earlier companions.
+				...(answer === "yes" && guests > 0 ? { guests } : {}),
+				updatedAt: serverTimestamp(),
+			});
+			await boundedWrite(write, online, graceMs);
+		},
+		async delete(eventId, uid) {
+			const write = deleteDoc(attendanceRef(firestore, eventId, uid));
 			await boundedWrite(write, online, graceMs);
 		},
 	};

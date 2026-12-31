@@ -35,6 +35,7 @@ import {
 } from "../../application/ports/analytics.js";
 import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { errorReporterContext } from "../../application/ports/error-reporter.js";
+import { eventAttendanceContext } from "../../application/ports/event-attendance.js";
 import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
 import { pageReaderContext } from "../../application/ports/page-reader.js";
 import {
@@ -277,6 +278,10 @@ export class PlanuFirebaseProvider extends LitElement {
 
 	readonly #eventReminder = new ContextProvider(this, {
 		context: eventReminderContext,
+	});
+
+	readonly #eventAttendance = new ContextProvider(this, {
+		context: eventAttendanceContext,
 	});
 
 	readonly #pushRegistration = new ContextProvider(this, {
@@ -536,6 +541,9 @@ export class PlanuFirebaseProvider extends LitElement {
 			this.#notificationSettings.setValue(settings);
 			this.#eventReminder.setValue(
 				exportModule.createEventReminderAdapter(firestore),
+			);
+			this.#eventAttendance.setValue(
+				exportModule.createEventAttendanceAdapter(firestore),
 			);
 			const push = exportModule.createPushRegistrationAdapter(
 				this.#core.app,
