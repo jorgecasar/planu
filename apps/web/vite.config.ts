@@ -152,14 +152,18 @@ export default defineConfig(({ mode, command }) => {
 							// one entry less in the shell's preload map.
 							{
 								name: "lit-context",
-								// The stale chunk reload rides along: `domain` is full.
-								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$|\/ui\/reload-on-stale-chunk\.ts$/,
+								// The stale chunk reload rides along: `domain` is full. So do
+								// the username validator (in the profile's or the share
+								// dialog's chunk, the other one would preload that whole page)
+								// and, one entry less each, the busy guard and the badge with
+								// `withUsername`.
+								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$|\/ui\/reload-on-stale-chunk\.ts$|\/domain\/(username|busy-guard)\.ts$|\/ui\/sharing\/with-username\.ts$/,
 							},
 							// Out of `profile-view`, which is at its budget: a static
 							// import of a chunk costs less there than an `import()`.
 							{
 								name: "profile-form",
-								test: /\/(domain\/username|ui\/profile\/(username-(form|messages)|report-problem-link|reports-consent-row))\.ts$/,
+								test: /\/ui\/profile\/(username-(form|messages)|report-problem-link|reports-consent-row)\.ts$/,
 								// Its Web Awesome imports are shared: they stay where they are.
 								includeDependenciesRecursively: false,
 							},
@@ -169,7 +173,7 @@ export default defineConfig(({ mode, command }) => {
 								// The name is repeated in that map: it reuses a prefix
 								// already there, so it gzips to less.
 								name: "share",
-								test: /\/(domain\/invite-event-details|ui\/sharing\/(username-invite|person-actions-controller|share-dialog-sections))\.ts$/,
+								test: /\/(domain\/(invite-event-details|invitee)|ui\/sharing\/(email-invite|username-invite|person-actions-controller|share-dialog-sections))\.ts$/,
 								includeDependenciesRecursively: false,
 							},
 							// Same reason, for the account's export. It shares the chunk of
