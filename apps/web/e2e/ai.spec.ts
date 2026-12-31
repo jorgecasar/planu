@@ -94,7 +94,7 @@ test("el texto pegado se ofrece junto a la imagen, y su fallo tampoco bloquea", 
 	// El navegador dice tener el modelo listo y aun así no sale nada: la culpa
 	// se le echa al texto, no a la IA, y se ofrece salida.
 	await expect(page.getByRole("alert")).toContainText(
-		"no event could be found in that text",
+		"no plan could be found in that text",
 		{ ignoreCase: true },
 	);
 
@@ -173,7 +173,7 @@ test("si la IA no está lista lo dice y no bloquea el alta manual", async ({
 	// En este entorno no hay IA integrada ni backend en la nube configurado.
 	// Lo importante es que el fallo se explique y deje salida, no que reviente.
 	await expect(page.getByRole("alert")).toContainText(
-		"you can still create the event by hand",
+		"you can still create the plan by hand",
 		{ ignoreCase: true },
 	);
 

@@ -214,10 +214,6 @@
   <source>Saving the image…</source>
         <target>Guardando la imagen…</target>
 </trans-unit>
-<trans-unit id="se659b3e2fd393cb3">
-  <source>Event generation is unavailable right now. You can still create the event by hand.</source>
-        <target>La generación con IA no está disponible ahora mismo. Puedes crear el evento a mano.</target>
-</trans-unit>
 <trans-unit id="se3bb30d68543ce28">
   <source>The first time, your browser downloads the AI model. It can take a few minutes and only happens once.</source>
         <target>La primera vez, tu navegador descarga el modelo de IA. Puede tardar unos minutos y solo ocurre una vez.</target>
@@ -421,18 +417,6 @@
 <trans-unit id="s2e422c19ed3903bd">
   <source>Past</source>
         <target>Pasados</target>
-</trans-unit>
-<trans-unit id="s904eb581ea5ae530">
-  <source>No event could be found in that text. Add the date and the place, or create the event by hand.</source>
-        <target>No hemos encontrado ningún evento en ese texto. Añade la fecha y el lugar, o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s66c3646cd8886258">
-  <source>That text is too long. Leave just the part that describes the event.</source>
-        <target>Ese texto es demasiado largo. Deja solo la parte que describe el evento.</target>
-</trans-unit>
-<trans-unit id="s910a464b5ec8cba4">
-  <source>Paste the text of the event first.</source>
-        <target>Pega antes el texto del evento.</target>
 </trans-unit>
 <trans-unit id="s3b857fd430a74794">
   <source>Generate with AI</source>
@@ -1098,18 +1082,6 @@
   <source>Anonymised AI usage records — the model, the token counts and the date of each cloud generation — are kept to size the service; once your account is deleted they no longer identify it.</source>
         <target>Los registros anonimizados de uso de IA —el modelo, el número de tokens y la fecha de cada generación en la nube— se conservan para dimensionar el servicio; una vez borrada tu cuenta ya no la identifican.</target>
 </trans-unit>
-<trans-unit id="sd5049e363679d89c">
-  <source>The cloud could not verify this app. Reload the page and try again; if it keeps failing, create the event by hand.</source>
-        <target>La nube no ha podido verificar la aplicación. Recarga la página e inténtalo de nuevo; si sigue fallando, crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s856cdb24e4a176e4">
-  <source>Your session has expired. Sign in again to generate events with AI.</source>
-        <target>Tu sesión ha caducado. Vuelve a iniciar sesión para generar eventos con IA.</target>
-</trans-unit>
-<trans-unit id="sa1d88eb9cfe08f33">
-  <source>Generating events in the cloud is a premium feature. You can still create the event by hand.</source>
-        <target>Generar eventos en la nube es una función premium. Puedes crear el evento a mano.</target>
-</trans-unit>
 <trans-unit id="s740ce5082f57d2e2">
   <source>That text or image is too large for the cloud. Use a shorter text or a smaller image.</source>
         <target>Ese texto o imagen es demasiado grande para la nube. Usa un texto más corto o una imagen más pequeña.</target>
@@ -1117,10 +1089,6 @@
 <trans-unit id="s4871b9086baf7da8">
   <source>You seem to be offline. Check your connection and try again.</source>
         <target>Parece que no tienes conexión. Revisa tu conexión e inténtalo de nuevo.</target>
-</trans-unit>
-<trans-unit id="s448c9395ffd0eb0b">
-  <source>The AI service is not responding right now. Try again in a few minutes or create the event by hand.</source>
-        <target>El servicio de IA no responde ahora mismo. Inténtalo en unos minutos o crea el evento a mano.</target>
 </trans-unit>
 <trans-unit id="s328900b326ff73f9">
   <source><x id="0" equiv-text="${tokens}"/> tokens</source>
@@ -1133,14 +1101,6 @@
 <trans-unit id="s54a7f6b6b9e2246f">
   <source>Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. We keep no backups of the database.</source>
         <target>Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. No guardamos copias de seguridad de la base de datos.</target>
-</trans-unit>
-<trans-unit id="s170ee6b60e074f7e">
-  <source>You have reached the limit of AI generations for now. Try again later or create the event by hand.</source>
-        <target>Has alcanzado el límite de generaciones con IA por ahora. Inténtalo más tarde o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s950d8836cdad43a0">
-  <source>The AI declined to process that content. Change the text or image and try again, or create the event by hand.</source>
-  <target>La IA ha rechazado procesar ese contenido. Cambia el texto o la imagen e inténtalo de nuevo, o crea el evento a mano.</target>
 </trans-unit>
 <trans-unit id="sa60d6243f6469c7d">
   <source>This page could not be loaded. Check your connection and reload.</source>
@@ -1502,10 +1462,6 @@
   <source>Nothing is saved until you review it.</source>
   <target>No se guarda nada hasta que lo revises.</target>
 </trans-unit>
-<trans-unit id="s15167f4cdc22bdd6">
-  <source>You are offline. The AI needs a connection to download its model or to run in the cloud. You can still create the event by hand.</source>
-  <target>Sin conexión. La IA la necesita para descargar su modelo o funcionar en la nube. Puedes crear el evento a mano.</target>
-</trans-unit>
 <trans-unit id="sf3c9b70b9b78d04a">
   <source>Choose a photo or screenshot of the poster or flyer</source>
   <target>Elige una foto o captura del cartel o folleto</target>
@@ -1517,10 +1473,6 @@
 <trans-unit id="s87c82b56d56ff286">
   <source>Paste the text of an invitation, email, message or announcement</source>
   <target>Pega el texto de una invitación, un correo, un mensaje o un anuncio</target>
-</trans-unit>
-<trans-unit id="sc2b8869c3494e16b">
-  <source>No event could be found in that photo. Try a sharper one, or create the event by hand.</source>
-  <target>No hemos encontrado ningún evento en esa foto. Prueba con una más nítida o crea el evento a mano.</target>
 </trans-unit>
 <trans-unit id="s20ebe3a795b004d5">
   <source>Write it by hand, or let the AI fill it in from a poster, a flyer or a text.</source>
@@ -1674,14 +1626,6 @@
   <source>From a link</source>
   <target>Desde un enlace</target>
 </trans-unit>
-<trans-unit id="s6f82c4f19069c6b8">
-  <source>Link to the event page</source>
-  <target>Enlace a la página del evento</target>
-</trans-unit>
-<trans-unit id="s977e0d5d0ee1b92d">
-  <source>No event could be found on that page. Paste its text instead, or create the event by hand.</source>
-  <target>No se ha encontrado ningún evento en esa página. Pega su texto o crea el evento a mano.</target>
-</trans-unit>
 <trans-unit id="sb69cdaeb052c35d0">
   <source>The description is too long.</source>
   <target>La descripción es demasiado larga.</target>
@@ -1767,8 +1711,8 @@
   <target>Aquí no llegará.</target>
 </trans-unit>
 <trans-unit id="ed">
-  <source>planu can remind you about all your events. You can turn it off in the notification settings.</source>
-  <target>planu puede avisarte de todos tus eventos. Puedes desactivarlo en los ajustes de avisos.</target>
+  <source>planu can remind you about all your plans. You can turn it off in the notification settings.</source>
+  <target>planu puede avisarte de todos tus planes. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
 <trans-unit id="s476f1e9206981660">
   <source>Your plan (optional)</source>
@@ -1797,10 +1741,6 @@
 <trans-unit id="s66ec14b090a0c8fe">
   <source>Turn on alerts</source>
   <target>Activar avisos</target>
-</trans-unit>
-<trans-unit id="s4eb91f6fbac61877">
-  <source>planu can alert you about all your events, before they start and end, and when someone invites you. You can turn it off in the notification settings.</source>
-  <target>planu puede avisarte de todos tus eventos, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
 <trans-unit id="s94897403a345f617">
   <source>Your answer could not be saved. Please try again.</source>
@@ -1846,18 +1786,6 @@
   <source>Outside opening hours.</source>
   <target>Fuera del horario de apertura.</target>
 </trans-unit>
-<trans-unit id="s868fa373b0e9ebd6">
-  <source><x id="0" equiv-text="${this.events.length}"/> events were found. Keep the ones you want to create.</source>
-  <target>Se han encontrado <x id="0" equiv-text="${this.events.length}"/> eventos. Deja marcados los que quieras crear.</target>
-</trans-unit>
-<trans-unit id="s7fbe9bc1d2d59198">
-  <source>Create <x id="0" equiv-text="${count}"/> events</source>
-  <target>Crear <x id="0" equiv-text="${count}"/> eventos</target>
-</trans-unit>
-<trans-unit id="s9274277cf2fb9a88">
-  <source><x id="0" equiv-text="${created.length}"/> events created.</source>
-  <target>Eventos creados: <x id="0" equiv-text="${created.length}"/>.</target>
-</trans-unit>
 <trans-unit id="sdf074e0bb3ace320">
   <source><x id="0" equiv-text="${failed.length}"/> could not be created:</source>
   <target>No se han podido crear <x id="0" equiv-text="${failed.length}"/>:</target>
@@ -1865,14 +1793,6 @@
 <trans-unit id="s17f4e2e18d18c584">
   <source><x id="0" equiv-text="${leftOut}"/> left out.</source>
   <target>Descartados: <x id="0" equiv-text="${leftOut}"/>.</target>
-</trans-unit>
-<trans-unit id="s485eb5568ee2dbab">
-  <source>Go to my events</source>
-  <target>Ir a mis eventos</target>
-</trans-unit>
-<trans-unit id="sab4b79ef9183595d">
-  <source>You are offline. New events need a connection.</source>
-  <target>No tienes conexión. Los eventos nuevos la necesitan.</target>
 </trans-unit>
 <trans-unit id="sc6481a4c8ac405f3">
   <source>Preview in the list</source>
@@ -1973,10 +1893,6 @@
 <trans-unit id="s6456dd4a944a4aa5">
   <source>The end date is now the same as the start date.</source>
   <target>La fecha de fin es ahora la misma que la de inicio.</target>
-</trans-unit>
-<trans-unit id="sbcdfe7517bdde3e6">
-  <source>That link can't be read. Use a web address such as https://example.com/event.</source>
-  <target>No se puede leer ese enlace. Usa una dirección web como https://example.com/event.</target>
 </trans-unit>
 <trans-unit id="sc7dce0043c576b78">
   <source>Checking whether the AI is available…</source>
@@ -2609,6 +2525,90 @@
 <trans-unit id="sbac1d0753c3c8735">
   <source>With your permission, this device could show the notifications you turn on above: invitations, and every plan about to end or start.</source>
   <target>Con tu permiso, este dispositivo podrá mostrar los avisos que actives arriba: invitaciones y todos los planes a punto de acabar o empezar.</target>
+</trans-unit>
+<trans-unit id="scc6b325bcf292613">
+  <source>You are offline. The AI needs a connection to download its model or to run in the cloud. You can still create the plan by hand.</source>
+  <target>Sin conexión. La IA la necesita para descargar su modelo o funcionar en la nube. Puedes crear el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s52489ed4690a978f">
+  <source>Link to the plan page</source>
+  <target>Enlace a la página del plan</target>
+</trans-unit>
+<trans-unit id="s938aea5ca216080b">
+  <source>That link can't be read. Use a web address such as https://example.com/plan.</source>
+  <target>No se puede leer ese enlace. Usa una dirección web como https://example.com/plan.</target>
+</trans-unit>
+<trans-unit id="se3c97a63b1b2b315">
+  <source>No plan could be found in that photo. Try a sharper one, or create the plan by hand.</source>
+  <target>No hemos encontrado ningún plan en esa foto. Prueba con una más nítida o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s8d3c4c78b99bc37f">
+  <source>No plan could be found on that page. Paste its text instead, or create the plan by hand.</source>
+  <target>No se ha encontrado ningún plan en esa página. Pega su texto o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s176688ac7a23ff24">
+  <source>No plan could be found in that text. Add the date and the place, or create the plan by hand.</source>
+  <target>No hemos encontrado ningún plan en ese texto. Añade la fecha y el lugar, o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s84648f30d31ea209">
+  <source>The cloud could not verify this app. Reload the page and try again; if it keeps failing, create the plan by hand.</source>
+  <target>La nube no ha podido verificar la aplicación. Recarga la página e inténtalo de nuevo; si sigue fallando, crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="saa506ce97e8a02c5">
+  <source>Your session has expired. Sign in again to generate plans with AI.</source>
+  <target>Tu sesión ha caducado. Vuelve a iniciar sesión para generar planes con IA.</target>
+</trans-unit>
+<trans-unit id="sffa695b5b00a41d7">
+  <source>Generating plans in the cloud is a premium feature. You can still create the plan by hand.</source>
+  <target>Generar planes en la nube es una función premium. Puedes crear el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s8410d1d89911cb9b">
+  <source>You have reached the limit of AI generations for now. Try again later or create the plan by hand.</source>
+  <target>Has alcanzado el límite de generaciones con IA por ahora. Inténtalo más tarde o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="sbf7ba4f1f4373894">
+  <source>The AI service is not responding right now. Try again in a few minutes or create the plan by hand.</source>
+  <target>El servicio de IA no responde ahora mismo. Inténtalo en unos minutos o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s186f9c7cabb0a47d">
+  <source>The AI declined to process that content. Change the text or image and try again, or create the plan by hand.</source>
+  <target>La IA ha rechazado procesar ese contenido. Cambia el texto o la imagen e inténtalo de nuevo, o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="se388a75e5681760d">
+  <source>That text is too long. Leave just the part that describes the plan.</source>
+  <target>Ese texto es demasiado largo. Deja solo la parte que describe el plan.</target>
+</trans-unit>
+<trans-unit id="safd1838aac11ea05">
+  <source>Paste the text of the plan first.</source>
+  <target>Pega antes el texto del plan.</target>
+</trans-unit>
+<trans-unit id="s955a119bbba603b9">
+  <source>Plan generation is unavailable right now. You can still create the plan by hand.</source>
+  <target>La generación con IA no está disponible ahora mismo. Puedes crear el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s8b82439450133819">
+  <source><x id="0" equiv-text="${this.events.length}"/> plans were found. Keep the ones you want to create.</source>
+  <target>Se han encontrado <x id="0" equiv-text="${this.events.length}"/> planes. Deja marcados los que quieras crear.</target>
+</trans-unit>
+<trans-unit id="s1fe67042cfe00f07">
+  <source>Create <x id="0" equiv-text="${count}"/> plans</source>
+  <target>Crear <x id="0" equiv-text="${count}"/> planes</target>
+</trans-unit>
+<trans-unit id="s0986ac95835abd7d">
+  <source><x id="0" equiv-text="${created.length}"/> plans created.</source>
+  <target>Planes creados: <x id="0" equiv-text="${created.length}"/>.</target>
+</trans-unit>
+<trans-unit id="s4e3ac28dabe41f92">
+  <source>Go to my plans</source>
+  <target>Ir a mis planes</target>
+</trans-unit>
+<trans-unit id="s500b2cdacb2f8fd4">
+  <source>You are offline. New plans need a connection.</source>
+  <target>No tienes conexión. Los planes nuevos la necesitan.</target>
+</trans-unit>
+<trans-unit id="s6d00fd6aa511c4d8">
+  <source>planu can alert you about all your plans, before they start and end, and when someone invites you. You can turn it off in the notification settings.</source>
+  <target>planu puede avisarte de todos tus planes, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
 </body>
 </file>

@@ -358,7 +358,7 @@ export class PlanuAiEventGenerator extends LitElement {
 				${
 					noNetwork
 						? html`<wa-callout variant="neutral" data-offline>
-								${msg("You are offline. The AI needs a connection to download its model or to run in the cloud. You can still create the event by hand.")}
+								${msg("You are offline. The AI needs a connection to download its model or to run in the cloud. You can still create the plan by hand.")}
 							</wa-callout>`
 						: nothing
 				}
@@ -459,7 +459,7 @@ export class PlanuAiEventGenerator extends LitElement {
 						hint=${
 							this.#tooLong
 								? msg(
-										"That text is too long. Leave just the part that describes the event.",
+										"That text is too long. Leave just the part that describes the plan.",
 									)
 								: ""
 						}
@@ -492,11 +492,11 @@ export class PlanuAiEventGenerator extends LitElement {
 		return html`<div class="paste">
 					<wa-input
 						type="url"
-						label=${msg("Link to the event page")}
+						label=${msg("Link to the plan page")}
 						hint=${
 							this.text.trim() !== "" && !this.#readableUrl
 								? msg(
-										"That link can't be read. Use a web address such as https://example.com/event.",
+										"That link can't be read. Use a web address such as https://example.com/plan.",
 									)
 								: ""
 						}
@@ -624,7 +624,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			// The poster the event was extracted from is its natural cover.
 			cover: file,
 			unreadable: msg(
-				"No event could be found in that photo. Try a sharper one, or create the event by hand.",
+				"No plan could be found in that photo. Try a sharper one, or create the plan by hand.",
 			),
 		});
 	}
@@ -687,7 +687,7 @@ export class PlanuAiEventGenerator extends LitElement {
 			on: "link",
 			extract: (generate) => this.#fromLink(pageReader, generate, url),
 			unreadable: msg(
-				"No event could be found on that page. Paste its text instead, or create the event by hand.",
+				"No plan could be found on that page. Paste its text instead, or create the plan by hand.",
 			),
 		});
 	}
@@ -729,7 +729,7 @@ export class PlanuAiEventGenerator extends LitElement {
 					? this.#fromTextWithLinks(pageReader, generate, text, urls)
 					: generateEventFromText(generate, text),
 			unreadable: msg(
-				"No event could be found in that text. Add the date and the place, or create the event by hand.",
+				"No plan could be found in that text. Add the date and the place, or create the plan by hand.",
 			),
 		});
 	}
