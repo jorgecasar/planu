@@ -133,7 +133,7 @@ test("descargar mis datos entrega un JSON con el evento propio (HU-448)", async 
 	await signUp(page);
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Mi evento exportado");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Mi evento exportado" }),
 	).toBeVisible();

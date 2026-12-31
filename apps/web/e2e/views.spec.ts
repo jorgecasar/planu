@@ -54,7 +54,7 @@ async function createDatedEvent(
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Day", { exact: true }).fill(dayFromToday(offset));
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 }
 
@@ -70,14 +70,14 @@ async function createEventTodayWithTime(
 	await page.getByLabel("Day", { exact: true }).fill(dayFromToday(0));
 	await page.getByLabel("Starts", { exact: true }).fill(startTime);
 	await page.getByLabel("Ends", { exact: true }).fill(endTime);
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 }
 
 async function createUndatedEvent(page: Page, title: string): Promise<void> {
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 }
 

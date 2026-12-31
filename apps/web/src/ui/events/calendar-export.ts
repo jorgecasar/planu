@@ -215,12 +215,12 @@ export class PlanuCalendarExport extends LitElement {
 	 * dates, it's that there are no events.
 	 */
 	#nothingToExport(): string {
-		if (this.events.length === 0) return msg("There are no events to export.");
+		if (this.events.length === 0) return msg("There are no plans to export.");
 		return this.#single
 			? msg(
-					"This event has no dates yet, so there is nothing to add to a calendar.",
+					"This plan has no dates yet, so there is nothing to add to a calendar.",
 				)
-			: msg("None of these events have dates, so there is nothing to export.");
+			: msg("None of these plans have dates, so there is nothing to export.");
 	}
 
 	/**
@@ -240,7 +240,7 @@ export class PlanuCalendarExport extends LitElement {
 		// Partial: what can be exported gets exported, and it says what got left out.
 		this.#warn(
 			exportable.length < this.events.length
-				? msg("The events without dates were left out of the file.")
+				? msg("The plans without dates were left out of the file.")
 				: "",
 		);
 

@@ -57,7 +57,7 @@ test("the share dialog traps Tab, closes on Escape and returns focus to the even
 	await page.getByLabel("Title").fill("Focus probe");
 	await page.getByLabel("Description").fill("About focus");
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 	await cardAction(page, "Share");
 	await expect(page.getByLabel("Invite by email")).toBeVisible();
@@ -80,7 +80,7 @@ test("the event editor page focuses the title and Back to my plans hands the key
 	await expectBackOnList(page);
 	await expect(page.getByLabel("Title")).toBeHidden();
 	// Tab needs something to land on: the list is painted after the URL changes.
-	await expect(page.getByText("You have no events yet.")).toBeVisible();
+	await expect(page.getByText("You have no plans yet.")).toBeVisible();
 	await page.keyboard.press("Tab");
 	const path = await focusPath(page);
 	expect(path.join(">")).not.toContain("planu-event-editor");
@@ -115,7 +115,7 @@ test("deleting an event opens no dialog and Undo brings it back", async ({
 	await page.getByLabel("Title").fill("Delete probe");
 	await page.getByLabel("Description").fill("About focus");
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 	await cardAction(page, "Delete");
 	await expect(page.locator("wa-dialog[open]")).toHaveCount(0);
@@ -182,7 +182,7 @@ async function createEvent(
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Description").fill(description);
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 }
 
@@ -223,6 +223,6 @@ test("deleting an event moves the focus to a neighbouring card, then to the sear
 
 	await expect(page.locator("planu-event-card")).toHaveCount(0);
 	await expect(
-		page.getByRole("button", { name: "Create your first event" }),
+		page.getByRole("button", { name: "Create your first plan" }),
 	).toBeFocused();
 });

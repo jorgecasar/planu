@@ -419,7 +419,7 @@ test("with events filtered out and pending invitations, home keeps the filter em
 		view.shadowRoot?.querySelector('.empty a[href="/app/inbox"]'),
 	).toBeNull();
 	expect(view.shadowRoot?.querySelector(".empty p")?.textContent?.trim()).toBe(
-		"Nobody has shared an event with you yet.",
+		"Nobody has shared a plan with you yet.",
 	);
 });
 

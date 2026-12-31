@@ -190,7 +190,7 @@ export class PlanuEventFilters extends LitElement {
 			name="search"
 			autocomplete="off"
 			label=${msg("Search")}
-			placeholder=${msg("Search events")}
+			placeholder=${msg("Search plans")}
 			enterkeyhint="search"
 			.value=${this.searchTerm}
 			@input=${this.#onSearch}
@@ -363,7 +363,7 @@ export class PlanuEventFilters extends LitElement {
 
 		return html`<wa-checkbox-group
 			label=${msg("Tags")}
-			hint=${msg("An event must have all the tags you pick.")}
+			hint=${msg("A plan must have all the tags you pick.")}
 			orientation="horizontal"
 		>
 			${repeat(

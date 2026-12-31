@@ -206,7 +206,7 @@ test("sin conexión con los datos, la vista avisa con una alerta", async () => {
 	const view = await mountView("error");
 	const alert = view.shadowRoot?.querySelector('wa-callout[role="alert"]');
 	expect(alert?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-		"No se pudieron cargar tus eventos. Revisa la conexión y recarga la página. Recargar",
+		"No se pudieron cargar tus planes. Revisa la conexión y recarga la página. Recargar",
 	);
 	view.remove();
 });
@@ -225,12 +225,12 @@ test("cada filtro que vacía la lista dice su propio motivo", async () => {
 
 	await filter(view, { ownership: "shared" });
 	expect(emptyMessage(view)).toBe(
-		"Todavía nadie ha compartido un evento contigo.",
+		"Todavía nadie ha compartido un plan contigo.",
 	);
 
 	await filter(view, { ownership: "mine", searchTerm: "zzz" });
 	expect(emptyMessage(view)).toBe(
-		"Ningún evento coincide con la búsqueda, las etiquetas o el filtro de fechas.",
+		"Ningún plan coincide con la búsqueda, las etiquetas o el filtro de fechas.",
 	);
 
 	view.eventsSnapshot = {
@@ -238,7 +238,7 @@ test("cada filtro que vacía la lista dice su propio motivo", async () => {
 		events: [stored("b", { userId: "u2", memberIds: ["u1", "u2"] })],
 	};
 	await filter(view, { ownership: "mine" });
-	expect(emptyMessage(view)).toBe("Todavía no has creado ningún evento.");
+	expect(emptyMessage(view)).toBe("Todavía no has creado ningún plan.");
 	view.remove();
 });
 
@@ -313,7 +313,7 @@ test("con invitaciones pendientes no dice «no tienes eventos» ni ofrece crear 
 		await view.updateComplete;
 		expect(view.shadowRoot?.querySelector("planu-empty-state")).toBeNull();
 		expect(emptyMessage(view)).toBe(
-			"Acepta la invitación para ver su evento aquí.",
+			"Acepta la invitación para ver su plan aquí.",
 		);
 		const link = view.shadowRoot?.querySelector<HTMLAnchorElement>(
 			`.empty a[href="${INBOX_PATH}"]`,

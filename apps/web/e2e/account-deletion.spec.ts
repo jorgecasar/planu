@@ -31,7 +31,7 @@ async function createEvent(page: Page, title: string): Promise<void> {
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	await expectBackOnList(page);
 }

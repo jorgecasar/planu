@@ -106,14 +106,6 @@
   <source>Deleting…</source>
         <target>Borrando…</target>
 </trans-unit>
-<trans-unit id="se44a1146a7e00fd1">
-  <source>Edit event</source>
-        <target>Editar evento</target>
-</trans-unit>
-<trans-unit id="sf521a48823934511">
-  <source>New event</source>
-        <target>Nuevo evento</target>
-</trans-unit>
 <trans-unit id="sc5888acbbb7b710b">
   <source>Review the details before saving.</source>
         <target>Revisa los datos antes de guardar.</target>
@@ -121,10 +113,6 @@
 <trans-unit id="sb060188bb28bfa9f">
   <source>Saving…</source>
         <target>Guardando…</target>
-</trans-unit>
-<trans-unit id="se1e94b46cb3aad40">
-  <source>Save event</source>
-        <target>Guardar evento</target>
 </trans-unit>
 <trans-unit id="s1a30df4ba6e88d5d">
   <source>Cover image</source>
@@ -166,10 +154,6 @@
   <source>Check the form.</source>
         <target>Revisa el formulario.</target>
 </trans-unit>
-<trans-unit id="s04c7d3999270fae3">
-  <source>The event could not be saved. Please try again.</source>
-        <target>No se pudo guardar el evento. Inténtalo de nuevo.</target>
-</trans-unit>
 <trans-unit id="s5d929ff1619ac0c9">
   <source>Search</source>
         <target>Buscar</target>
@@ -185,14 +169,6 @@
 <trans-unit id="se253299d8c90f409">
   <source>Clear filters</source>
         <target>Quitar filtros</target>
-</trans-unit>
-<trans-unit id="s95c7d4bfce3a645e">
-  <source>You have no events yet.</source>
-        <target>Apunta tu primer plan</target>
-</trans-unit>
-<trans-unit id="s089ebd914acbd4c2">
-  <source>Create your first event</source>
-        <target>Nuevo plan</target>
 </trans-unit>
 <trans-unit id="sf6794e7e16be8116">
   <source>Starts <x id="0" equiv-text="${formatFull(start)}"/></source>
@@ -242,10 +218,6 @@
   <source>Event generation is unavailable right now. You can still create the event by hand.</source>
         <target>La generación con IA no está disponible ahora mismo. Puedes crear el evento a mano.</target>
 </trans-unit>
-<trans-unit id="s6ab0047939c0771c">
-  <source>Your events could not be loaded. Check your connection and reload.</source>
-        <target>No se pudieron cargar tus eventos. Revisa la conexión y recarga la página.</target>
-</trans-unit>
 <trans-unit id="se3bb30d68543ce28">
   <source>The first time, your browser downloads the AI model. It can take a few minutes and only happens once.</source>
         <target>La primera vez, tu navegador descarga el modelo de IA. Puede tardar unos minutos y solo ocurre una vez.</target>
@@ -269,10 +241,6 @@
 <trans-unit id="s19bee21a859fbea0">
   <source>Leave</source>
         <target>Salir</target>
-</trans-unit>
-<trans-unit id="sdbd5a1731c34d981">
-  <source>You could not be removed from this event.</source>
-        <target>No se te pudo quitar de este evento.</target>
 </trans-unit>
 <trans-unit id="s7d08759f6f28e606">
   <source>Resend email</source>
@@ -325,18 +293,6 @@
 <trans-unit id="sf73d7490e3579772">
   <source>Shared with me</source>
         <target>Compartidos conmigo</target>
-</trans-unit>
-<trans-unit id="s8f4b58168c5eae33">
-  <source>Nobody has shared an event with you yet.</source>
-        <target>Todavía nadie ha compartido un evento contigo.</target>
-</trans-unit>
-<trans-unit id="s1a0b42f82fcb9d76">
-  <source>You have not created any events yet.</source>
-        <target>Todavía no has creado ningún evento.</target>
-</trans-unit>
-<trans-unit id="sff0d722ab790f408">
-  <source>Leave event</source>
-        <target>Salir del evento</target>
 </trans-unit>
 <trans-unit id="sa65856bad8c04ba9">
   <source>You will stop seeing “<x id="0" equiv-text="${title}"/>”. Its owner would have to invite you again.</source>
@@ -426,14 +382,6 @@
   <source>Suggested tags</source>
         <target>Etiquetas sugeridas</target>
 </trans-unit>
-<trans-unit id="sdccdc281f1bc438a">
-  <source>An event must have all the tags you pick.</source>
-        <target>El evento debe tener todas las etiquetas que marques.</target>
-</trans-unit>
-<trans-unit id="s5f950c2d92134895">
-  <source>No events match your search, tags or date filter.</source>
-        <target>Ningún evento coincide con la búsqueda, las etiquetas o el filtro de fechas.</target>
-</trans-unit>
 <trans-unit id="sdbc43ba11c5e6114">
   <source>Press Enter to add. Up to <x id="0" equiv-text="${MAX_TAGS}"/>.</source>
         <target>Pulsa Intro para añadirla. Hasta <x id="0" equiv-text="${MAX_TAGS}"/>.</target>
@@ -458,22 +406,6 @@
   <source>Add to Google Calendar</source>
         <target>Añadir a Google Calendar</target>
 </trans-unit>
-<trans-unit id="sc8e611c9dbf80758">
-  <source>This event has no dates yet, so there is nothing to add to a calendar.</source>
-        <target>Este evento aún no tiene fechas, así que no hay nada que añadir a un calendario.</target>
-</trans-unit>
-<trans-unit id="s73bbcecafd90ea4d">
-  <source>None of these events have dates, so there is nothing to export.</source>
-        <target>Ninguno de estos eventos tiene fechas, así que no hay nada que exportar.</target>
-</trans-unit>
-<trans-unit id="s71ed91595dc89270">
-  <source>The events without dates were left out of the file.</source>
-        <target>Los eventos sin fechas se han quedado fuera del fichero.</target>
-</trans-unit>
-<trans-unit id="s4b7ea123d81b2680">
-  <source>There are no events to export.</source>
-        <target>No hay eventos que exportar.</target>
-</trans-unit>
 <trans-unit id="s62931b2a50168976">
   <source>Previous month</source>
   <target>Mes anterior</target>
@@ -489,14 +421,6 @@
 <trans-unit id="s2e422c19ed3903bd">
   <source>Past</source>
         <target>Pasados</target>
-</trans-unit>
-<trans-unit id="sd09408ac94f07b7b">
-  <source>Show <x id="0" equiv-text="${count}"/> past events</source>
-        <target>Ver <x id="0" equiv-text="${count}"/> eventos pasados</target>
-</trans-unit>
-<trans-unit id="se43128d1f8f2571d">
-  <source>Show 1 past event</source>
-        <target>Ver 1 evento pasado</target>
 </trans-unit>
 <trans-unit id="s904eb581ea5ae530">
   <source>No event could be found in that text. Add the date and the place, or create the event by hand.</source>
@@ -578,10 +502,6 @@
   <source>Dinner with friends</source>
         <target>Cena con amigos</target>
 </trans-unit>
-<trans-unit id="sbe9f6a90f1e03c13">
-  <source>A sample event, so you can see how it looks. Change anything you like, then save it — or delete it once you are done.</source>
-        <target>Un evento de ejemplo, para que veas cómo queda. Cambia lo que quieras y guárdalo, o bórralo cuando termines.</target>
-</trans-unit>
 <trans-unit id="s7d7bb27ef81957df">
   <source>At home</source>
         <target>En casa</target>
@@ -589,14 +509,6 @@
 <trans-unit id="s42e8b326fcbd98d0">
   <source>Add the details yourself to get started.</source>
         <target>Añade los detalles a mano para empezar.</target>
-</trans-unit>
-<trans-unit id="s77344ec4f0be787b">
-  <source>Try a sample event instead</source>
-        <target>O prueba con un evento de ejemplo</target>
-</trans-unit>
-<trans-unit id="s463d35ac0b6745c5">
-  <source>This is a sample event. Change anything you like, then save it.</source>
-        <target>Esto es un evento de ejemplo. Cambia lo que quieras y guárdalo.</target>
 </trans-unit>
 <trans-unit id="sd7fc7aff9055cc49">
   <source>← Back to planu</source>
@@ -1322,10 +1234,6 @@
   <source>Try again</source>
   <target>Reintentar</target>
 </trans-unit>
-<trans-unit id="s5217d707a5e3ea01">
-  <source>The cover image couldn't be uploaded. The event is ready to review; you can add a cover by hand.</source>
-  <target>No se ha podido subir la imagen de portada. El evento está listo para revisar; puedes añadir una portada a mano.</target>
-</trans-unit>
 <trans-unit id="sd6f1a8eb3384687f">
   <source>Cover image of “<x id="0" equiv-text="${title}"/>”</source>
   <target>Portada de “<x id="0" equiv-text="${title}"/>”</target>
@@ -1498,10 +1406,6 @@
   <source>Creating an event from a photo or pasted text uses AI on your own device by default (Chrome's built-in model), and then the photo or text never leaves it. Cloud AI is only used when your device cannot do it, and only for accounts that have cloud access enabled. In that case, and only then, the photo or text is sent to Google Vertex AI, in Google's European Union multi-region, to generate the event; planu does not store it. For each cloud generation planu keeps a usage record tied to your account — the model, the token counts, the duration and the date — and never the photo or the text. When you delete your account, these records are anonymised, as explained below.</source>
         <target>Crear un evento desde una foto o texto pegado usa por defecto IA en tu propio dispositivo (el modelo integrado de Chrome), y entonces la foto o el texto nunca salen de él. La IA en la nube solo se usa cuando tu dispositivo no puede hacerlo, y solo en cuentas que tengan el acceso a la nube habilitado. En ese caso, y solo entonces, la foto o el texto se envían a Google Vertex AI, en la multirregión de la Unión Europea de Google, para generar el evento; planu no los guarda. Por cada generación en la nube, planu guarda un registro de uso asociado a tu cuenta — el modelo, el número de tokens, la duración y la fecha — y nunca la foto ni el texto. Al borrar tu cuenta, esos registros se anonimizan, como se explica más abajo.</target>
 </trans-unit>
-<trans-unit id="sfd25dcb1e3a468be">
-  <source>Search events</source>
-        <target>Buscar eventos</target>
-</trans-unit>
 <trans-unit id="s20002d830a0d05f3">
   <source>Back to my plans</source>
         <target>Volver a mis planes</target>
@@ -1538,10 +1442,6 @@
   <source>You are offline. Inviting, changing access and sending invitations need a connection.</source>
   <target>Estás sin conexión. Invitar, cambiar accesos y enviar invitaciones necesita conexión.</target>
 </trans-unit>
-<trans-unit id="s6037b49ed842cd3b">
-  <source>You are offline. A new event needs a connection; you can still edit the ones you have.</source>
-  <target>Estás sin conexión. Un evento nuevo necesita conexión; los que ya tienes sí puedes editarlos.</target>
-</trans-unit>
 <trans-unit id="sa60786902b0d805c">
   <source>You are working offline. Your changes are saved on this device.</source>
   <target>Sin conexión. Tus cambios se guardan en este dispositivo.</target>
@@ -1565,10 +1465,6 @@
 <trans-unit id="sf686d1a2556422bd">
   <source>From a text</source>
   <target>Desde un texto</target>
-</trans-unit>
-<trans-unit id="s9e484a22bb4f4f52">
-  <source>Event not found</source>
-  <target>Evento no encontrado</target>
 </trans-unit>
 <trans-unit id="s21ad8b330a5d3dd9">
   <source>It may have been deleted, or it was never shared with you.</source>
@@ -1646,10 +1542,6 @@
   <source>More information (link)</source>
   <target>Más información (enlace)</target>
 </trans-unit>
-<trans-unit id="s02c4d176c07599e3">
-  <source>Accept the invitation to see its event here.</source>
-  <target>Acepta la invitación para ver su evento aquí.</target>
-</trans-unit>
 <trans-unit id="sc683c10250a1b719">
   <source>When</source>
   <target>Cuándo</target>
@@ -1657,10 +1549,6 @@
 <trans-unit id="sf8474517192865cc">
   <source>No date yet</source>
   <target>Sin fecha todavía</target>
-</trans-unit>
-<trans-unit id="s50677a6b5bad95ce">
-  <source>An event with a start date needs an end date.</source>
-  <target>Un evento con fecha de inicio necesita fecha de fin.</target>
 </trans-unit>
 <trans-unit id="sb8d560a14042e94c">
   <source>The soonest plan from today on.</source>
@@ -1854,50 +1742,6 @@
   <source>Reading the page and pulling out the event…</source>
   <target>Leyendo la página y extrayendo el evento…</target>
 </trans-unit>
-<trans-unit id="sc523d81f4663bf60">
-  <source>That link is not valid. Check it, or create the event by hand.</source>
-  <target>Ese enlace no es válido. Revísalo o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s7b4ab541f8480ac3">
-  <source>That address cannot be opened. Use a public web page, or create the event by hand.</source>
-  <target>No se puede abrir esa dirección. Usa una página web pública o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="sb2b4db3d5c19b087">
-  <source>That page is too large to read. Paste its text instead, or create the event by hand.</source>
-  <target>Esa página es demasiado grande para leerla. Pega su texto o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s1ed03efd78c39f9c">
-  <source>That page could not be read. Paste its text instead, or create the event by hand.</source>
-  <target>No se ha podido leer esa página. Pega su texto o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s648b0209e7edf38a">
-  <source>That page took too long to answer. Try again, or create the event by hand.</source>
-  <target>Esa página ha tardado demasiado en responder. Inténtalo de nuevo o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s135f4db743765169">
-  <source>Your session has expired. Sign in again to read links, or create the event by hand.</source>
-  <target>Tu sesión ha caducado. Vuelve a iniciar sesión para leer enlaces o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="sb1a53ff99984871e">
-  <source>You have read too many links for now. Try again later or create the event by hand.</source>
-  <target>Has leído demasiados enlaces por ahora. Inténtalo más tarde o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="s74806d9881feedb4">
-  <source>This app could not be verified. Reload the page and try again, or create the event by hand.</source>
-  <target>No se ha podido verificar la aplicación. Recarga la página e inténtalo de nuevo, o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="sc9fe268fe22b84dd">
-  <source>You seem to be offline. Reading a link needs a connection. Try again later or create the event by hand.</source>
-  <target>Parece que no tienes conexión, y leer un enlace la necesita. Inténtalo más tarde o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="sea5c550a28835b59">
-  <source>The link reader is not responding right now. Try again in a few minutes or create the event by hand.</source>
-  <target>El lector de enlaces no responde ahora mismo. Inténtalo en unos minutos o crea el evento a mano.</target>
-</trans-unit>
-<trans-unit id="sb547e4a2ebfeae4d">
-  <source>Something went wrong while reading that link. Try again or create the event by hand.</source>
-  <target>Algo ha fallado al leer ese enlace. Inténtalo de nuevo o crea el evento a mano.</target>
-</trans-unit>
 <trans-unit id="s34552ee40848f3d6">
   <source>From a link</source>
   <target>Desde un enlace</target>
@@ -1917,10 +1761,6 @@
 <trans-unit id="sc0deb23a3a5c2a2c">
   <source>Couldn't read these pages:</source>
   <target>No se han podido leer estas páginas:</target>
-</trans-unit>
-<trans-unit id="s9e978d5190aadbf5">
-  <source>The planned day must fall within the event's period.</source>
-  <target>El día planificado debe estar dentro del periodo del evento.</target>
 </trans-unit>
 <trans-unit id="sa95370a6708736ce">
   <source>The invitation from your notification is highlighted.</source>
@@ -2038,10 +1878,6 @@
   <source>With your permission, this device could show the notifications you turn on above: invitations, and every event about to end or start.</source>
   <target>Con tu permiso, este dispositivo podrá mostrar los avisos que actives arriba: invitaciones y todos los eventos a punto de acabar o empezar.</target>
 </trans-unit>
-<trans-unit id="s3a70a8050e64c423">
-  <source>What is this event like?</source>
-  <target>¿Cómo es este evento?</target>
-</trans-unit>
 <trans-unit id="s94897403a345f617">
   <source>Your answer could not be saved. Please try again.</source>
   <target>No se ha guardado. Inténtalo de nuevo.</target>
@@ -2125,10 +1961,6 @@
 <trans-unit id="s3a3ca68966d444b5">
   <source>Vertical framing</source>
   <target>Encuadre vertical</target>
-</trans-unit>
-<trans-unit id="sd65b60acf9c74f68">
-  <source>A multi-day event cannot have opening hours.</source>
-  <target>Un evento de varios días no puede tener horario de apertura.</target>
 </trans-unit>
 <trans-unit id="se8f14065958ebb9c">
   <source>This link can't be opened. It may have expired or been turned off. Try opening it again in a few minutes.</source>
@@ -2514,10 +2346,6 @@
   <source>You have reached the daily limit for changing your username.</source>
   <target>Has alcanzado el límite diario de cambios de nombre de usuario.</target>
 </trans-unit>
-<trans-unit id="s00c2558a688b55fc">
-  <source>It is a public event</source>
-  <target>Es un acto público</target>
-</trans-unit>
 <trans-unit id="sce188bfeffdf0eb0">
   <source>For example, a concert. Planu will be able to suggest information. Your plan stays private: only the people you choose can see it.</source>
   <target>Por ejemplo, un concierto. Planu podrá sugerirte información. Tu plan sigue siendo privado: solo lo ve quien tú decidas</target>
@@ -2613,6 +2441,174 @@
 <trans-unit id="s566ded30f784b8f2">
   <source>See <x id="0" equiv-text="${count}"/> plans</source>
   <target>Ver <x id="0" equiv-text="${count}"/> planes</target>
+</trans-unit>
+<trans-unit id="s61d363ac5b1745e5">
+  <source>A plan with a start date needs an end date.</source>
+  <target>Un plan con fecha de inicio necesita fecha de fin.</target>
+</trans-unit>
+<trans-unit id="sdf2be00c9f558932">
+  <source>The planned day must fall within the plan's period.</source>
+  <target>El día planificado debe estar dentro del periodo del plan.</target>
+</trans-unit>
+<trans-unit id="se854ba1b1b5f0e1d">
+  <source>A multi-day plan cannot have opening hours.</source>
+  <target>Un plan de varios días no puede tener horario de apertura.</target>
+</trans-unit>
+<trans-unit id="s7030e8b0c945a83d">
+  <source>That link is not valid. Check it, or create the plan by hand.</source>
+  <target>Ese enlace no es válido. Revísalo o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="sde560521852f790c">
+  <source>That address cannot be opened. Use a public web page, or create the plan by hand.</source>
+  <target>No se puede abrir esa dirección. Usa una página web pública o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s8ab1cc23461e2d80">
+  <source>That page is too large to read. Paste its text instead, or create the plan by hand.</source>
+  <target>Esa página es demasiado grande para leerla. Pega su texto o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s62db8b70d7643f09">
+  <source>That page could not be read. Paste its text instead, or create the plan by hand.</source>
+  <target>No se ha podido leer esa página. Pega su texto o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s588eacfd6c630e77">
+  <source>That page took too long to answer. Try again, or create the plan by hand.</source>
+  <target>Esa página ha tardado demasiado en responder. Inténtalo de nuevo o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s8f2bd48272e0bd0a">
+  <source>Your session has expired. Sign in again to read links, or create the plan by hand.</source>
+  <target>Tu sesión ha caducado. Vuelve a iniciar sesión para leer enlaces o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="scff2960a4246f53b">
+  <source>You have read too many links for now. Try again later or create the plan by hand.</source>
+  <target>Has leído demasiados enlaces por ahora. Inténtalo más tarde o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="sb6e84f9ca2b03361">
+  <source>This app could not be verified. Reload the page and try again, or create the plan by hand.</source>
+  <target>No se ha podido verificar la aplicación. Recarga la página e inténtalo de nuevo, o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s882ca2e9c573908e">
+  <source>You seem to be offline. Reading a link needs a connection. Try again later or create the plan by hand.</source>
+  <target>Parece que no tienes conexión, y leer un enlace la necesita. Inténtalo más tarde o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="sbb47c797f63bb8fa">
+  <source>The link reader is not responding right now. Try again in a few minutes or create the plan by hand.</source>
+  <target>El lector de enlaces no responde ahora mismo. Inténtalo en unos minutos o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s1ca7ce1fdc0932be">
+  <source>Something went wrong while reading that link. Try again or create the plan by hand.</source>
+  <target>Algo ha fallado al leer ese enlace. Inténtalo de nuevo o crea el plan a mano.</target>
+</trans-unit>
+<trans-unit id="s88439e3797f185fe">
+  <source>A sample plan, so you can see how it looks. Change anything you like, then save it — or delete it once you are done.</source>
+  <target>Un plan de ejemplo, para que veas cómo queda. Cambia lo que quieras y guárdalo, o bórralo cuando termines.</target>
+</trans-unit>
+<trans-unit id="s1b64e01840939fa3">
+  <source>There are no plans to export.</source>
+  <target>No hay planes que exportar.</target>
+</trans-unit>
+<trans-unit id="sf513070024f277b1">
+  <source>This plan has no dates yet, so there is nothing to add to a calendar.</source>
+  <target>Este plan aún no tiene fechas, así que no hay nada que añadir a un calendario.</target>
+</trans-unit>
+<trans-unit id="s6ddf1fe7dc81abac">
+  <source>None of these plans have dates, so there is nothing to export.</source>
+  <target>Ninguno de estos planes tiene fechas, así que no hay nada que exportar.</target>
+</trans-unit>
+<trans-unit id="s480b883dd889a3eb">
+  <source>The plans without dates were left out of the file.</source>
+  <target>Los planes sin fechas se han quedado fuera del fichero.</target>
+</trans-unit>
+<trans-unit id="s7134c78b1f066bab">
+  <source>You have no plans yet.</source>
+  <target>Apunta tu primer plan</target>
+</trans-unit>
+<trans-unit id="s9b07f3294abdebdd">
+  <source>Create your first plan</source>
+  <target>Nuevo plan</target>
+</trans-unit>
+<trans-unit id="s73a44bae480bb2de">
+  <source>Try a sample plan instead</source>
+  <target>O prueba con un plan de ejemplo</target>
+</trans-unit>
+<trans-unit id="s81266f397a1004fc">
+  <source>Edit plan</source>
+  <target>Editar plan</target>
+</trans-unit>
+<trans-unit id="sb664b5ff87ffe610">
+  <source>The cover image couldn't be uploaded. The plan is ready to review; you can add a cover by hand.</source>
+  <target>No se ha podido subir la imagen de portada. El plan está listo para revisar; puedes añadir una portada a mano.</target>
+</trans-unit>
+<trans-unit id="s3704bc3125d8e84b">
+  <source>Save plan</source>
+  <target>Guardar plan</target>
+</trans-unit>
+<trans-unit id="s3549b87301a5b82c">
+  <source>You are offline. A new plan needs a connection; you can still edit the ones you have.</source>
+  <target>Estás sin conexión. Un plan nuevo necesita conexión; los que ya tienes sí puedes editarlos.</target>
+</trans-unit>
+<trans-unit id="s085fa0c11c7ffcb8">
+  <source>The plan could not be saved. Please try again.</source>
+  <target>No se pudo guardar el plan. Inténtalo de nuevo.</target>
+</trans-unit>
+<trans-unit id="sd2740b041dd95f35">
+  <source>Search plans</source>
+  <target>Buscar planes</target>
+</trans-unit>
+<trans-unit id="s32973e06930714e5">
+  <source>A plan must have all the tags you pick.</source>
+  <target>El plan debe tener todas las etiquetas que marques.</target>
+</trans-unit>
+<trans-unit id="sc79785b09e6a06f8">
+  <source>Show 1 past plan</source>
+  <target>Ver 1 plan pasado</target>
+</trans-unit>
+<trans-unit id="s157366fcd01641a2">
+  <source>Show <x id="0" equiv-text="${count}"/> past plans</source>
+  <target>Ver <x id="0" equiv-text="${count}"/> planes pasados</target>
+</trans-unit>
+<trans-unit id="s142a488b6f7817f3">
+  <source>Leave plan</source>
+  <target>Salir del plan</target>
+</trans-unit>
+<trans-unit id="s7dc58fcbdf88465a">
+  <source>You could not be removed from this plan.</source>
+  <target>No se te pudo quitar de este plan.</target>
+</trans-unit>
+<trans-unit id="s2f25635682016293">
+  <source>Plan not found</source>
+  <target>Plan no encontrado</target>
+</trans-unit>
+<trans-unit id="s2b3c3f7730a1f71f">
+  <source>Your plans could not be loaded. Check your connection and reload.</source>
+  <target>No se pudieron cargar tus planes. Revisa la conexión y recarga la página.</target>
+</trans-unit>
+<trans-unit id="sc90830a2323c7a9e">
+  <source>Accept the invitation to see its plan here.</source>
+  <target>Acepta la invitación para ver su plan aquí.</target>
+</trans-unit>
+<trans-unit id="s8d35986e10eef83a">
+  <source>Nobody has shared a plan with you yet.</source>
+  <target>Todavía nadie ha compartido un plan contigo.</target>
+</trans-unit>
+<trans-unit id="se8618c21509d42e3">
+  <source>You have not created any plans yet.</source>
+  <target>Todavía no has creado ningún plan.</target>
+</trans-unit>
+<trans-unit id="s84338edb170d3690">
+  <source>No plans match your search, tags or date filter.</source>
+  <target>Ningún plan coincide con la búsqueda, las etiquetas o el filtro de fechas.</target>
+</trans-unit>
+<trans-unit id="s21c68d453405f837">
+  <source>It is a public plan</source>
+  <target>Es un acto público</target>
+</trans-unit>
+<trans-unit id="s885b5b0c888f9a06">
+  <source>What is this plan like?</source>
+  <target>¿Cómo es este plan?</target>
+</trans-unit>
+<trans-unit id="s6cb60d70460fee98">
+  <source>This is a sample plan. Change anything you like, then save it.</source>
+  <target>Esto es un plan de ejemplo. Cambia lo que quieras y guárdalo.</target>
 </trans-unit>
 </body>
 </file>

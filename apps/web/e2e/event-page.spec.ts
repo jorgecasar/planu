@@ -24,7 +24,7 @@ async function createPlannedEvent(
 	await page.getByLabel("Day", { exact: true }).fill("2030-06-12");
 	await page.getByLabel("Starts", { exact: true }).fill("20:00");
 	await page.getByLabel("Ends", { exact: true }).fill("22:00");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
@@ -89,7 +89,7 @@ test("la página funciona con un enlace directo y editar se queda en ella", asyn
 
 	await page.getByRole("button", { name: "Edit", exact: true }).click();
 	await page.getByLabel("Title").fill("Teatro del barrio");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(page).toHaveURL(url);
 	await expect(
 		page.getByRole("heading", { level: 2, name: "Teatro del barrio" }),
@@ -118,6 +118,6 @@ test("un enlace a un evento que no existe lo dice claramente", async ({
 	await signUpVerified(page);
 	await page.goto("/app/events/does-not-exist");
 	await expect(
-		page.getByRole("heading", { name: "Event not found" }),
+		page.getByRole("heading", { name: "Plan not found" }),
 	).toBeVisible();
 });

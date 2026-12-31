@@ -81,8 +81,8 @@ export class PlanuEventGroups extends LitElement {
 	 */
 	#pastSummary(count: number): string {
 		return count === 1
-			? msg("Show 1 past event")
-			: msg(str`Show ${count} past events`);
+			? msg("Show 1 past plan")
+			: msg(str`Show ${count} past plans`);
 	}
 
 	#ideasSummary(count: number): string {
