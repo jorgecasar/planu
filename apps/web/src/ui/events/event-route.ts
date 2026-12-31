@@ -219,7 +219,7 @@ export class PlanuEventRoute extends LitElement {
 
 	#renderNotFound() {
 		return html`<section style="padding: var(--wa-space-l)">
-			<h2>${msg("Event not found")}</h2>
+			<h2>${msg("Plan not found")}</h2>
 			<p>${msg("It may have been deleted, or it was never shared with you.")}</p>
 			<a href=${HOME_PATH} @click=${this.#onBack}>${msg("Back to my plans")}</a>
 		</section>`;

@@ -294,7 +294,7 @@ export class PlanuEventsView extends LitElement {
 		if (state === "error") {
 			return html`<wa-callout variant="danger" role="alert">
         ${msg(
-					"Your events could not be loaded. Check your connection and reload.",
+					"Your plans could not be loaded. Check your connection and reload.",
 				)}
         <wa-button @click=${() => window.location.reload()}>
           ${msg("Reload")}
@@ -375,7 +375,7 @@ export class PlanuEventsView extends LitElement {
 	}
 
 	#renderPendingInvites() {
-		return html`<p>${msg("Accept the invitation to see its event here.")}</p>
+		return html`<p>${msg("Accept the invitation to see its plan here.")}</p>
       <p>
         <a href=${INBOX_PATH} @click=${this.#onInboxLink}>
           ${msg("Go to your inbox")}
@@ -394,12 +394,12 @@ export class PlanuEventsView extends LitElement {
 	/** "No results", explained by the filter that caused it: see `listingState`. */
 	#emptyFilteredMessage(state: ListingState): string {
 		if (state === "none-shared") {
-			return msg("Nobody has shared an event with you yet.");
+			return msg("Nobody has shared a plan with you yet.");
 		}
 		if (state === "none-mine") {
-			return msg("You have not created any events yet.");
+			return msg("You have not created any plans yet.");
 		}
-		return msg("No events match your search, tags or date filter.");
+		return msg("No plans match your search, tags or date filter.");
 	}
 
 	#onFilters(event: Event): void {

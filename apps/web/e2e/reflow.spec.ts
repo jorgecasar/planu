@@ -22,7 +22,7 @@ test("events list, empty and with an event, does not scroll sideways at 320 px",
 
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Summer concert");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Summer concert" }),
 	).toBeVisible();
@@ -42,7 +42,7 @@ test("Save stays at the bottom of the event form at 320 px", async ({
 	await page.setViewportSize(REFLOW_VIEWPORT);
 	await openEditorByHand(page);
 
-	const save = page.getByRole("button", { name: "Save event" });
+	const save = page.getByRole("button", { name: "Save plan" });
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await expect(save).toBeInViewport({ ratio: 1 });
 	await expectNoHorizontalScroll(page, "event form");

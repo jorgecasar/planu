@@ -285,13 +285,13 @@ test("si salir falla, el diálogo sigue abierto con el motivo", async () => {
 		"u2",
 	);
 	withRepository(el, new Error("denied"));
-	await confirm(el, "leave", "Leave event");
+	await confirm(el, "leave", "Leave plan");
 	await vi.waitFor(() =>
 		expect(
-			dialogOf(el, "Leave event")
+			dialogOf(el, "Leave plan")
 				?.querySelector("wa-callout")
 				?.textContent?.trim(),
-		).toBe("You could not be removed from this event."),
+		).toBe("You could not be removed from this plan."),
 	);
 });
 
@@ -301,6 +301,6 @@ test("salir de un evento compartido escribe la salida de quien mira", async () =
 		"u2",
 	);
 	const calls = withRepository(el);
-	await confirm(el, "leave", "Leave event");
+	await confirm(el, "leave", "Leave plan");
 	await vi.waitFor(() => expect(calls).toEqual([["leave", "e1", "u2"]]));
 });

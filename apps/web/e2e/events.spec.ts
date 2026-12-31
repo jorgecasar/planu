@@ -34,7 +34,7 @@ async function createEvent(page: Page, title: string): Promise<void> {
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	// Guardar devuelve al listado (#761): el editor ya no es un diálogo sobre él.
 	await expectBackOnList(page);
@@ -58,14 +58,14 @@ async function createTaggedEvent(
 		// Intro y no coma: la coma es un carácter válido dentro de una etiqueta.
 		await campo.press("Enter");
 	}
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	await expectBackOnList(page);
 }
 
 test("una cuenta nueva empieza sin eventos", async ({ page }) => {
 	await signUp(page);
-	await expect(page.getByText("You have no events yet.")).toBeVisible();
+	await expect(page.getByText("You have no plans yet.")).toBeVisible();
 });
 
 test("crear un evento lo muestra en el listado", async ({ page }) => {
@@ -104,9 +104,9 @@ test("una búsqueda sin resultados se distingue de no tener eventos", async ({
 	await page.getByLabel("Search").fill("zzzz");
 
 	await expect(
-		page.getByText("No events match your search, tags or date filter."),
+		page.getByText("No plans match your search, tags or date filter."),
 	).toBeVisible();
-	await expect(page.getByText("You have no events yet.")).toBeHidden();
+	await expect(page.getByText("You have no plans yet.")).toBeHidden();
 });
 
 test("editar un evento actualiza la tarjeta", async ({ page }) => {
@@ -115,7 +115,7 @@ test("editar un evento actualiza la tarjeta", async ({ page }) => {
 
 	await openEditorOfEvent(page);
 	await page.getByLabel("Title").fill("Concierto de invierno");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await backToListFromEvent(page);
 
 	await expect(
@@ -134,7 +134,7 @@ test("borrar no pide confirmación y ofrece deshacer", async ({ page }) => {
 
 	await expect(page.getByText("Plan deleted")).toBeVisible();
 	await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
-	await expect(page.getByText("You have no events yet.")).toBeVisible();
+	await expect(page.getByText("You have no plans yet.")).toBeVisible();
 });
 
 test("reabrir el editor no arrastra los datos del evento anterior", async ({
@@ -167,7 +167,7 @@ test("un título demasiado corto no guarda", async ({ page }) => {
 
 	await openEditor(page);
 	await page.getByLabel("Title").fill("ab");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 
 	// La restricción nativa (minlength) corta el envío antes de que corra la
 	// validación con Zod: no hay alerta, el diálogo simplemente no cierra.
@@ -365,14 +365,14 @@ test("una etiqueta seleccionada no desaparece al dejar de usarse", async ({
 		.filter({ hasText: "música" })
 		.getByRole("button")
 		.click();
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await backToListFromEvent(page);
 
 	// Pintando sólo `availableTags`, la casilla desaparecía del DOM con el
 	// filtro todavía puesto: el listado se quedaba vacío para siempre y no había
 	// nada marcado que lo explicase.
 	await expect(
-		page.getByText("No events match your search, tags or date filter."),
+		page.getByText("No plans match your search, tags or date filter."),
 	).toBeVisible();
 	await openFilters(page);
 	await expect(page.getByRole("checkbox", { name: "música" })).toBeChecked();
@@ -413,7 +413,7 @@ test("sin IA, no se ofrece el botón de sugerir y el alta funciona igual", async
 		page.getByRole("button", { name: "Suggest tags with AI" }),
 	).toBeHidden();
 
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Cena sin etiquetas" }),
 	).toBeVisible();
@@ -444,7 +444,7 @@ test("con la IA disponible, el botón aparece y un fallo real no bloquea nada", 
 	await expect(sugerir).toBeEnabled();
 
 	// Y el alta, sin ninguna etiqueta, sigue funcionando igual.
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Cena de fin de curso con el equipo" }),
 	).toBeVisible();
@@ -476,7 +476,7 @@ async function createTaggedDatedEvent(
 	const campo = page.getByRole("textbox", { name: "Tags" });
 	await campo.fill(tag);
 	await campo.press("Enter");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 }
 
@@ -488,7 +488,7 @@ async function createDatedEvent(
 	await openEditor(page);
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Day", { exact: true }).fill(dayFromToday(offset));
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 }
 
@@ -567,20 +567,20 @@ test("un usuario recién registrado crea su primer evento sin salir del estado v
 }) => {
 	await signUp(page);
 
-	await expect(page.getByText("You have no events yet.")).toBeVisible();
+	await expect(page.getByText("You have no plans yet.")).toBeVisible();
 
 	// El botón directo del estado vacío, no el menú "New event" de la barra.
-	await page.getByRole("button", { name: "Create your first event" }).click();
+	await page.getByRole("button", { name: "Create your first plan" }).click();
 	await expect(page.getByLabel("Title")).toBeVisible();
 
 	await page.getByLabel("Title").fill("Concierto de verano");
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 
 	await expect(
 		page.getByRole("heading", { name: "Concierto de verano" }),
 	).toBeVisible();
-	await expect(page.getByText("You have no events yet.")).toBeHidden();
+	await expect(page.getByText("You have no plans yet.")).toBeHidden();
 });
 
 test("probar un evento de ejemplo prerrellena el editor, pero no lo guarda por su cuenta", async ({
@@ -588,27 +588,23 @@ test("probar un evento de ejemplo prerrellena el editor, pero no lo guarda por s
 }) => {
 	await signUp(page);
 
-	await page
-		.getByRole("button", { name: "Try a sample event instead" })
-		.click();
+	await page.getByRole("button", { name: "Try a sample plan instead" }).click();
 
 	// El aviso deja claro que es un ejemplo, no algo que trajo la IA.
-	await expect(page.getByText("This is a sample event.")).toBeVisible();
+	await expect(page.getByText("This is a sample plan.")).toBeVisible();
 	await expect(page.getByLabel("Title")).toHaveValue("Dinner with friends");
 
 	// Cerrarlo sin guardar no crea nada: la invitación es discreta y no actúa
 	// por su cuenta.
 	await page.getByRole("button", { name: "Cancel" }).click();
-	await expect(page.getByText("You have no events yet.")).toBeVisible();
+	await expect(page.getByText("You have no plans yet.")).toBeVisible();
 	await expect(page.locator("planu-event-card")).toHaveCount(0);
 
 	// Pedirlo otra vez y esta vez revisarlo y guardarlo sí lo crea, como
 	// cualquier alta manual.
-	await page
-		.getByRole("button", { name: "Try a sample event instead" })
-		.click();
+	await page.getByRole("button", { name: "Try a sample plan instead" }).click();
 	await page.getByLabel("Title").fill("Cena con Ana");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 
 	await expect(
 		page.getByRole("heading", { name: "Cena con Ana" }),
@@ -623,16 +619,14 @@ test("cerrar un ejemplo sin guardar y crear a mano no arrastra sus datos", async
 	// quedado puesto.
 	await signUp(page);
 
-	await page
-		.getByRole("button", { name: "Try a sample event instead" })
-		.click();
+	await page.getByRole("button", { name: "Try a sample plan instead" }).click();
 	await expect(page.getByLabel("Title")).toHaveValue("Dinner with friends");
 	await page.getByRole("button", { name: "Cancel" }).click();
 
-	await page.getByRole("button", { name: "Create your first event" }).click();
+	await page.getByRole("button", { name: "Create your first plan" }).click();
 
 	await expect(page.getByLabel("Title")).toHaveValue("");
-	await expect(page.getByText("This is a sample event.")).toBeHidden();
+	await expect(page.getByText("This is a sample plan.")).toBeHidden();
 });
 
 test("el estado vacío no tiene violaciones de accesibilidad", async ({
@@ -655,7 +649,7 @@ test("crear un evento con hora, reabrirlo y ver la hora puesta", async ({
 	await page.getByLabel("Day", { exact: true }).fill("2026-07-04");
 	await page.getByLabel("Starts", { exact: true }).fill("19:30");
 	await page.getByLabel("Ends", { exact: true }).fill("23:00");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 
 	// The card already says the hour, without repeating the date since it falls on the same day.
@@ -675,7 +669,7 @@ test("crear un evento sin hora no muestra ninguna al reabrirlo", async ({
 	await page.getByRole("radio", { name: /^Several days in a row/ }).click();
 	await page.getByLabel("Start date").fill("2026-08-01");
 	await page.getByLabel("End date").fill("2026-08-15");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 
 	// No hour on the card, all-day.
@@ -698,7 +692,7 @@ test("poner inicio rellena el fin: el mismo día y, con hora, una hora después 
 	await expect(page.getByLabel("End date")).toHaveValue("2026-07-04");
 	await page.getByLabel("Start time").fill("19:30");
 	await expect(page.getByLabel("End time")).toHaveValue("20:30");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 
 	await expect(page.getByText("Jul 4, 2026, 7:30 PM – 8:30 PM")).toBeVisible();
@@ -768,7 +762,7 @@ test("un evento heredado sin el campo allDay se muestra como día completo", asy
 	await page.getByRole("radio", { name: /^Several days in a row/ }).click();
 	await page.getByLabel("Start date").fill("2026-09-01");
 	await page.getByLabel("End date").fill("2026-09-03");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 
 	await stripAllDay(page, "Evento heredado");
@@ -787,13 +781,13 @@ test("borrar las dos horas devuelve el evento a día completo", async ({
 	await page.getByLabel("Day", { exact: true }).fill("2026-07-04");
 	await page.getByLabel("Starts", { exact: true }).fill("19:30");
 	await page.getByLabel("Ends", { exact: true }).fill("23:00");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
 
 	await openEditorOfEvent(page);
 	await page.getByLabel("Starts", { exact: true }).fill("");
 	await page.getByLabel("Ends", { exact: true }).fill("");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await backToListFromEvent(page);
 
 	// Now it says only the date, with no hour.

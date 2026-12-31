@@ -279,7 +279,7 @@ export class PlanuEventPage extends LitElement {
 	#renderLeaveConfirm() {
 		const { title } = this.event;
 		return html`<wa-dialog
-			label=${msg("Leave event")}
+			label=${msg("Leave plan")}
 			.open=${this.leaving}
 			@wa-hide=${this.#cancel}
 		>
@@ -362,7 +362,7 @@ export class PlanuEventPage extends LitElement {
 			this.#goHome();
 		} catch {
 			// The user sees the failure and can try again.
-			this.error = msg("You could not be removed from this event.");
+			this.error = msg("You could not be removed from this plan.");
 		} finally {
 			this.busy = false;
 		}

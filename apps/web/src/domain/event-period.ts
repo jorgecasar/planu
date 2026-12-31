@@ -51,7 +51,7 @@ export function completeEnd<T extends Partial<Period> & { allDay: boolean }>(
 export const writableEventSchema = () =>
 	eventSchema()
 		.refine((data) => !hasOnlyStart(data), {
-			message: msg("An event with a start date needs an end date."),
+			message: msg("A plan with a start date needs an end date."),
 			path: ["endDate"],
 		})
 		.refine(
@@ -69,7 +69,7 @@ export const writableEventSchema = () =>
 				return start <= day && day <= end;
 			},
 			{
-				message: msg("The planned day must fall within the event's period."),
+				message: msg("The planned day must fall within the plan's period."),
 				path: ["plannedAt"],
 			},
 		)
@@ -78,7 +78,7 @@ export const writableEventSchema = () =>
 			({ kind, shifts, closedDays }) =>
 				kind !== "multiDay" || (!shifts?.length && !closedDays?.length),
 			{
-				message: msg("A multi-day event cannot have opening hours."),
+				message: msg("A multi-day plan cannot have opening hours."),
 				path: ["kind"],
 			},
 		);

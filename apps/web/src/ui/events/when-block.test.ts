@@ -422,7 +422,7 @@ test("nunca guarda solo «Empieza (opcional)» sin fecha en «Termina» (HU-786)
 		'[data-field-error="endDate"][role="alert"]',
 	);
 	expect(alert?.textContent?.trim()).toBe(
-		"Un evento con fecha de inicio necesita fecha de fin.",
+		"Un plan con fecha de inicio necesita fecha de fin.",
 	);
 });
 

@@ -48,7 +48,7 @@ async function createEvent(
 		if (several && dates.end) await page.getByLabel("End date").fill(dates.end);
 		if (dates.endTime) await field("Ends", "End time").fill(dates.endTime);
 	}
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	// El diálogo es modal: hasta que termina su animación de cierre el resto de

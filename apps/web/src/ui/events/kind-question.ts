@@ -60,7 +60,7 @@ export class PlanuKindQuestion extends LitElement {
 
 	override render() {
 		return html`<fieldset class="wa-stack wa-gap-xs">
-			<legend>${msg("What is this event like?")}</legend>
+			<legend>${msg("What is this plan like?")}</legend>
 			<div class="wa-stack wa-gap-s">
 				${this.#renderAnswer(
 					"multiDay",
