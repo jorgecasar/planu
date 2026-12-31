@@ -631,7 +631,7 @@ test("privacy.html no afirma lo que el código ya no hace (HU-431)", async ({
 		body.getByText("off entirely unless", { exact: false }),
 	).toHaveCount(0);
 	// La fecha es la de esta revisión, no la del prototipo.
-	await expect(page.getByText("Last updated: 26 December 2026")).toBeVisible();
+	await expect(page.getByText("Last updated: 31 December 2026")).toBeVisible();
 	await expect(page.getByText("22 August 2026", { exact: false })).toHaveCount(
 		0,
 	);
