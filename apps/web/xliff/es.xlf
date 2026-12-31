@@ -2610,6 +2610,30 @@
   <source>planu can alert you about all your plans, before they start and end, and when someone invites you. You can turn it off in the notification settings.</source>
   <target>planu puede avisarte de todos tus planes, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
+<trans-unit id="sc8a2247668c2021d">
+  <source>What happened?</source>
+  <target>¿Qué ha pasado?</target>
+</trans-unit>
+<trans-unit id="s291d77f801782739">
+  <source>Browser: <x id="0" equiv-text="${navigator.userAgent}"/></source>
+  <target>Navegador: <x id="0" equiv-text="${navigator.userAgent}"/></target>
+</trans-unit>
+<trans-unit id="sda99c2e747fe8795">
+  <source>Screen size: <x id="0" equiv-text="${window.screen.width}"/> × <x id="1" equiv-text="${window.screen.height}"/></source>
+  <target>Tamaño de pantalla: <x id="0" equiv-text="${window.screen.width}"/> × <x id="1" equiv-text="${window.screen.height}"/></target>
+</trans-unit>
+<trans-unit id="sd8f1677c72280555">
+  <source>Language: <x id="0" equiv-text="${navigator.language}"/></source>
+  <target>Idioma: <x id="0" equiv-text="${navigator.language}"/></target>
+</trans-unit>
+<trans-unit id="s5c064e0055eb1120">
+  <source>A problem in planu</source>
+  <target>Un problema en planu</target>
+</trans-unit>
+<trans-unit id="s728100e55dec6c27">
+  <source>Report a problem</source>
+  <target>Contar un problema</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
