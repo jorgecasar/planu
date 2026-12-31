@@ -111,9 +111,9 @@ test("sin conexión y sin modelo local, sólo se ofrece escribirlo a mano", asyn
 	await el.updateComplete;
 
 	expect(option(el, "manual")).not.toBeNull();
-	expect(option(el, "image")?.hasAttribute("disabled")).toBe(true);
-	expect(pasteField(el)?.hasAttribute("disabled")).toBe(true);
-	expect(fillButton(el)?.hasAttribute("disabled")).toBe(true);
+	expect(option(el, "image")).toBeNull();
+	expect(pasteField(el)).toBeNull();
+	expect(fillButton(el)).toBeNull();
 	expect(el.shadowRoot?.querySelector("[data-ai-unavailable]")).not.toBeNull();
 });
 
@@ -527,7 +527,7 @@ test("el enlace no es una opción aparte: el campo único se desactiva sin red n
 	});
 	await new Promise((resolve) => setTimeout(resolve, 50));
 	await offlineEl.updateComplete;
-	expect(pasteField(offlineEl)?.hasAttribute("disabled")).toBe(true);
+	expect(pasteField(offlineEl)).toBeNull();
 });
 
 test("?mode=link abre el generador en modo enlace", async () => {
