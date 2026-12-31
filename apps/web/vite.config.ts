@@ -155,6 +155,12 @@ export default defineConfig(({ mode, command }) => {
 								// Its Web Awesome imports are shared: they stay where they are.
 								includeDependenciesRecursively: false,
 							},
+							// Out of `share-dialog`, which is at its budget.
+							{
+								name: "username-invite",
+								test: /\/ui\/sharing\/username-invite\.ts$/,
+								includeDependenciesRecursively: false,
+							},
 							// Same reason, for the account's export. It shares the chunk of
 							// the exporter it wraps, so the preload map gains no entry.
 							{

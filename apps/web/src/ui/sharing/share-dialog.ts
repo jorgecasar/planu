@@ -40,6 +40,7 @@ import { accessRowStyles, renderOwner, renderPerson } from "./access-rows.js";
 import { buildInvitationLink } from "./invitation-link.js";
 import { canManageMembers } from "./permissions.js";
 import type { ShareLinkSection } from "./share-link-section.js";
+import "./username-invite.js";
 
 /** Matches the cap in firestore.rules. */
 const MAX_GUESTS = 20;
@@ -324,7 +325,13 @@ export class PlanuShareDialog extends LitElement {
 					</wa-select>
 					<wa-button type="submit" variant="brand" ?disabled=${this.busy || !this.#network.online}>
 						${msg("Invite")}
-					</wa-button>				</form>
+					</wa-button>
+				</form>
+				<planu-username-invite
+					.eventId=${this.event.id}
+					.canSend=${this.#network.online && !this.busy && !this.#atCapacity()}
+					@planu-username-invited=${this.#reload}
+				></planu-username-invite>
 				${this.#renderHandoff()}
 				<h3 tabindex="-1">${msg("People with access")}</h3>
 				<ul class="wa-list-plain">
@@ -421,6 +428,10 @@ export class PlanuShareDialog extends LitElement {
 			</div>
 		`;
 	}
+
+	readonly #reload = (): void => {
+		void this.#access.load();
+	};
 
 	readonly #retryLoad = (): void => {
 		this.#access.reset();
