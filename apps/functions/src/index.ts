@@ -34,6 +34,7 @@ import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
 import { handleInviteByUsername } from "./invite-by-username.js";
 import { logDeletedUser } from "./log-deleted-user.js";
+import { handleEventDeleted } from "./notify-event-deleted.js";
 import {
 	handleInvitationCreated,
 	type NotifyInvitationDeps,
@@ -109,6 +110,13 @@ const pushDeps = (firestore: Firestore) => ({
 	},
 });
 
+/** What a notice needs to reach a person: their settings and devices. */
+const noticeDeps = (firestore: Firestore) => ({
+	getSettings: async (uid: string) =>
+		(await firestore.collection("notificationSettings").doc(uid).get()).data(),
+	...pushDeps(firestore),
+});
+
 /**
  * Sends a generic push to the invitee when an invitation is created (HU-895),
  * only if they opted in and have a registered device. Email-only offers
@@ -122,13 +130,7 @@ export const onInvitationCreated = onDocumentCreated(
 	},
 	async (event) => {
 		const firestore = getFirestore(app, "planu");
-		const deps: NotifyInvitationDeps = {
-			getSettings: async (uid) =>
-				(
-					await firestore.collection("notificationSettings").doc(uid).get()
-				).data(),
-			...pushDeps(firestore),
-		};
+		const deps: NotifyInvitationDeps = noticeDeps(firestore);
 		const outcome = await handleInvitationCreated(
 			event.data?.data(),
 			deps,
@@ -181,7 +183,10 @@ export const onEventReminderWritten = onDocumentWritten(
 	}),
 );
 
-/** Recalculates everyone's next alert when an event is written (HU-1048). */
+/**
+ * Recalculates everyone's next alert when an event is written (HU-1048), and
+ * tells the other members when it was deleted (HU-1337).
+ */
 export const onEventWritten = onDocumentWritten(
 	{
 		region: FUNCTIONS_REGION,
@@ -196,6 +201,13 @@ export const onEventWritten = onDocumentWritten(
 			createFirestoreScheduleDeps(firestore),
 			transactionScope(firestore),
 		);
+		const { before, after } = event.data ?? {};
+		if (!before?.exists || after?.exists) return;
+		const outcome = await handleEventDeleted(before.data(), {
+			...noticeDeps(firestore),
+			now: () => new Date(),
+		});
+		logger.info("Deleted plan notice", { outcome });
 	}),
 );
 
