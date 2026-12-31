@@ -3,8 +3,9 @@
  *
  * Pure: it shapes what an adapter read with the person's own permissions, and
  * nothing of somebody else ends up in the file. Events are the owned ones, not
- * the shared ones; invitations keep only id, event and role. Reminders are the
- * person's own, so those on shared events are included.
+ * the shared ones; invitations keep only id, event and role. Reminders and
+ * attendance answers are the person's own, so those on shared events are
+ * included.
  */
 
 export const ACCOUNT_EXPORT_FORMAT = "planu-account-export";
@@ -24,8 +25,8 @@ export type ExportInviteSource = {
 	role: string;
 } & Record<string, unknown>;
 
-/** One of the person's own reminder documents, as stored. */
-export interface ExportReminder {
+/** One of the person's own per-event documents, as stored. */
+export interface ExportOwnDocument {
 	id: string;
 	data: Record<string, unknown>;
 }
@@ -52,7 +53,8 @@ export interface AccountExportSource {
 	receivedInvites: ExportInviteSource[];
 	/** As stored; null when the person never saved any. */
 	notificationSettings: Record<string, unknown> | null;
-	eventReminders?: ExportReminder[];
+	eventReminders?: ExportOwnDocument[];
+	eventAttendance?: ExportOwnDocument[];
 	shareLinks?: ShareLinkDates[];
 	/** The links could not be read: an empty list would claim there are none. */
 	shareLinksReadError?: boolean;
@@ -74,7 +76,8 @@ export interface AccountExport {
 	events: Array<{ id: string; data: Record<string, unknown> }>;
 	invitations: { sent: ExportInvite[]; received: ExportInvite[] };
 	notificationSettings: Record<string, unknown> | null;
-	eventReminders: ExportReminder[];
+	eventReminders: ExportOwnDocument[];
+	eventAttendance: ExportOwnDocument[];
 	shareLinks: Array<{ eventId: string; createdAt: string; expiresAt: string }>;
 	/** Only present when `shareLinks` is empty because reading them failed. */
 	shareLinksReadError?: true;
@@ -121,6 +124,7 @@ export function buildAccountExport(
 		},
 		notificationSettings: source.notificationSettings,
 		eventReminders: source.eventReminders ?? [],
+		eventAttendance: source.eventAttendance ?? [],
 		shareLinks: (source.shareLinks ?? []).map(ownShareLink),
 		...(source.shareLinksReadError && { shareLinksReadError: true }),
 	};

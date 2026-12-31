@@ -29,7 +29,7 @@ import type { SharingPort } from "../../application/ports/sharing.js";
 import type {
 	AccountExportSource,
 	ExportInviteSource,
-	ExportReminder,
+	ExportOwnDocument,
 	PublicCard,
 	ShareLinkDates,
 } from "../../domain/account-export.js";
@@ -110,20 +110,24 @@ export function createEventReminderAdapter(
 	};
 }
 
-/** The rules deny `list`: one `get` per event, missing ones skipped. */
-async function readReminders(
+/**
+ * One `get` of `{eventId}_{uid}` per event, missing ones skipped: the rules deny
+ * listing reminders, and only the person's own answer is wanted.
+ */
+async function readOwnDocuments(
 	firestore: Firestore,
+	path: "eventReminders" | "eventAttendance",
 	eventIds: string[],
 	uid: string,
-): Promise<ExportReminder[]> {
+): Promise<ExportOwnDocument[]> {
 	const found = await Promise.all(
 		eventIds.map(async (eventId) => {
-			const ref = reminderRef(firestore, eventId, uid);
-			const data = (await getDoc(ref)).data();
-			return data ? { id: `${eventId}_${uid}`, data } : null;
+			const id = `${eventId}_${uid}`;
+			const data = (await getDoc(doc(firestore, path, id))).data();
+			return data ? { id, data } : null;
 		}),
 	);
-	return found.filter((reminder) => reminder !== null);
+	return found.filter((document) => document !== null);
 }
 
 const card = (data: Data): PublicCard | null =>
@@ -248,7 +252,18 @@ export function createAccountExportAdapter(
 					invite(d.id, d.data()),
 				),
 				notificationSettings: settings.data() ?? null,
-				eventReminders: await readReminders(firestore, eventIds, uid),
+				eventReminders: await readOwnDocuments(
+					firestore,
+					"eventReminders",
+					eventIds,
+					uid,
+				),
+				eventAttendance: await readOwnDocuments(
+					firestore,
+					"eventAttendance",
+					eventIds,
+					uid,
+				),
 				...(await tryReadShareLinks(ownedIds, linkStatus())),
 			};
 		},
