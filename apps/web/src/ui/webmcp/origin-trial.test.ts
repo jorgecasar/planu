@@ -8,6 +8,7 @@ import type {
 import { describe, expect, test } from "vitest";
 import ciWorkflow from "../../../../../.github/workflows/ci.yml?raw";
 import appHtml from "../../../app.html?raw";
+import originTrialSource from "../../../origin-trial.ts?raw";
 import viteConfigSource from "../../../vite.config.ts?raw";
 
 interface OriginTrialModule {
@@ -157,6 +158,11 @@ describe("originTrialMeta", () => {
 		expect(deployJob).toMatch(
 			/VITE_WEBMCP_ORIGIN_TRIAL_TOKEN: \$\{\{ vars\.VITE_WEBMCP_ORIGIN_TRIAL_TOKEN \}\}/,
 		);
+	});
+
+	// The CI privacy scan reads such an assignment as a hardcoded key.
+	test("no constant named like a token holds a string literal", () => {
+		expect(originTrialSource).not.toMatch(/const \w*TOKEN\w* = "/);
 	});
 
 	test("app.html does not hardcode an origin-trial meta tag", () => {
