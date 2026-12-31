@@ -96,7 +96,7 @@ describe("eventos de la cuenta", () => {
 
 		expect(batch.update).toHaveBeenCalledWith(
 			{ path: "events/e2" },
-			{ memberIds: ["luis"], roles: {} },
+			{ memberIds: ["luis"], roles: {}, updatedBy: "ana" },
 		);
 		expect(batch.set).toHaveBeenCalledWith(
 			{ path: "eventInvites/e2_ana" },

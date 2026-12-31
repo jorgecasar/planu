@@ -52,6 +52,7 @@ export function toStoredEvent(
 		coverFocus: document["coverFocus"],
 		infoUrl: document["infoUrl"],
 		userId: document["userId"],
+		updatedBy: document["updatedBy"],
 		memberIds: document["memberIds"],
 		roles: asRoles(document["roles"]),
 		startDate: asDate(document["startDate"]),

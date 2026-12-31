@@ -56,6 +56,8 @@ export const eventSchema = () =>
 				})
 				.optional(),
 			userId: z.string().optional(),
+			/** Uid of the last writer. Absent on plans not written since HU-1356. */
+			updatedBy: z.string().optional(),
 			/**
 			 * Who can see the event, its owner included. This is what the
 			 * listing queries with `array-contains`, so an event without it is

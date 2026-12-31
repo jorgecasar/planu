@@ -158,7 +158,7 @@ service cloud.firestore {
             && request.resource.data.roles.diff(rolesOf(resource.data))
                  .affectedKeys().hasOnly([uid()].toSet())
             && request.resource.data.diff(resource.data)
-                 .affectedKeys().hasOnly(['memberIds', 'roles'].toSet())
+                 .affectedKeys().hasOnly(['memberIds', 'roles', 'updatedBy'].toSet())
             // Joining spends any email offer to the caller's address for this
             // event (GH-147). Left behind, it lets them back in after being
             // removed: they erase their own record (ADR 0013) and claim it.
@@ -182,7 +182,7 @@ service cloud.firestore {
             && request.resource.data.roles.diff(rolesOf(resource.data))
                  .affectedKeys().hasOnly([uid()].toSet())
             && request.resource.data.diff(resource.data)
-                 .affectedKeys().hasOnly(['memberIds', 'roles'].toSet())
+                 .affectedKeys().hasOnly(['memberIds', 'roles', 'updatedBy'].toSet())
             // With a tombstone in the same batch (ADR 0015). Without it, a
             // guest who left could erase their record and redeem an offer
             // the owner sent while they were still in.
@@ -214,13 +214,16 @@ service cloud.firestore {
                   'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
                   'memberIds', 'roles', 'createdAt', 'tags', 'isPublic',
                   'kind', 'plannedAt', 'plannedDurationMin', 'coverFocus',
-                  'shifts', 'closedDays'])
+                  'shifts', 'closedDays', 'updatedBy'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
             && isValidMembership(d)
             && (!('createdAt' in d)
                 || d.createdAt == null || d.createdAt is timestamp)
             && d.userId is string
+            // HU-1356: whoever writes signs the plan. Plans stored before lack
+            // it, stay readable and get it on their next write.
+            && d.updatedBy == uid()
             // The minimum of 3 matches the client's Zod schema.
             && d.title is string && d.title.size() >= 3 && d.title.size() <= 200
             && d.description is string && d.description.size() <= 5000

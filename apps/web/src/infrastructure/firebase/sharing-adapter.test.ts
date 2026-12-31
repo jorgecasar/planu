@@ -404,7 +404,11 @@ describe("acceptInvite()", () => {
 		expect(batchUpdateMock.mock.calls).toEqual([
 			[
 				{ path: "events/e1" },
-				{ memberIds: { arrayUnion: "guest" }, "roles.guest": "editor" },
+				{
+					memberIds: { arrayUnion: "guest" },
+					"roles.guest": "editor",
+					updatedBy: "guest",
+				},
 			],
 			[
 				{ path: "eventInvites/e1_guest" },
@@ -503,7 +507,7 @@ describe("updateEventMembership()", () => {
 		expect(getDocsMock).toHaveBeenCalledExactlyOnceWith(offerQuery("e1"));
 		expect(batchUpdateMock).toHaveBeenCalledExactlyOnceWith(
 			{ path: "events/e1" },
-			MEMBERSHIP,
+			expect.objectContaining(MEMBERSHIP),
 		);
 		expect(batchDeleteMock).toHaveBeenCalledExactlyOnceWith(offer);
 		expect(commitMock).toHaveBeenCalledOnce();

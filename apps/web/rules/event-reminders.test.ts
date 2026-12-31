@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import {
 	assertFails,
 	assertSucceeds,
-	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
@@ -13,10 +12,7 @@ import {
 	getDoc,
 	getDocs,
 	query,
-	setDoc,
-	updateDoc,
 	where,
-	writeBatch,
 } from "firebase/firestore";
 import {
 	afterAll,
@@ -26,6 +22,12 @@ import {
 	expect,
 	test,
 } from "vitest";
+import {
+	initializeTestEnvironment,
+	setDoc,
+	updateDoc,
+	writeBatch,
+} from "./support/stamped-writes.js";
 
 // HU-1014: per-member event reminders, stored outside the event document.
 

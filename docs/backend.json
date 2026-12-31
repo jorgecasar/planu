@@ -117,6 +117,10 @@
           "type": "string",
           "description": "The event's owner. Required, immutable, pinned to the creator's uid on create. Always a member of memberIds, and never has an entry in roles."
         },
+        "updatedBy": {
+          "type": "string",
+          "description": "uid of whoever wrote the event last (HU-1356). firestore.rules requires it to equal the writer's uid on every client create and update. Optional on read: events stored before have none until their next write. Not shown in the interface."
+        },
         "memberIds": {
           "type": "array",
           "items": { "type": "string" },

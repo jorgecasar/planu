@@ -524,7 +524,11 @@ export class PlanuFirebaseProvider extends LitElement {
 				import("./sharing-adapter.js"),
 				import("./events-controller.js"),
 			]);
-			this.#eventRepository.setValue(new FirebaseEventRepository(firestore));
+			// Read at write time: it is the uid the rules will compare.
+			const writerUid = () => this.#core.auth.currentUser?.uid;
+			this.#eventRepository.setValue(
+				new FirebaseEventRepository(firestore, undefined, undefined, writerUid),
+			);
 			this.#imageStore.setValue(new FirebaseImageStore(storage));
 			this.#accountData.setValue(createAccountDataAdapter(firestore, storage));
 			const settings =
@@ -556,6 +560,7 @@ export class PlanuFirebaseProvider extends LitElement {
 						)
 						.catch(() => {});
 				},
+				writerUid,
 			);
 			this.#sharing.setValue(sharing);
 			this.#username.setValue(
