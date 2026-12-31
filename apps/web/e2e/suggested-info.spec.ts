@@ -5,7 +5,6 @@ import { expectNoViolations } from "./tests/axe.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { expectNoHorizontalScroll } from "./tests/reflow.js";
 import {
-	API_KEY,
 	AUTH_EMULATOR,
 	createVerifiedAccount,
 	newEmail,
@@ -21,18 +20,19 @@ const INFO_URL = "https://example.com/concert";
 const BUTTON = "Generate suggested information";
 
 async function grantPremium(page: Page, email: string): Promise<void> {
-	const signedIn = await page.request.post(
-		`${AUTH_EMULATOR}/accounts:signInWithPassword?key=${API_KEY}`,
-		{ data: { email, password: "secret123", returnSecureToken: true } },
-	);
-	const { localId } = (await signedIn.json()) as { localId: string };
-	const granted = await page.request.post(
-		`${AUTH_EMULATOR}/projects/demo-planu/accounts:update`,
-		{
-			headers: OWNER,
-			data: { localId, customAttributes: JSON.stringify({ premium: true }) },
+	const accounts = `${AUTH_EMULATOR}/projects/demo-planu/accounts`;
+	const found = await page.request.post(`${accounts}:lookup`, {
+		headers: OWNER,
+		data: { email: [email] },
+	});
+	const { users } = (await found.json()) as { users: { localId: string }[] };
+	const granted = await page.request.post(`${accounts}:update`, {
+		headers: OWNER,
+		data: {
+			localId: users[0]?.localId,
+			customAttributes: JSON.stringify({ premium: true }),
 		},
-	);
+	});
 	expect(granted.ok()).toBe(true);
 }
 
