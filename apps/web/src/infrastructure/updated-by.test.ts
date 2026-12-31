@@ -88,6 +88,7 @@ vi.mock("./firebase/account-export-adapter.js", () => ({
 		unregister: async () => {},
 	}),
 	createEventReminderAdapter: () => ({}),
+	createEventAttendanceAdapter: () => ({}),
 }));
 vi.mock("firebase/app", () => {
 	const fakeApp = { name: "[DEFAULT]", options: { projectId: "planu-app" } };
