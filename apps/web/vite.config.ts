@@ -160,10 +160,13 @@ export default defineConfig(({ mode, command }) => {
 								// Its Web Awesome imports are shared: they stay where they are.
 								includeDependenciesRecursively: false,
 							},
-							// Out of `share-dialog`, which is at its budget.
+							// Out of `share-dialog`, which is at its budget. One chunk for
+							// all of them: each new one is an entry in the preload map.
 							{
-								name: "username-invite",
-								test: /\/ui\/sharing\/username-invite\.ts$/,
+								// The name is repeated in that map: it reuses a prefix
+								// already there, so it gzips to less.
+								name: "share",
+								test: /\/(domain\/invite-event-details|ui\/sharing\/(username-invite|person-actions-controller|share-dialog-sections))\.ts$/,
 								includeDependenciesRecursively: false,
 							},
 							// Same reason, for the account's export. It shares the chunk of
