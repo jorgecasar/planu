@@ -288,9 +288,9 @@ unitario, y todo recorrido de usuario tiene e2e.
    integrada y también sin ella, vía Gemini en la nube cuando está habilitada.
 9. Un visitante llega a `/`, entiende qué es planu sin registrarse y pasa a
    `/app` de un clic; la landing no envía una sola línea de JavaScript propio
-   y carga con LCP < 1,5 s en 4G simulada. **Medido, no cumplido aún:**
-   mediana de 5 pasadas de Lighthouse contra producción da 1,9 s (22/08/2026,
-   ver Checkpoint F en `tasks/plan.md`); el resto del criterio sí se cumple.
+   y carga con LCP < 1,5 s en 4G simulada. **Cumplido (31/12/2026):** medianas
+   de 5 pasadas móviles de Lighthouse contra producción de 0,96 s en `/`, 0,95 s
+   en `/en/` y 0,95 s en `/es/`.
 10. Un usuario borra su cuenta y no queda rastro suyo en Firestore ni en
     Storage, imágenes y membresías en eventos ajenos incluidas.
 11. Cero violaciones de axe en todos los e2e, landing y páginas legales
