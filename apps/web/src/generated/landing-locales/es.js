@@ -395,6 +395,7 @@ export const templates = {
 	s8b9ce57342675e0a: `Puedes borrar tu cuenta tú mismo desde tu página de perfil. Después, una limpieza automática borra los eventos que creaste y sus imágenes, tus pertenencias e invitaciones de compartición, y tu perfil y tu entrada del directorio. Si queda algo, escribe a la dirección de abajo y lo borraremos a mano.`,
 	s8bc8935fe38de5b0: `Crear un plan necesita conexión.`,
 	s8c0601d199922622: `Tus planes, tus reglas`,
+	s8c3e32b559996165: str`Abre el ${0}`,
 	s8c786b99f00f0827: `¿Salir sin guardar?`,
 	s8c7de7907feaed71: `planu, tu planificador privado`,
 	s8caf6ad4fb4a4b2e: `La contraseña debe tener al menos 6 caracteres.`,

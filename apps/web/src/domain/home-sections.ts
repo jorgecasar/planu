@@ -12,6 +12,8 @@ export interface AnytimePlan<T> {
 	event: T;
 	/** Whole calendar days to its last day: 0 is the last day itself. */
 	daysLeft: number;
+	/** Its first day, only while that is still ahead. */
+	opensOn?: Date | undefined;
 }
 
 /** The plans list, grouped by what the person can do (ADR 0044). */
@@ -97,6 +99,11 @@ function toAnytime<T extends PlanuEvent>(
 		.map((event) => ({
 			event,
 			daysLeft: daysLeft(event.endDate ?? now, now),
+			// The opening day already counts as open.
+			opensOn:
+				event.startDate && daysLeft(event.startDate, now) > 0
+					? event.startDate
+					: undefined,
 		}))
 		.sort((a, b) => a.daysLeft - b.daysLeft);
 }

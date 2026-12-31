@@ -331,6 +331,7 @@ export const templates = {
 	s8b82439450133819: str`Se han encontrado ${0} planes. Deja marcados los que quieras crear.`,
 	s8b85c16d602c5b7f: `planu puede avisarte cuando alguien te invite a un plan. Puedes desactivarlo en los ajustes de avisos.`,
 	s8bc8935fe38de5b0: `Crear un plan necesita conexión.`,
+	s8c3e32b559996165: str`Abre el ${0}`,
 	s8c786b99f00f0827: `¿Salir sin guardar?`,
 	s8caf6ad4fb4a4b2e: `La contraseña debe tener al menos 6 caracteres.`,
 	s8d35986e10eef83a: `Todavía nadie ha compartido un plan contigo.`,

@@ -194,17 +194,15 @@ export class PlanuEventRoute extends LitElement {
 			return html`<planu-new-event-page></planu-new-event-page>`;
 		}
 		const event = this.#found;
-		if (event === undefined) {
+		if (event === null) return this.#renderNotFound();
+		if (event === undefined || (route.kind === "show" && !this.pageReady)) {
 			return html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`;
 		}
-		if (event === null) return this.#renderNotFound();
 		if (route.kind === "show") {
-			return this.pageReady
-				? html`<planu-event-page
-						.event=${event}
-						.knownTags=${collectTags(this.eventsSnapshot?.events ?? [])}
-					></planu-event-page>`
-				: html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`;
+			return html`<planu-event-page
+				.event=${event}
+				.knownTags=${collectTags(this.eventsSnapshot?.events ?? [])}
+			></planu-event-page>`;
 		}
 		if (route.kind !== "edit" || !mayEdit(event, this.user?.uid)) {
 			return nothing;

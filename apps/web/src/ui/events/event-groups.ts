@@ -5,8 +5,12 @@ import { msg, str } from "@lit/localize";
 import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { StoredEvent } from "../../domain/event.js";
-import { dateBlockParts } from "../../domain/format-dates.js";
-import type { HomeSections, MonthGroup } from "../../domain/home-sections.js";
+import { dateBlockParts, formatEventDates } from "../../domain/format-dates.js";
+import type {
+	AnytimePlan,
+	HomeSections,
+	MonthGroup,
+} from "../../domain/home-sections.js";
 import {
 	shouldRevealIdeas,
 	shouldRevealPast,
@@ -27,6 +31,13 @@ const EMPTY: HomeSections<StoredEvent> = {
 function daysLeftNote(days: number): string {
 	if (days === 0) return msg("Last day");
 	return days === 1 ? msg("1 day left") : msg(str`${days} days left`);
+}
+
+/** When it opens, if it has not yet; else how long it has left. */
+function anytimeNote({ opensOn, daysLeft }: AnytimePlan<StoredEvent>): string {
+	if (!opensOn) return daysLeftNote(daysLeft);
+	const day = formatEventDates(opensOn, opensOn, true, getLocale());
+	return msg(str`Opens on ${day}`);
 }
 
 /** "December 2026", in the interface's language. */
@@ -101,7 +112,7 @@ export class PlanuEventGroups extends LitElement {
 				msg("Go whenever you like"),
 				msg("Open for several days, with no day chosen yet."),
 				anytime.map((item) => item.event),
-				anytime.map((item) => daysLeftNote(item.daysLeft)),
+				anytime.map(anytimeNote),
 			)}
 			${this.#renderIdeas()} ${this.#renderPast()}
 		`;
