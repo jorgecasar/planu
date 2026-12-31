@@ -2,7 +2,7 @@
  * Keeps `scheduledSends/{eventId}_{uid}` up to date (HU-1048): the next alert
  * of one person for one event. Contract in `docs/backend.json`. Nothing is
  * sent here (`send-alerts.ts` does). An event write also removes what is left of
- * a deleted event or a removed member (HU-1049).
+ * a deleted event or a removed member (HU-1049, HU-1322).
  */
 
 import { logger } from "firebase-functions";
@@ -58,7 +58,7 @@ export interface ScheduleDeps {
 	getSend(sendId: string): Promise<Data | undefined>;
 	saveSend(sendId: string, send: ScheduledSend): Promise<void>;
 	deleteSend(sendId: string): Promise<void>;
-	/** Deletes reminders and sends of anyone who is no longer in the event. */
+	/** Deletes reminders, sends and answers of whoever is no longer in the event. */
 	removeStale?(eventId: string): Promise<void>;
 	now(): Date;
 }

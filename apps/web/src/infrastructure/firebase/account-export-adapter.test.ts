@@ -915,3 +915,104 @@ describe("event reminder port and adapter (HU-1015)", () => {
 		},
 	);
 });
+
+describe("event attendance in account export (HU-1322)", () => {
+	type ExportWithAttendance = AccountExportSource & {
+		eventAttendance?: Array<{ id: string; data: Record<string, unknown> }>;
+	};
+	type BuiltExportWithAttendance = ReturnType<typeof buildAccountExport> & {
+		eventAttendance?: Array<{ id: string; data: Record<string, unknown> }>;
+	};
+
+	test("reads the person's attendance answer once per member event (owned and shared) with guests, never lists, and excludes others", async () => {
+		answers.set("events|memberIds array-contains ana", [
+			snap("events/e1", { userId: "ana", title: "Mine" }),
+			snap("events/e2", { userId: "luis", title: "Luis's" }),
+			snap("events/e3", { userId: "ana", title: "Without answer" }),
+		]);
+		const a1 = {
+			eventId: "e1",
+			userId: "ana",
+			answer: "yes",
+			guests: 2,
+			updatedAt: "2026-12-30T18:00:00.000Z",
+		};
+		const a2 = {
+			eventId: "e2",
+			userId: "ana",
+			answer: "no",
+			updatedAt: "2026-12-30T19:00:00.000Z",
+		};
+		const other = {
+			eventId: "e2",
+			userId: "luis",
+			answer: "yes",
+			guests: 4,
+			updatedAt: "2026-12-30T20:00:00.000Z",
+		};
+		documents.set("eventAttendance/e1_ana", a1);
+		documents.set("eventAttendance/e2_ana", a2);
+		documents.set("eventAttendance/e2_luis", other);
+
+		const source = (await adapterFor(null).read("ana")) as ExportWithAttendance;
+		const exported = buildAccountExport(
+			source,
+			new Date("2026-12-31T10:00:00.000Z"),
+		) as BuiltExportWithAttendance;
+
+		expect(source.eventAttendance).toEqual([
+			{ id: "e1_ana", data: a1 },
+			{ id: "e2_ana", data: a2 },
+		]);
+		expect(exported.eventAttendance).toEqual([
+			{ id: "e1_ana", data: a1 },
+			{ id: "e2_ana", data: a2 },
+		]);
+		expect(exported.eventAttendance?.[0]?.data["guests"]).toBe(2);
+		const listed = getDocs.mock.calls.map(([key]) => String(key));
+		expect(listed.some((key) => key.includes("eventAttendance"))).toBe(false);
+		const fetched = getDoc.mock.calls
+			.map(([ref]) => ref.path)
+			.filter((path) => path.startsWith("eventAttendance/"));
+		expect(fetched).toEqual([
+			"eventAttendance/e1_ana",
+			"eventAttendance/e2_ana",
+			"eventAttendance/e3_ana",
+		]);
+	});
+
+	test("returns an empty eventAttendance list when the person belongs to no events", async () => {
+		const out = (await adapterFor(null).read("ana")) as ExportWithAttendance;
+
+		expect(out.eventAttendance).toEqual([]);
+		const fetched = getDoc.mock.calls
+			.map(([ref]) => ref.path)
+			.filter((path) => path.startsWith("eventAttendance/"));
+		expect(fetched).toEqual([]);
+	});
+
+	test("surfaces a refusal when reading an attendance answer fails", async () => {
+		answers.set("events|memberIds array-contains ana", [
+			snap("events/e1", { userId: "ana", title: "Mine" }),
+		]);
+		getDoc.mockImplementationOnce(async (ref: { path: string }) => ({
+			data: () => documents.get(ref.path),
+		}));
+		getDoc.mockImplementation(async (ref: { path: string }) => {
+			if (ref.path === "eventAttendance/e1_ana") {
+				throw new Error("MARKER_ATTENDANCE_READ_DENIED");
+			}
+			return { data: () => documents.get(ref.path) };
+		});
+
+		try {
+			await expect(adapterFor(null).read("ana")).rejects.toThrow(
+				"MARKER_ATTENDANCE_READ_DENIED",
+			);
+		} finally {
+			getDoc.mockImplementation(async (ref: { path: string }) => ({
+				data: () => documents.get(ref.path),
+			}));
+		}
+	});
+});
