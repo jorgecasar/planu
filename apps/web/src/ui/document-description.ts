@@ -13,6 +13,6 @@ export function localizeDocumentDescription(doc: Document = document): void {
 	);
 	if (!meta) return;
 	meta.content = msg(
-		"Create, search and filter events with title, description, location, dates and cover image. Private by default — only you can see yours.",
+		"Create, search and filter plans with title, description, location, dates and cover image. Private by default — only you can see yours.",
 	);
 }

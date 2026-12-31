@@ -248,7 +248,7 @@ export class PlanuNotificationSettingsView extends LitElement {
 		const { permission } = this;
 		return html`<section class="wa-stack" aria-labelledby="device-title">
 			<h3 id="device-title" tabindex="-1">${msg("On this device")}</h3>
-			<p>${msg("With your permission, this device could show the notifications you turn on above: invitations, and every event about to end or start.")}</p>
+			<p>${msg("With your permission, this device could show the notifications you turn on above: invitations, and every plan about to end or start.")}</p>
 			<p id="device-state" role="status">${permission ? permissionText(permission) : nothing}</p>
 			${permission === "default" ? html`<wa-button id="allow" class="wa-align-self-start" @click=${this.#allow}>${msg("Allow notifications on this device")}</wa-button>` : nothing}
 		</section>`;

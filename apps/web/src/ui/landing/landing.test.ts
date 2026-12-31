@@ -27,10 +27,11 @@ describe("landing hero and header", () => {
 
 	it("states the category and the privacy promise in the h1", () => {
 		const host = mount(hero());
+		const heading = host.querySelector("h1")?.textContent?.trim() ?? "";
 
-		expect(host.querySelector("h1")?.textContent?.trim()).toBe(
-			"Plan your events. Share them only with the people you choose.",
-		);
+		expect(heading).toMatch(/\bplans\b/i);
+		expect(heading).not.toMatch(/\bevents?\b/i);
+		expect(heading).toContain("Share them only with the people you choose.");
 	});
 
 	it("claims nothing about price or ads", () => {
