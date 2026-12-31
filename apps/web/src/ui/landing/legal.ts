@@ -36,7 +36,12 @@ function minimumAgeNotice(): string {
 	);
 }
 
-function legalHeader(title: string): TemplateResult {
+/** Date of the pages that the latest privacy revision did not touch. */
+function unrevisedDate(): string {
+	return msg("Last updated: 26 December 2026");
+}
+
+function legalHeader(title: string, lastUpdated: string): TemplateResult {
 	// Built outside the template, not `href="${LOCALE_PREFIX}/"`: lit-analyzer's
 	// `no-unintended-mixed-binding` flags a binding directly followed by a
 	// literal `/` as a likely accidental double slash, even though the build
@@ -49,7 +54,7 @@ function legalHeader(title: string): TemplateResult {
 			<a class="legal-back" href="${backHref}">${msg("← Back to planu")}</a>
 			<h1 class="wa-heading-3xl">${title}</h1>
 			<p class="wa-color-text-quiet wa-font-size-s">
-				${msg("Last updated: 26 December 2026")}
+				${lastUpdated}
 			</p>
 		</header>
 	`;
@@ -76,7 +81,11 @@ function legalFooter(): TemplateResult {
 	`;
 }
 
-function legalPageShell(title: string, body: TemplateResult): TemplateResult {
+function legalPageShell(
+	title: string,
+	lastUpdated: string,
+	body: TemplateResult,
+): TemplateResult {
 	return html`
 		<!doctype html>
 		<html lang="en" class="wa-theme-planu wa-palette-default wa-light">
@@ -92,7 +101,7 @@ function legalPageShell(title: string, body: TemplateResult): TemplateResult {
 			</head>
 			<body>
 				<main class="legal-page">
-					${legalHeader(title)}
+					${legalHeader(title, lastUpdated)}
 					<div class="wa-prose">${body}</div>
 				</main>
 				${legalFooter()}
@@ -117,6 +126,7 @@ function legalPageShell(title: string, body: TemplateResult): TemplateResult {
 export function privacyPage(): TemplateResult {
 	return legalPageShell(
 		msg("Privacy Policy"),
+		msg("Last updated: 31 December 2026"),
 		html`
 			<p>
 				${msg(
@@ -168,7 +178,7 @@ export function privacyPage(): TemplateResult {
 			<h2>${msg("Notifications")}</h2>
 			<p>
 				${msg(
-					"Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. Only invitation notifications are sent for now. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.",
+					"Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and cancelled shared plans. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.",
 				)}
 			</p>
 
@@ -230,6 +240,7 @@ export function privacyPage(): TemplateResult {
 export function termsPage(): TemplateResult {
 	return legalPageShell(
 		msg("Terms of Service"),
+		unrevisedDate(),
 		html`
 			<p>
 				${msg(
@@ -302,6 +313,7 @@ export function termsPage(): TemplateResult {
 export function accessibilityPage(): TemplateResult {
 	return legalPageShell(
 		msg("Accessibility Statement"),
+		unrevisedDate(),
 		html`
 			<p>
 				${msg(
