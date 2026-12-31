@@ -7,7 +7,7 @@ import "@awesome.me/webawesome/dist/components/select/select.js";
 
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { userContext } from "../../application/context.js";
 import {
@@ -33,17 +33,24 @@ import type { EventRole, StoredEvent } from "../../domain/event.js";
 import { buildInvitationMessage } from "../../domain/invitation-message.js";
 import { inviteEventDetails } from "../../domain/invite-event-details.js";
 import { ConnectivityController } from "../connectivity-controller.js";
-import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "../notifications/push-ask-card.js";
 import { AccessList, type Person } from "./access-list.js";
-import { accessRowStyles, renderOwner, renderPerson } from "./access-rows.js";
+import { renderOwner, renderPerson } from "./access-rows.js";
 import { buildInvitationLink } from "./invitation-link.js";
 import { canManageMembers } from "./permissions.js";
+import {
+	atGuestCapacity,
+	PersonActionsController,
+} from "./person-actions-controller.js";
+import { shareDialogStyles } from "./share-dialog.styles.js";
+import {
+	renderAccessStatus,
+	renderHandoff,
+	renderOffers,
+	renderRestoreActions,
+} from "./share-dialog-sections.js";
 import type { ShareLinkSection } from "./share-link-section.js";
 import "./username-invite.js";
-
-/** Matches the cap in firestore.rules. */
-const MAX_GUESTS = 20;
 
 /**
  * Whether a `wa-hide` / `wa-after-hide` is the dialog's own. Web Awesome
@@ -57,56 +64,7 @@ function isOwnEvent(domEvent: Event): boolean {
 /** Invite people to an event, change a guest's role, and remove them. */
 @customElement("planu-share-dialog")
 export class PlanuShareDialog extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-		form {
-			display: grid;
-			/* One column, so the role help spans the whole form. */
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--wa-space-s);
-			margin-block-end: var(--wa-space-l);
-		}
-
-		form > wa-button {
-			justify-self: start;
-		}
-
-		/* Keeps a whole role name readable ("Lector", never "Lect"). */
-		wa-select[name="role"] {
-			min-inline-size: 9rem;
-		}
-
-		h3 {
-			margin: 0 0 var(--wa-space-s);
-			font-size: var(--wa-font-size-m);
-		}
-
-		/* native.css zeroes a paragraph's margins; the gap to the list above and
-		   to what follows is spelled out here. */
-		.empty {
-			margin-block: var(--wa-space-m);
-			color: var(--wa-color-text-normal);
-		}
-
-		.live {
-			margin-block-end: var(--wa-space-m);
-		}
-
-		.live:empty {
-			margin: 0;
-		}
-
-		.handoff {
-			margin-block-end: var(--wa-space-l);
-		}
-
-		.link-value {
-			overflow-wrap: anywhere;
-		}
-	`,
-		accessRowStyles,
-	];
+	static override styles = shareDialogStyles;
 
 	@property({ type: Boolean }) open = false;
 
@@ -131,33 +89,27 @@ export class PlanuShareDialog extends LitElement {
 		getUser: () => this.user,
 	});
 
+	readonly #actions = new PersonActionsController(this, {
+		getSharing: () => this.sharing,
+		getEvent: () => this.event,
+		getUser: () => this.user,
+		getPeople: () => this.#access.people,
+		isLoading: () => this.#access.loading,
+		isBlocked: () => this.busy,
+		reload: () => this.#access.load(),
+		onStart: (clearNotice) => {
+			this.error = "";
+			if (clearNotice) this.notice = "";
+		},
+	});
+
 	/** Loaded on first open: it keeps this chunk, fetched per card, in budget. */
 	#link: ShareLinkSection | undefined;
 
+	/** Inviting by email; the actions on a person keep their own flag. */
 	@state() private busy = false;
 	@state() private error = "";
 	@state() private notice = "";
-
-	/** Who was just removed. Lives in a live region that is always rendered. */
-	@state() private announcement = "";
-
-	/**
-	 * What «Invite again» needs about the person just removed. Captured before
-	 * the write: neither the tombstone nor the reloaded event keeps the role.
-	 */
-	@state() private reinvite:
-		| { uid: string; role: EventRole; email: string | undefined }
-		| undefined;
-
-	/** What «Undo» needs about the invitation just cancelled. */
-	@state() private undoCancel:
-		| { uid: string; email: string; role: EventRole }
-		| undefined;
-
-	/** The member whose "Remove access" is waiting for its answer. */
-	@state() private confirmingKey: string | undefined;
-
-	#focusAfterRemoval: { key: string; index: number } | undefined;
 
 	/**
 	 * What the owner can send to the person just invited. planu mails nobody
@@ -190,15 +142,13 @@ export class PlanuShareDialog extends LitElement {
 			this.copied = false;
 			this.#access.reset();
 			void this.#access.load();
-			this.confirmingKey = undefined;
+			this.#actions.dismiss();
 			void this.#syncLink(changed.has("open"));
 		}
 		// Not on `event`: the snapshot of the removal itself must not silence it.
 		if (changed.has("open")) {
 			this.offerPush = false;
-			this.announcement = "";
-			this.reinvite = undefined;
-			this.undoCancel = undefined;
+			this.#actions.forget();
 		}
 	}
 
@@ -216,17 +166,6 @@ export class PlanuShareDialog extends LitElement {
 			},
 		});
 		this.#link.sync(reopened);
-	}
-
-	override updated(): void {
-		// Waits for the row to be really gone: the new snapshot lands after the write.
-		const target = this.#focusAfterRemoval;
-		if (!target || this.#access.loading) return;
-		if (this.#access.people.some((person) => person.key === target.key)) return;
-		this.#focusAfterRemoval = undefined;
-		(
-			this.#triggerAt(target.index) ?? this.shadowRoot?.querySelector("h3")
-		)?.focus();
 	}
 
 	/** Injected so tests can use their own; the app-wide one by default. */
@@ -257,17 +196,22 @@ export class PlanuShareDialog extends LitElement {
 	}
 
 	#renderBody(user: SessionUser) {
+		const actions = this.#actions;
+		const { online } = this.#network;
+		const pending = this.busy || actions.busy;
+		const error = this.error || actions.error;
+
 		return html`
 				${
-					this.#network.online
+					online
 						? nothing
 						: html`<wa-callout variant="neutral" data-offline>
 								${msg("You are offline. Inviting, changing access and sending invitations need a connection.")}
 							</wa-callout>`
 				}
 				${
-					this.error
-						? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
+					error
+						? html`<wa-callout variant="danger" role="alert">${error}</wa-callout>`
 						: nothing
 				}
 				${
@@ -275,35 +219,8 @@ export class PlanuShareDialog extends LitElement {
 						? html`<wa-callout variant="success" role="status">${this.notice}</wa-callout>`
 						: nothing
 				}
-				<div class="live" role="status">${this.announcement}</div>
-				${
-					this.reinvite
-						? html`<wa-button
-								class="live"
-								data-action="reinvite"
-								size="s"
-								appearance="outlined"
-								?disabled=${this.busy || !this.#network.online}
-								@click=${this.#reinviteRemoved}
-							>
-								${msg("Invite again")}
-							</wa-button>`
-						: nothing
-				}
-				${
-					this.undoCancel
-						? html`<wa-button
-								class="live"
-								data-action="undo-cancel"
-								size="s"
-								appearance="outlined"
-								?disabled=${this.busy || !this.#network.online}
-								@click=${this.#undoCancelInvite}
-							>
-								${msg("Undo")}
-							</wa-button>`
-						: nothing
-				}
+				<div class="live" role="status">${actions.announcement}</div>
+				${renderRestoreActions(actions, pending || !online)}
 
 				<form @submit=${this.#onInvite}>
 					<wa-input
@@ -323,109 +240,41 @@ export class PlanuShareDialog extends LitElement {
 						<wa-option value="viewer">${msg("Viewer")}</wa-option>
 						<wa-option value="editor">${msg("Editor")}</wa-option>
 					</wa-select>
-					<wa-button type="submit" variant="brand" ?disabled=${this.busy || !this.#network.online}>
+					<wa-button type="submit" variant="brand" ?disabled=${pending || !online}>
 						${msg("Invite")}
 					</wa-button>
 				</form>
 				<planu-username-invite
 					.eventId=${this.event.id}
-					.canSend=${this.#network.online && !this.busy && !this.#atCapacity()}
+					.canSend=${online && !pending && !this.#atCapacity()}
 					@planu-username-invited=${this.#reload}
 				></planu-username-invite>
-				${this.#renderHandoff()}
+				${renderHandoff(this.handoff, this.copied, this.#shareLink, this.#copyLink)}
 				<h3 tabindex="-1">${msg("People with access")}</h3>
 				<ul class="wa-list-plain">
 					${renderOwner(user)}
 					${this.#access.people.map((person) =>
 						renderPerson(
 							person,
-							this.busy,
+							pending,
 							this.#onAction,
-							person.key === this.confirmingKey
+							person.key === actions.confirmingKey
 								? {
-										onConfirm: () => void this.#confirmRemove(person),
-										onCancel: () => this.#cancelRemove(person),
+										onConfirm: () => void actions.confirmRemove(person),
+										onCancel: () => actions.cancelRemove(person),
 									}
 								: undefined,
 						),
 					)}
 				</ul>
-				${
-					// Whoever signs up with the address can claim an offer (GH-192).
-					this.#access.offers.length > 0
-						? html`<h3>${msg("Offers by email")}</h3>
-								<ul class="wa-list-plain">
-									${this.#access.offers.map(
-										(offer) => html`<li>
-											<span>${offer.inviteeEmail}</span>
-											<span>${offer.role === "editor" ? msg("Editor") : msg("Viewer")}</span>
-											<wa-button
-												data-action="withdraw-offer"
-												size="s"
-												appearance="outlined"
-												?disabled=${this.busy || !this.#network.online}
-												@click=${() => void this.#withdrawOffer(offer.id)}
-											>
-												${msg("Withdraw offer")}
-											</wa-button>
-										</li>`,
-									)}
-								</ul>`
-						: nothing
-				}
-				${
-					// Three different things, told apart. Saying "only you" while the
-					// list is still resolving told the owner of a twenty-guest event
-					// that it was shared with nobody.
-					this.#access.failed
-						? html`<wa-callout variant="danger" role="alert" data-load-error>
-								${msg("The list of people could not be loaded.")}
-								<wa-button
-									data-action="retry-load"
-									size="s"
-									appearance="outlined"
-									@click=${this.#retryLoad}
-								>
-									${msg("Try again")}
-								</wa-button>
-							</wa-callout>`
-						: this.#access.loading
-							? html`<p class="empty">${msg("Loading…")}</p>`
-							: this.#access.people.length === 0
-								? html`<p class="empty">${msg("Only you, for now.")}</p>`
-								: nothing
-				}
-				${
-					this.#access.incomplete
-						? html`<wa-callout variant="warning" role="status">
-								${msg("Pending invitations could not be loaded, so this list may be incomplete.")}
-							</wa-callout>`
-						: nothing
-				}
-				${this.#link?.render(this.#network.online)}
+				${renderOffers(
+					this.#access.offers,
+					pending || !online,
+					(id) => void actions.withdrawOffer(id),
+				)}
+				${renderAccessStatus(this.#access, this.#retryLoad)}
+				${this.#link?.render(online)}
 				${this.offerPush ? html`<planu-push-ask-card></planu-push-ask-card>` : nothing}
-		`;
-	}
-
-	#renderHandoff() {
-		const { handoff } = this;
-		if (!handoff) return nothing;
-
-		// One element for both roles, so keyboard focus survives the fallback.
-		const { canShare } = handoff;
-		return html`
-			<p>${msg("planu does not send emails: send them the link yourself.")}</p>
-			<div class="handoff wa-cluster">
-				<div class="actions wa-cluster">
-					<wa-button
-						data-action=${canShare ? "share" : "copy"}
-						@click=${canShare ? this.#shareLink : this.#copyLink}
-					>
-						${canShare ? msg("Share") : msg("Copy link")}
-					</wa-button>
-					<span role="status">${this.copied ? msg("Link copied.") : nothing}</span>
-				</div>
-			</div>
 		`;
 	}
 
@@ -446,13 +295,19 @@ export class PlanuShareDialog extends LitElement {
 		this.copied = false;
 		try {
 			await navigator.clipboard.writeText(handoff.link);
-			this.error = "";
+			this.#clearErrors();
 			this.copied = true;
 		} catch {
 			// The user sees the failure and can try again.
+			this.#clearErrors();
 			this.error = msg("The link could not be copied.");
 		}
 	};
+
+	#clearErrors(): void {
+		this.error = "";
+		this.#actions.clearError();
+	}
 
 	readonly #shareLink = async (): Promise<void> => {
 		const { handoff } = this;
@@ -474,28 +329,25 @@ export class PlanuShareDialog extends LitElement {
 			.item.value;
 
 		if (value === "remove") {
-			if (person.pending) void this.#cancelInvite(person);
-			else this.#askRemove(person);
+			if (person.pending) void this.#actions.cancelInvite(person);
+			else this.#actions.askRemove(person);
 			return;
 		}
 		if (value !== person.role) {
-			void this.#changeRole(person, value as EventRole);
+			void this.#actions.changeRole(person, value as EventRole);
 		}
 	};
 
 	#atCapacity(): boolean {
-		return (
-			(this.event.memberIds?.length ?? 1) +
-				this.#access.people.filter((person) => person.pending).length >
-			MAX_GUESTS
-		);
+		return atGuestCapacity(this.event, this.#access.people);
 	}
 
 	async #onInvite(domEvent: SubmitEvent): Promise<void> {
 		domEvent.preventDefault();
 
 		const { sharing, event, user } = this;
-		if (!sharing || !event || !user || this.busy) return;
+		if (!sharing || !event || !user) return;
+		if (this.busy || this.#actions.busy) return;
 
 		// Captured before any await: by the time the write resolves Lit has
 		// re-rendered, `domEvent.target` is null, and calling reset() on it threw
@@ -506,7 +358,7 @@ export class PlanuShareDialog extends LitElement {
 		const role = String(data.get("role") ?? "viewer") as EventRole;
 		if (!email) return;
 
-		this.error = "";
+		this.#clearErrors();
 		this.notice = "";
 		this.handoff = undefined;
 		this.copied = false;
@@ -582,230 +434,6 @@ export class PlanuShareDialog extends LitElement {
 		this.analytics.trackShare({ editable: role === "editor" });
 		form.reset();
 		await this.#access.load();
-	}
-
-	/**
-	 * A pending offer has no membership to change yet: the role lives on the
-	 * invitation until someone accepts it, so that is what gets rewritten.
-	 */
-	async #changeRole(person: Person, role: EventRole): Promise<void> {
-		if (!person.pending) {
-			await this.#write({
-				memberIds: this.event.memberIds ?? [],
-				roles: { ...this.event.roles, [person.uid]: role },
-			});
-			return;
-		}
-
-		const { sharing } = this;
-		if (!sharing || this.busy) return;
-
-		this.error = "";
-		this.notice = "";
-		this.busy = true;
-		try {
-			await sharing.changeInviteRole(person.key, role);
-		} catch {
-			// The user sees the failure and can try again.
-			this.error = msg("The change could not be saved. Please try again.");
-		} finally {
-			this.busy = false;
-			await this.#access.load();
-		}
-	}
-
-	#askRemove(person: Person): void {
-		this.confirmingKey = person.key;
-		void this.updateComplete.then(() =>
-			this.shadowRoot
-				?.querySelector<HTMLElement>("[data-action=cancel-remove]")
-				?.focus(),
-		);
-	}
-
-	#cancelRemove(person: Person): void {
-		this.confirmingKey = undefined;
-		const index = this.#access.people.findIndex((p) => p.key === person.key);
-		void this.updateComplete.then(() => this.#triggerAt(index)?.focus());
-	}
-
-	#triggerAt(index: number): HTMLElement | undefined {
-		return this.shadowRoot?.querySelectorAll<HTMLElement>(
-			"wa-dropdown [slot=trigger]",
-		)[index];
-	}
-
-	async #confirmRemove(person: Person): Promise<void> {
-		if (this.busy) return;
-		const roles = { ...this.event.roles };
-		delete roles[person.uid];
-
-		this.confirmingKey = undefined;
-		this.#focusAfterRemoval = {
-			key: person.key,
-			index: this.#access.people.findIndex((p) => p.key === person.key),
-		};
-		// Read before the write: afterwards the role is gone from the event.
-		const role = this.event.roles?.[person.uid] ?? "viewer";
-		const removed = await this.#write(
-			{
-				memberIds: (this.event.memberIds ?? []).filter(
-					(uid) => uid !== person.uid,
-				),
-				roles,
-			},
-			person.uid,
-		);
-		if (removed) {
-			this.announcement = msg(
-				str`Access removed for ${person.name}. They are not notified.`,
-			);
-			this.reinvite = { uid: person.uid, role, email: removed.email };
-		} else {
-			this.#focusAfterRemoval = undefined;
-		}
-	}
-
-	readonly #reinviteRemoved = async (): Promise<void> => {
-		const { sharing, event, user, reinvite } = this;
-		if (!sharing || !event || !user || !reinvite || this.busy) return;
-
-		this.error = "";
-		if (this.#atCapacity()) {
-			this.error = msg("This plan has reached its limit of guests.");
-			return;
-		}
-		this.busy = true;
-		try {
-			await sharing.restoreAccessOffer(event.id, reinvite.uid, reinvite.role, {
-				invitedByName: user.displayName ?? "",
-				...(reinvite.email ? { inviteeEmail: reinvite.email } : {}),
-			});
-			this.reinvite = undefined;
-			this.announcement = msg("Invitation sent again.");
-		} catch {
-			// The user sees the failure and can try again.
-			this.error = msg("The invitation could not be saved. Please try again.");
-		} finally {
-			this.busy = false;
-			await this.#access.load();
-		}
-	};
-
-	async #cancelInvite(person: Person): Promise<void> {
-		const { sharing } = this;
-		if (!sharing || this.busy) return;
-
-		this.error = "";
-		this.notice = "";
-		this.announcement = "";
-		this.undoCancel = undefined;
-		this.busy = true;
-		this.#focusAfterRemoval = {
-			key: person.key,
-			index: this.#access.people.findIndex((p) => p.key === person.key),
-		};
-		try {
-			await sharing.revokeInvite(person.key);
-			this.announcement = msg(
-				str`The invitation to ${person.name || person.email} was cancelled.`,
-			);
-			this.undoCancel = {
-				uid: person.uid,
-				email: person.email,
-				role: person.role,
-			};
-		} catch {
-			// The user sees the failure and can try again.
-			this.#focusAfterRemoval = undefined;
-			this.error = msg("The change could not be saved. Please try again.");
-		} finally {
-			this.busy = false;
-			await this.#access.load();
-		}
-	}
-
-	readonly #undoCancelInvite = async (): Promise<void> => {
-		const { sharing, event, user, undoCancel } = this;
-		if (!sharing || !event || !user || !undoCancel || this.busy) return;
-
-		this.error = "";
-		if (this.#atCapacity()) {
-			this.error = msg("This plan has reached its limit of guests.");
-			return;
-		}
-		this.busy = true;
-		try {
-			await sharing.inviteToEvent({
-				eventId: event.id,
-				eventTitle: event.title,
-				inviteeEmail: undoCancel.email,
-				invitedBy: user.uid,
-				invitedByName: user.displayName ?? "",
-				role: undoCancel.role,
-				inviteeUid: undoCancel.uid,
-				...inviteEventDetails(event),
-			});
-			this.undoCancel = undefined;
-			this.announcement = msg("Invitation restored.");
-		} catch {
-			// The user sees the failure and can try again.
-			this.error = msg("The invitation could not be saved. Please try again.");
-		} finally {
-			this.busy = false;
-			await this.#access.load();
-		}
-	};
-
-	async #withdrawOffer(id: string): Promise<void> {
-		const { sharing } = this;
-		if (!sharing || this.busy) return;
-
-		this.error = "";
-		this.notice = "";
-		this.busy = true;
-		try {
-			await sharing.revokeEmailOffer(id);
-		} catch {
-			// The user sees the failure and can try again.
-			this.error = msg("The change could not be saved. Please try again.");
-		} finally {
-			this.busy = false;
-			await this.#access.load();
-		}
-	}
-
-	async #write(
-		membership: { memberIds: string[]; roles: Record<string, EventRole> },
-		removedUid?: string,
-	): Promise<{ email: string | undefined } | undefined> {
-		const { sharing, event } = this;
-		if (!sharing || !event || this.busy) return undefined;
-
-		this.error = "";
-		this.notice = "";
-		this.announcement = "";
-		this.reinvite = undefined;
-		this.undoCancel = undefined;
-		this.busy = true;
-		try {
-			const email = await sharing.updateEventMembership(
-				event.id,
-				membership,
-				removedUid,
-			);
-			return { email };
-		} catch {
-			// The user sees the failure and can try again.
-			this.error = msg("The change could not be saved. Please try again.");
-			return undefined;
-		} finally {
-			this.busy = false;
-			// Reloaded on both paths. Lit will not re-commit a value that has not
-			// changed from its point of view, so after a failed role change the
-			// control keeps showing the role that was never saved.
-			await this.#access.load();
-		}
 	}
 
 	#close(domEvent: Event): void {
