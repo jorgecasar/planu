@@ -1690,10 +1690,6 @@
   <source>You must be 14 or older to use planu. We do not ask your birth date.</source>
   <target>Debes tener 14 años o más. No pedimos fecha de nacimiento.</target>
 </trans-unit>
-<trans-unit id="sa00443e8bff171ed">
-  <source>Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. Only invitation notifications are sent for now. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.</source>
-  <target>Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM); ahora solo las de invitaciones. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.</target>
-</trans-unit>
 <trans-unit id="sad8afcfc05127bb7">
   <source>Lasts all those days</source>
   <target>Todos los días</target>
@@ -2613,6 +2609,14 @@
 <trans-unit id="s44f87c21d186fcea">
   <source>Repeat</source>
         <target>Repetir</target>
+</trans-unit>
+<trans-unit id="s7f9b697e1cb92677">
+  <source>Last updated: 31 December 2026</source>
+  <target>Última actualización: 31 de diciembre de 2026</target>
+</trans-unit>
+<trans-unit id="s93de907e60fabb34">
+  <source>Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and cancelled shared plans. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.</source>
+  <target>Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM). Enviamos invitaciones, planes a punto de empezar o acabar y planes compartidos cancelados. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.</target>
 </trans-unit>
 </body>
 </file>

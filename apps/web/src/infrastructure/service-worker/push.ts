@@ -10,8 +10,8 @@ import {
 } from "./push-alerts.js";
 
 /**
- * Invitation pushes (HU-896) and event alerts (HU-1017): what the worker shows,
- * and where a tap leads. The text is fixed; ids taken from the push are never
+ * Invitation pushes (HU-896), event alerts (HU-1017) and deleted plans
+ * (HU-1337): what the worker shows, and where a tap leads. The text is fixed; ids taken from the push are never
  * shown, and only ever an encoded part of an app path.
  */
 

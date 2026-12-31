@@ -38,10 +38,10 @@ function mainText(host: HTMLElement): string {
 }
 
 describe("privacy policy (HU-1034)", () => {
-	it("shows the 26 December 2026 last-updated date", () => {
+	it("shows the 31 December 2026 last-updated date", () => {
 		const text = mainText(mount(privacyPage()));
 
-		expect(text).toContain("Last updated: 26 December 2026");
+		expect(text).toContain("Last updated: 31 December 2026");
 	});
 
 	it("declares the device push token in the Notifications section", () => {
@@ -95,14 +95,14 @@ describe("privacy policy (HU-1034)", () => {
 		);
 	});
 
-	it("does not claim that event alerts are already sent", () => {
+	it("lists invitations, plans about to end or start, and cancelled shared plans in Notifications", () => {
 		const text = sectionText(mount(privacyPage()), "Notifications");
 
-		expect(text).not.toMatch(
-			/\bevent (?:alerts?|reminders?|notifications?) are (?:already |now |being )?sent\b/i,
+		expect(text).toContain(
+			"We send invitations, plans about to end or start, and cancelled shared plans.",
 		);
-		expect(text).toMatch(
-			/only invitation notifications are sent|\bevent\b[^.]*\bnot sent\b|\bnot sent yet\b|\bnot currently sent\b|\bdoes not send\b[^.]*\bevent\b/i,
+		expect(text).not.toContain(
+			"Only invitation notifications are sent for now.",
 		);
 	});
 });
