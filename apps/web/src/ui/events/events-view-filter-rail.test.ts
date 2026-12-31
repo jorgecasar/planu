@@ -35,11 +35,6 @@ type DrawerHost = HTMLElement & {
 	updateComplete?: Promise<unknown>;
 };
 
-type ExportHost = HTMLElement & {
-	events: readonly StoredEvent[];
-	updateComplete?: Promise<unknown>;
-};
-
 let nextOwnerSeq = 0;
 
 function uniqueOwnerId(): string {
@@ -419,7 +414,7 @@ afterEach(async () => {
 	await page.viewport(INITIAL_WIDTH, INITIAL_HEIGHT);
 });
 
-test("at 1024px the left rail is a labelled region with filters and export inline, while view and search sit outside it", async () => {
+test("at 1024px the left rail is a labelled region with filters inline and no export, while search sits outside it", async () => {
 	await setViewport(1024, 768);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
@@ -436,6 +431,9 @@ test("at 1024px the left rail is a labelled region with filters and export inlin
 
 	expect(getDrawer(view)).toBeNull();
 	expect(getFiltersToggle(view)).toBeNull();
+	expect(
+		view.shadowRoot?.querySelector('planu-calendar-export[mode="agenda"]'),
+	).toBeNull();
 
 	const railControls = [
 		filters?.shadowRoot?.querySelector("wa-radio-group"),
@@ -444,7 +442,6 @@ test("at 1024px the left rail is a labelled region with filters and export inlin
 		filters?.shadowRoot?.querySelector('wa-input[name="to"]'),
 		filters?.shadowRoot?.querySelector('wa-input[name="toTime"]'),
 		filters?.shadowRoot?.querySelector("wa-checkbox-group"),
-		view.shadowRoot?.querySelector('planu-calendar-export[mode="agenda"]'),
 	];
 
 	for (const control of railControls) {
@@ -488,20 +485,18 @@ test("from 1024px the listing renders to the right of the left rail", async () =
 	}
 });
 
-test("at 1024px inline filters update the list and exported calendar, and Clear filters resets them", async () => {
+test("at 1024px inline filters update the list and Clear filters resets them", async () => {
 	await setViewport(1024, 768);
 	const ownerId = uniqueOwnerId();
 	const view = await mountView(sampleEvents(ownerId), ownerId);
-	const exporter = view.shadowRoot?.querySelector<ExportHost>(
-		'planu-calendar-export[mode="agenda"]',
-	);
 
+	expect(
+		view.shadowRoot?.querySelector('planu-calendar-export[mode="agenda"]'),
+	).toBeNull();
 	expect(listCardsCount(view)).toBe(4);
-	expect(exporter?.events).toHaveLength(4);
 
 	await setSearch(view, "MARKER_SEARCH_HU978");
 	expect(listCardsCount(view)).toBe(1);
-	expect(exporter?.events).toHaveLength(1);
 
 	const clearBtn = findClearButton(view);
 	expect(clearBtn).not.toBeNull();
@@ -512,7 +507,6 @@ test("at 1024px inline filters update the list and exported calendar, and Clear 
 	await waitForViewUpdate(view);
 
 	expect(listCardsCount(view)).toBe(4);
-	expect(exporter?.events).toHaveLength(4);
 	expect(findClearButton(view)).toBeNull();
 });
 
@@ -607,7 +601,7 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 				filters?.shadowRoot?.querySelector("wa-checkbox-group") ?? null,
 			),
 		).toBe(true);
-		expect(composedContains(drawer as Element, exporter)).toBe(true);
+		expect(exporter).toBeNull();
 
 		await openDrawer(view);
 		expect(drawer?.open).toBe(true);
@@ -646,7 +640,7 @@ test("crossing from 1023px to 1024px preserves filter values, closes an open dra
 		tagGroup: 1,
 		musicTag: 1,
 		sort: 0,
-		exporter: 1,
+		exporter: 0,
 	});
 
 	const filters = getFilters(view);
@@ -706,7 +700,7 @@ test("crossing from 1024px to 1023px preserves filter values, renders a closed d
 		tagGroup: 1,
 		musicTag: 1,
 		sort: 0,
-		exporter: 1,
+		exporter: 0,
 	});
 
 	const filters = getFilters(view);

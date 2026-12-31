@@ -34,6 +34,7 @@ import {
 import { ADMIN_PATH, NOTIFICATIONS_PATH } from "../auth/guard.js";
 import { signOutToLanding } from "../auth/landing-path.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import "./account-calendar-export.js";
 import "./change-email-form.js";
 import "./display-name-form.js";
 import "./export-data-button.js";
@@ -209,6 +210,8 @@ export class PlanuProfileView extends LitElement {
 				${this.#renderPages(user)}
 
 				<div class="pages">${this.#reports.render()}</div>
+
+				<planu-account-calendar-export class="wa-stack pages"></planu-account-calendar-export>
 
 				<planu-export-data-button></planu-export-data-button>
 

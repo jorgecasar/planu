@@ -31,7 +31,6 @@ import {
 import { homeSections } from "../../domain/home-sections.js";
 import { getLocale } from "../../i18n/localization.js";
 
-import "./calendar-export.js";
 import "./empty-state.js";
 import "./event-card.js";
 import "./event-filters.js";
@@ -231,17 +230,12 @@ export class PlanuEventsView extends LitElement {
 		);
 
 		const state = this.#stateOf(visible, all);
-		// With nothing to search, filter or export, those controls stay out.
+		// With nothing to search or filter, those controls stay out.
 		const firstTime = state === "no-events";
 
-		// What gets exported is what is being viewed: `visible`, the events that
-		// already went through the filters, **before** grouping.
-		// Passing the groups instead would leave the .ics with a single group,
-		// and nothing would catch it: the unit tests use their own data and the
-		// e2e only checks that a filter reduces things down to one VEVENT.
 		return html`
       <div class=${firstTime ? "layout first-time" : "layout"}>
-        ${firstTime ? nothing : this.#renderFilters(visible, all)}
+        ${firstTime ? nothing : this.#renderFilters(all)}
 
         ${
 					all.length > 0
@@ -276,20 +270,12 @@ export class PlanuEventsView extends LitElement {
 			root.querySelector<HTMLElement>("planu-empty-state, .empty a")?.focus();
 	}
 
-	#renderFilters(visible: StoredEvent[], all: StoredEvent[]) {
+	#renderFilters(all: StoredEvent[]) {
 		return html`<planu-event-filters
       .ownerId=${this.user?.uid}
       .availableTags=${collectTags(all)}
       @planu-filters-change=${this.#onFilters}
-    >
-      <div slot="list-options" class="list-options">
-        <planu-calendar-export
-          mode="agenda"
-          appearance="outlined"
-          .events=${visible}
-        ></planu-calendar-export>
-      </div>
-    </planu-event-filters>`;
+    ></planu-event-filters>`;
 	}
 
 	#stateOf(visible: StoredEvent[], all: StoredEvent[]): ListingState {

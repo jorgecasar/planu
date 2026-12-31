@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
 import { openEventPage, openMoreMenu } from "./tests/card-actions.js";
-import { openFilters } from "./tests/filters.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
@@ -57,6 +56,11 @@ async function createEvent(
 	await expectBackOnList(page);
 }
 
+/** The whole agenda is exported from the account page (HU-1258). */
+async function openAccount(page: Page): Promise<void> {
+	await page.getByRole("link", { name: "My account" }).click();
+}
+
 /** Pulsa una opción del menú de exportación y devuelve el fichero descargado. */
 async function exportar(
 	page: Page,
@@ -69,9 +73,8 @@ async function exportar(
 		await openMoreMenu(page);
 		await page.getByRole("menuitem", { name: trigger }).click();
 	} else {
-		// The listing's export lives in the «Filters» drawer since #777.
-		await openFilters(page);
-		await page.getByRole("button", { name: trigger }).first().click();
+		await openAccount(page);
+		await page.getByRole("button", { name: trigger }).click();
 		await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 	}
 
@@ -106,7 +109,9 @@ test("un evento con fechas se descarga como .ics", async ({ page }) => {
 	}
 });
 
-test("el .ics de la agenda respeta los filtros activos", async ({ page }) => {
+test("el .ics de la agenda lleva todos los planes, aunque haya filtros", async ({
+	page,
+}) => {
 	await signUp(page);
 	await createEvent(page, "Concierto de verano", { start: "2026-06-12" });
 	await createEvent(page, "Cena de empresa", { start: "2026-07-01" });
@@ -119,9 +124,9 @@ test("el .ics de la agenda respeta los filtros activos", async ({ page }) => {
 	const { nombre, contenido } = await exportar(page, "Export calendar");
 
 	expect(nombre).toBe("planu-agenda.ics");
-	expect(contenido.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+	expect(contenido.match(/BEGIN:VEVENT/g)).toHaveLength(2);
 	expect(contenido).toContain("SUMMARY:Concierto de verano");
-	expect(contenido).not.toContain("Cena de empresa");
+	expect(contenido).toContain("SUMMARY:Cena de empresa");
 });
 
 test("un evento sin fechas no ofrece añadirlo al calendario", async ({
@@ -148,7 +153,7 @@ test("una agenda sin fechas avisa y no descarga nada", async ({ page }) => {
 		descargas += 1;
 	});
 
-	await openFilters(page);
+	await openAccount(page);
 	await page.getByRole("button", { name: "Export calendar" }).click();
 	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 
@@ -162,7 +167,7 @@ test("el aviso de exportación no tiene violaciones de accesibilidad", async ({
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
-	await openFilters(page);
+	await openAccount(page);
 	await page.getByRole("button", { name: "Export calendar" }).click();
 	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 	await expect(page.getByRole("alert")).toBeVisible();

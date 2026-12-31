@@ -100,7 +100,7 @@ test("sin planes, en español: «Apunta tu primer plan», «Nuevo plan», IA y e
 	}
 });
 
-test("mientras se cargan los planes, los filtros y la exportación se siguen mostrando", async () => {
+test("mientras se cargan los planes, los filtros se siguen mostrando y no hay exportación del calendario", async () => {
 	for (const status of ["loading", undefined] as const) {
 		const view = await mountView(status);
 		try {
@@ -109,37 +109,33 @@ test("mientras se cargan los planes, los filtros y la exportación se siguen mos
 			).not.toBeNull();
 			expect(
 				view.shadowRoot?.querySelector("planu-calendar-export"),
-			).not.toBeNull();
+			).toBeNull();
 		} finally {
 			view.remove();
 		}
 	}
 });
 
-test("si hay planes, los filtros y la exportación se siguen mostrando", async () => {
+test("si hay planes, los filtros se muestran sin exportación del calendario", async () => {
 	const view = await mountView("ready", [stored("a")]);
 	try {
 		expect(
 			view.shadowRoot?.querySelector("planu-event-filters"),
 		).not.toBeNull();
-		expect(
-			view.shadowRoot?.querySelector("planu-calendar-export"),
-		).not.toBeNull();
+		expect(view.shadowRoot?.querySelector("planu-calendar-export")).toBeNull();
 	} finally {
 		view.remove();
 	}
 });
 
-test("una busqueda sin resultados no quita los filtros ni la exportación", async () => {
+test("una busqueda sin resultados no quita los filtros y no muestra exportación del calendario", async () => {
 	const view = await mountView("ready", [stored("a")]);
 	try {
 		await setFilters(view, { searchTerm: "MARKER_NO_RESULTADOS_HU1256" });
 		expect(
 			view.shadowRoot?.querySelector("planu-event-filters"),
 		).not.toBeNull();
-		expect(
-			view.shadowRoot?.querySelector("planu-calendar-export"),
-		).not.toBeNull();
+		expect(view.shadowRoot?.querySelector("planu-calendar-export")).toBeNull();
 	} finally {
 		view.remove();
 	}

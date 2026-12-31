@@ -66,27 +66,32 @@ function activeChain(view: Element): Element[] {
 	return chain;
 }
 
-test("sin selector de orden y exportar en «Filtros»", () => {
+test("sin selector de orden ni exportación del calendario en la lista", () => {
 	const filters = el.shadowRoot?.querySelector("planu-event-filters");
 	const exporter = el.shadowRoot?.querySelector("planu-calendar-export");
 
-	expect(exporter).not.toBeNull();
+	expect(exporter).toBeNull();
+	expect(
+		filters?.shadowRoot?.querySelector("planu-calendar-export"),
+	).toBeNull();
 	expect(el.shadowRoot?.querySelector('wa-select[name="sort"]')).toBeNull();
 	expect(el.shadowRoot?.querySelector("wa-select")).toBeNull();
 	expect(
 		filters?.shadowRoot?.querySelector('wa-select[name="sort"]'),
 	).toBeNull();
-
-	// Export remains inside the «Filters» drawer.
-	expect(exporter?.closest("planu-event-filters")).toBe(filters);
-	expect(
-		filters?.shadowRoot?.querySelector('wa-drawer slot[name="list-options"]'),
-	).not.toBeNull();
 });
 
-test("«Exportar el calendario» tiene borde, no parece deshabilitado", () => {
-	const exporter = el.shadowRoot?.querySelector("planu-calendar-export");
-	expect(exporter?.getAttribute("appearance")).toBe("outlined");
+test("la lista con planes tampoco ofrece exportar el calendario", async () => {
+	const view = await mountView("ready", [stored("a")]);
+	try {
+		expect(view.shadowRoot?.querySelector("planu-calendar-export")).toBeNull();
+		const filters = view.shadowRoot?.querySelector("planu-event-filters");
+		expect(
+			filters?.shadowRoot?.querySelector("planu-calendar-export"),
+		).toBeNull();
+	} finally {
+		view.remove();
+	}
 });
 
 test("la barra no repite el «Nuevo plan» de la cabecera", () => {
