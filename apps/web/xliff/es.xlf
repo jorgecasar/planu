@@ -2562,6 +2562,34 @@
   <source>Download a plan, or all your plans, as an .ics file. A single plan can also go to Google Calendar in one click.</source>
   <target>Descarga un plan, o todos tus planes, como fichero .ics. Un plan suelto también puede ir a Google Calendar con un clic.</target>
 </trans-unit>
+<trans-unit id="s5ad9e0516b14a525">
+  <source>No one has that username.</source>
+  <target>Nadie tiene ese nombre de usuario.</target>
+</trans-unit>
+<trans-unit id="s3b5edbb37217a12d">
+  <source>That person already has access to this plan.</source>
+  <target>Esa persona ya tiene acceso a este plan.</target>
+</trans-unit>
+<trans-unit id="se7ee9102c0a7f3a6">
+  <source>You have reached today's limit of invitations by username. Try again tomorrow.</source>
+  <target>Has llegado al límite de hoy de invitaciones por nombre de usuario. Vuelve a probar mañana.</target>
+</trans-unit>
+<trans-unit id="s61ea4fe268d391e4">
+  <source>That username cannot be invited. Check how it is written; you cannot invite yourself.</source>
+  <target>No se puede invitar a ese nombre de usuario. Revisa cómo está escrito; no puedes invitarte a ti.</target>
+</trans-unit>
+<trans-unit id="s2399cc2fd22f3f0f">
+  <source>Invite by username</source>
+  <target>Invitar por nombre de usuario</target>
+</trans-unit>
+<trans-unit id="s24a1a28c72a9ee3e">
+  <source>Role for username</source>
+  <target>Rol del usuario</target>
+</trans-unit>
+<trans-unit id="sbca75118abbac518">
+  <source>Invite username</source>
+  <target>Invitar usuario</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
