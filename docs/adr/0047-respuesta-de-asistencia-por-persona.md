@@ -10,7 +10,7 @@ Para saber quién va a un plan, cada miembro tiene que guardar su respuesta y lo
 ## Decisión
 
 1. **Colección aparte, `eventAttendance`,** con un documento por persona y plan, de id `{eventId}_{uid}`, como `eventReminders`.
-2. **Exactamente cuatro campos:** `eventId`, `userId`, `answer` (`yes` o `no`) y `updatedAt`, que fija el servidor. No haber respondido es no tener documento.
+2. **Cuatro campos obligatorios y uno opcional:** `eventId`, `userId`, `answer` (`yes` o `no`) y `updatedAt`, que fija el servidor. `guests`, el número de acompañantes, es un entero de 1 a 5 que sólo se admite con `answer: yes`; sin acompañantes, o con `no`, el campo no existe. No haber respondido es no tener documento.
 3. **Leen los miembros del plan con el correo verificado** (ADR 0011). Consultan las respuestas de un plan filtrando por un único `eventId`; la regla lee el evento y comprueba `memberIds`. No hace falta índice compuesto. Por id sólo se puede pedir un documento inexistente si es el propio; las respuestas ajenas se leen con esa consulta.
 4. **Escribe sólo su autor, mientras sea miembro.** Borrar no exige correo verificado, como en `eventReminders`.
 

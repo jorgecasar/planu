@@ -968,13 +968,21 @@ service cloud.firestore {
             && isMemberOf(ownEventId());
       }
 
+      // Optional companions of a yes; absent means none.
+      function hasValidGuests(d) {
+        return !('guests' in d)
+            || (d.answer == 'yes' && d.guests is int
+                && d.guests >= 1 && d.guests <= 5);
+      }
+
       function hasValidAnswer() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['eventId', 'userId', 'answer', 'updatedAt'])
+        return d.keys().hasOnly(['eventId', 'userId', 'answer', 'updatedAt', 'guests'])
             && d.keys().hasAll(['eventId', 'userId', 'answer', 'updatedAt'])
             && attendanceId == request.resource.data.eventId + '_' + request.auth.uid
             && d.userId == request.auth.uid
             && d.answer in ['yes', 'no']
+            && hasValidGuests(d)
             && d.updatedAt == request.time;
       }
 

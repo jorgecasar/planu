@@ -232,7 +232,7 @@ describe("firestore.rules eventAttendance rules (HU-1321)", () => {
 		const hasAll = block ? extractKeysList(block.body, "hasAll") : [];
 
 		expect(block).not.toBeNull();
-		expect(hasOnly).toEqual([...ATTENDANCE_FIELDS]);
+		expect(hasOnly).toEqual([...ATTENDANCE_FIELDS, "guests"].sort());
 		expect(hasAll).toEqual([...ATTENDANCE_FIELDS]);
 	});
 
@@ -280,7 +280,10 @@ describe("docs/backend.json eventAttendance schema (HU-1321)", () => {
 
 		expect(entity).toBeDefined();
 		expect(entity?.additionalProperties).toBe(false);
-		expect(Object.keys(properties).sort()).toEqual([...ATTENDANCE_FIELDS]);
+		expect(Object.keys(properties).sort()).toEqual(
+			[...ATTENDANCE_FIELDS, "guests"].sort(),
+		);
+		expect(properties["guests"]?.type).toBe("integer");
 		expect([...(entity?.required ?? [])].sort()).toEqual([
 			...ATTENDANCE_FIELDS,
 		]);

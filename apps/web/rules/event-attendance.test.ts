@@ -242,6 +242,13 @@ describe("eventAttendance: denied", () => {
 		["a null answer", { answer: null }],
 		["a client date as updatedAt", { updatedAt: Timestamp.fromMillis(0) }],
 		["a string updatedAt", { updatedAt: "2026-01-01" }],
+		["no companions written as zero", { guests: 0 }],
+		["six companions", { guests: 6 }],
+		["negative companions", { guests: -1 }],
+		["a fraction of a companion", { guests: 1.5 }],
+		["companions as text", { guests: "2" }],
+		["null companions", { guests: null }],
+		["companions on a no", { answer: "no", guests: 1 }],
 	];
 
 	test.each(invalid)("create and update reject %s", async (_, over) => {
@@ -304,6 +311,23 @@ describe("eventAttendance: allowed", () => {
 		).resolves.toBeDefined();
 		const snapshot = await assertSucceeds(getDocs(answersOf(uid)));
 		expect(snapshot.size).toBe(2);
+	});
+
+	test.each([1, 5])("a yes may bring %i companions", async (guests) => {
+		const ref = doc(db(VIEWER), answerPath(EVENT_ID, VIEWER));
+
+		await expect(
+			assertSucceeds(setDoc(ref, answerDoc({ guests }))),
+		).resolves.toBeUndefined();
+		await expect(
+			assertSucceeds(
+				updateDoc(ref, { guests: 3, updatedAt: serverTimestamp() }),
+			),
+		).resolves.toBeUndefined();
+		// Answering no drops the field altogether.
+		await expect(
+			assertSucceeds(setDoc(ref, answerDoc({ answer: "no" }))),
+		).resolves.toBeUndefined();
 	});
 
 	test("a member queries a plan with no answers yet", async () => {
