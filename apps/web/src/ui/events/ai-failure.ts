@@ -24,19 +24,19 @@ function explainCloudReason(reason: AiFailureReason): string | undefined {
 	switch (reason) {
 		case "app-check":
 			return msg(
-				"The cloud could not verify this app. Reload the page and try again; if it keeps failing, create the event by hand.",
+				"The cloud could not verify this app. Reload the page and try again; if it keeps failing, create the plan by hand.",
 			);
 		case "signed-out":
 			return msg(
-				"Your session has expired. Sign in again to generate events with AI.",
+				"Your session has expired. Sign in again to generate plans with AI.",
 			);
 		case "not-allowed":
 			return msg(
-				"Generating events in the cloud is a premium feature. You can still create the event by hand.",
+				"Generating plans in the cloud is a premium feature. You can still create the plan by hand.",
 			);
 		case "daily-cap":
 			return msg(
-				"You have reached the limit of AI generations for now. Try again later or create the event by hand.",
+				"You have reached the limit of AI generations for now. Try again later or create the plan by hand.",
 			);
 		case "too-large":
 			return msg(
@@ -48,11 +48,11 @@ function explainCloudReason(reason: AiFailureReason): string | undefined {
 			);
 		case "service":
 			return msg(
-				"The AI service is not responding right now. Try again in a few minutes or create the event by hand.",
+				"The AI service is not responding right now. Try again in a few minutes or create the plan by hand.",
 			);
 		case "blocked":
 			return msg(
-				"The AI declined to process that content. Change the text or image and try again, or create the event by hand.",
+				"The AI declined to process that content. Change the text or image and try again, or create the plan by hand.",
 			);
 		case "unknown":
 			return undefined;
@@ -67,9 +67,9 @@ export function explainFailure(state: {
 	if (state.cause instanceof TextInputError) {
 		return state.cause.reason === "too-long"
 			? msg(
-					"That text is too long. Leave just the part that describes the event.",
+					"That text is too long. Leave just the part that describes the plan.",
 				)
-			: msg("Paste the text of the event first.");
+			: msg("Paste the text of the plan first.");
 	}
 
 	if (state.cause instanceof PageReadError) {
@@ -86,6 +86,6 @@ export function explainFailure(state: {
 	}
 
 	return msg(
-		"Event generation is unavailable right now. You can still create the event by hand.",
+		"Plan generation is unavailable right now. You can still create the plan by hand.",
 	);
 }

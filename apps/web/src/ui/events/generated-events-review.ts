@@ -80,7 +80,7 @@ export class PlanuGeneratedEventsReview extends LitElement {
 		const count = this.#chosen.length;
 		return html`<div class="wa-stack">
 			<p>
-				${msg(str`${this.events.length} events were found. Keep the ones you want to create.`)}
+				${msg(str`${this.events.length} plans were found. Keep the ones you want to create.`)}
 			</p>
 			${
 				this.error
@@ -97,7 +97,7 @@ export class PlanuGeneratedEventsReview extends LitElement {
 				?disabled=${count === 0 || this.saving}
 				@click=${this.#create}
 			>
-				${msg(str`Create ${count} events`)}
+				${msg(str`Create ${count} plans`)}
 			</wa-button>
 		</div>`;
 	}
@@ -125,7 +125,7 @@ export class PlanuGeneratedEventsReview extends LitElement {
 		const leftOut = this.leftOut.size;
 		return html`<div class="wa-stack" role="status">
 			<wa-callout variant=${failed.length > 0 ? "warning" : "success"}>
-				<p>${msg(str`${created.length} events created.`)}</p>
+				<p>${msg(str`${created.length} plans created.`)}</p>
 				${titles(created)}
 				${
 					failed.length > 0
@@ -136,7 +136,7 @@ export class PlanuGeneratedEventsReview extends LitElement {
 				${leftOut > 0 ? html`<p>${msg(str`${leftOut} left out.`)}</p>` : nothing}
 			</wa-callout>
 			<wa-button type="button" variant="brand" @click=${this.#done}>
-				${msg("Go to my events")}
+				${msg("Go to my plans")}
 			</wa-button>
 		</div>`;
 	}
@@ -152,7 +152,7 @@ export class PlanuGeneratedEventsReview extends LitElement {
 		if (!eventRepository || !user || this.saving) return;
 		// Creating needs the server, as in the editor: say so before trying.
 		if (!this.connectivity.online()) {
-			this.error = msg("You are offline. New events need a connection.");
+			this.error = msg("You are offline. New plans need a connection.");
 			return;
 		}
 		this.error = "";

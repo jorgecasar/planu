@@ -274,12 +274,12 @@ export class PlanuPushAskCard extends LitElement {
 	#defaultDescription(): string {
 		if (this.#kind === "all") {
 			return msg(
-				"planu can alert you about all your events, before they start and end, and when someone invites you. You can turn it off in the notification settings.",
+				"planu can alert you about all your plans, before they start and end, and when someone invites you. You can turn it off in the notification settings.",
 			);
 		}
 		return this.#kind === "events"
 			? msg(
-					"planu can remind you about all your events. You can turn it off in the notification settings.",
+					"planu can remind you about all your plans. You can turn it off in the notification settings.",
 					{ id: "ed" },
 				)
 			: msg(

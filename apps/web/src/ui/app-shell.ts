@@ -84,14 +84,19 @@ const loadDeferred = () => import("./shell-deferred.js");
 /** The list, and an event's page: its top bar has the way back (HU-1227). */
 const NO_BACK_LINK = /(app|events\/(?!new$)[^/]+)$/;
 
-/** Application root: routing, header and session guard. */
+/**
+ * Application root: routing, header and session guard.
+ *
+ * Style notes live here because comments inside `css` ship in the bundle:
+ * `--planu-bar-size` is the bottom bar's height, safe area included; on narrow
+ * screens the consent banner sticks above that bar, and the page ends above it.
+ */
 @customElement("planu-app")
 export class PlanuApp extends LitElement {
 	static override styles = [
 		webAwesomeStyles,
 		css`
 		:host {
-			/* Height of the bottom bar, safe area included. */
 			--planu-bar-size: calc(
 				3.5rem + var(--wa-border-width-s) + env(safe-area-inset-bottom, 0px)
 			);
@@ -174,7 +179,6 @@ export class PlanuApp extends LitElement {
 				font-size: var(--wa-font-size-s);
 			}
 
-			/* The banner sticks above the bar, and the page ends above it. */
 			header ~ planu-consent-banner {
 				bottom: var(--planu-bar-size);
 			}
