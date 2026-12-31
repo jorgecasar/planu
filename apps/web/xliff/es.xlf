@@ -246,10 +246,6 @@
   <source>Guest</source>
         <target>Invitado</target>
 </trans-unit>
-<trans-unit id="s8b0ef96eac2571f5">
-  <source>Invite by email</source>
-        <target>Invitar por correo</target>
-</trans-unit>
 <trans-unit id="sca7fed2bef53cb99">
   <source>Role</source>
         <target>Rol</target>
@@ -257,10 +253,6 @@
 <trans-unit id="s2afc9a717c161490">
   <source>Invite</source>
         <target>Invitar</target>
-</trans-unit>
-<trans-unit id="sd4c0805987a20c44">
-  <source>People with access</source>
-        <target>Quién tiene acceso</target>
 </trans-unit>
 <trans-unit id="sa0b2d137b94c1b43">
   <source>Only you, for now.</source>
@@ -1750,10 +1742,6 @@
   <source>The link could not be revoked.</source>
   <target>No se pudo revocar el enlace.</target>
 </trans-unit>
-<trans-unit id="s541fc84f87f472b3">
-  <source>Share by link</source>
-  <target>Compartir por enlace</target>
-</trans-unit>
 <trans-unit id="s403fa611896a5790">
   <source>Revoking the link won't remove people who already joined.</source>
   <target>Revocar el enlace no quita a quienes ya entraron.</target>
@@ -2206,18 +2194,6 @@
   <source>That username cannot be invited. Check how it is written; you cannot invite yourself.</source>
   <target>No se puede invitar a ese nombre de usuario. Revisa cómo está escrito; no puedes invitarte a ti.</target>
 </trans-unit>
-<trans-unit id="s2399cc2fd22f3f0f">
-  <source>Invite by username</source>
-  <target>Invitar por nombre de usuario</target>
-</trans-unit>
-<trans-unit id="s24a1a28c72a9ee3e">
-  <source>Role for username</source>
-  <target>Rol del usuario</target>
-</trans-unit>
-<trans-unit id="sbca75118abbac518">
-  <source>Invite username</source>
-  <target>Invitar usuario</target>
-</trans-unit>
 <trans-unit id="sf7d1401f3be7543e">
   <source>Remove <x id="0" equiv-text="${person.name}"/> from this plan? They are not notified.</source>
   <target>¿Quitar a <x id="0" equiv-text="${person.name}"/> de este plan? No se le avisa.</target>
@@ -2233,10 +2209,6 @@
 <trans-unit id="s06749eaa18a66bd8">
   <source><x id="0" equiv-text="${who}"/> invited you to see this plan.</source>
   <target><x id="0" equiv-text="${who}"/> te ha invitado a ver este plan.</target>
-</trans-unit>
-<trans-unit id="s73e36271691c68cb">
-  <source>Viewer: can see the plan. Editor: can also change its details. Neither can invite, remove people or delete the plan.</source>
-  <target>Lector: puede ver el plan. Editor: también puede cambiar sus datos. Ninguno puede invitar, quitar personas ni borrar el plan.</target>
 </trans-unit>
 <trans-unit id="s8643b7b71d475ce3">
   <source>You already own this plan.</source>
@@ -2641,6 +2613,38 @@
 <trans-unit id="s8c3e32b559996165">
   <source>Opens on <x id="0" equiv-text="${day}"/></source>
   <target>Abre el <x id="0" equiv-text="${day}"/></target>
+</trans-unit>
+<trans-unit id="sba333b1cc511be13">
+  <source>Can edit</source>
+  <target>Puede editar</target>
+</trans-unit>
+<trans-unit id="sc413888db84af94a">
+  <source>Can view</source>
+  <target>Puede ver</target>
+</trans-unit>
+<trans-unit id="s4daad94a3ebd3346">
+  <source>Invite by email or username</source>
+  <target>Invitar por correo o nombre de usuario</target>
+</trans-unit>
+<trans-unit id="sfae83218fe5d893d">
+  <source>Can view: see the plan. Can edit: also change its details. Neither can invite, remove people or delete the plan.</source>
+  <target>Puede ver: ver el plan. Puede editar: además, cambiar sus datos. Ninguno puede invitar, quitar personas ni borrar el plan.</target>
+</trans-unit>
+<trans-unit id="s349297f63ebae950">
+  <source>Or a person</source>
+  <target>O a una persona</target>
+</trans-unit>
+<trans-unit id="saee81d9ecc9bc90f">
+  <source>Who has access</source>
+  <target>Quién tiene acceso</target>
+</trans-unit>
+<trans-unit id="s24879cc439153bd0">
+  <source>Enter an email address or a username.</source>
+  <target>Escribe un correo o un nombre de usuario.</target>
+</trans-unit>
+<trans-unit id="scee5b5456f224ff2">
+  <source>With a link</source>
+  <target>Con un enlace</target>
 </trans-unit>
 <trans-unit id="s4d4d99c2eacc436a">
   <source>Invitation history</source>

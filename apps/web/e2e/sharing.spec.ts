@@ -152,11 +152,11 @@ const eventCardHeading = (page: Page, title: string) =>
 		.getByRole("heading", { name: title, exact: true });
 
 /**
- * Picks Editor in the open access menu and waits for the menu to close: the
+ * Picks «Can edit» in the open access menu and waits for the menu to close: the
  * item fades out, and the next click on the trigger must not land mid-animation.
  */
 async function chooseEditor(page: Page): Promise<void> {
-	const editor = page.getByRole("menuitemcheckbox", { name: "Editor" });
+	const editor = page.getByRole("menuitemcheckbox", { name: "Can edit" });
 	await editor.click();
 	await expect(editor).toBeHidden();
 }
@@ -665,7 +665,7 @@ test("cancelling an invitation can be undone, and the guest still has to accept 
 	// is still in flight is ignored, and Undo would restore the stale role.
 	await page.getByRole("button", { name: /Access for/ }).click();
 	await expect(
-		page.getByRole("menuitemcheckbox", { name: "Editor" }),
+		page.getByRole("menuitemcheckbox", { name: "Can edit" }),
 	).toBeChecked();
 	await page.getByRole("menuitem", { name: "Cancel invitation" }).click();
 	await expect(

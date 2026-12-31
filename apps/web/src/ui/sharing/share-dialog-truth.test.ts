@@ -125,8 +125,8 @@ function findRoleHelpElement(el: PlanuShareDialog): HTMLElement | null {
 		select?.shadowRoot?.querySelector<HTMLElement>("[part~=hint]");
 	if (
 		selectHint &&
-		/viewer/i.test(selectHint.textContent ?? "") &&
-		/editor/i.test(selectHint.textContent ?? "")
+		/can view/i.test(selectHint.textContent ?? "") &&
+		/can edit/i.test(selectHint.textContent ?? "")
 	) {
 		return selectHint;
 	}
@@ -138,8 +138,8 @@ function findRoleHelpElement(el: PlanuShareDialog): HTMLElement | null {
 	].filter((node) => {
 		const text = node.textContent ?? "";
 		return (
-			/viewer/i.test(text) &&
-			/editor/i.test(text) &&
+			/can view/i.test(text) &&
+			/can edit/i.test(text) &&
 			!node.querySelector("wa-input, wa-select, form")
 		);
 	});
@@ -220,8 +220,8 @@ test("the role help spans the full width of the invite form", async () => {
 
 	const help = findRoleHelpElement(el);
 	expect(help).not.toBeNull();
-	expect(help?.textContent).toMatch(/viewer/i);
-	expect(help?.textContent).toMatch(/editor/i);
+	expect(help?.textContent).toMatch(/can view/i);
+	expect(help?.textContent).toMatch(/can edit/i);
 
 	const formRect = form?.getBoundingClientRect();
 	const helpRect = help?.getBoundingClientRect();
