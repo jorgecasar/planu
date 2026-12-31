@@ -1,4 +1,4 @@
-import { getAuth } from "firebase-admin/auth";
+import { getAuth, type UserRecord } from "firebase-admin/auth";
 import { HttpsError } from "firebase-functions/v2/https";
 import {
 	dailyWindow,
@@ -87,19 +87,20 @@ async function spendAttempt(
  * The token outlives the account: ask Auth whether it still exists and is
  * enabled. Any other Auth failure propagates.
  */
-async function requireLiveAccount(uid: string): Promise<void> {
-	let disabled: boolean;
+export async function requireLiveAccount(uid: string): Promise<UserRecord> {
+	let user: UserRecord;
 	try {
-		({ disabled } = await getAuth().getUser(uid));
+		user = await getAuth().getUser(uid);
 	} catch (error) {
 		if ((error as { code?: string }).code !== "auth/user-not-found") {
 			throw error;
 		}
 		throw new HttpsError("unauthenticated", "This account no longer exists");
 	}
-	if (disabled) {
+	if (user.disabled) {
 		throw new HttpsError("permission-denied", "This account is disabled");
 	}
+	return user;
 }
 
 /**

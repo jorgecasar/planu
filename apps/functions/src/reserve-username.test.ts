@@ -26,6 +26,9 @@ interface Module {
 		now: Date,
 		lastReleasedAt?: Date,
 	) => DecideResult;
+	requireLiveAccount: (
+		uid: string,
+	) => Promise<{ uid: string; disabled: boolean }>;
 }
 
 // Typed as `string`, so the typecheck does not depend on the module existing.
@@ -320,6 +323,43 @@ describe("HU-1128 reserve username", () => {
 				releasedBy: UID,
 			};
 			expect(mod.decideClaim(existing, UID, NOW, lastReleasedAt)).toBe("taken");
+		});
+	});
+
+	describe("requireLiveAccount", () => {
+		it("returns the Auth user record for an active account", async () => {
+			await expect(import(MODULE_PATH)).resolves.toHaveProperty(
+				"requireLiveAccount",
+			);
+			const mod = await loadModule();
+			const user = await mod.requireLiveAccount(UID);
+			expect(user).toEqual({ uid: UID, disabled: false });
+			expect(authMocks.getUser).toHaveBeenCalledWith(UID);
+		});
+
+		it("throws unauthenticated when the account is missing and permission-denied when disabled", async () => {
+			await expect(import(MODULE_PATH)).resolves.toHaveProperty(
+				"requireLiveAccount",
+			);
+			const mod = await loadModule();
+			const userNotFound = Object.assign(new Error("auth/user-not-found"), {
+				code: "auth/user-not-found",
+			});
+			authMocks.getUser.mockRejectedValueOnce(userNotFound);
+			expect(await errorCode(mod.requireLiveAccount(UID))).toBe(
+				"unauthenticated",
+			);
+
+			authMocks.getUser.mockResolvedValueOnce({ uid: UID, disabled: true });
+			expect(await errorCode(mod.requireLiveAccount(UID))).toBe(
+				"permission-denied",
+			);
+
+			const internalError = Object.assign(new Error("auth/internal-error"), {
+				code: "auth/internal-error",
+			});
+			authMocks.getUser.mockRejectedValueOnce(internalError);
+			expect(await errorCode(mod.requireLiveAccount(UID))).toBe("other");
 		});
 	});
 });

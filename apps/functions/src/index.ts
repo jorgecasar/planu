@@ -20,6 +20,7 @@ import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
 } from "./firestore-admin-stores.js";
+import { createFirestoreInviteStore } from "./firestore-invite-store.js";
 import {
 	createFirestoreScheduleDeps,
 	listDueSends,
@@ -31,6 +32,7 @@ import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createFirestoreUsernameStore } from "./firestore-username-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
+import { handleInviteByUsername } from "./invite-by-username.js";
 import { logDeletedUser } from "./log-deleted-user.js";
 import {
 	handleInvitationCreated,
@@ -359,6 +361,20 @@ export const reserveUsername = onCall(
 	(request) =>
 		handleReserveUsername(request, {
 			store: createFirestoreUsernameStore(getFirestore(app, "planu")),
+			now: new Date(),
+		}),
+);
+
+/**
+ * Invites someone to an event by username (HU-1281). App Check enforced;
+ * verification, the live account, the daily limit and ownership are checked in
+ * `handleInviteByUsername` and its store.
+ */
+export const inviteByUsername = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) =>
+		handleInviteByUsername(request, {
+			store: createFirestoreInviteStore(getFirestore(app, "planu")),
 			now: new Date(),
 		}),
 );
