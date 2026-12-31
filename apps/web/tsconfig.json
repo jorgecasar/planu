@@ -35,6 +35,7 @@
 		"scripts/**/*.ts",
 		"*.config.ts",
 		"app-check-key.ts",
+		"origin-trial.ts",
 		"build-budget.ts",
 		"chunk-budget.ts"
 	]
