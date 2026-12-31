@@ -2590,6 +2590,18 @@
   <source>This plan has reached its limit of guests.</source>
   <target>Este plan ha llegado a su límite de invitados.</target>
 </trans-unit>
+<trans-unit id="s63da285a67f1c7a0">
+  <source>This weekend</source>
+  <target>Este fin de semana</target>
+</trans-unit>
+<trans-unit id="s9c71bc2c01dd69d7">
+  <source>This month</source>
+  <target>Este mes</target>
+</trans-unit>
+<trans-unit id="s76f250b1653c23a5">
+  <source>Choose dates</source>
+  <target>Elegir fechas</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

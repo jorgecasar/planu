@@ -11,6 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { type DateRangePreset, rangeFor } from "../../domain/date-ranges.js";
 import {
 	countDrawerFilters,
 	type DateRange,
@@ -40,6 +41,9 @@ function readValue(event: globalThis.Event): string {
 	return source?.value ?? "";
 }
 
+/** A preset, or the dates typed by hand («Choose dates», the default). */
+type When = DateRangePreset | "custom";
+
 /** Text search, date range, and which inbox to show. */
 /**
  * What the person typed, kept while the page lives: creating or editing an
@@ -50,6 +54,7 @@ let remembered:
 	| {
 			ownerId: string;
 			searchTerm: string;
+			when: When;
 			from: string;
 			fromTime: string;
 			to: string;
@@ -68,6 +73,7 @@ export class PlanuEventFilters extends LitElement {
 	@state() private drawerOpen = false;
 
 	@state() private searchTerm = "";
+	@state() private when: When = "custom";
 	@state() private from = "";
 	@state() private fromTime = "";
 	@state() private to = "";
@@ -88,6 +94,7 @@ export class PlanuEventFilters extends LitElement {
 		const back = remembered?.ownerId === this.ownerId ? remembered : undefined;
 		if (!back) return;
 		this.searchTerm = back.searchTerm;
+		this.when = back.when;
 		this.from = back.from;
 		this.fromTime = back.fromTime;
 		this.to = back.to;
@@ -164,6 +171,7 @@ export class PlanuEventFilters extends LitElement {
 	get #filtered(): boolean {
 		return (
 			this.searchTerm !== "" ||
+			this.when !== "custom" ||
 			this.from !== "" ||
 			this.to !== "" ||
 			this.ownership !== "all" ||
@@ -216,7 +224,28 @@ export class PlanuEventFilters extends LitElement {
 				</wa-radio>
 			</wa-radio-group>
 
-			${this.#renderDates()} ${this.#renderTags()}		</div>`;
+			${this.#renderWhen()}
+			${this.when === "custom" ? this.#renderDates() : nothing}
+			${this.#renderTags()}		</div>`;
+	}
+
+	/** Toggle buttons: a second radio group would pose as another «Show». */
+	#renderWhen() {
+		const options: [When, string][] = [
+			["weekend", msg("This weekend")],
+			["month", msg("This month")],
+			["custom", msg("Choose dates")],
+		];
+		return html`<div class="wa-stack wa-gap-2xs" role="group" aria-label=${msg("When")}>
+			${options.map(
+				([value, label]) => html`<button
+					type="button"
+					class=${this.when === value ? "wa-brand" : "wa-outlined"}
+					aria-pressed=${this.when === value}
+					@click=${() => this.#pickWhen(value)}
+				>${label}</button>`,
+			)}
+		</div>`;
 	}
 
 	#renderDates() {
@@ -390,8 +419,14 @@ export class PlanuEventFilters extends LitElement {
 		this.#emit();
 	}
 
+	#pickWhen(chosen: When): void {
+		this.when = chosen;
+		this.#emit();
+	}
+
 	#clear(): void {
 		this.searchTerm = "";
+		this.when = "custom";
 		this.from = "";
 		this.fromTime = "";
 		this.to = "";
@@ -415,6 +450,9 @@ export class PlanuEventFilters extends LitElement {
 	 * something that happened at 20:00:30.
 	 */
 	#dateRange(): DateRange {
+		// Worked out on every emit, so a restored preset follows today.
+		if (this.when !== "custom") return rangeFor(this.when, new Date());
+
 		const { from, fromTime, to, toTime } = this;
 		const start = from || (!toTime && to);
 		const end = to || (!fromTime && from);
@@ -432,6 +470,7 @@ export class PlanuEventFilters extends LitElement {
 			remembered = {
 				ownerId: this.ownerId,
 				searchTerm: this.searchTerm,
+				when: this.when,
 				from: this.from,
 				fromTime: this.fromTime,
 				to: this.to,

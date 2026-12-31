@@ -603,3 +603,194 @@ test("vaciar uno de los dos extremos sin hora deja el día entero del extremo re
 
 	el.remove();
 });
+
+// ── Filtro «Cuándo» (HU-1293) ────────────────────────────────────────────────
+
+function findWhenOption(
+	el: PlanuEventFilters,
+	label: string,
+): HTMLElement | null {
+	const root = el.shadowRoot;
+	if (!root) return null;
+	const candidates = root.querySelectorAll<HTMLElement>(
+		'wa-button, button, wa-radio, summary, wa-details, [role="button"], [role="radio"], [role="tab"]',
+	);
+	for (const candidate of candidates) {
+		const text = candidate.textContent?.trim();
+		const summary = candidate.getAttribute("summary")?.trim();
+		if (text === label || summary === label) {
+			return candidate;
+		}
+	}
+	return null;
+}
+
+async function selectWhenOption(
+	el: PlanuEventFilters,
+	label: string,
+): Promise<HTMLElement | null> {
+	const option = findWhenOption(el, label);
+	if (!option) return null;
+	if (option.localName === "wa-details") {
+		option.shadowRoot?.querySelector<HTMLElement>("summary")?.click();
+	} else {
+		option.click();
+	}
+	await settle();
+	await el.updateComplete;
+	return option;
+}
+
+function localDayParts(date: Date | null | undefined) {
+	if (!date) return null;
+	return {
+		year: date.getFullYear(),
+		month: date.getMonth() + 1,
+		day: date.getDate(),
+		hours: date.getHours(),
+		minutes: date.getMinutes(),
+		seconds: date.getSeconds(),
+	};
+}
+
+function expectedWeekend(today: Date) {
+	const day = today.getDay();
+	const offsetToSaturday = day === 0 ? -1 : 6 - day;
+	const saturday = new Date(
+		today.getFullYear(),
+		today.getMonth(),
+		today.getDate() + offsetToSaturday,
+		0,
+		0,
+		0,
+	);
+	const sunday = new Date(
+		saturday.getFullYear(),
+		saturday.getMonth(),
+		saturday.getDate() + 1,
+		23,
+		59,
+		59,
+	);
+	return { from: localDayParts(saturday), to: localDayParts(sunday) };
+}
+
+function expectedMonth(today: Date) {
+	const from = new Date(
+		today.getFullYear(),
+		today.getMonth(),
+		today.getDate(),
+		0,
+		0,
+		0,
+	);
+	const to = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59);
+	return { from: localDayParts(from), to: localDayParts(to) };
+}
+
+test("el filtro «Cuándo» ofrece «Este fin de semana», «Este mes» y «Elegir fechas» junto a las etiquetas", async () => {
+	const el = await mount(["arte", "cine"]);
+	const drawer = el.shadowRoot?.querySelector("wa-drawer");
+
+	const weekend = findWhenOption(el, "This weekend");
+	const month = findWhenOption(el, "This month");
+	const chooseDates = findWhenOption(el, "Choose dates");
+
+	expect(weekend).not.toBeNull();
+	expect(month).not.toBeNull();
+	expect(chooseDates).not.toBeNull();
+	expect(drawer?.contains(weekend)).toBe(true);
+	expect(drawer?.contains(month)).toBe(true);
+	expect(drawer?.contains(chooseDates)).toBe(true);
+	expect(box(el, "arte")).not.toBeNull();
+	expect(box(el, "cine")).not.toBeNull();
+	el.remove();
+});
+
+test("elegir «Este fin de semana» emite el rango del sábado y domingo actual o próximo", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+	const expected = expectedWeekend(new Date());
+
+	const option = await selectWhenOption(el, "This weekend");
+	expect(option).not.toBeNull();
+	expect(localDayParts(emitted.at(-1)?.from)).toEqual(expected.from);
+	expect(localDayParts(emitted.at(-1)?.to)).toEqual(expected.to);
+	expect(clearButton(el)).not.toBeNull();
+	el.remove();
+});
+
+test("elegir «Este mes» emite desde hoy hasta el último día del mes", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+	const expected = expectedMonth(new Date());
+
+	const option = await selectWhenOption(el, "This month");
+	expect(option).not.toBeNull();
+	expect(localDayParts(emitted.at(-1)?.from)).toEqual(expected.from);
+	expect(localDayParts(emitted.at(-1)?.to)).toEqual(expected.to);
+	expect(clearButton(el)).not.toBeNull();
+	el.remove();
+});
+
+test("cambiar entre los rangos de «Cuándo» y limpiar actualiza el rango emitido", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+	const today = new Date();
+	const weekend = expectedWeekend(today);
+	const month = expectedMonth(today);
+
+	expect(await selectWhenOption(el, "This weekend")).not.toBeNull();
+	expect(localDayParts(emitted.at(-1)?.from)).toEqual(weekend.from);
+	expect(localDayParts(emitted.at(-1)?.to)).toEqual(weekend.to);
+
+	expect(await selectWhenOption(el, "This month")).not.toBeNull();
+	expect(localDayParts(emitted.at(-1)?.from)).toEqual(month.from);
+	expect(localDayParts(emitted.at(-1)?.to)).toEqual(month.to);
+
+	clearButton(el)?.click();
+	await settle();
+	await el.updateComplete;
+
+	expect(emitted.at(-1)?.from).toBeNull();
+	expect(emitted.at(-1)?.to).toBeNull();
+	el.remove();
+});
+
+test("«Elegir fechas» permite indicar un rango personalizado y emite esas fechas", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+
+	expect(await selectWhenOption(el, "Choose dates")).not.toBeNull();
+	await setField(el, "from", "2026-06-12");
+	await setField(el, "to", "2026-06-14");
+
+	expect(emitted.at(-1)?.from?.toISOString()).toBe(
+		new Date("2026-06-12T00:00:00").toISOString(),
+	);
+	expect(emitted.at(-1)?.to?.toISOString()).toBe(
+		new Date("2026-06-14T23:59:59").toISOString(),
+	);
+	el.remove();
+});
+
+test("un rango de «Cuándo» se combina con las etiquetas seleccionadas", async () => {
+	const el = await mount(["arte", "cine"]);
+	const emitted = listen(el);
+	const today = new Date();
+	const weekend = expectedWeekend(today);
+	const month = expectedMonth(today);
+
+	expect(await selectWhenOption(el, "This weekend")).not.toBeNull();
+	await click(el, "cine");
+
+	expect(emitted.at(-1)?.tags).toEqual(["cine"]);
+	expect(localDayParts(emitted.at(-1)?.from)).toEqual(weekend.from);
+	expect(localDayParts(emitted.at(-1)?.to)).toEqual(weekend.to);
+
+	expect(await selectWhenOption(el, "This month")).not.toBeNull();
+	expect(emitted.at(-1)?.tags).toEqual(["cine"]);
+	expect(localDayParts(emitted.at(-1)?.from)).toEqual(month.from);
+	expect(localDayParts(emitted.at(-1)?.to)).toEqual(month.to);
+	el.remove();
+});
