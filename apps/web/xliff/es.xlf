@@ -2610,6 +2610,10 @@
   <source>planu can alert you about all your plans, before they start and end, and when someone invites you. You can turn it off in the notification settings.</source>
   <target>planu puede avisarte de todos tus planes, antes de que empiecen y acaben, y cuando te inviten. Puedes desactivarlo en los ajustes de avisos.</target>
 </trans-unit>
+<trans-unit id="s44f87c21d186fcea">
+  <source>Repeat</source>
+        <target>Repetir</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

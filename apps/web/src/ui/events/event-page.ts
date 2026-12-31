@@ -25,9 +25,10 @@ import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
-import type { StoredEvent } from "../../domain/event.js";
+import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import { needsKindQuestion } from "../../domain/event-plan.js";
 import { formatEventDates } from "../../domain/format-dates.js";
+import { repeatEventDraft } from "../../domain/repeat-event.js";
 import { tagHue } from "../../domain/tags.js";
 import { editEventPath, HOME_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
@@ -61,6 +62,8 @@ const loadReminder = loadDialog(
  *
  * The delete and leave confirmations repeat the card's on purpose, with the
  * same texts: the card's actions move here in #806, and theirs go away.
+ *
+ * The cover is shown whole, never cropped: the card shows the 16:9 cut.
  */
 @customElement("planu-event-page")
 export class PlanuEventPage extends LitElement {
@@ -75,7 +78,6 @@ export class PlanuEventPage extends LitElement {
 				padding: var(--wa-space-l);
 			}
 
-			/* Whole, never cropped: the card shows the 16:9 cut. */
 			img {
 				display: block;
 				max-inline-size: 100%;
@@ -91,12 +93,6 @@ export class PlanuEventPage extends LitElement {
 
 			h2:focus {
 				outline: none;
-			}
-
-			.meta {
-				display: grid;
-				gap: var(--wa-space-2xs);
-				color: var(--wa-color-text-quiet);
 			}
 
 			.description {
@@ -141,6 +137,8 @@ export class PlanuEventPage extends LitElement {
 	@state() private busy = false;
 	@state() private error = "";
 	@state() private coverFailed = false;
+	/** The draft of a repeat, while the person writes it. */
+	@state() private copy: Partial<PlanuEvent> | undefined;
 
 	#network = new ConnectivityController(this, () => this.connectivity);
 
@@ -160,6 +158,7 @@ export class PlanuEventPage extends LitElement {
 	}
 
 	override render() {
+		if (this.copy) return this.#renderRepeat(this.copy);
 		const { event } = this;
 		const uid = this.#uid;
 		const online = this.#network.online;
@@ -169,7 +168,7 @@ export class PlanuEventPage extends LitElement {
 			${renderTopBar(actions)}
 			${this.#renderCover()}
 			<h2 tabindex="-1">${event.title}</h2>
-			<div class="meta">
+			<div class="meta wa-stack wa-gap-2xs wa-color-text-quiet">
 				${
 					role === "editor" || role === "viewer"
 						? html`<span><wa-badge variant="neutral">
@@ -235,6 +234,9 @@ export class PlanuEventPage extends LitElement {
 			online,
 			back: () => this.#navigate(HOME_PATH),
 			edit: () => this.#navigate(editEventPath(this.event.id)),
+			repeat: () => {
+				this.copy = repeatEventDraft(this.event);
+			},
 			share: () => this.#openShare(),
 			leave: () => this.#askLeave(),
 			remove: () => this.#delete(),
@@ -244,10 +246,27 @@ export class PlanuEventPage extends LitElement {
 	override willUpdate(changed: Map<string, unknown>): void {
 		// A failed cover belongs to the image that failed: a new one is tried.
 		if (changed.has("event")) {
-			const previous = (changed.get("event") as StoredEvent | undefined)
-				?.imageUrl;
-			if (previous !== this.event?.imageUrl) this.coverFailed = false;
+			const previous = changed.get("event") as StoredEvent | undefined;
+			if (previous?.imageUrl !== this.event?.imageUrl) this.coverFailed = false;
+			// A copy of one plan must not stay open over another's page.
+			if (previous?.id !== this.event?.id) this.copy = undefined;
 		}
+	}
+
+	/**
+	 * Saved or cancelled, back to the list, as from «New plan». The editor is
+	 * not imported: the route that loads this page has already defined it, and
+	 * importing it here would split its chunk.
+	 */
+	#renderRepeat(copy: Partial<PlanuEvent>) {
+		return html`<h2>${msg("New plan")}</h2>
+			<planu-event-editor
+				open
+				.copy=${true}
+				.knownTags=${this.knownTags}
+				.draft=${copy}
+				@planu-editor-close=${this.#goHome}
+			></planu-event-editor>`;
 	}
 
 	#renderCover() {
