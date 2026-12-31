@@ -52,7 +52,7 @@ export class PlanuOfflineNotice extends LitElement {
 			this.online
 				? ""
 				: msg(
-						"You are offline. You cannot create events; changes are sent later.",
+						"You are offline. You cannot create plans; changes are sent later.",
 					)
 		}</div>`;
 	}
