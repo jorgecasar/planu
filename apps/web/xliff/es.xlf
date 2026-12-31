@@ -2602,6 +2602,18 @@
   <source>Choose dates</source>
   <target>Elegir fechas</target>
 </trans-unit>
+<trans-unit id="s2ebad911940a7896">
+  <source>Remove filters</source>
+  <target>Quitar filtros</target>
+</trans-unit>
+<trans-unit id="sa4566e57540b0066">
+  <source>See 1 plan</source>
+  <target>Ver 1 plan</target>
+</trans-unit>
+<trans-unit id="s566ded30f784b8f2">
+  <source>See <x id="0" equiv-text="${count}"/> plans</source>
+  <target>Ver <x id="0" equiv-text="${count}"/> planes</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
