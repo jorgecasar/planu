@@ -159,7 +159,7 @@ export default defineConfig(({ mode, command }) => {
 							// import of a chunk costs less there than an `import()`.
 							{
 								name: "profile-form",
-								test: /\/(domain\/username|ui\/profile\/username-(form|messages))\.ts$/,
+								test: /\/(domain\/username|ui\/profile\/(username-(form|messages)|report-problem-link|reports-consent-row))\.ts$/,
 								// Its Web Awesome imports are shared: they stay where they are.
 								includeDependenciesRecursively: false,
 							},
