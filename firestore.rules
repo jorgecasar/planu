@@ -946,6 +946,58 @@ service cloud.firestore {
       allow delete: if isMyReminder();
     }
 
+    // HU-1321: each member's answer to a plan, read by every member of it and
+    // written only by its author.
+    match /eventAttendance/{attendanceId} {
+
+      // As in eventReminders: a missing document has no `resource` to take the
+      // event id from, so it comes from what precedes `_{uid}`.
+      function ownEventId() {
+        return attendanceId[0:attendanceId.size() - request.auth.uid.size() - 1];
+      }
+
+      function isMemberOf(eventId) {
+        return request.auth != null
+            && request.auth.uid in get(
+                 /databases/$(database)/documents/events/$(eventId)).data.memberIds;
+      }
+
+      function isMyAnswer() {
+        return request.auth != null
+            && attendanceId == ownEventId() + '_' + request.auth.uid
+            && isMemberOf(ownEventId());
+      }
+
+      // Optional companions of a yes; absent means none.
+      function hasValidGuests(d) {
+        return !('guests' in d)
+            || (d.answer == 'yes' && d.guests is int
+                && d.guests >= 1 && d.guests <= 5);
+      }
+
+      function hasValidAnswer() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['eventId', 'userId', 'answer', 'updatedAt', 'guests'])
+            && d.keys().hasAll(['eventId', 'userId', 'answer', 'updatedAt'])
+            && attendanceId == request.resource.data.eventId + '_' + request.auth.uid
+            && d.userId == request.auth.uid
+            && d.answer in ['yes', 'no']
+            && hasValidGuests(d)
+            && d.updatedAt == request.time;
+      }
+
+      // A missing document can only be the caller's own: any other id would
+      // tell which documents exist. Others' answers are read with the query.
+      allow get: if isVerified()
+                 && (resource == null ? isMyAnswer() : isMemberOf(resource.data.eventId));
+      // A query must filter on one `eventId`: that is what lets the rule read
+      // the event and check membership.
+      allow list: if isVerified() && isMemberOf(resource.data.eventId);
+      allow create, update: if isMyAnswer() && isVerified() && hasValidAnswer();
+      // Open to unverified accounts: dropping your own answer is always safe.
+      allow delete: if isMyAnswer();
+    }
+
     // Pending scheduled sends: server only, written with the admin SDK.
     match /scheduledSends/{sendId} {
       allow read, write: if false;

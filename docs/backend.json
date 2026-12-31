@@ -327,6 +327,22 @@
       "required": ["eventId", "userId", "notify"],
       "$comment": "Document id is {eventId}_{uid}. Source: firestore.rules and apps/web/src/domain/event-reminder.ts."
     },
+    "EventAttendance": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "EventAttendance",
+      "description": "One member's answer to a plan: whether they are going (docs/adr/0047-respuesta-de-asistencia-por-persona.md). Kept off the event document.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "userId": { "type": "string", "description": "uid of the person who answers." },
+        "answer": { "type": "string", "enum": ["yes", "no"] },
+        "guests": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Companions, only with answer yes; absent when there are none." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Firestore timestamp set by the server." }
+      },
+      "additionalProperties": false,
+      "required": ["eventId", "userId", "answer", "updatedAt"],
+      "$comment": "Document id is {eventId}_{uid}. Source: firestore.rules."
+    },
     "ScheduledSend": {
       "$schema": "http://json-schema.org/draft-07/schema",
       "title": "ScheduledSend",
@@ -480,6 +496,14 @@
           "description": "One person's alert for one event. Read, created and updated only by that verified person while a member of the event, deletable by them while a member, never listable.",
           "entityName": "EventReminder",
           "schema": { "$ref": "#/entities/EventReminder" }
+        }
+      },
+      {
+        "path": "/eventAttendance/{eventId}_{uid}",
+        "definition": {
+          "description": "One member's answer to a plan. Read and queried by eventId by every verified member of the event (get on a missing document only for one's own id, so others' answers are read with the query); created and updated only by its verified author while a member; deletable by the author while a member; no one else has access.",
+          "entityName": "EventAttendance",
+          "schema": { "$ref": "#/entities/EventAttendance" }
         }
       },
       {
