@@ -102,7 +102,22 @@ export interface ShareLinkStatus {
 	expiresAt?: string;
 }
 
+/** How an invitation by username went; the refusals are not failures. */
+export interface UsernameInvite {
+	kind: "ok" | "not-found" | "has-access" | "daily-limit" | "invalid";
+}
+
 export interface SharingPort {
+	/**
+	 * Invites whoever holds `username` to the event. `invalid` covers a
+	 * malformed name and inviting yourself; any other failure rejects.
+	 */
+	inviteByUsername(
+		eventId: string,
+		username: string,
+		role: EventRole,
+	): Promise<UsernameInvite>;
+
 	/** Creates or regenerates the event's link. Owner with a verified email only. */
 	createShareLink(eventId: string): Promise<CreatedShareLink>;
 
