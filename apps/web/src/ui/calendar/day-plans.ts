@@ -3,6 +3,7 @@ import { msg, str } from "@lit/localize";
 import { html, nothing } from "lit";
 import type { StoredEvent } from "../../domain/event.js";
 import { formatEventTime } from "../../domain/format-dates.js";
+import { groupEvents } from "../../domain/sort-events.js";
 import { eventPath } from "../auth/guard.js";
 import { directionsUrl } from "../events/plan-line.js";
 import { buildMonthGrid, dayKey } from "./month-grid.js";
@@ -15,6 +16,21 @@ export function plansOn(
 ): StoredEvent[] {
 	const cells = buildMonthGrid(events, day, locale).weeks.flat();
 	return cells.find((cell) => cell.key === dayKey(day))?.events ?? [];
+}
+
+/** Undated plans, in the list's order; a past day is no longer open to them. */
+export function ideasFor(
+	events: readonly StoredEvent[],
+	day: Date,
+	today: Date,
+	locale: string,
+): StoredEvent[] {
+	if (dayKey(day) < dayKey(today)) return [];
+	return groupEvents(events, { now: today, locale }).undated;
+}
+
+export function ideaCount(count: number): string {
+	return count === 1 ? msg("1 idea") : msg(str`${count} ideas`);
 }
 
 /** Two forms: the whole sentence changes between singular and plural. */
@@ -83,24 +99,43 @@ export interface DayPlans {
 	/** Unset when no day is chosen: only creating a plan is offered. */
 	day: Date | undefined;
 	plans: readonly StoredEvent[];
+	ideas: readonly StoredEvent[];
 	locale: string;
 	navigate: (path: string) => void;
 	onCreate: () => void;
 }
 
-function renderList({ day, plans, locale, navigate }: DayPlans) {
+/** Their own block, so they don't read as plans of the chosen day. */
+function renderIdeas({ day, ideas, locale, navigate }: DayPlans) {
+	if (!day) return nothing;
+	return html`<div class="wa-stack wa-gap-xs">
+		<h3 class="ideas-heading wa-heading-s">${msg("Ideas with no date")}</h3>
+		<ul class="ideas wa-list-plain wa-stack wa-gap-m">
+			${ideas.map((idea) => renderRow(idea, day, locale, navigate))}
+		</ul>
+	</div>`;
+}
+
+function renderList(view: DayPlans) {
+	const { day, plans, ideas, locale, navigate } = view;
 	if (!day) return nothing;
 	const rows = plans.map((plan) => renderRow(plan, day, locale, navigate));
+	const list =
+		plans.length > 0
+			? html`<ul class="plans wa-list-plain wa-stack wa-gap-s">
+					${rows}
+				</ul>`
+			: html`<p class="plans">${msg("No plans on this day.")}</p>`;
 	return html`
 		<h2 class="day-heading wa-heading-m">
 			${dayHeading(day, plans.length, locale)}
 		</h2>
 		${
-			plans.length > 0
-				? html`<ul class="plans wa-list-plain wa-stack wa-gap-s">
-						${rows}
-					</ul>`
-				: html`<p class="plans">${msg("No plans on this day.")}</p>`
+			ideas.length > 0
+				? html`<div class="plans wa-stack wa-gap-m">
+						${list}${renderIdeas(view)}
+					</div>`
+				: list
 		}
 	`;
 }

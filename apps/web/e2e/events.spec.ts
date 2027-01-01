@@ -75,7 +75,7 @@ test("crear un evento lo muestra en el listado", async ({ page }) => {
 	await expect(
 		page.getByRole("heading", { name: "Concierto de verano" }),
 	).toBeVisible();
-	await expect(page.getByText("Madrid")).toBeVisible();
+	await expect(page.locator("#listing").getByText("Madrid")).toBeVisible();
 	// Sin fechas el evento sigue siendo válido y debe decirlo.
 	await expect(page.getByText("No specific date")).toBeVisible();
 });

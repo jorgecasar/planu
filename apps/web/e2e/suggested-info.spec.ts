@@ -86,7 +86,10 @@ async function openPlanPage(page: Page, isPublic: boolean): Promise<void> {
 	if (isPublic) await page.getByLabel("It is a public plan").check();
 	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
-	await page.getByRole("link", { name: "Concert night", exact: true }).click();
+	await page
+		.locator("#listing")
+		.getByRole("link", { name: "Concert night", exact: true })
+		.click();
 	await expect(
 		page.getByRole("link", { name: "More information" }),
 	).toBeVisible();
