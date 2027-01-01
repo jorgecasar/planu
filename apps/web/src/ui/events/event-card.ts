@@ -11,11 +11,8 @@ import { userContext } from "../../application/context.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { focusPosition } from "../../domain/cover-focus.js";
 import type { StoredEvent } from "../../domain/event.js";
-import {
-	dateBlockParts,
-	formatEventDates,
-	toInputDate,
-} from "../../domain/format-dates.js";
+import { dateBlockParts } from "../../domain/format-dates.js";
+import { dayKey, shownTimeZone } from "../../domain/shown-time-zone.js";
 import { tagHue } from "../../domain/tags.js";
 import { getLocale } from "../../i18n/localization.js";
 import { eventPath } from "../auth/guard.js";
@@ -24,7 +21,7 @@ import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { renderDescription } from "./description.js";
 import dateBlockStyles from "./event-card-date-block.css?inline";
 import layoutStyles from "./event-card-layout.css?inline";
-import { renderPlanLine } from "./plan-line.js";
+import { renderCardPeriod, renderPlanLine } from "./plan-line.js";
 import { tagChipStyles } from "./tag-styles.js";
 
 /** The card whose page was opened last, to take the focus back to it. */
@@ -149,11 +146,12 @@ export class PlanuEventCard extends LitElement {
 		const { startDate, endDate } = this.event;
 		if (!startDate) return this.#renderNoStartBlock(endDate);
 
-		// Local YYYY-MM-DD, so days are compared in the viewer's time zone.
-		if (endDate && toInputDate(startDate) !== toInputDate(endDate)) {
-			return this.#renderRangeBlock(startDate, endDate);
+		// The same zone as the period below, so both name the same days.
+		const zone = shownTimeZone(this.event);
+		if (endDate && dayKey(startDate, zone) !== dayKey(endDate, zone)) {
+			return this.#renderRangeBlock(startDate, endDate, zone);
 		}
-		const { day, month } = dateBlockParts(startDate, getLocale());
+		const { day, month } = dateBlockParts(startDate, getLocale(), zone);
 		return html`<span class="date-block" aria-hidden="true">
 			<span class="day">${day}</span>
 			<span class="month">${month}</span>
@@ -166,7 +164,8 @@ export class PlanuEventCard extends LitElement {
 				${msg("No date")}
 			</span>`;
 		}
-		const { day, month } = dateBlockParts(endDate, getLocale());
+		const zone = shownTimeZone(this.event);
+		const { day, month } = dateBlockParts(endDate, getLocale(), zone);
 		return html`<span class="date-block is-end-only" aria-hidden="true">
 			<span class="until">${msg("Until")}</span>
 			<span class="day">${day}</span>
@@ -175,11 +174,11 @@ export class PlanuEventCard extends LitElement {
 	}
 
 	/** «12–15 Jun» within a month; otherwise each end with its own month. */
-	#renderRangeBlock(startDate: Date, endDate: Date) {
-		const start = dateBlockParts(startDate, getLocale());
-		const end = dateBlockParts(endDate, getLocale());
+	#renderRangeBlock(startDate: Date, endDate: Date, zone: string | undefined) {
+		const start = dateBlockParts(startDate, getLocale(), zone);
+		const end = dateBlockParts(endDate, getLocale(), zone);
 		const sameMonth =
-			toInputDate(startDate).slice(0, 7) === toInputDate(endDate).slice(0, 7);
+			dayKey(startDate, zone).slice(0, 7) === dayKey(endDate, zone).slice(0, 7);
 		const content = sameMonth
 			? html`<span class="day">${start.day}–${end.day}</span>
 				<span class="month">${start.month}</span>`
@@ -276,7 +275,7 @@ export class PlanuEventCard extends LitElement {
 				</div>
 
 				<div class="meta">
-					<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
+					${renderCardPeriod(event)}
 					${renderPlanLine(event)}
 					${event.location ? html`<span class="location">${event.location}</span>` : nothing}
 					${this.note ? html`<span class="note">${this.note}</span>` : nothing}

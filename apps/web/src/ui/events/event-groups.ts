@@ -11,6 +11,7 @@ import type {
 	HomeSections,
 	MonthGroup,
 } from "../../domain/home-sections.js";
+import { planTimeZone, shownTimeZone } from "../../domain/shown-time-zone.js";
 import {
 	shouldRevealIdeas,
 	shouldRevealPast,
@@ -34,9 +35,14 @@ function daysLeftNote(days: number): string {
 }
 
 /** When it opens, if it has not yet; else how long it has left. */
-function anytimeNote({ opensOn, daysLeft }: AnytimePlan<StoredEvent>): string {
+function anytimeNote({
+	event,
+	opensOn,
+	daysLeft,
+}: AnytimePlan<StoredEvent>): string {
 	if (!opensOn) return daysLeftNote(daysLeft);
-	const day = formatEventDates(opensOn, opensOn, true, getLocale());
+	const zone = planTimeZone(event);
+	const day = formatEventDates(opensOn, opensOn, true, getLocale(), zone);
 	return msg(str`Opens on ${day}`);
 }
 
@@ -241,7 +247,9 @@ export class PlanuEventGroups extends LitElement {
 	}
 
 	#renderDay({ date, items }: DayGroup) {
-		const parts = date && dateBlockParts(date, getLocale());
+		const first = items[0]?.event;
+		const zone = first && shownTimeZone(first);
+		const parts = date && dateBlockParts(date, getLocale(), zone);
 		// Hidden from assistive technology: each card reads its full period.
 		return html`<div class="day-group">
 			${

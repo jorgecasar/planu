@@ -2746,6 +2746,18 @@
   <source>Notifications</source>
   <target>Avisos</target>
 </trans-unit>
+<trans-unit id="sb8630bef33ddd0c1">
+  <source>Time in another time zone</source>
+  <target>Hora de otra zona horaria</target>
+</trans-unit>
+<trans-unit id="s4d723481494775b9">
+  <source>Plan time zone: <x id="0" equiv-text="${name}"/></source>
+  <target>Zona horaria del plan: <x id="0" equiv-text="${name}"/></target>
+</trans-unit>
+<trans-unit id="saa4b4f62b6471a11">
+  <source>Your time: <x id="0" equiv-text="${own}"/></source>
+  <target>Tu hora: <x id="0" equiv-text="${own}"/></target>
+</trans-unit>
 </body>
 </file>
 </xliff>

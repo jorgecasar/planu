@@ -42,6 +42,13 @@ const TIME_FORMAT: Intl.DateTimeFormatOptions = {
 	minute: "numeric",
 };
 
+/** `options` in that zone; with none, in the viewer's. */
+const inZone = (
+	options: Intl.DateTimeFormatOptions,
+	timeZone: string | undefined,
+): Intl.DateTimeFormatOptions =>
+	timeZone ? { ...options, timeZone } : options;
+
 /**
  * Just the hour, in whichever 12/24h clock the locale picks.
  *
@@ -59,20 +66,11 @@ export function formatEventTime(date: Date, locale?: string): string {
 export function dateBlockParts(
 	date: Date,
 	locale?: string,
+	timeZone?: string,
 ): { day: string; month: string } {
-	return {
-		day: new Intl.DateTimeFormat(locale, { day: "numeric" }).format(date),
-		month: new Intl.DateTimeFormat(locale, { month: "short" }).format(date),
-	};
-}
-
-/** Same local day, so an afternoon event doesn't repeat the date. */
-function sameDay(a: Date, b: Date): boolean {
-	return (
-		a.getFullYear() === b.getFullYear() &&
-		a.getMonth() === b.getMonth() &&
-		a.getDate() === b.getDate()
-	);
+	const part = (options: Intl.DateTimeFormatOptions) =>
+		new Intl.DateTimeFormat(locale, inZone(options, timeZone)).format(date);
+	return { day: part({ day: "numeric" }), month: part({ month: "short" }) };
 }
 
 /**
@@ -83,27 +81,30 @@ function sameDay(a: Date, b: Date): boolean {
  * `minute` are added and, when start and end fall on the same day, the end
  * doesn't repeat the date — a 7:30pm-to-11pm dinner doesn't need "Jul 4,
  * 2026" twice.
+ *
+ * `timeZone` is a zone `Intl` knows; without it, the viewer's.
  */
 export function formatEventDates(
 	start: Date | null | undefined,
 	end: Date | null | undefined,
 	allDay: boolean,
 	locale?: string,
+	timeZone?: string,
 ): string {
+	const format = (date: Date, options: Intl.DateTimeFormatOptions) =>
+		new Intl.DateTimeFormat(locale, inZone(options, timeZone)).format(date);
 	const formatFull = (date: Date) =>
-		new Intl.DateTimeFormat(
-			locale,
-			allDay ? DATE_FORMAT : DATE_TIME_FORMAT,
-		).format(date);
-	const formatTime = (date: Date) =>
-		new Intl.DateTimeFormat(locale, TIME_FORMAT).format(date);
+		format(date, allDay ? DATE_FORMAT : DATE_TIME_FORMAT);
+	const formatTime = (date: Date) => format(date, TIME_FORMAT);
 
 	if (start && end) {
 		// A one-day event is one date, not "Dec 27 – Dec 27".
-		if (allDay ? sameDay(start, end) : start.getTime() === end.getTime()) {
+		// Same day, so an afternoon event doesn't repeat the date.
+		const oneDay = format(start, DATE_FORMAT) === format(end, DATE_FORMAT);
+		if (allDay ? oneDay : start.getTime() === end.getTime()) {
 			return formatFull(start);
 		}
-		if (!allDay && sameDay(start, end)) {
+		if (!allDay && oneDay) {
 			return `${formatFull(start)} – ${formatTime(end)}`;
 		}
 		return `${formatFull(start)} – ${formatFull(end)}`;
