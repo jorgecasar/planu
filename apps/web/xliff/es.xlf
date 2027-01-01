@@ -1472,7 +1472,7 @@
 </trans-unit>
 <trans-unit id="s55ddc7f60d3c09bb">
   <source>Inbox</source>
-        <target>Bandeja de entrada</target>
+        <target>Bandeja</target>
 </trans-unit>
 <trans-unit id="s9807c441ff657f74">
   <source>Pending invitations: <x id="0" equiv-text="${count}"/></source>
@@ -2745,6 +2745,10 @@
 <trans-unit id="sf54f2a61791eceb8">
   <source>On a shared plan you can answer whether you are going and how many companions you bring, without their names. The other members of the plan see your name, your answer and the number of companions.</source>
   <target>En un plan compartido puedes contestar si vas y cuántos acompañantes llevas, sin sus nombres. Los demás miembros del plan ven tu nombre, tu respuesta y el número de acompañantes.</target>
+</trans-unit>
+<trans-unit id="sn">
+  <source>Notifications</source>
+  <target>Avisos</target>
 </trans-unit>
 </body>
 </file>

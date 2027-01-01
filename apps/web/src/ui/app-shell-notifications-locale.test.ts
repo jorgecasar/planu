@@ -70,6 +70,6 @@ test("the Notifications option in My account is translated with lit-localize", a
 	expect(locale).toBe("es");
 
 	const spanish = await notificationsAccountLabel();
-	expect(spanish).toBe("Notificaciones");
+	expect(spanish).toBe("Avisos");
 	expect(spanish).not.toBe(english);
 });
