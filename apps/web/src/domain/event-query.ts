@@ -6,8 +6,8 @@ import { z } from "zod";
  */
 export const eventSearchSchema = z.strictObject({
 	query: z.string().max(200).optional(),
-	from: z.iso.date().optional(),
-	to: z.iso.date().optional(),
+	from: z.iso.date({ error: "Expected a YYYY-MM-DD date" }).optional(),
+	to: z.iso.date({ error: "Expected a YYYY-MM-DD date" }).optional(),
 	tags: z.array(z.string().max(50)).max(20).optional(),
 });
 
