@@ -65,6 +65,7 @@ wa-card {
 .meta {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
+	overflow-wrap: anywhere;
 	gap: var(--wa-space-2xs);
 	margin-block-start: var(--wa-space-s);
 	color: var(--wa-color-text-quiet);

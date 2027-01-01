@@ -1,5 +1,6 @@
 import type { PlanuEvent } from "./event.js";
 import { effectiveKind, spansSeveralDays } from "./event-plan.js";
+import { dayKey, shownTimeZone } from "./shown-time-zone.js";
 import { type GroupOptions, groupEvents } from "./sort-events.js";
 
 export interface MonthGroup<T> {
@@ -82,8 +83,14 @@ function groupByMonth<T extends PlanuEvent>(
 ): MonthGroup<T>[] {
 	const months = new Map<number, T[]>();
 	for (const event of events) {
-		const day = new Date(Math.max(nextOccurrence(event, now), now.getTime()));
-		const time = new Date(day.getFullYear(), day.getMonth()).getTime();
+		const occurrence = new Date(nextOccurrence(event, now));
+		// A day ahead is filed as the plan writes it; today is the viewer's.
+		const key =
+			occurrence > now ? dayKey(occurrence, shownTimeZone(event)) : dayKey(now);
+		const time = new Date(
+			Number(key.slice(0, 4)),
+			Number(key.slice(5, 7)) - 1,
+		).getTime();
 		months.set(time, [...(months.get(time) ?? []), event]);
 	}
 	return [...months]

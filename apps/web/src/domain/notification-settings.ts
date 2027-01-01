@@ -18,7 +18,7 @@ export const CURRENT_CONSENT_VERSION = 2;
 const TIME_ZONE_MAX_LENGTH = 64;
 
 /** A zone name `Intl` knows. Raw offsets (`+01:00`) are not IANA names. */
-const isIanaTimeZone = (timeZone: string): boolean => {
+export const isIanaTimeZone = (timeZone: string): boolean => {
 	if (!/^[A-Za-z]/.test(timeZone)) return false;
 	try {
 		new Intl.DateTimeFormat("en-US", { timeZone });

@@ -27,7 +27,6 @@ import {
 } from "../../domain/connectivity.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import { needsKindQuestion } from "../../domain/event-plan.js";
-import { formatEventDates } from "../../domain/format-dates.js";
 import { repeatEventDraft } from "../../domain/repeat-event.js";
 import { tagHue } from "../../domain/tags.js";
 import { editEventPath, HOME_PATH } from "../auth/guard.js";
@@ -44,7 +43,11 @@ import {
 	renderTopBar,
 } from "./event-page-actions.js";
 import { renderOpeningHours } from "./opening-hours-section.js";
-import { renderLocation, renderPlanLine } from "./plan-line.js";
+import {
+	renderLocation,
+	renderPagePeriod,
+	renderPlanLine,
+} from "./plan-line.js";
 import { renderTagList } from "./tag-list.js";
 import { tagChipStyles } from "./tag-styles.js";
 
@@ -162,7 +165,7 @@ export class PlanuEventPage extends LitElement {
 			${renderTopBar(actions)}
 			${this.#renderCover()}
 			<h2 tabindex="-1">${event.title}</h2>
-			<div class="meta wa-stack wa-gap-2xs wa-color-text-quiet">
+			<div class="meta wa-stack wa-gap-2xs wa-color-text-quiet" style="overflow-wrap: anywhere">
 				${
 					role === "editor" || role === "viewer"
 						? html`<span><wa-badge variant="neutral">
@@ -170,7 +173,7 @@ export class PlanuEventPage extends LitElement {
 							</wa-badge></span>`
 						: nothing
 				}
-				<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
+				${renderPagePeriod(event)}
 				${renderPlanLine(event)}
 				${renderLocation(event)}
 			</div>

@@ -1,5 +1,5 @@
 import type { StoredEvent } from "../../domain/event.js";
-import { toInputDate } from "../../domain/format-dates.js";
+import { dayKey, shownTimeZone } from "../../domain/shown-time-zone.js";
 
 export interface DayItem {
 	readonly event: StoredEvent;
@@ -25,7 +25,7 @@ export function groupByDay(
 	let lastKey: string | undefined;
 	for (const [index, event] of events.entries()) {
 		const date = event.startDate ?? event.endDate ?? null;
-		const key = date ? toInputDate(date) : "";
+		const key = date ? dayKey(date, shownTimeZone(event)) : "";
 		// Undated events share no day: each takes its own place in the grid.
 		if (!date || key !== lastKey) groups.push({ date, items: [] });
 		lastKey = key;
