@@ -121,6 +121,12 @@
           "type": "string",
           "description": "uid of whoever wrote the event last (HU-1356). firestore.rules requires it to equal the writer's uid on every client create and update. Optional on read: events stored before have none until their next write. Not shown in the interface."
         },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "IANA time zone the dates and hours were written in (HU-1325, ADR 0049). A new plan takes the device's; an edit keeps it unless date or time change. Optional: events stored before have none. Not shown in the interface."
+        },
         "memberIds": {
           "type": "array",
           "items": { "type": "string" },
@@ -540,6 +546,12 @@
         "path": "/eventShareLinks/{linkId}",
         "definition": {
           "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038). Guarda el hash del token, la caducidad y la copia que enseña la vista previa: título, fechas y nombre público del dueño."
+        }
+      },
+      {
+        "path": "/calendarLinks/{uid}",
+        "definition": {
+          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0050). Un documento por cuenta con el uid del dueño, el hash del secreto, la creación y la caducidad."
         }
       },
       {
