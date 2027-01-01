@@ -12,6 +12,9 @@ import { utf8ByteLength } from "./utf8.js";
  */
 export const MAX_DESCRIPTION_BYTES = 5000;
 
+/** The longest time zone name stored; the rules apply the same cap. */
+export const MAX_TIME_ZONE_LENGTH = 64;
+
 /**
  * Factory and not a constant: validation messages are interface and must be
  * translated, so they are built when the schema is used, not when it is
@@ -95,6 +98,11 @@ export const eventSchema = () =>
 			 * minutos se aplican solo cuando hay `plannedAt` (`plannedEnd`).
 			 */
 			plannedDurationMin: z.number().int().min(15).max(1440).optional(),
+			/**
+			 * IANA zone the dates and hours were written in (ADR 0049). Absent
+			 * on plans stored before HU-1325.
+			 */
+			timeZone: z.string().min(1).max(MAX_TIME_ZONE_LENGTH).optional(),
 			/**
 			 * Allows suggested information (ADR 0035). Missing means private. */
 			isPublic: z.boolean().default(false),

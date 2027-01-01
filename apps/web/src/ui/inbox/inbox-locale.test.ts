@@ -204,7 +204,8 @@ test("all inbox headings, pending counts, invitation details, actions and empty 
 	const esEmpty = await snapshotInbox([]);
 
 	// Heading and pending counts (plural and singular) are translated.
-	expect(esTwo.heading).toContain("Bandeja de entrada");
+	expect(esTwo.heading).toContain("Bandeja");
+	expect(esTwo.heading).not.toContain("Bandeja de entrada");
 	expect(esTwo.headerAccessible).toMatch(/\b2\b/);
 	expect(esTwo.headerAccessible).not.toBe(enTwo.headerAccessible);
 	expect(esTwo.headerAccessible).not.toMatch(ENGLISH_UI_LEAK);

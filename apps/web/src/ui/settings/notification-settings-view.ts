@@ -235,7 +235,7 @@ export class PlanuNotificationSettingsView extends LitElement {
 	override render() {
 		const settings = this.draft ?? this.stored;
 		return html`<section class="wa-stack" aria-labelledby="title">
-			<h2 id="title" tabindex="-1">${msg("Notifications")}</h2>
+			<h2 id="title" tabindex="-1">${msg("Notifications", { id: "sn" })}</h2>
 			${settings ? this.#renderTypes(settings) : nothing}
 			${settings || this.outcome ? nothing : html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`}
 			${this.outcome === "failed" ? this.#renderFailure(!settings) : nothing}
