@@ -136,6 +136,7 @@ límites en [`docs/backend.json`](docs/backend.json) y en `firestore.rules`):
 | `isPublic` | `boolean` | por defecto `false` |
 | `imageUrl`, `coverFocus` | `string`; punto | portada en Storage, o vacío, y su encuadre |
 | `updatedBy` | `string`, opcional | quién hizo el último cambio |
+| `timeZone` | `string`, opcional | zona IANA en la que se escribieron las fechas ([ADR 0049](docs/adr/0049-zona-horaria-de-cada-plan.md)) |
 | `tags` | `string[]` | de cero a diez, normalizadas (recortadas, en minúsculas, sin duplicados) |
 | `userId` | `string` | dueño, fijado al `uid` de quien crea, inmutable |
 | `memberIds` | `string[]` | incluye al dueño; es lo que consulta el listado con `array-contains` |
@@ -160,6 +161,70 @@ Colecciones auxiliares, sin equivalente en la fase 1:
 - `eventShareLinks`, `calendarLinks`, `rateLimits`, `aiQuota`, `aiUsage` y
   `adminAudit`: enlaces para compartir y de calendario, límites, consumo de IA y
   auditoría del panel.
+- `eventChangeNotices/{eventId}_{uid}`: cuándo se avisó por última vez a cada
+  persona de un cambio en un plan. Sólo servidor.
+
+## Compartir, avisos y calendario
+
+Lo publicado sobre un plan compartido y sobre el calendario propio. Quién puede
+qué lo fijan `firestore.rules` y las funciones, no la interfaz.
+
+### Quién va
+
+Cada miembro de un plan compartido responde sí o no y, si va, cuántos
+acompañantes lleva (de uno a cinco)
+([ADR 0047](docs/adr/0047-respuesta-de-asistencia-por-persona.md)).
+
+- **Leen** las respuestas los miembros del plan con el correo verificado.
+- **Escribe** cada respuesta sólo su autor, mientras sea miembro, con el correo
+  verificado. Borrar la propia no exige verificarlo.
+
+### Zona horaria de cada plan
+
+Un plan nuevo guarda la zona del dispositivo que lo crea, y al editarlo sólo
+cambia si cambian fechas u horas
+([ADR 0049](docs/adr/0049-zona-horaria-de-cada-plan.md)). La aplicación todavía
+no la muestra ni deja elegirla: las fechas se leen en la zona local
+(ADR 0010). La usa el calendario del enlace secreto para los planes de día
+completo.
+
+- **Lee y escribe** quien puede leer y escribir el plan: la leen sus miembros y
+  la escriben el dueño y los editores.
+
+### Enlace secreto de calendario
+
+Una dirección secreta para suscribir el calendario propio desde otra aplicación
+([ADR 0050](docs/adr/0050-enlace-secreto-de-calendario.md) y
+[0052](docs/adr/0052-servir-el-calendario-del-enlace-secreto.md)). Sirve los
+planes de los que la persona es miembro y que tienen fecha o día elegido. Caduca
+a los 365 días. El servidor ya lo crea, lo anula y lo sirve; **todavía no hay
+pantalla en «Mi cuenta»**.
+
+- **Crea y anula** su enlace cada cuenta con el correo verificado, a través de
+  funciones con App Check; como mucho hay uno por cuenta.
+- **Lee el calendario** cualquiera que tenga la dirección, sin sesión.
+- La colección `calendarLinks` es sólo de servidor y guarda el hash del secreto,
+  nunca el secreto.
+
+### Historial de invitaciones
+
+La bandeja muestra las invitaciones ya respondidas. Quien declinó puede
+devolver la suya a pendiente; quien aceptó no, y sólo el dueño puede volver a
+ofrecer una invitación aceptada o declinada.
+
+- **Leen** cada invitación quien la envió y quien la recibe.
+- **Escriben** su estado la persona invitada (aceptar, declinar, reconsiderar) y
+  quien invitó (volver a ofrecer).
+
+### Aviso de cambios
+
+Cuando cambian el inicio, el fin, el día elegido o el lugar de un plan
+compartido que no ha terminado, los demás miembros que tienen los avisos
+activados reciben uno en sus dispositivos, como mucho uno por plan y hora. El
+texto es genérico. Quien hizo el cambio no lo recibe.
+
+- **Lo envía** sólo el servidor; ningún cliente lee ni escribe el registro de
+  avisos enviados.
 
 ## Estilo de código
 
@@ -329,8 +394,10 @@ unitario, y todo recorrido de usuario tiene e2e.
    exigiría servirlas desde una Cloud Function.
 5. **Zona horaria entre invitados.** Toda fecha se guarda y se muestra en la
    zona local de quien la escribe; con invitados en zonas distintas eso puede
-   mostrar una hora equivocada. Registrado como pospuesto, no olvidado, en el
-   [ADR 0010](docs/adr/0010-all-day-flag-y-zona-horaria.md).
+   mostrar una hora equivocada
+   ([ADR 0010](docs/adr/0010-all-day-flag-y-zona-horaria.md)). Cada plan ya
+   guarda su zona ([ADR 0049](docs/adr/0049-zona-horaria-de-cada-plan.md)), pero
+   la pantalla aún no la tiene en cuenta.
 
 El resto de preguntas abiertas específicas de cada tanda de funcionalidad
 —dominio propio, cuánto se conservan las invitaciones ya decididas— están en
@@ -353,9 +420,6 @@ todavía falta.
 
 Lo que queda fuera de este documento porque aún no se ha entregado:
 
-- **Historial de invitaciones en la bandeja**, especificado en parte en
-  [`docs/spec-invitation-activity.md`](docs/spec-invitation-activity.md) y en
-  los ADR 0013 y 0015: las invitaciones decididas ya se conservan, pero la
-  bandeja aún no las muestra
-  ([#1331](https://github.com/jorgecasar/planu/issues/1331)).
+- **La pantalla del enlace de calendario** en «Mi cuenta»
+  ([#1330](https://github.com/jorgecasar/planu/issues/1330)).
 </content>
