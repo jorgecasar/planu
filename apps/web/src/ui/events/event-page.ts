@@ -44,15 +44,13 @@ import {
 	renderTopBar,
 } from "./event-page-actions.js";
 import { renderOpeningHours } from "./opening-hours-section.js";
-import { renderPlanLine } from "./plan-line.js";
+import { renderLocation, renderPlanLine } from "./plan-line.js";
 import { renderTagList } from "./tag-list.js";
 import { tagChipStyles } from "./tag-styles.js";
 
 /** The share dialog's chunk loads when someone first opens it. */
 const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
-const loadReminder = loadDialog(
-	() => import("../notifications/event-reminder.js"),
-);
+const loadMemberSections = loadDialog(() => import("./member-sections.js"));
 
 /**
  * An event's own page (`/app/events/:id`, #805): its cover whole, what, when
@@ -109,10 +107,6 @@ export class PlanuEventPage extends LitElement {
 				gap: var(--wa-space-2xs);
 				margin: var(--wa-space-s) 0 0;
 			}
-
-			planu-event-reminder {
-				margin-block-start: var(--wa-space-m);
-			}
 		`,
 		eventPageActionStyles,
 	];
@@ -149,7 +143,7 @@ export class PlanuEventPage extends LitElement {
 
 	override connectedCallback(): void {
 		super.connectedCallback();
-		void loadReminder();
+		void loadMemberSections();
 	}
 
 	/** Arriving here, the keyboard and screen reader start at the title. */
@@ -178,7 +172,7 @@ export class PlanuEventPage extends LitElement {
 				}
 				<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
 				${renderPlanLine(event)}
-				${this.#renderLocation()}
+				${renderLocation(event)}
 			</div>
 			${renderActionRow(actions)}
 			${online ? nothing : html`<p data-offline>${msg("Some actions need a connection")}</p>`}
@@ -211,7 +205,7 @@ export class PlanuEventPage extends LitElement {
 					? html`<planu-kind-question .event=${event}></planu-kind-question>`
 					: nothing
 			}
-			${role ? html`<planu-event-reminder .event=${event}></planu-event-reminder>` : nothing}
+			${role ? html`<planu-event-attendance .event=${event}></planu-event-attendance><planu-event-reminder .event=${event}></planu-event-reminder>` : nothing}
 			${this.#renderLeaveConfirm()}
 			${
 				canManageMembers(event, uid)
@@ -281,18 +275,6 @@ export class PlanuEventPage extends LitElement {
 				this.coverFailed = true;
 			}}
 		/>`;
-	}
-
-	#renderLocation() {
-		const { location } = this.event;
-		if (!location) return nothing;
-		const query = encodeURIComponent(location);
-		return html`<span>${location}</span>
-			<span><a
-					href=${`https://www.google.com/maps/search/?api=1&query=${query}`}
-					target="_blank"
-					rel="noopener noreferrer"
-				>${msg("Get directions")}</a></span>`;
 	}
 
 	#renderLeaveConfirm() {

@@ -161,6 +161,12 @@ export function privacyPage(): TemplateResult {
 				)}
 			</p>
 
+			<p>
+				${msg(
+					"On a shared plan you can answer whether you are going and how many companions you bring, without their names. The other members of the plan see your name, your answer and the number of companions.",
+				)}
+			</p>
+
 			<h2>${msg("Event cover images")}</h2>
 			<p>
 				${msg(

@@ -2682,6 +2682,66 @@
   <source>Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and shared plans that change or are cancelled. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.</source>
   <target>Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM). Enviamos invitaciones, planes a punto de empezar o acabar y planes compartidos que cambian o se cancelan. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.</target>
 </trans-unit>
+<trans-unit id="sa1905dd9a11523b4">
+  <source>Could not load who is coming.</source>
+  <target>No se ha podido cargar quién va.</target>
+</trans-unit>
+<trans-unit id="s95afbca1199928dc">
+  <source>Who is coming</source>
+  <target>Quién va</target>
+</trans-unit>
+<trans-unit id="sa6b35dcc98ce19ae">
+  <source>I'm going</source>
+  <target>Voy</target>
+</trans-unit>
+<trans-unit id="s4fc0464065dcfd7b">
+  <source>I'm not going</source>
+  <target>No voy</target>
+</trans-unit>
+<trans-unit id="sa814df0786bf8c72">
+  <source>Companions</source>
+  <target>Acompañantes</target>
+</trans-unit>
+<trans-unit id="sb6ee7d108151e615">
+  <source>Press your answer again to remove it.</source>
+  <target>Pulsa otra vez tu respuesta para quitarla.</target>
+</trans-unit>
+<trans-unit id="se8885a96c708dd29">
+  <source>You are offline: your answer cannot be saved.</source>
+  <target>Sin conexión: tu respuesta no se puede guardar.</target>
+</trans-unit>
+<trans-unit id="s39922936fa2f03c3">
+  <source>Companions must be a number from 0 to <x id="0" equiv-text="${MAX_GUESTS}"/>.</source>
+  <target>Los acompañantes deben ser un número de 0 a <x id="0" equiv-text="${MAX_GUESTS}"/>.</target>
+</trans-unit>
+<trans-unit id="sdf2147de06793205">
+  <source>Your answer could not be saved. Try again.</source>
+  <target>No se ha podido guardar tu respuesta. Inténtalo de nuevo.</target>
+</trans-unit>
+<trans-unit id="sbb7e5d947b44de08">
+  <source>Unnamed person</source>
+  <target>Persona sin nombre</target>
+</trans-unit>
+<trans-unit id="s3996783053aa00cd">
+  <source>Going</source>
+  <target>Van</target>
+</trans-unit>
+<trans-unit id="sf89442b8b3347318">
+  <source>Total people: <x id="0" equiv-text="${total}"/></source>
+  <target>Personas en total: <x id="0" equiv-text="${total}"/></target>
+</trans-unit>
+<trans-unit id="s90b2cae10f73f6fc">
+  <source>Not going</source>
+  <target>No van</target>
+</trans-unit>
+<trans-unit id="s855bb4e2b08d1a18">
+  <source>No answer</source>
+  <target>Sin contestar</target>
+</trans-unit>
+<trans-unit id="sf54f2a61791eceb8">
+  <source>On a shared plan you can answer whether you are going and how many companions you bring, without their names. The other members of the plan see your name, your answer and the number of companions.</source>
+  <target>En un plan compartido puedes contestar si vas y cuántos acompañantes llevas, sin sus nombres. Los demás miembros del plan ven tu nombre, tu respuesta y el número de acompañantes.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

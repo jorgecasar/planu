@@ -49,6 +49,7 @@ export class PlanuEventReminder extends LitElement {
 		css`
 			:host {
 				display: block;
+				margin-block-start: var(--wa-space-m);
 			}
 		`,
 	];
