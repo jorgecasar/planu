@@ -2758,6 +2758,14 @@
   <source>Your time: <x id="0" equiv-text="${own}"/></source>
   <target>Tu hora: <x id="0" equiv-text="${own}"/></target>
 </trans-unit>
+<trans-unit id="s2ead02897cd987af">
+  <source>1 idea</source>
+  <target>1 idea</target>
+</trans-unit>
+<trans-unit id="s67449e3004dcd809">
+  <source><x id="0" equiv-text="${count}"/> ideas</source>
+  <target><x id="0" equiv-text="${count}"/> ideas</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

@@ -10,7 +10,13 @@ import { getLocale } from "../../i18n/localization.js";
 import { NEW_EVENT_PATH } from "../auth/guard.js";
 import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import { dayHeading, plansOn, renderDayPlans } from "./day-plans.js";
+import {
+	dayHeading,
+	ideaCount,
+	ideasFor,
+	plansOn,
+	renderDayPlans,
+} from "./day-plans.js";
 import styles from "./month-menu.css?inline";
 import { PanelLock } from "./panel-lock.js";
 
@@ -103,6 +109,7 @@ export class PlanuMonthMenu extends LitElement {
 		return renderDayPlans({
 			day,
 			plans: day ? plansOn(this.events, day, locale) : [],
+			ideas: day ? ideasFor(this.events, day, this.today, locale) : [],
 			locale,
 			navigate: (path) => this.#navigate(path),
 			onCreate: () => this.#navigate(`${NEW_EVENT_PATH}?mode=manual${date}`),
@@ -181,7 +188,9 @@ export class PlanuMonthMenu extends LitElement {
 		const locale = getLocale();
 		this.selected = day;
 		const count = plansOn(this.events, day, locale).length;
-		this.announcement = dayHeading(day, count, locale);
+		const ideas = ideasFor(this.events, day, this.today, locale).length;
+		const heading = dayHeading(day, count, locale);
+		this.announcement = ideas ? `${heading} · ${ideaCount(ideas)}` : heading;
 	}
 
 	#navigate(path: string): void {

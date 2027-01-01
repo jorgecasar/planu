@@ -124,7 +124,7 @@ test("deleting an event opens no dialog and Undo brings it back", async ({
 	await expect(page.locator("wa-dialog[open]")).toHaveCount(0);
 	await page.getByRole("button", { name: "Undo" }).click();
 	await expect(
-		page.getByRole("link", { name: "Delete probe", exact: true }),
+		page.locator("#listing").getByRole("link", { name: "Delete probe" }),
 	).toBeVisible();
 });
 
@@ -212,7 +212,9 @@ test("deleting an event moves the focus to a neighbouring card, then to the sear
 
 	await expect(page.locator("planu-event-card")).toHaveCount(1);
 	await expect(
-		page.getByRole("link", { name: "Focus two", exact: true }),
+		page
+			.locator("#listing")
+			.getByRole("link", { name: "Focus two", exact: true }),
 	).toBeFocused();
 
 	await deletePlan(page, "Focus two");
