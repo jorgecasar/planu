@@ -1063,6 +1063,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Secret calendar subscription links (ADR 0050): server only.
+    match /calendarLinks/{uid} {
+      allow read, write: if false;
+    }
+
     // Rate limit counters (ADR 0038): server only, keyed by hashes.
     match /rateLimits/{limitId} {
       allow read, write: if false;

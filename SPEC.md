@@ -157,8 +157,9 @@ Colecciones auxiliares, sin equivalente en la fase 1:
 - `eventAttendance/{eventId}_{uid}`: la respuesta de cada miembro a un plan (ADR
   0047). Se borra al borrar la cuenta o el plan, o al salir de él, y entra en la
   exportación de datos.
-- `eventShareLinks`, `rateLimits`, `aiQuota`, `aiUsage` y `adminAudit`: enlaces
-  para compartir, límites, consumo de IA y auditoría del panel.
+- `eventShareLinks`, `calendarLinks`, `rateLimits`, `aiQuota`, `aiUsage` y
+  `adminAudit`: enlaces para compartir y de calendario, límites, consumo de IA y
+  auditoría del panel.
 
 ## Estilo de código
 
