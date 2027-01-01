@@ -26,7 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const NOW = new Date("2026-12-26T10:00:00.000Z");
 const MARKER_OWNER_UID = "MARKER_OWNER_UID_HU1329";
-const MARKER_TOKEN = "MARKER_TOKEN_HU1329_FEED";
+const MARKER_TOKEN = "MARKER_TOKEN_HU1329_FEED0000000000000000000";
 const MARKER_PLAN_A = "MARKER_PLAN_A_HU1329";
 const MARKER_PLAN_B = "MARKER_PLAN_B_HU1329";
 const MARKER_PLAN_C = "MARKER_PLAN_C_HU1329";
@@ -332,6 +332,27 @@ describe("HU-1329 calendar feed", () => {
 		);
 	});
 
+	it("a malformed token answers like an unknown link without calling findByTokenHash or the rate limiter", async () => {
+		const handleCalendarFeed = await loadHandler();
+		const unknown = await handleCalendarFeed(
+			{ token: MARKER_TOKEN },
+			makeDeps({ links: { findByTokenHash: async () => undefined } }),
+		);
+		const deps = makeDeps();
+		const result = await handleCalendarFeed(
+			{ token: "MARKER_MALFORMED_TOKEN" },
+			deps,
+		);
+
+		expect(result.status).toBe(unknown.status);
+		expect(result.headers["content-type"]).toBe(
+			unknown.headers["content-type"],
+		);
+		expect(result.body).toBe(unknown.body);
+		expect(deps.calls.findByTokenHash).toHaveLength(0);
+		expect(deps.calls.reserve).toHaveLength(0);
+	});
+
 	it("disabled, deleted or unverified account answers the same as an unknown link and exposes no data", async () => {
 		const handleCalendarFeed = await loadHandler();
 		const unknown = await handleCalendarFeed(
@@ -492,6 +513,33 @@ const WEB_ICS_MODULE = "../../web/src/domain/build-ics.js";
 const LOCAL_ICS_MODULE = "./build-ics.js";
 
 describe("calendar feed ics builder copy guard (HU-1329)", () => {
+	it("does not emit the ics URL property for a javascript: URL", async () => {
+		await expect(import(LOCAL_ICS_MODULE)).resolves.toHaveProperty("buildIcs");
+		const local = (await import(LOCAL_ICS_MODULE)) as Record<string, unknown>;
+		const buildLocal = local["buildIcs"] as (
+			events: unknown[],
+			options: { now: Date },
+		) => string;
+
+		const ics = buildLocal(
+			[
+				{
+					id: MARKER_PLAN_A,
+					title: MARKER_TITLE_A,
+					startDate: new Date("2027-06-12T00:00:00.000Z"),
+					endDate: new Date("2027-06-12T00:00:00.000Z"),
+					allDay: true,
+					infoUrl: "javascript:MARKER_URL",
+				},
+			],
+			{ now: new Date("2026-12-26T10:00:00.000Z") },
+		);
+
+		expect(ics).toContain("BEGIN:VEVENT");
+		expect(ics).not.toContain("URL:");
+		expect(ics).not.toContain("javascript:MARKER_URL");
+	});
+
 	it("keeps a local buildIcs copy with the same UID/domain contract as the web builder", async () => {
 		const web = (await import(
 			/* @vite-ignore */ new URL(WEB_ICS_MODULE, import.meta.url).href

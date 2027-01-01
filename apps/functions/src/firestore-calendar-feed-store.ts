@@ -8,6 +8,9 @@ import type { CalendarFeedDeps, FeedPlan } from "./calendar-feed.js";
 import { createFirestoreShareLinkStore } from "./firestore-share-link-store.js";
 import { requireLiveAccount } from "./reserve-username.js";
 
+// Bounds the cost of one read.
+const MAX_PLANS = 1000;
+
 /** Only what ends up in the calendar is read. */
 const FIELDS = [
 	"title",
@@ -86,6 +89,7 @@ export function createFirestoreCalendarFeedDeps(
 					.collection("events")
 					.where("memberIds", "array-contains", ownerUid)
 					.select(...FIELDS)
+					.limit(MAX_PLANS)
 					.get();
 				return plans.docs.map((doc) => toFeedPlan(doc.id, doc.data()));
 			},

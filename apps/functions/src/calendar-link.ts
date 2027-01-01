@@ -7,6 +7,12 @@ import { dailyWindow, requireVerified } from "./share-link.js";
 // A calendar app keeps polling one URL, so the link outlives a share link.
 const LINK_TTL_MS = 365 * 86_400_000;
 const CREATIONS_PER_DAY = 30;
+const TOKEN_BYTES = 32;
+// TOKEN_BYTES in unpadded base64url; change both together.
+const TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;
+
+export const isCalendarToken = (value: unknown): value is string =>
+	typeof value === "string" && TOKEN_FORMAT.test(value);
 
 /** What is stored for a link: the token itself never is, only its hash. */
 export interface CalendarLinkRecord {
@@ -89,7 +95,7 @@ export async function handleCreateCalendarLink(
 	await requireLiveAccount(uid);
 	const createdAt = now();
 	await reserveCreation(uid, createdAt, store);
-	const token = randomBytes(32).toString("base64url");
+	const token = randomBytes(TOKEN_BYTES).toString("base64url");
 	const expiresAt = new Date(createdAt.getTime() + LINK_TTL_MS);
 	const tokenHash = createHash("sha256").update(token).digest("hex");
 	const record = { ownerUid: uid, tokenHash, createdAt, expiresAt };

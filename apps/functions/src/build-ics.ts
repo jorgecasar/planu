@@ -55,6 +55,9 @@ export function escapeText(value: string): string {
 	);
 }
 
+// Stricter than the web builder: the feed reaches other calendar apps.
+const WEB_URL = /^https?:\/\/[^\s\p{Cc}]+$/iu;
+
 /** Folds at 75 octets, counting the space that opens a continuation. */
 function foldLine(line: string): string {
 	const segments: string[] = [];
@@ -122,14 +125,14 @@ function dateLine(name: string, value: Date, allDay: boolean): string {
 }
 
 function textLines(event: CalendarEvent): string[] {
-	const description = [event.description, event.infoUrl]
-		.filter(Boolean)
-		.join("\n\n");
+	const url =
+		event.infoUrl && WEB_URL.test(event.infoUrl) ? event.infoUrl : undefined;
+	const description = [event.description, url].filter(Boolean).join("\n\n");
 	return [
 		`SUMMARY:${escapeText(event.title)}`,
 		...(description ? [`DESCRIPTION:${escapeText(description)}`] : []),
 		...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
-		...(event.infoUrl ? [`URL:${stripControls(event.infoUrl)}`] : []),
+		...(url ? [`URL:${url}`] : []),
 	];
 }
 

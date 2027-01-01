@@ -1,12 +1,11 @@
 import { createHash } from "node:crypto";
 import { buildIcs, type CalendarEvent, ICS_MIME_TYPE } from "./build-ics.js";
-import type { CalendarLinkRecord } from "./calendar-link.js";
+import { type CalendarLinkRecord, isCalendarToken } from "./calendar-link.js";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 // Calendar apps poll a few times a day; this leaves room for several devices.
 const READS_PER_HOUR = 30;
-const MAX_TOKEN_LENGTH = 128;
 
 /** Sent on every answer: the URL holds the secret. */
 export const SECURITY_HEADERS = {
@@ -146,13 +145,7 @@ export async function handleCalendarFeed(
 	deps: CalendarFeedDeps,
 ): Promise<CalendarFeedResult> {
 	const empty = () => calendar([], deps.now());
-	if (
-		typeof token !== "string" ||
-		token === "" ||
-		token.length > MAX_TOKEN_LENGTH
-	) {
-		return empty();
-	}
+	if (!isCalendarToken(token)) return empty();
 	const tokenHash = createHash("sha256").update(token).digest("hex");
 	const retryAfter = await reserveRead(tokenHash, deps);
 	if (retryAfter !== undefined) return tooManyReads(retryAfter);
