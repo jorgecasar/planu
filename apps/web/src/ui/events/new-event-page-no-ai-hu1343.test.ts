@@ -110,7 +110,9 @@ test("mientras se comprueba la disponibilidad no aparecen y desaparecen controle
 
 	expect(loadingIndicator(el)).not.toBeNull();
 	expect(option(el, "image")).toBeNull();
-	expect(option(el, "manual")).toBeNull();
+	// Writing it by hand needs no check: it is there from the start and stays put.
+	const manual = option(el, "manual");
+	expect(manual).not.toBeNull();
 	expect(el.shadowRoot?.querySelector("[data-fill]")).toBeNull();
 	expect(el.shadowRoot?.querySelector("wa-textarea")).toBeNull();
 	expect(el.shadowRoot?.querySelector("[data-ai-unavailable]")).toBeNull();
@@ -128,6 +130,7 @@ test("mientras se comprueba la disponibilidad no aparecen y desaparecen controle
 	expect(option(el, "image")).toBeNull();
 	expect(el.shadowRoot?.querySelector("[data-fill]")).toBeNull();
 	expect(el.shadowRoot?.querySelector("wa-textarea")).toBeNull();
+	expect(option(el, "manual")).toBe(manual);
 	expect(option(el, "manual")?.textContent?.trim()).toBe(
 		"I'll write it myself",
 	);
