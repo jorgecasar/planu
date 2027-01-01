@@ -176,6 +176,13 @@ export default defineConfig(({ mode, command }) => {
 								test: /\/(domain\/(invite-event-details|invitee)|ui\/sharing\/(email-invite|username-invite|person-actions-controller|share-dialog-sections))\.ts$/,
 								includeDependenciesRecursively: false,
 							},
+							// Out of `event-route`, which is at its budget. Only modules
+							// that import nothing from it, so the chunks form no cycle.
+							{
+								name: "event-editor",
+								test: /\/ui\/events\/(cover-field|leave-guard)\.ts$/,
+								includeDependenciesRecursively: false,
+							},
 							// Same reason, for the account's export. It shares the chunk of
 							// the exporter it wraps, so the preload map gains no entry.
 							{
