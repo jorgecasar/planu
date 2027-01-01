@@ -1674,3 +1674,35 @@ describe("an event never has only a start (HU-786)", () => {
 		);
 	});
 });
+
+describe("reports: which account sent each one (HU-1369)", () => {
+	const record = { uid: VICTIM, type: "problem", status: "open" };
+
+	beforeEach(async () => {
+		await env.withSecurityRulesDisabled(async (context) => {
+			await setDoc(doc(context.firestore(), "reports/1"), record);
+		});
+	});
+
+	const as = (uid: string) => env.authenticatedContext(uid).firestore();
+	const ownReports = (uid: string) =>
+		query(collection(as(uid), "reports"), where("uid", "==", VICTIM));
+
+	test("only its owner reads it", async () => {
+		await assertSucceeds(getDoc(doc(as(VICTIM), "reports/1")));
+		await assertSucceeds(getDocs(ownReports(VICTIM)));
+		await assertFails(getDoc(doc(as(ATTACKER), "reports/1")));
+		await assertFails(getDocs(ownReports(ATTACKER)));
+		await assertFails(
+			getDoc(doc(env.unauthenticatedContext().firestore(), "reports/1")),
+		);
+	});
+
+	test("no client writes it, not even its owner", async () => {
+		await assertFails(setDoc(doc(as(VICTIM), "reports/2"), record));
+		await assertFails(
+			updateDoc(doc(as(VICTIM), "reports/1"), { status: "closed" }),
+		);
+		await assertFails(deleteDoc(doc(as(VICTIM), "reports/1")));
+	});
+});

@@ -1068,6 +1068,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Which account sent each report (HU-1369): written only by the server,
+    // read only by its owner.
+    match /reports/{id} {
+      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow list: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
     // Rate limit counters (ADR 0038): server only, keyed by hashes.
     match /rateLimits/{limitId} {
       allow read, write: if false;

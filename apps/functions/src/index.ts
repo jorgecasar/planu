@@ -78,6 +78,9 @@ import { sweepReferences } from "./sweep-references.js";
 
 const app = getApps().length > 0 ? getApp() : initializeApp();
 
+/** Write access to the issues of the private reports repository (ADR 0048). */
+const githubReportsToken = defineSecret("GITHUB_REPORTS_TOKEN");
+
 /**
  * Runs when an Auth account is deleted: records a hash of the uid, sweeps the events and
  * images that account owned, then what it left in other people's data (its
@@ -88,7 +91,11 @@ const app = getApps().length > 0 ? getApp() : initializeApp();
  * idempotent, so a failure halfway does not leave data behind for good.
  */
 export const onAccountDeleted = onUserDeleted(
-	{ region: FUNCTIONS_REGION, retry: true },
+	{
+		region: FUNCTIONS_REGION,
+		retry: true,
+		secrets: [githubReportsToken],
+	},
 	async (event) => {
 		const { uid } = event.data;
 		logDeletedUser(uid, (message, data) => {
@@ -96,10 +103,20 @@ export const onAccountDeleted = onUserDeleted(
 		});
 		// The database is called `planu`, not `(default)`.
 		const firestore = getFirestore(app, "planu");
-		await sweepOwnedData(uid, { firestore, bucket: getStorage(app).bucket() });
-		// Before the directory sweep: it reads the directory to find old emails.
-		await sweepReferences(uid, { firestore, email: event.data.email });
-		await sweepDirectory(uid, { firestore });
+		// A failed sweep of what the account owned (e.g. GitHub down) still fails
+		// the function, but must not keep the rest of its data from being swept.
+		try {
+			await sweepOwnedData(uid, {
+				firestore,
+				bucket: getStorage(app).bucket(),
+				token: githubReportsToken.value(),
+				fetch,
+			});
+		} finally {
+			// Before the directory sweep: it reads the directory to find old emails.
+			await sweepReferences(uid, { firestore, email: event.data.email });
+			await sweepDirectory(uid, { firestore });
+		}
 	},
 );
 
@@ -438,9 +455,6 @@ export const inviteByUsername = onCall(
 		}),
 );
 
-/** Write access to the issues of the private reports repository (ADR 0048). */
-const githubReportsToken = defineSecret("GITHUB_REPORTS_TOKEN");
-
 /**
  * Sends a problem or an idea to a private GitHub repository (HU-1352). App
  * Check enforced; verification, the input and the daily limits are checked in
@@ -458,6 +472,7 @@ export const reportProblem = onCall(
 			token: githubReportsToken.value(),
 			fetch,
 			now: new Date(),
+			firestore: getFirestore(app, "planu"),
 		}),
 );
 
