@@ -146,7 +146,10 @@ test("the header counts pending invitations, and the inbox answers them", async 
 	await expect(history.filter({ hasText: second })).toContainText("Declined");
 
 	// Accepted: the event is now in the guest's plans; declined: it is not.
-	await guestPage.getByRole("link", { name: "Back to my plans" }).click();
+	await guestPage
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
 	await expect(
 		guestPage.getByRole("heading", { name: first, exact: true }),
 	).toBeVisible();

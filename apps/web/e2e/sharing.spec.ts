@@ -136,7 +136,10 @@ async function backToPlans(page: Page): Promise<void> {
 	await expect(
 		page.getByRole("main").getByText("No pending invitations"),
 	).toBeVisible();
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
 	// "New plan" stays in the shared header on /app/inbox, so wait for a
 	// control that only the home listing renders.
 	await expect(page.locator("planu-events-view")).toBeVisible();

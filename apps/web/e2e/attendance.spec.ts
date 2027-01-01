@@ -38,7 +38,10 @@ async function acceptAndOpen(page: Page, title: string): Promise<void> {
 	await expect(
 		page.getByRole("main").getByText("No pending invitations"),
 	).toBeVisible();
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
 	await openEventPage(page, title);
 }
 
