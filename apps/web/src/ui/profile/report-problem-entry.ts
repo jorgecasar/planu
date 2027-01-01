@@ -18,7 +18,7 @@ export class ReportProblemEntry {
 
 	render() {
 		return html`<div class="pages">
-			<wa-button appearance="plain" @click=${this.#onOpen}>
+			<wa-button id="report-problem" appearance="plain" @click=${this.#onOpen}>
 				${msg("Report a problem or share an idea")}
 			</wa-button>
 			${

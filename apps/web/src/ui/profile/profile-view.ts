@@ -106,6 +106,14 @@ export class PlanuProfileView extends LitElement {
 			min-block-size: 44px;
 		}
 
+		/* The label is wider than a 320 px window. */
+		#report-problem::part(button) {
+			block-size: auto;
+			min-block-size: max(44px, var(--wa-form-control-height));
+			padding-block: var(--wa-space-2xs);
+			white-space: normal;
+		}
+
 		.change-email {
 			margin-block-start: var(--wa-space-s);
 		}
