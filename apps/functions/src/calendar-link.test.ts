@@ -251,7 +251,11 @@ const hoisted = vi.hoisted(() => {
 		collection: (name: string) => state.current?.db.collection(name),
 		runTransaction: (fn: never) => state.current?.db.runTransaction(fn),
 	} as unknown as Firestore;
-	return { entries, databases, state, proxy, onCall };
+	const auth = {
+		getUser: vi.fn(async (uid: string) => ({ uid, disabled: false })),
+	};
+	const getAuth = vi.fn(() => auth);
+	return { entries, databases, state, proxy, onCall, auth, getAuth };
 });
 
 vi.mock("firebase-functions/v2/https", async (original) => ({
@@ -265,6 +269,11 @@ vi.mock("firebase-admin/firestore", async (original) => ({
 		hoisted.databases.push(databaseId);
 		return hoisted.proxy;
 	}),
+}));
+
+vi.mock("firebase-admin/auth", async (original) => ({
+	...(await original<object>()),
+	getAuth: hoisted.getAuth,
 }));
 
 async function loadCallables(): Promise<{
@@ -312,6 +321,11 @@ beforeEach(() => {
 	vi.setSystemTime(NOW);
 	hoisted.databases.length = 0;
 	hoisted.state.current = createFakeDb();
+	hoisted.auth.getUser.mockReset();
+	hoisted.auth.getUser.mockImplementation(async (uid: string) => ({
+		uid,
+		disabled: false,
+	}));
 });
 
 afterEach(() => {
@@ -387,6 +401,57 @@ describe("HU-1328 verified account required", () => {
 			}
 		}
 
+		expect(fakeDb.entriesIn("calendarLinks/")).toHaveLength(0);
+		expect(fakeDb.entriesIn("rateLimits/")).toHaveLength(0);
+	});
+
+	it("rejects a disabled or deleted account before creating, reading status or revoking", async () => {
+		const { createCalendarLink, getCalendarLinkStatus, revokeCalendarLink } =
+			await loadCallables();
+		const fakeDb = hoisted.state.current;
+		expect(createCalendarLink).toBeDefined();
+		expect(getCalendarLinkStatus).toBeDefined();
+		expect(revokeCalendarLink).toBeDefined();
+		if (
+			!createCalendarLink ||
+			!getCalendarLinkStatus ||
+			!revokeCalendarLink ||
+			!fakeDb
+		) {
+			return;
+		}
+
+		hoisted.auth.getUser.mockImplementation(async (uid: string) => ({
+			uid,
+			disabled: true,
+		}));
+		for (const callable of [
+			createCalendarLink,
+			getCalendarLinkStatus,
+			revokeCalendarLink,
+		]) {
+			const error = await captureError(
+				callable.handler({ auth: ownerAuth, data: {} }),
+			);
+			expect(error?.[0]).toBe("permission-denied");
+		}
+		expect(fakeDb.entriesIn("calendarLinks/")).toHaveLength(0);
+
+		hoisted.auth.getUser.mockImplementation(async () => {
+			const error = new Error("not found") as Error & { code?: string };
+			error.code = "auth/user-not-found";
+			throw error;
+		});
+		for (const callable of [
+			createCalendarLink,
+			getCalendarLinkStatus,
+			revokeCalendarLink,
+		]) {
+			const error = await captureError(
+				callable.handler({ auth: ownerAuth, data: {} }),
+			);
+			expect(error?.[0]).toBe("unauthenticated");
+		}
 		expect(fakeDb.entriesIn("calendarLinks/")).toHaveLength(0);
 		expect(fakeDb.entriesIn("rateLimits/")).toHaveLength(0);
 	});
@@ -547,6 +612,50 @@ describe("HU-1328 createCalendarLink", () => {
 		expect(limits).toHaveLength(1);
 		const [, limit] = limits[0] as [string, Doc];
 		expect(limit["count"]).toBe(2);
+	});
+
+	it("does not leave an active link when creation races with revoke or account deletion", async () => {
+		const { createCalendarLink } = await loadCallables();
+		const fakeDb = hoisted.state.current;
+		expect(createCalendarLink).toBeDefined();
+		if (!createCalendarLink || !fakeDb) return;
+
+		// Race with revoke: after the revocation marker is read, revoke lands
+		// before the transactional save. The save must refuse and no link remain.
+		hoisted.auth.getUser.mockImplementationOnce(async (uid: string) => {
+			await fakeDb.db
+				.doc(`rateLimits/calendarLinkRevoked_${uid}`)
+				.set({ count: 1, expiresAt: new Date(NOW.getTime() + 86_400_000) });
+			fakeDb.docs.delete(`calendarLinks/${uid}`);
+			return { uid, disabled: false };
+		});
+		const racedWithRevoke = await captureError(
+			createCalendarLink.handler({ auth: ownerAuth, data: {} }),
+		);
+		expect(racedWithRevoke?.[0]).toBe("aborted");
+		expect(
+			fakeDb.docs.get(`calendarLinks/${MARKER_OWNER_UID}`),
+		).toBeUndefined();
+
+		// Race with account deletion: the account disappears after the link was
+		// written, so creation must fail and remove the link it just stored.
+		let accountChecks = 0;
+		hoisted.auth.getUser.mockImplementation(async (uid: string) => {
+			accountChecks += 1;
+			if (accountChecks >= 2) {
+				const error = new Error("not found") as Error & { code?: string };
+				error.code = "auth/user-not-found";
+				throw error;
+			}
+			return { uid, disabled: false };
+		});
+		const racedWithDeletion = await captureError(
+			createCalendarLink.handler({ auth: ownerAuth, data: {} }),
+		);
+		expect(racedWithDeletion?.[0]).toBe("unauthenticated");
+		expect(
+			fakeDb.docs.get(`calendarLinks/${MARKER_OWNER_UID}`),
+		).toBeUndefined();
 	});
 });
 describe("HU-1328 getCalendarLinkStatus", () => {

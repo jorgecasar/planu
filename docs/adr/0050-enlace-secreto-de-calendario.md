@@ -15,6 +15,8 @@ Una aplicación de calendario que se suscribe a una dirección no puede iniciar 
 4. **El enlace vive 365 días.** Los 30 del enlace de compartir (0038) obligarían a volver a suscribir el calendario cada mes. El servidor comprueba `expiresAt` en cada lectura.
 5. **Crear está limitado a 30 veces al día por cuenta,** en `rateLimits`, y las tres funciones exigen App Check.
 6. **Borrar la cuenta borra el enlace.**
+7. **Las tres funciones exigen una cuenta viva:** el token de sesión sigue valiendo después de deshabilitar o borrar la cuenta, así que se pregunta a Auth.
+8. **Crear no revive un enlace.** Anular anota una marca en `rateLimits` y la escritura del enlace se rechaza, en la misma transacción, si la marca ha cambiado. Después de escribir se vuelve a comprobar la cuenta y, si ya no vive, el enlace se borra.
 
 ## Consecuencias
 

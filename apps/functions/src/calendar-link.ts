@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
 import type { CallerAuth } from "./admin-guard.js";
+import { requireLiveAccount } from "./reserve-username.js";
 import { dailyWindow, requireVerified } from "./share-link.js";
 
 // A calendar app keeps polling one URL, so the link outlives a share link.
@@ -18,8 +19,13 @@ export interface CalendarLinkRecord {
 export interface CalendarLinkStore {
 	/** Atomically counts one use of `key`; false when `cap` is already spent. */
 	reserve(key: string, cap: number, expiresAt: Date): Promise<boolean>;
-	/** Replaces any previous link of the owner. */
-	save(record: CalendarLinkRecord): Promise<void>;
+	/** Marks the owner's latest revocation; `save` refuses once it moves. */
+	revocation(ownerUid: string): Promise<number>;
+	/**
+	 * Replaces any previous link of the owner, atomically; false, writing
+	 * nothing, when the owner revoked since `revocation` was read.
+	 */
+	save(record: CalendarLinkRecord, revocation: number): Promise<boolean>;
 	find(ownerUid: string): Promise<CalendarLinkRecord | undefined>;
 	/** Deletes the owner's link; false when there was none. */
 	remove(ownerUid: string): Promise<boolean>;
@@ -47,22 +53,50 @@ async function reserveCreation(
 	}
 }
 
+/** A verified token outlives its account, so Auth is asked too. */
+async function requireLiveVerified(
+	auth: CallerAuth | undefined,
+): Promise<string> {
+	const uid = requireVerified(auth);
+	await requireLiveAccount(uid);
+	return uid;
+}
+
+/**
+ * The account may be deleted, and swept, before the link is written: asking
+ * again afterwards leaves no link behind for it.
+ */
+async function removeIfAccountDied(
+	uid: string,
+	store: CalendarLinkStore,
+): Promise<void> {
+	try {
+		await requireLiveAccount(uid);
+	} catch (error) {
+		await store.remove(uid);
+		throw error;
+	}
+}
+
 /** Creates or replaces the link; the token is returned once, never logged. */
 export async function handleCreateCalendarLink(
 	{ auth }: CalendarLinkCall,
 	{ store, now }: CalendarLinkDeps,
 ): Promise<{ token: string; expiresAt: string }> {
 	const uid = requireVerified(auth);
+	// Read first, so that a revocation at any later point refuses the write.
+	const revocation = await store.revocation(uid);
+	await requireLiveAccount(uid);
 	const createdAt = now();
 	await reserveCreation(uid, createdAt, store);
 	const token = randomBytes(32).toString("base64url");
 	const expiresAt = new Date(createdAt.getTime() + LINK_TTL_MS);
-	await store.save({
-		ownerUid: uid,
-		tokenHash: createHash("sha256").update(token).digest("hex"),
-		createdAt,
-		expiresAt,
-	});
+	const tokenHash = createHash("sha256").update(token).digest("hex");
+	const record = { ownerUid: uid, tokenHash, createdAt, expiresAt };
+	if (!(await store.save(record, revocation))) {
+		throw new HttpsError("aborted", "The link was revoked meanwhile");
+	}
+	await removeIfAccountDied(uid, store);
 	// Callable responses cannot carry a Date: it would be encoded as `{}`.
 	return { token, expiresAt: expiresAt.toISOString() };
 }
@@ -71,7 +105,7 @@ export async function handleGetCalendarLinkStatus(
 	{ auth }: CalendarLinkCall,
 	{ store, now }: CalendarLinkDeps,
 ): Promise<{ active: boolean; createdAt?: string; expiresAt?: string }> {
-	const link = await store.find(requireVerified(auth));
+	const link = await store.find(await requireLiveVerified(auth));
 	if (!link) return { active: false };
 	return {
 		active: link.expiresAt > now(),
@@ -84,5 +118,5 @@ export async function handleRevokeCalendarLink(
 	{ auth }: CalendarLinkCall,
 	{ store }: CalendarLinkDeps,
 ): Promise<{ revoked: boolean }> {
-	return { revoked: await store.remove(requireVerified(auth)) };
+	return { revoked: await store.remove(await requireLiveVerified(auth)) };
 }
