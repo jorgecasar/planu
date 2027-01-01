@@ -66,6 +66,8 @@ test("a guest says who is coming and the owner sees it", async ({
 	});
 	await going.click();
 	await expect(going).toHaveAttribute("aria-pressed", "true");
+	// Pressed shows before the write ends, and a change made meanwhile is dropped.
+	await expect(attendance(guest).locator("wa-button[loading]")).toHaveCount(0);
 	const companions = attendance(guest).getByLabel("Companions");
 	await companions.fill("2");
 	await companions.press("Tab");
