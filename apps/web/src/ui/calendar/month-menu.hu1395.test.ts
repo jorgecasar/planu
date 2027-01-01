@@ -216,6 +216,37 @@ test("when the window grows to desktop width, focus outside the panel is not mov
 	expect(el.shadowRoot?.activeElement ?? null).toBeNull();
 });
 
+test("a location made only of spaces renders no directions link", async () => {
+	await page.viewport(390, 744);
+	const el = mountMenu((view) => {
+		view.events = [
+			event("p1", "Plan A", "2026-12-31T10:00", {
+				location: "   ",
+				allDay: false,
+			}),
+		];
+		view.today = local("2026-12-31");
+	});
+	await el.updateComplete;
+	toggle(el)?.click();
+	await el.updateComplete;
+
+	const text =
+		el.shadowRoot?.querySelector(".day-plans .plans")?.textContent ?? "";
+	expect(text).toContain("Plan A");
+	expect(text).not.toContain("·");
+	expect(el.shadowRoot?.querySelector('.day-plans a[href*="maps"]')).toBeNull();
+});
+
+test("on a phone the panel stops at the bar without repeating the bottom safe area", () => {
+	const phone = monthMenuStyles.slice(
+		monthMenuStyles.indexOf("@media (max-width: 40rem)"),
+		monthMenuStyles.indexOf("@media (min-width: 1024px)"),
+	);
+
+	expect(phone).toContain("padding-block-end: 0");
+});
+
 test("the directions link encodes the location in a maps search", async () => {
 	const { directionsUrl } = await import("../events/plan-line.js");
 

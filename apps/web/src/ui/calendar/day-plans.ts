@@ -47,7 +47,7 @@ function planDetails(plan: StoredEvent, day: Date, locale: string) {
 	const start = plan.startDate;
 	const timed = !plan.allDay && start && dayKey(start) === dayKey(day);
 	const time = timed ? formatEventTime(start, locale) : "";
-	const { location } = plan;
+	const location = plan.location?.trim();
 	if (!time && !location) return nothing;
 	const place = location
 		? html`<a

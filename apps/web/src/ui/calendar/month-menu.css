@@ -108,6 +108,7 @@ a,
 @media (max-width: 40rem) {
 	:host([open]) {
 		inset-block-end: var(--planu-bar-size, 0px);
+		padding-block-end: 0;
 	}
 }
 
