@@ -13,6 +13,10 @@ import type {
 	PageReaderPort,
 } from "../../application/ports/page-reader.js";
 import type {
+	ReportProblemPayload,
+	ReportProblemPort,
+} from "../../application/ports/report-problem.js";
+import type {
 	ShareLinkPreview,
 	ShareLinkPreviewPort,
 } from "../../application/ports/share-link-preview.js";
@@ -111,6 +115,38 @@ export function createPageReaderAdapter(
 		},
 	};
 }
+
+/**
+ * `ReportProblemPort` over the callable `reportProblem`. App Check first, SDK
+ * loaded on the first send.
+ */
+export function createReportProblemAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+): ReportProblemPort {
+	return {
+		async send(payload) {
+			await startAppCheck(app, siteKey);
+			const { getFunctions, httpsCallable } = await import(
+				"firebase/functions"
+			);
+			const call = httpsCallable<ReportProblemPayload>(
+				getFunctions(app, FUNCTIONS_REGION),
+				"reportProblem",
+			);
+			try {
+				await call(payload);
+			} catch (cause) {
+				if (!isLimitReached(cause)) throw cause;
+				return { kind: "limit-reached" };
+			}
+			return { kind: "ok" };
+		},
+	};
+}
+
+const isLimitReached = (cause: unknown): boolean =>
+	(cause as { code?: unknown } | null)?.code === "functions/resource-exhausted";
 
 /**
  * `ShareLinkPreviewPort` over the callable `previewShareLink`. No sign-in: App

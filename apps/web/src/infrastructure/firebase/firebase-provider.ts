@@ -42,6 +42,7 @@ import {
 	type PushRegistrationPort,
 	pushRegistrationContext,
 } from "../../application/ports/push-registration.js";
+import { reportProblemContext } from "../../application/ports/report-problem.js";
 import { shareLinkPreviewContext } from "../../application/ports/share-link-preview.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { suggestedInfoContext } from "../../application/ports/suggested-info.js";
@@ -355,6 +356,12 @@ export class PlanuFirebaseProvider extends LitElement {
 		provide(this, pageReaderContext, {
 			read: async (url) =>
 				(await cloud()).createPageReaderAdapter(this.#core.app).read(url),
+		});
+		provide(this, reportProblemContext, {
+			send: async (payload) =>
+				(await cloud())
+					.createReportProblemAdapter(this.#core.app)
+					.send(payload),
 		});
 		provide(this, shareLinkPreviewContext, {
 			preview: async (eventId, token) =>

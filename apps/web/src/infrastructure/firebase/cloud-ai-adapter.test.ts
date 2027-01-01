@@ -507,3 +507,158 @@ describe("createPageReaderAdapter (HU-931)", () => {
 		}
 	});
 });
+
+type ReportProblemAdapterPayload =
+	| {
+			type: "problem";
+			answers: { action: string; actual: string; expected: string };
+			browser: string;
+			screenSize: string;
+			language: string;
+	  }
+	| {
+			type: "idea";
+			answers: { goal: string; reason: string; done?: string };
+			browser: string;
+			screenSize: string;
+			language: string;
+	  };
+
+type ReportProblemAdapter = {
+	send(
+		payload: ReportProblemAdapterPayload,
+	): Promise<{ kind: "ok" } | { kind: "limit-reached" }>;
+};
+
+type ReportProblemAdapterFactory = (
+	app: FirebaseApp,
+	siteKey?: string,
+) => ReportProblemAdapter;
+
+const REPORT_PROBLEM_PORT = "../../application/ports/report-problem.js";
+
+describe("createReportProblemAdapter (HU-1358)", () => {
+	const problemPayload: ReportProblemAdapterPayload = {
+		type: "problem",
+		answers: {
+			action: "MARKER_ACTION_HU1358",
+			actual: "MARKER_ACTUAL_HU1358",
+			expected: "MARKER_EXPECTED_HU1358",
+		},
+		browser: "MARKER_BROWSER_HU1358",
+		screenSize: "1280 × 800",
+		language: "es",
+	};
+
+	const ideaPayload: ReportProblemAdapterPayload = {
+		type: "idea",
+		answers: {
+			goal: "MARKER_GOAL_HU1358",
+			reason: "MARKER_REASON_HU1358",
+		},
+		browser: "MARKER_BROWSER_HU1358",
+		screenSize: "1280 × 800",
+		language: "en",
+	};
+
+	test("report-problem port exports reportProblemContext", async () => {
+		let portModule: Record<string, unknown> | undefined;
+		try {
+			portModule = (await import(
+				/* @vite-ignore */ REPORT_PROBLEM_PORT
+			)) as Record<string, unknown>;
+		} catch {
+			portModule = undefined;
+		}
+		expect(portModule).toBeDefined();
+		expect(portModule).toHaveProperty("reportProblemContext");
+	});
+
+	test("defers firebase/functions and does not start App Check before send() is called", () => {
+		expect(functionsLoadedOnModuleImport).toBe(0);
+		expect(cloudAiModule).toHaveProperty("createReportProblemAdapter");
+		const factory = (
+			cloudAiModule as unknown as {
+				createReportProblemAdapter?: ReportProblemAdapterFactory;
+			}
+		).createReportProblemAdapter;
+		if (!factory) return;
+
+		factory(fakeApp("report-lazy"));
+
+		expect(initializeAppCheck).not.toHaveBeenCalled();
+		expect(getFunctions).not.toHaveBeenCalled();
+		expect(httpsCallable).not.toHaveBeenCalled();
+		expect(callable).not.toHaveBeenCalled();
+	});
+
+	test("send starts App Check first, calls reportProblem in europe-west1, and returns ok", async () => {
+		expect(cloudAiModule).toHaveProperty("createReportProblemAdapter");
+		const factory = (
+			cloudAiModule as unknown as {
+				createReportProblemAdapter?: ReportProblemAdapterFactory;
+			}
+		).createReportProblemAdapter;
+		if (!factory) return;
+
+		callable.mockResolvedValueOnce({ data: { ok: true } } as never);
+		const freshApp = fakeApp("report-ok");
+
+		const result = await factory(freshApp).send(problemPayload);
+
+		expect(ReCaptchaEnterpriseProvider).toHaveBeenCalledWith("6Lfake-site-key");
+		expect(initializeAppCheck).toHaveBeenCalledWith(
+			freshApp,
+			expect.objectContaining({ isTokenAutoRefreshEnabled: true }),
+		);
+		expect(initializeAppCheck.mock.invocationCallOrder[0]).toBeLessThan(
+			callable.mock.invocationCallOrder[0] ?? 0,
+		);
+		expect(getFunctions).toHaveBeenCalledWith(freshApp, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"reportProblem",
+		);
+		expect(callable).toHaveBeenCalledWith(problemPayload);
+		expect(result).toEqual({ kind: "ok" });
+	});
+
+	test("send returns limit-reached when reportProblem rejects with resource-exhausted", async () => {
+		expect(cloudAiModule).toHaveProperty("createReportProblemAdapter");
+		const factory = (
+			cloudAiModule as unknown as {
+				createReportProblemAdapter?: ReportProblemAdapterFactory;
+			}
+		).createReportProblemAdapter;
+		if (!factory) return;
+
+		callable.mockRejectedValueOnce(
+			Object.assign(new Error("Daily report limit reached"), {
+				code: "functions/resource-exhausted",
+			}),
+		);
+
+		const result = await factory(fakeApp("report-limit")).send(ideaPayload);
+
+		expect(result).toEqual({ kind: "limit-reached" });
+	});
+
+	test("send rejects when reportProblem fails with another error", async () => {
+		expect(cloudAiModule).toHaveProperty("createReportProblemAdapter");
+		const factory = (
+			cloudAiModule as unknown as {
+				createReportProblemAdapter?: ReportProblemAdapterFactory;
+			}
+		).createReportProblemAdapter;
+		if (!factory) return;
+
+		const cause = Object.assign(new Error("MARKER_UNAVAILABLE_HU1358"), {
+			code: "functions/unavailable",
+		});
+		callable.mockRejectedValueOnce(cause);
+
+		await expect(
+			factory(fakeApp("report-fail")).send(problemPayload),
+		).rejects.toThrow("MARKER_UNAVAILABLE_HU1358");
+	});
+});
