@@ -401,11 +401,17 @@ test("cannot send again while a username invitation is in flight", async () => {
 	await submitInvitee(dialog, "ana");
 	await vi.waitFor(() => {
 		const { submit } = getInviteControls(dialog);
-		if (!isDisabled(submit)) throw new Error("Submit button not disabled yet");
+		const loading =
+			submit.hasAttribute("loading") ||
+			Boolean((submit as { loading?: boolean }).loading);
+		if (!loading) throw new Error("Submit button not loading yet");
 	});
 
 	const { submit } = getInviteControls(dialog);
-	expect(isDisabled(submit)).toBe(true);
+	const loadingWhilePending =
+		submit.hasAttribute("loading") ||
+		Boolean((submit as { loading?: boolean }).loading);
+	expect(loadingWhilePending).toBe(true);
 
 	await submitInvitee(dialog, "ana");
 	expect(sharing.inviteByUsername).toHaveBeenCalledTimes(1);
@@ -413,11 +419,19 @@ test("cannot send again while a username invitation is in flight", async () => {
 	resolveInvite({ kind: "ok" });
 	await vi.waitFor(() => {
 		const controls = getInviteControls(dialog);
-		if (isDisabled(controls.submit)) {
-			throw new Error("Submit button not re-enabled yet");
+		const loading =
+			controls.submit.hasAttribute("loading") ||
+			Boolean((controls.submit as { loading?: boolean }).loading);
+		if (loading) {
+			throw new Error("Submit button still loading");
 		}
 	});
-	expect(isDisabled(getInviteControls(dialog).submit)).toBe(false);
+	const loadingAfter =
+		getInviteControls(dialog).submit.hasAttribute("loading") ||
+		Boolean(
+			(getInviteControls(dialog).submit as { loading?: boolean }).loading,
+		);
+	expect(loadingAfter).toBe(false);
 });
 
 test("cannot send by username when the plan has reached the guest limit", async () => {

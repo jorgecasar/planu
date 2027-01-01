@@ -51,6 +51,9 @@ import {
 import type { ShareLinkSection } from "./share-link-section.js";
 import { inviteByUsername } from "./username-invite.js";
 
+/** By name, so another control added to the form is never taken for it. */
+const INVITE_FIELD = 'wa-input[name="email"]';
+
 /**
  * Whether a `wa-hide` / `wa-after-hide` is the dialog's own. Web Awesome
  * dispatches them bubbling and composed, so closing the role select or a
@@ -176,7 +179,10 @@ export class PlanuShareDialog extends LitElement {
 	 * root, which is the one a screen reader is on.
 	 */
 	async #markInnerInput(): Promise<void> {
-		const field = this.shadowRoot?.querySelector("wa-input");
+		const field =
+			this.shadowRoot?.querySelector<HTMLElementTagNameMap["wa-input"]>(
+				INVITE_FIELD,
+			);
 		if (!field) return;
 		await field.updateComplete;
 		const input = field.shadowRoot?.querySelector("input");
@@ -224,13 +230,13 @@ export class PlanuShareDialog extends LitElement {
 						</wa-callout>`
 			}
 			${this.#link?.render(online)}
-			${this.#renderInvite(pending, online)}
+			${this.#renderInvite(online)}
 			${this.#renderAccess(user, pending, online)}
 			${this.offerPush ? html`<planu-push-ask-card></planu-push-ask-card>` : nothing}
 		`;
 	}
 
-	#renderInvite(pending: boolean, online: boolean) {
+	#renderInvite(online: boolean) {
 		return html`
 			<h3>${msg("Or a person")}</h3>
 			${
@@ -240,7 +246,9 @@ export class PlanuShareDialog extends LitElement {
 			}
 			${renderInviteForm({
 				error: this.fieldError,
-				disabled: pending || !online,
+				// Not while sending: a disabled button drops focus to the page.
+				disabled: this.#actions.busy || !online,
+				loading: this.busy,
 				onSubmit: this.#onInvite,
 				onInput: this.#clearFieldError,
 			})}
@@ -361,9 +369,6 @@ export class PlanuShareDialog extends LitElement {
 			return;
 		}
 
-		// The button is disabled while sending, and a disabled control drops
-		// focus to the page: the field holds it instead.
-		form.querySelector("wa-input")?.focus();
 		this.busy = true;
 		const refusal =
 			invitee.kind === "email"
@@ -395,7 +400,7 @@ export class PlanuShareDialog extends LitElement {
 	#refuse(form: HTMLFormElement, reason: string): void {
 		this.fieldError = reason;
 		void this.updateComplete.then(() =>
-			form.querySelector("wa-input")?.focus(),
+			form.querySelector<HTMLElement>(INVITE_FIELD)?.focus(),
 		);
 	}
 
@@ -454,7 +459,8 @@ export class PlanuShareDialog extends LitElement {
 	#clearForm(form: HTMLFormElement): void {
 		form.reset();
 		// Web Awesome resets to `null`, not to an empty string.
-		const input = form.querySelector("wa-input");
+		const input =
+			form.querySelector<HTMLElementTagNameMap["wa-input"]>(INVITE_FIELD);
 		if (input) input.value = "";
 	}
 

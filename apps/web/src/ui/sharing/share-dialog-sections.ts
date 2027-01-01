@@ -15,11 +15,13 @@ import type { PersonActionsController } from "./person-actions-controller.js";
 export function renderInviteForm({
 	error,
 	disabled,
+	loading,
 	onSubmit,
 	onInput,
 }: {
 	error: string;
 	disabled: boolean;
+	loading: boolean;
 	onSubmit: (domEvent: SubmitEvent) => void;
 	onInput: () => void;
 }) {
@@ -53,7 +55,12 @@ export function renderInviteForm({
 			<wa-option value="viewer">${roleName("viewer")}</wa-option>
 			<wa-option value="editor">${roleName("editor")}</wa-option>
 		</wa-select>
-		<wa-button type="submit" variant="brand" ?disabled=${disabled}>
+		<wa-button
+			type="submit"
+			variant="brand"
+			?disabled=${disabled}
+			?loading=${loading}
+		>
 			${msg("Invite")}
 		</wa-button>
 	</form>`;
