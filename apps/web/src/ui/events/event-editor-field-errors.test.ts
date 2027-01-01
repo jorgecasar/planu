@@ -118,6 +118,15 @@ async function submitAndSettle(el: PlanuEventEditor): Promise<void> {
 	await settle(el);
 }
 
+async function requestSubmitAndSettle(el: PlanuEventEditor): Promise<void> {
+	const form = el.shadowRoot?.querySelector("form") as HTMLFormElement;
+	// Trigger native constraint validation the same way clicking Save does.
+	form.requestSubmit();
+	await settle(el);
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	await settle(el);
+}
+
 function fieldError(el: PlanuEventEditor, name: string): HTMLElement | null {
 	return (
 		el.shadowRoot?.querySelector<HTMLElement>(
@@ -294,6 +303,41 @@ test("un error sin campo (sin conexión al crear) sigue en el aviso junto a los 
 	// No field-specific error for a global/offline problem.
 	expect(el.shadowRoot?.querySelector("[data-field-error]")).toBeNull();
 	expect(repository.calls).toHaveLength(0);
+
+	el.remove();
+});
+
+test("guardar con el título vacío muestra el error tras el campo, mueve el foco y suprime la burbuja nativa", async () => {
+	const { el, repository } = await mount((editor) => {
+		editor.open = true;
+	});
+
+	const title = field(el, "title");
+	expect(title).not.toBeNull();
+	const invalidEvents: Event[] = [];
+	title?.addEventListener("invalid", (event) => {
+		invalidEvents.push(event);
+	});
+
+	// Move focus away so the assertion proves submit moved it back to title.
+	(
+		el.shadowRoot?.querySelector("[data-cancel]") as HTMLElement | null
+	)?.focus();
+
+	await requestSubmitAndSettle(el);
+
+	const error = fieldError(el, "title");
+	expect(error).not.toBeNull();
+	expect(error?.textContent?.trim().length).toBeGreaterThan(0);
+	expect(title?.nextElementSibling).toBe(error);
+	expect(globalError(el)).toBeNull();
+	expect(repository.calls).toHaveLength(0);
+
+	const focused = el.shadowRoot?.activeElement as HTMLElement | null;
+	expect(focused?.getAttribute("name")).toBe("title");
+
+	expect(invalidEvents).toHaveLength(1);
+	expect(invalidEvents[0]?.defaultPrevented).toBe(true);
 
 	el.remove();
 });

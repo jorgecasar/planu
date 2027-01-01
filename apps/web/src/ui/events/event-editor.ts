@@ -39,7 +39,11 @@ import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
-import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import {
+	type PlanuEvent,
+	type StoredEvent,
+	titleTooShortMessage,
+} from "../../domain/event.js";
 import type { OpeningHours } from "../../domain/opening-hours.js";
 import { normalizeTags } from "../../domain/tags.js";
 import { BusyHoldController } from "../busy-hold-controller.js";
@@ -399,7 +403,14 @@ export class PlanuEventEditor extends DraftEditorElement {
 	readonly #onInvalid = {
 		capture: true,
 		handleEvent: (domEvent: Event) => {
-			const section = (domEvent.target as Element).closest("details");
+			const control = domEvent.target as Element;
+			if (control.getAttribute("name") === "title") {
+				// No native bubble: the app says it next to the field.
+				domEvent.preventDefault();
+				this.#fail(titleTooShortMessage(), "title");
+				return;
+			}
+			const section = control.closest("details");
 			revealSection(this.renderRoot, section?.dataset["field"]);
 		},
 	};
