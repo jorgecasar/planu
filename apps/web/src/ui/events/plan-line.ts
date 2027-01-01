@@ -11,3 +11,15 @@ export function renderPlanLine(event: StoredEvent) {
 	const when = formatEventDates(plannedAt, plannedAt, false);
 	return html`<span data-plan>${msg(str`Plan: ${when}`)}</span>`;
 }
+
+/** Where it is, with the way there. */
+export function renderLocation({ location }: StoredEvent) {
+	if (!location) return nothing;
+	const query = encodeURIComponent(location);
+	return html`<span>${location}</span>
+		<span><a
+				href=${`https://www.google.com/maps/search/?api=1&query=${query}`}
+				target="_blank"
+				rel="noopener noreferrer"
+			>${msg("Get directions")}</a></span>`;
+}
