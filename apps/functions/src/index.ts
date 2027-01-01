@@ -55,6 +55,7 @@ import { nodePageTransport, resolveHost } from "./page-transport-node.js";
 import { handleReadPageRequest } from "./read-page.js";
 import { FUNCTIONS_REGION } from "./region.js";
 import { createRemoteConfigModelSource } from "./remote-config-model.js";
+import { updateReportOutcomes } from "./report-outcomes.js";
 import { handleReportProblem } from "./report-problem.js";
 import { handleReserveUsername } from "./reserve-username.js";
 import {
@@ -500,6 +501,27 @@ export const reportProblem = onCall(
 			fetch,
 			now: new Date(),
 			firestore: getFirestore(app, "planu"),
+		}),
+);
+
+/**
+ * Once a day, closes the reports whose private issue was closed and deletes
+ * them twelve months later (HU-1359, ADR 0053). The long timeout is for the
+ * GitHub calls, made one by one.
+ */
+export const closeReports = onSchedule(
+	{
+		region: FUNCTIONS_REGION,
+		schedule: "every 24 hours",
+		secrets: [githubReportsToken],
+		timeoutSeconds: 540,
+	},
+	() =>
+		updateReportOutcomes({
+			firestore: getFirestore(app, "planu"),
+			token: githubReportsToken.value(),
+			fetch,
+			now: new Date(),
 		}),
 );
 

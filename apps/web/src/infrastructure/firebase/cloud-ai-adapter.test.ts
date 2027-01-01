@@ -57,6 +57,7 @@ vi.mock("../config.js", () => ({
 	APP_CHECK_SITE_KEY: "6Lfake-site-key",
 	DATABASE_ID: "planu",
 	localBackends: () => true,
+	functionsEmulatorPort: () => undefined,
 }));
 
 const cloudAiModule = await import("./cloud-ai-adapter.js");

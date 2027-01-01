@@ -73,10 +73,7 @@ import {
 	PENDING_INVITES_BY_EMAIL_COLLECTION,
 	PROFILES_COLLECTION,
 } from "../firestore-schema/user-directory.js";
-import { startAppCheck } from "./app-check.js";
-
-/** Same region as the functions (`apps/functions/src/region.ts`). */
-const FUNCTIONS_REGION = "europe-west1";
+import { FUNCTIONS_REGION, loadFunctions, startAppCheck } from "./app-check.js";
 
 /**
  * Calls a function that enforces App Check. Like the cloud AI adapter: the SDK
@@ -92,11 +89,8 @@ async function callFunction<Result>(
 		| Record<string, never>,
 ): Promise<Result> {
 	await startAppCheck(app, APP_CHECK_SITE_KEY);
-	const { getFunctions, httpsCallable } = await import("firebase/functions");
-	const call = httpsCallable<typeof data, Result>(
-		getFunctions(app, FUNCTIONS_REGION),
-		name,
-	);
+	const { functions, httpsCallable } = await loadFunctions(app);
+	const call = httpsCallable<typeof data, Result>(functions, name);
 	return (await call(data)).data;
 }
 

@@ -12,7 +12,16 @@
 			"rules": "storage.rules"
 		}
 	],
+	"functions": [
+		{
+			"source": "apps/functions",
+			"codebase": "default"
+		}
+	],
 	"emulators": {
+		"functions": {
+			"port": 5911
+		},
 		"auth": {
 			"port": 9909
 		},
