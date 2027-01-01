@@ -2579,24 +2579,12 @@
   <target>¿Qué ha pasado?</target>
 </trans-unit>
 <trans-unit id="s291d77f801782739">
-  <source>Browser: <x id="0" equiv-text="${navigator.userAgent}"/></source>
+  <source>Browser: <x id="0" equiv-text="${browser}"/></source>
   <target>Navegador: <x id="0" equiv-text="${navigator.userAgent}"/></target>
 </trans-unit>
-<trans-unit id="sda99c2e747fe8795">
-  <source>Screen size: <x id="0" equiv-text="${window.screen.width}"/> × <x id="1" equiv-text="${window.screen.height}"/></source>
-  <target>Tamaño de pantalla: <x id="0" equiv-text="${window.screen.width}"/> × <x id="1" equiv-text="${window.screen.height}"/></target>
-</trans-unit>
 <trans-unit id="sd8f1677c72280555">
-  <source>Language: <x id="0" equiv-text="${navigator.language}"/></source>
+  <source>Language: <x id="0" equiv-text="${language}"/></source>
   <target>Idioma: <x id="0" equiv-text="${navigator.language}"/></target>
-</trans-unit>
-<trans-unit id="s5c064e0055eb1120">
-  <source>A problem in planu</source>
-  <target>Un problema en planu</target>
-</trans-unit>
-<trans-unit id="s728100e55dec6c27">
-  <source>Report a problem</source>
-  <target>Contar un problema</target>
 </trans-unit>
 <trans-unit id="s7f9b697e1cb92677">
   <source>Last updated: 31 December 2026</source>
@@ -2685,6 +2673,86 @@
 <trans-unit id="sc4766b3bfcec872e">
   <source>Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and shared plans that change or are cancelled. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.</source>
   <target>Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM). Enviamos invitaciones, planes a punto de empezar o acabar y planes compartidos que cambian o se cancelan. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.</target>
+</trans-unit>
+<trans-unit id="s6103cb77a55d5d79">
+  <source>What were you doing?</source>
+  <target>¿Qué estabas haciendo?</target>
+</trans-unit>
+<trans-unit id="s2c596cd91399579b">
+  <source>What did you expect?</source>
+  <target>¿Qué esperabas?</target>
+</trans-unit>
+<trans-unit id="sa4cee67a3b7c9e7d">
+  <source>What would you like to be able to do?</source>
+  <target>¿Qué te gustaría poder hacer?</target>
+</trans-unit>
+<trans-unit id="s8a2356c056e98a1c">
+  <source>What would it be for?</source>
+  <target>¿Para qué te serviría?</target>
+</trans-unit>
+<trans-unit id="sbb650652ba4e9675">
+  <source>How would you know it is done well? (optional)</source>
+  <target>¿Cómo sabrías que está bien hecho? (opcional)</target>
+</trans-unit>
+<trans-unit id="s123438a0eb73cfbd">
+  <source>Report a problem or share an idea</source>
+  <target>Contar un problema o una idea</target>
+</trans-unit>
+<trans-unit id="s875af08b98cf1ad8">
+  <source>Sent. Thank you for telling us.</source>
+  <target>Enviado. Gracias por contárnoslo.</target>
+</trans-unit>
+<trans-unit id="see57cb99525f708a">
+  <source>What do you want to tell us?</source>
+  <target>¿Qué nos quieres contar?</target>
+</trans-unit>
+<trans-unit id="sf3a596ccdb7ca8a3">
+  <source>A problem</source>
+  <target>Un problema</target>
+</trans-unit>
+<trans-unit id="s9e45d6e198d8ecbd">
+  <source>An idea</source>
+  <target>Una idea</target>
+</trans-unit>
+<trans-unit id="s54f8b7ee7b3964ac">
+  <source>Do not write personal data, yours or anyone else's.</source>
+  <target>No escribas datos personales, ni tuyos ni de otras personas.</target>
+</trans-unit>
+<trans-unit id="sb2603c25b6a6abb0">
+  <source><x id="0" equiv-text="${this.#length(type)}"/> of <x id="1" equiv-text="${MAX_ANSWERS_LENGTH}"/> characters</source>
+  <target><x id="0" equiv-text="${this.#length(type)}"/> de <x id="1" equiv-text="${MAX_ANSWERS_LENGTH}"/> caracteres</target>
+</trans-unit>
+<trans-unit id="s57adf424d57c8a0f">
+  <source>Send</source>
+  <target>Enviar</target>
+</trans-unit>
+<trans-unit id="s5b13c5832f4b8649">
+  <source>We will send your answers above and:</source>
+  <target>Enviaremos tus respuestas y además:</target>
+</trans-unit>
+<trans-unit id="sb70b8956cfaa4eb2">
+  <source>Screen size: <x id="0" equiv-text="${screenSize}"/></source>
+  <target>Tamaño de pantalla: <x id="0" equiv-text="${screenSize}"/></target>
+</trans-unit>
+<trans-unit id="sdab0d88521373d71">
+  <source>It is linked to your account, to tell you how it turns out. Your email and your name are not sent.</source>
+  <target>Va asociado a tu cuenta, para avisarte de cómo queda. No se envían tu correo ni tu nombre.</target>
+</trans-unit>
+<trans-unit id="sbc9786f250779029">
+  <source>Answer all the required questions.</source>
+  <target>Responde todas las preguntas obligatorias.</target>
+</trans-unit>
+<trans-unit id="sf798d748906af588">
+  <source>Your answers add up to more than <x id="0" equiv-text="${MAX_ANSWERS_LENGTH}"/> characters.</source>
+  <target>Tus respuestas suman más de <x id="0" equiv-text="${MAX_ANSWERS_LENGTH}"/> caracteres.</target>
+</trans-unit>
+<trans-unit id="scbcace6b15f7c6d5">
+  <source>The daily limit of reports has been reached. Try again later.</source>
+  <target>Se ha alcanzado el límite diario de envíos. Inténtalo más tarde.</target>
+</trans-unit>
+<trans-unit id="saf3e9aea3246764a">
+  <source>It could not be sent. Try again.</source>
+  <target>No se ha podido enviar. Vuelve a intentarlo.</target>
 </trans-unit>
 </body>
 </file>

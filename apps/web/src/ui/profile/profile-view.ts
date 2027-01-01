@@ -45,7 +45,7 @@ import {
 } from "../../domain/connectivity.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { ReauthStep } from "./reauth-step.js";
-import { reportProblemLink } from "./report-problem-link.js";
+import { ReportProblemEntry } from "./report-problem-entry.js";
 import { ReportsConsentRow } from "./reports-consent-row.js";
 
 /** Client-side wait between verification emails (spec 189, Q2b). */
@@ -175,6 +175,8 @@ export class PlanuProfileView extends LitElement {
 
 	readonly #reports = new ReportsConsentRow(this, () => this.consent);
 
+	readonly #problem = new ReportProblemEntry(this);
+
 	override render() {
 		const user = this.user ?? this.#deletingUser;
 		if (!user) return null;
@@ -216,8 +218,7 @@ export class PlanuProfileView extends LitElement {
 
 				<planu-export-data-button></planu-export-data-button>
 
-				${reportProblemLink()}
-
+				${this.#problem.render()}
 
 				<div class="pages wa-cluster wa-gap-s wa-font-size-s">
 					${this.#renderLegalLink("privacy", msg("Privacy"))}

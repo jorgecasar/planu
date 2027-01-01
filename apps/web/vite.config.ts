@@ -156,14 +156,15 @@ export default defineConfig(({ mode, command }) => {
 								// the username validator (in the profile's or the share
 								// dialog's chunk, the other one would preload that whole page)
 								// and, one entry less each, the busy guard and the badge with
-								// `withUsername`.
-								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$|\/ui\/reload-on-stale-chunk\.ts$|\/domain\/(username|busy-guard)\.ts$|\/ui\/sharing\/with-username\.ts$/,
+								// `withUsername`. And `loadDialog` with the report port, and
+								// `repeatEventDraft`: `event-page` is at its budget.
+								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$|\/ui\/(reload-on-stale-chunk|load-dialog)\.ts$|\/ports\/report-problem\.ts$|\/domain\/(username|busy-guard|repeat-event)\.ts$|\/ui\/sharing\/with-username\.ts$/,
 							},
 							// Out of `profile-view`, which is at its budget: a static
 							// import of a chunk costs less there than an `import()`.
 							{
 								name: "profile-form",
-								test: /\/ui\/profile\/(username-(form|messages)|report-problem-link|reports-consent-row)\.ts$/,
+								test: /\/ui\/profile\/(username-(form|messages)|report-problem-entry|reports-consent-row)\.ts$/,
 								// Its Web Awesome imports are shared: they stay where they are.
 								includeDependenciesRecursively: false,
 							},
