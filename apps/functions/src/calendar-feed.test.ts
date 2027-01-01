@@ -26,7 +26,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const NOW = new Date("2026-12-26T10:00:00.000Z");
 const MARKER_OWNER_UID = "MARKER_OWNER_UID_HU1329";
-const MARKER_TOKEN = "MARKER_TOKEN_HU1329_FEED0000000000000000000";
+// Generator-shaped (43 base64url characters) and obviously not a real secret.
+const MARKER_TOKEN = "m".repeat(43);
 const MARKER_PLAN_A = "MARKER_PLAN_A_HU1329";
 const MARKER_PLAN_B = "MARKER_PLAN_B_HU1329";
 const MARKER_PLAN_C = "MARKER_PLAN_C_HU1329";
@@ -339,10 +340,7 @@ describe("HU-1329 calendar feed", () => {
 			makeDeps({ links: { findByTokenHash: async () => undefined } }),
 		);
 		const deps = makeDeps();
-		const result = await handleCalendarFeed(
-			{ token: "MARKER_MALFORMED_TOKEN" },
-			deps,
-		);
+		const result = await handleCalendarFeed({ token: "bad" }, deps);
 
 		expect(result.status).toBe(unknown.status);
 		expect(result.headers["content-type"]).toBe(
