@@ -428,20 +428,30 @@ test("between 768px and 1279px the listing is one column of cards at most 600px 
 			`${width}px ending aligned with next`,
 		).toBeLessThanOrEqual(4);
 
-		// Every card in non-folded sections shares one column left edge.
-		const mainStreamIds = [
-			"next-1",
+		// "Next up" starts at the same left margin as its section title (#1345).
+		expect(
+			Math.abs(nextCardRect.left - nextHeadingRect.left),
+			`${width}px next-1 aligned with Next up heading`,
+		).toBeLessThanOrEqual(4);
+
+		// Dated cards keep one shared column left edge.
+		const datedIds = [
 			"ending-1",
 			"ending-2",
 			"upcoming-1",
 			"upcoming-2",
 			"upcoming-3",
 		];
-		for (const id of mainStreamIds) {
-			const rect = getCardById(groups, id)?.getBoundingClientRect() as DOMRect;
+		const datedLeft = (
+			getCardById(groups, "ending-1") as CardProbe
+		).getBoundingClientRect().left;
+		for (const id of datedIds) {
+			const rect = (
+				getCardById(groups, id) as CardProbe
+			).getBoundingClientRect();
 			expect(
-				Math.abs(rect.left - nextCardRect.left),
-				`${width}px ${id} single column left`,
+				Math.abs(rect.left - datedLeft),
+				`${width}px ${id} dated column left`,
 			).toBeLessThanOrEqual(4);
 		}
 
@@ -654,7 +664,7 @@ test("from 1280px the month, the ideas and Past use a two-column grid", async ()
 			`${width}px up3 width`,
 		).toBeLessThanOrEqual(4);
 
-		// The ideas sit in their fold: two columns within the same span.
+		// The ideas sit in their fold: two columns, no date column (#1345).
 		expect(
 			undHeading.top,
 			`${width}px undated below upcoming`,
@@ -666,9 +676,14 @@ test("from 1280px the month, the ideas and Past use a two-column grid", async ()
 		expect(und2.left, `${width}px und2 right of und1`).toBeGreaterThanOrEqual(
 			und1.right - 2,
 		);
-		expect(und1.left, `${width}px und1 within grid`).toBeGreaterThanOrEqual(
-			up1.left - 4,
-		);
+		// Ideas have no date beside them: cards start at the grid inner edge.
+		const undGrid = groups?.shadowRoot
+			?.querySelector("section.undated .grid")
+			?.getBoundingClientRect() as DOMRect;
+		expect(
+			Math.abs(und1.left - undGrid.left),
+			`${width}px und1 aligned with ideas grid`,
+		).toBeLessThanOrEqual(4);
 		expect(und2.right, `${width}px und2 within grid`).toBeLessThanOrEqual(
 			up2.right + 4,
 		);

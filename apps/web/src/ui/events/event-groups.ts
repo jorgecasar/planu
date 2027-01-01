@@ -126,11 +126,7 @@ export class PlanuEventGroups extends LitElement {
 				msg("The soonest plan from today on."),
 			)}
 			<div class="grid">
-				<div class="day-group">
-					<div class="day-events">
-						<planu-event-card .event=${next}></planu-event-card>
-					</div>
-				</div>
+				<planu-event-card .event=${next}></planu-event-card>
 			</div>
 		</section>`;
 	}

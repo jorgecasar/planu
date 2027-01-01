@@ -62,13 +62,15 @@ section:first-child .group-title {
 	text-transform: uppercase;
 }
 
-/* Undated events and «Next up» keep the column too, so every card starts at
-   one edge. */
 .day-events {
-	grid-column: 2;
 	display: grid;
 	gap: var(--wa-space-l);
 	min-inline-size: 0;
+}
+
+/* No date beside them (ideas), no column kept for one (#1345). */
+.day-events:only-child {
+	grid-column: 1 / -1;
 }
 
 wa-details {
@@ -105,5 +107,11 @@ wa-details {
 	.grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		align-items: start;
+	}
+
+	/* «Next up» is one card: its grid is just the first column. */
+	.next .grid {
+		grid-template-columns: minmax(0, 1fr);
+		max-inline-size: calc((100% - var(--wa-space-l)) / 2);
 	}
 }
