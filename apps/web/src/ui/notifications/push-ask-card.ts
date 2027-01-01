@@ -267,7 +267,7 @@ export class PlanuPushAskCard extends LitElement {
 	#defaultTitle(): string {
 		if (this.#kind === "all") return msg("Turn on alerts");
 		return this.#kind === "events"
-			? msg("Notifications")
+			? msg("Notifications", { id: "sn" })
 			: msg("Invitation notifications");
 	}
 

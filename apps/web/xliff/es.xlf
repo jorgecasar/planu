@@ -1486,8 +1486,8 @@
   <source>When someone invites you to a plan, you can accept or decline it here.</source>
         <target>Cuando alguien te invite a un plan, podrás aceptarlo o rechazarlo aquí.</target>
 </trans-unit>
-<trans-unit id="s5be3c6d61cd9182f">
-  <source>Notifications</source>
+<trans-unit id="sbec9e25351b632b1">
+  <source>Push notifications</source>
   <target>Notificaciones</target>
 </trans-unit>
 <trans-unit id="s1c7d83e8dc6b85de">
@@ -1552,15 +1552,15 @@
 </trans-unit>
 <trans-unit id="s2c8097597fca38ec">
   <source>This device allows notifications. To withdraw that, change the notification setting for this site in your browser or system settings.</source>
-  <target>Este dispositivo permite las notificaciones. Para retirar el permiso, cambia las notificaciones de este sitio en los ajustes del navegador o del sistema.</target>
+  <target>Este dispositivo permite los avisos. Para retirar el permiso, cambia las notificaciones de este sitio en los ajustes del navegador o del sistema.</target>
 </trans-unit>
 <trans-unit id="sa621cc63bc1f0abd">
   <source>Notifications are blocked on this device. To enable them, allow notifications for this site in your browser or system settings, then reload this page.</source>
-  <target>Las notificaciones están bloqueadas en este dispositivo. Actívalas para este sitio en los ajustes del navegador o del sistema y recarga la página.</target>
+  <target>Los avisos están bloqueados en este dispositivo. Permite las notificaciones para este sitio en los ajustes del navegador o del sistema y recarga la página.</target>
 </trans-unit>
 <trans-unit id="sae2a7cff0c2af231">
   <source>This browser cannot show notifications.</source>
-  <target>Este navegador no puede mostrar notificaciones.</target>
+  <target>Este navegador no puede mostrar avisos.</target>
 </trans-unit>
 <trans-unit id="sc6484050a20822a6">
   <source>On iPhone and iPad, first add planu to your Home Screen (Share, then Add to Home Screen) and open it from there.</source>
@@ -1572,7 +1572,7 @@
 </trans-unit>
 <trans-unit id="sa3830f66eea347c9">
   <source>Allow notifications on this device</source>
-  <target>Permitir notificaciones en este dispositivo</target>
+  <target>Permitir avisos en este dispositivo</target>
 </trans-unit>
 <trans-unit id="s4adbb59c6fb7f59b">
   <source>Starts (optional)</source>
@@ -1676,7 +1676,7 @@
 </trans-unit>
 <trans-unit id="sa1c16049c58dc8af">
   <source>Go to your inbox</source>
-  <target>Ir a la bandeja de entrada</target>
+  <target>Ir a la bandeja</target>
 </trans-unit>
 <trans-unit id="s15043e29966528f3">
   <source>You must be 14 or older to use planu. We do not ask your birth date.</source>

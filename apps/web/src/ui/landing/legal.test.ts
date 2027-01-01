@@ -45,13 +45,13 @@ describe("privacy policy (HU-1034)", () => {
 	});
 
 	it("declares the device push token in the Notifications section", () => {
-		const text = sectionText(mount(privacyPage()), "Notifications");
+		const text = sectionText(mount(privacyPage()), "Push notifications");
 
 		expect(text).toMatch(/\btoken\b/i);
 	});
 
 	it("declares per-event alert settings in the Notifications section", () => {
-		const text = sectionText(mount(privacyPage()), "Notifications");
+		const text = sectionText(mount(privacyPage()), "Push notifications");
 
 		expect(text).toMatch(
 			/per[- ]event|\breminders?\b|\bevent\s+(?:alerts?|reminders?)\b|\b(?:alerts?|reminders?|notifications?)\b[^.]{0,40}\b(?:each|individual)\s+event\b/i,
@@ -59,20 +59,20 @@ describe("privacy policy (HU-1034)", () => {
 	});
 
 	it("declares the time zone in the Notifications section", () => {
-		const text = sectionText(mount(privacyPage()), "Notifications");
+		const text = sectionText(mount(privacyPage()), "Push notifications");
 
 		expect(text).toMatch(/time\s*zone/i);
 	});
 
 	it("names Google (Firebase Cloud Messaging) as delivering notifications", () => {
-		const text = sectionText(mount(privacyPage()), "Notifications");
+		const text = sectionText(mount(privacyPage()), "Push notifications");
 
 		expect(text).toMatch(/\bgoogle\b|firebase cloud messaging|\bfcm\b/i);
 	});
 
 	it("states that the new notification data is removed when the account is deleted", () => {
 		const host = mount(privacyPage());
-		const notifications = sectionText(host, "Notifications");
+		const notifications = sectionText(host, "Push notifications");
 		const deleting = sectionText(host, "Deleting your data");
 
 		const removedInNotifications =
@@ -96,7 +96,7 @@ describe("privacy policy (HU-1034)", () => {
 	});
 
 	it("lists invitations, plans about to end or start, and changed or cancelled shared plans in Notifications", () => {
-		const text = sectionText(mount(privacyPage()), "Notifications");
+		const text = sectionText(mount(privacyPage()), "Push notifications");
 
 		expect(text).toContain(
 			"We send invitations, plans about to end or start, and shared plans that change or are cancelled.",

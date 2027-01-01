@@ -50,7 +50,7 @@ test("the notification settings do not scroll sideways at 320 px in Spanish", as
 	await page.reload();
 	await expect(
 		page.getByRole("button", {
-			name: "Permitir notificaciones en este dispositivo",
+			name: "Permitir avisos en este dispositivo",
 		}),
 	).toBeVisible();
 	await expectNoHorizontalScroll(page, "notification settings in Spanish");

@@ -38,5 +38,16 @@ test("notifications screen heading is Avisos in Spanish while privacy policy kee
 	const headings = [...host.querySelectorAll("h2")].map((h) =>
 		h.textContent?.trim(),
 	);
-	expect(headings).toContain("Notificaciones");
+	// The app catalogue leaves public pages in English; the prerender uses
+	// the landing catalogue, which holds the Spanish heading.
+	expect(headings).toContain("Push notifications");
+	// Read as text: the generated module has no type declarations.
+	const { default: catalogue } = await import(
+		"../../generated/landing-locales/es.js?raw"
+	);
+	const { generateMsgId } = await import(
+		"@lit/localize/internal/id-generation.js"
+	);
+	const id = generateMsgId(["Push notifications"], false);
+	expect(catalogue).toContain(`${id}: \`Notificaciones\``);
 });

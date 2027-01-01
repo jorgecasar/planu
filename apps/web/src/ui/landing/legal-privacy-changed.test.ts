@@ -29,7 +29,7 @@ describe("privacy policy (HU-1316)", () => {
 	it("mentions shared plans that change or are cancelled in Notifications", () => {
 		const text = sectionText(
 			mount(privacyPage()),
-			"Notifications",
+			"Push notifications",
 		).toLowerCase();
 
 		expect(text).toContain("shared plan");

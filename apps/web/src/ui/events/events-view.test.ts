@@ -319,7 +319,7 @@ test("con invitaciones pendientes no dice «no tienes eventos» ni ofrece crear 
 			`.empty a[href="${INBOX_PATH}"]`,
 		);
 		expect(link).not.toBeNull();
-		expect(link?.textContent?.trim()).toBe("Ir a la bandeja de entrada");
+		expect(link?.textContent?.trim()).toBe("Ir a la bandeja");
 
 		announce([]);
 		await view.updateComplete;
