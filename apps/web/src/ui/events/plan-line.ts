@@ -40,10 +40,16 @@ export function renderPagePeriod(event: StoredEvent) {
 	const { startDate, endDate, allDay } = event;
 	const period = html`<span>${planPeriod(event)}</span>`;
 	const zone = foreignTimeZone(event);
-	const date = startDate ?? endDate;
+	const { plannedAt } = event;
+	const date = startDate ?? endDate ?? plannedAt;
 	if (!zone || !date) return period;
 	const name = timeZoneName(date, zone, getLocale());
-	const own = formatEventDates(startDate, endDate, allDay);
+	// Whole days are the same everywhere: only the chosen hour moves. A single
+	// date is written bare, without "Starts" or "Ends".
+	const own =
+		allDay && plannedAt
+			? formatEventDates(plannedAt, plannedAt, false)
+			: formatEventDates(startDate ?? endDate, endDate ?? startDate, allDay);
 	return html`${period}
 		<span>${msg(str`Plan time zone: ${name}`)}</span>
 		<span>${msg(str`Your time: ${own}`)}</span>`;
@@ -53,7 +59,8 @@ export function renderPagePeriod(event: StoredEvent) {
 export function renderPlanLine(event: StoredEvent) {
 	const { plannedAt } = event;
 	if (!plannedAt || effectiveKind(event) !== "window") return nothing;
-	const when = formatEventDates(plannedAt, plannedAt, false);
+	const zone = foreignTimeZone(event);
+	const when = formatEventDates(plannedAt, plannedAt, false, undefined, zone);
 	return html`<span data-plan>${msg(str`Plan: ${when}`)}</span>`;
 }
 

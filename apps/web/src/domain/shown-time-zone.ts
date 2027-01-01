@@ -1,12 +1,13 @@
 // Apart from `event-time-zone`, which the save path loads: this one only
 // travels with the views that show a plan's dates.
 import type { PlanuEvent } from "./event.js";
+import { effectiveKind } from "./event-plan.js";
 import { toInputDate } from "./format-dates.js";
 import { isIanaTimeZone } from "./notification-settings.js";
 
 type ZonedEvent = Pick<
 	PlanuEvent,
-	"timeZone" | "allDay" | "startDate" | "endDate"
+	"timeZone" | "allDay" | "startDate" | "endDate" | "kind" | "plannedAt"
 >;
 
 /** The stored zone; a name `Intl` does not know counts as none. */
@@ -30,8 +31,11 @@ function wallClock(date: Date, timeZone?: string): string {
 /** The plan's zone, when its hours read differently where the viewer is. */
 export function foreignTimeZone(event: ZonedEvent): string | undefined {
 	const zone = planTimeZone(event);
-	if (!zone || event.allDay) return undefined;
-	const differs = [event.startDate, event.endDate].some(
+	if (!zone) return undefined;
+	// The chosen day of a window plan has an hour even when its period is whole days.
+	const chosen = effectiveKind(event) === "window" ? event.plannedAt : null;
+	const hours = event.allDay ? [] : [event.startDate, event.endDate];
+	const differs = [...hours, chosen].some(
 		(date) => date && wallClock(date, zone) !== wallClock(date),
 	);
 	return differs ? zone : undefined;

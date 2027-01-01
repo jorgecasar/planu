@@ -165,7 +165,7 @@ export class PlanuEventPage extends LitElement {
 			${renderTopBar(actions)}
 			${this.#renderCover()}
 			<h2 tabindex="-1">${event.title}</h2>
-			<div class="meta wa-stack wa-gap-2xs wa-color-text-quiet">
+			<div class="meta wa-stack wa-gap-2xs wa-color-text-quiet" style="overflow-wrap: anywhere">
 				${
 					role === "editor" || role === "viewer"
 						? html`<span><wa-badge variant="neutral">

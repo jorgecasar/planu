@@ -11,7 +11,7 @@ import type {
 	HomeSections,
 	MonthGroup,
 } from "../../domain/home-sections.js";
-import { planTimeZone } from "../../domain/shown-time-zone.js";
+import { planTimeZone, shownTimeZone } from "../../domain/shown-time-zone.js";
 import {
 	shouldRevealIdeas,
 	shouldRevealPast,
@@ -247,7 +247,9 @@ export class PlanuEventGroups extends LitElement {
 	}
 
 	#renderDay({ date, items }: DayGroup) {
-		const parts = date && dateBlockParts(date, getLocale());
+		const first = items[0]?.event;
+		const zone = first && shownTimeZone(first);
+		const parts = date && dateBlockParts(date, getLocale(), zone);
 		// Hidden from assistive technology: each card reads its full period.
 		return html`<div class="day-group">
 			${
