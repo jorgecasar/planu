@@ -21,7 +21,7 @@ interface Comment {
 	body?: string;
 }
 
-function githubFailure(method: string, response?: Response): Error {
+export function githubFailure(method: string, response?: Response): Error {
 	const status = response?.status ?? 0;
 	return new Error(`GitHub ${method} failed with status ${status}`);
 }
@@ -72,7 +72,7 @@ async function findAccountComments(
 	}
 }
 
-async function deleteAccountComments(
+export async function deleteAccountComments(
 	issueId: string,
 	uid: string,
 	github: GithubDeps,
