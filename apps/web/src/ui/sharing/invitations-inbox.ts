@@ -23,6 +23,8 @@ import { neighbourIds } from "../../domain/neighbour-ids.js";
 import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import "../notifications/push-ask-card.js";
+// The inbox page creates it by hand, as this list: same chunk.
+import "./invite-history.js";
 import { ReceivedInvitesController } from "./received-invites-controller.js";
 import { withUsername } from "./with-username.js";
 

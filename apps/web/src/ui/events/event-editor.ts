@@ -172,8 +172,14 @@ export class PlanuEventEditor extends LitElement {
 	/** Values proposed by the AI to prefill a new event. */
 	@property({ attribute: false }) draft: Partial<PlanuEvent> | undefined;
 
-	/** Where the generation resolved, to tell the user about it. */
-	@property({ attribute: false }) draftSource: InferenceSourceName | undefined;
+	/**
+	 * Where the generation resolved, to tell the user about it; `null` when
+	 * nothing generated the draft, which the person wrote or shared.
+	 */
+	@property({ attribute: false }) draftSource:
+		| InferenceSourceName
+		| null
+		| undefined;
 
 	/**
 	 * Tokens the server counted for a cloud generation; never set on device.
@@ -414,7 +420,7 @@ export class PlanuEventEditor extends LitElement {
 			>
 				${editing ? html`<h2>${msg("Edit plan")}</h2>` : nothing}
 				${
-					this.draft && !this.copy
+					this.draftSource !== null && this.draft && !this.copy
 						? html`<wa-callout variant="neutral">
 								${
 									this.isSample

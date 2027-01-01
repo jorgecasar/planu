@@ -246,10 +246,6 @@
   <source>Guest</source>
         <target>Invitado</target>
 </trans-unit>
-<trans-unit id="s8b0ef96eac2571f5">
-  <source>Invite by email</source>
-        <target>Invitar por correo</target>
-</trans-unit>
 <trans-unit id="sca7fed2bef53cb99">
   <source>Role</source>
         <target>Rol</target>
@@ -257,10 +253,6 @@
 <trans-unit id="s2afc9a717c161490">
   <source>Invite</source>
         <target>Invitar</target>
-</trans-unit>
-<trans-unit id="sd4c0805987a20c44">
-  <source>People with access</source>
-        <target>Quién tiene acceso</target>
 </trans-unit>
 <trans-unit id="sa0b2d137b94c1b43">
   <source>Only you, for now.</source>
@@ -1750,10 +1742,6 @@
   <source>The link could not be revoked.</source>
   <target>No se pudo revocar el enlace.</target>
 </trans-unit>
-<trans-unit id="s541fc84f87f472b3">
-  <source>Share by link</source>
-  <target>Compartir por enlace</target>
-</trans-unit>
 <trans-unit id="s403fa611896a5790">
   <source>Revoking the link won't remove people who already joined.</source>
   <target>Revocar el enlace no quita a quienes ya entraron.</target>
@@ -2198,18 +2186,6 @@
   <source>That username cannot be invited. Check how it is written; you cannot invite yourself.</source>
   <target>No se puede invitar a ese nombre de usuario. Revisa cómo está escrito; no puedes invitarte a ti.</target>
 </trans-unit>
-<trans-unit id="s2399cc2fd22f3f0f">
-  <source>Invite by username</source>
-  <target>Invitar por nombre de usuario</target>
-</trans-unit>
-<trans-unit id="s24a1a28c72a9ee3e">
-  <source>Role for username</source>
-  <target>Rol del usuario</target>
-</trans-unit>
-<trans-unit id="sbca75118abbac518">
-  <source>Invite username</source>
-  <target>Invitar usuario</target>
-</trans-unit>
 <trans-unit id="sf7d1401f3be7543e">
   <source>Remove <x id="0" equiv-text="${person.name}"/> from this plan? They are not notified.</source>
   <target>¿Quitar a <x id="0" equiv-text="${person.name}"/> de este plan? No se le avisa.</target>
@@ -2225,10 +2201,6 @@
 <trans-unit id="s06749eaa18a66bd8">
   <source><x id="0" equiv-text="${who}"/> invited you to see this plan.</source>
   <target><x id="0" equiv-text="${who}"/> te ha invitado a ver este plan.</target>
-</trans-unit>
-<trans-unit id="s73e36271691c68cb">
-  <source>Viewer: can see the plan. Editor: can also change its details. Neither can invite, remove people or delete the plan.</source>
-  <target>Lector: puede ver el plan. Editor: también puede cambiar sus datos. Ninguno puede invitar, quitar personas ni borrar el plan.</target>
 </trans-unit>
 <trans-unit id="s8643b7b71d475ce3">
   <source>You already own this plan.</source>
@@ -2630,10 +2602,6 @@
   <source>Last updated: 31 December 2026</source>
   <target>Última actualización: 31 de diciembre de 2026</target>
 </trans-unit>
-<trans-unit id="s93de907e60fabb34">
-  <source>Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and cancelled shared plans. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.</source>
-  <target>Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM). Enviamos invitaciones, planes a punto de empezar o acabar y planes compartidos cancelados. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.</target>
-</trans-unit>
 <trans-unit id="s8c3e32b559996165">
   <source>Opens on <x id="0" equiv-text="${day}"/></source>
   <target>Abre el <x id="0" equiv-text="${day}"/></target>
@@ -2649,6 +2617,74 @@
 <trans-unit id="sa3f1155ad82fea0b">
   <source>No plans on this day.</source>
   <target>No hay planes este día.</target>
+</trans-unit>
+<trans-unit id="sba333b1cc511be13">
+  <source>Can edit</source>
+  <target>Puede editar</target>
+</trans-unit>
+<trans-unit id="sc413888db84af94a">
+  <source>Can view</source>
+  <target>Puede ver</target>
+</trans-unit>
+<trans-unit id="s4daad94a3ebd3346">
+  <source>Invite by email or username</source>
+  <target>Invitar por correo o nombre de usuario</target>
+</trans-unit>
+<trans-unit id="sfae83218fe5d893d">
+  <source>Can view: see the plan. Can edit: also change its details. Neither can invite, remove people or delete the plan.</source>
+  <target>Puede ver: ver el plan. Puede editar: además, cambiar sus datos. Ninguno puede invitar, quitar personas ni borrar el plan.</target>
+</trans-unit>
+<trans-unit id="s349297f63ebae950">
+  <source>Or a person</source>
+  <target>O a una persona</target>
+</trans-unit>
+<trans-unit id="saee81d9ecc9bc90f">
+  <source>Who has access</source>
+  <target>Quién tiene acceso</target>
+</trans-unit>
+<trans-unit id="s24879cc439153bd0">
+  <source>Enter an email address or a username.</source>
+  <target>Escribe un correo o un nombre de usuario.</target>
+</trans-unit>
+<trans-unit id="scee5b5456f224ff2">
+  <source>With a link</source>
+  <target>Con un enlace</target>
+</trans-unit>
+<trans-unit id="s4d4d99c2eacc436a">
+  <source>Invitation history</source>
+  <target>Historial de invitaciones</target>
+</trans-unit>
+<trans-unit id="se0d1d6bd81fc1980">
+  <source>Accepted</source>
+  <target>Aceptada</target>
+</trans-unit>
+<trans-unit id="s9b6901ac422f46a7">
+  <source>Declined</source>
+  <target>Rechazada</target>
+</trans-unit>
+<trans-unit id="s6ae0557d716646fb">
+  <source>Invited on <x id="0" equiv-text="${formatDay(createdAt)}"/></source>
+  <target>Invitación del <x id="0" equiv-text="${formatDay(createdAt)}"/></target>
+</trans-unit>
+<trans-unit id="sf2c3cd0b5be9b255">
+  <source>Answered on <x id="0" equiv-text="${formatDay(decidedAt)}"/></source>
+  <target>Respondida el <x id="0" equiv-text="${formatDay(decidedAt)}"/></target>
+</trans-unit>
+<trans-unit id="see6a318ee9ff5847">
+  <source>Move back to pending</source>
+  <target>Volver a pendiente</target>
+</trans-unit>
+<trans-unit id="sdc2014c00758da72">
+  <source>Invitation from <x id="0" equiv-text="${who}"/> to edit this plan.</source>
+  <target>Invitación de <x id="0" equiv-text="${who}"/> para editar este plan.</target>
+</trans-unit>
+<trans-unit id="s9789330aa2404afd">
+  <source>Invitation from <x id="0" equiv-text="${who}"/> to view this plan.</source>
+  <target>Invitación de <x id="0" equiv-text="${who}"/> para ver este plan.</target>
+</trans-unit>
+<trans-unit id="sc4766b3bfcec872e">
+  <source>Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and shared plans that change or are cancelled. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.</source>
+  <target>Eliges notificaciones (invitaciones y planes a punto de terminar o de empezar) y antelación; empiezan desactivadas. Guardamos esos ajustes, avisos por evento, zona horaria y un token por dispositivo; se borran al borrar tu cuenta. Puedes descargar los ajustes. Las envía Google (FCM). Enviamos invitaciones, planes a punto de empezar o acabar y planes compartidos que cambian o se cancelan. Base jurídica: tu consentimiento (art. 6.1.a RGPD), con un botón explícito o al activarlas. Guardamos la versión del texto y la fecha de los ajustes. Desactivarlas lo retira. El permiso del navegador es por dispositivo: solo se pide con un botón, lo guarda el navegador y en él se retira.</target>
 </trans-unit>
 </body>
 </file>

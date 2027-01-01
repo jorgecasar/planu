@@ -116,7 +116,9 @@ export class PersonActionsController implements ReactiveController {
 			return;
 		}
 		this.#focusAfterRemoval = undefined;
-		const heading = this.host.shadowRoot?.querySelector("h3");
+		// The access list's heading is the only focusable one.
+		const heading =
+			this.host.shadowRoot?.querySelector<HTMLElement>("h3[tabindex]");
 		(this.#triggerAt(target.index) ?? heading)?.focus();
 	}
 

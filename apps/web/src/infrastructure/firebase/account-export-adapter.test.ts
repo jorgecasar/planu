@@ -39,6 +39,24 @@ const setDoc = vi.fn(async (r: Ref, d: Rec) => {
 const deleteDoc = vi.fn(async (r: Ref): Promise<void> => {
 	documents.delete(r.path);
 });
+type SnapshotListener = {
+	queryKey: string;
+	onNext: (snapshot: { docs: Snapshot[] }) => void;
+	onError: ((error: Error) => void) | undefined;
+	unsubscribe: ReturnType<typeof vi.fn<() => void>>;
+};
+const snapshotListeners: SnapshotListener[] = [];
+const onSnapshot = vi.fn(
+	(
+		queryKey: string,
+		onNext: (snapshot: { docs: Snapshot[] }) => void,
+		onError?: (error: Error) => void,
+	) => {
+		const unsubscribe = vi.fn<() => void>();
+		snapshotListeners.push({ queryKey, onNext, onError, unsubscribe });
+		return unsubscribe;
+	},
+);
 vi.mock("firebase/firestore", () => ({
 	collection: (_db: unknown, path: string) => path,
 	where: (field: string, op: string, value: string) =>
@@ -49,6 +67,7 @@ vi.mock("firebase/firestore", () => ({
 	}),
 	getDoc,
 	getDocs,
+	onSnapshot,
 	setDoc,
 	addDoc: vi.fn(async (c: string, d: Rec) => {
 		const r = { path: `${c}/a${++seq}` };
@@ -93,6 +112,30 @@ type ReminderAdapterFn = (
 	online?: () => boolean,
 	graceMs?: number,
 ) => EventReminderPortShape;
+type EventAttendanceEntryShape = {
+	userId: string;
+	answer: "yes" | "no";
+	guests: number;
+	updatedAt: Date | null;
+};
+type EventAttendanceInputShape = {
+	answer: "yes" | "no";
+	guests?: number;
+};
+type EventAttendancePortShape = {
+	observe: (
+		eventId: string,
+		onChange: (answers: EventAttendanceEntryShape[]) => void,
+		onError: (error: Error) => void,
+	) => () => void;
+	save: (
+		eventId: string,
+		uid: string,
+		attendance: EventAttendanceInputShape,
+	) => Promise<void>;
+	delete: (eventId: string, uid: string) => Promise<void>;
+};
+type AttendanceAdapterFn = (firestore: Firestore) => EventAttendancePortShape;
 type ExportWithReminders = {
 	eventReminders?: Array<{ id: string; data: Record<string, unknown> }>;
 };
@@ -103,8 +146,13 @@ const pushFn = (mod as { createPushRegistrationAdapter?: PushFn })
 	.createPushRegistrationAdapter;
 const reminderFn = (mod as { createEventReminderAdapter?: ReminderAdapterFn })
 	.createEventReminderAdapter;
+const attendanceFn = (
+	mod as { createEventAttendanceAdapter?: AttendanceAdapterFn }
+).createEventAttendanceAdapter;
 
 const EVENT_REMINDER_PORT_PATH = "../../application/ports/event-reminder.js";
+const EVENT_ATTENDANCE_PORT_PATH =
+	"../../application/ports/event-attendance.js";
 async function loadEventReminderPort(): Promise<{
 	eventReminderContext?: unknown;
 }> {
@@ -124,6 +172,7 @@ const adapterFor = (email: string | null) =>
 beforeEach(() => {
 	answers.clear();
 	documents.clear();
+	snapshotListeners.length = 0;
 	localStorage.clear();
 	vi.clearAllMocks();
 });
@@ -1014,5 +1063,277 @@ describe("event attendance in account export (HU-1322)", () => {
 				data: () => documents.get(ref.path),
 			}));
 		}
+	});
+});
+
+describe("event attendance port and adapter (HU-1323)", () => {
+	const attendanceAdapter = () => attendanceFn?.({} as Firestore);
+
+	test("the port module exports eventAttendanceContext", async () => {
+		await expect(
+			import(/* @vite-ignore */ EVENT_ATTENDANCE_PORT_PATH),
+		).resolves.toHaveProperty("eventAttendanceContext");
+	});
+
+	test("observes eventAttendance filtered by eventId and maps each answer including guests and updatedAt", () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		const t1 = new Date("2026-12-30T18:00:00.000Z");
+		const t2 = new Date("2026-12-30T19:00:00.000Z");
+
+		adapter.observe("e1", onChange, onError);
+
+		expect(onSnapshot).toHaveBeenCalledOnce();
+		expect(snapshotListeners[0]?.queryKey).toBe(
+			"eventAttendance|eventId == e1",
+		);
+
+		snapshotListeners[0]?.onNext({
+			docs: [
+				snap("eventAttendance/e1_ana", {
+					eventId: "e1",
+					userId: "ana",
+					answer: "yes",
+					guests: 2,
+					updatedAt: { toDate: () => t1 },
+				}),
+				snap("eventAttendance/e1_luis", {
+					eventId: "e1",
+					userId: "luis",
+					answer: "yes",
+					updatedAt: { toDate: () => t2 },
+				}),
+				snap("eventAttendance/e1_marta", {
+					eventId: "e1",
+					userId: "marta",
+					answer: "no",
+					updatedAt: null,
+				}),
+			],
+		});
+
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([
+			{ userId: "ana", answer: "yes", guests: 2, updatedAt: t1 },
+			{ userId: "luis", answer: "yes", guests: 0, updatedAt: t2 },
+			{ userId: "marta", answer: "no", guests: 0, updatedAt: null },
+		]);
+		expect(onError).not.toHaveBeenCalled();
+	});
+
+	test("delivers subsequent snapshot updates to the observer", () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		const t1 = new Date("2026-12-31T10:00:00.000Z");
+
+		adapter.observe("e1", onChange, onError);
+		snapshotListeners[0]?.onNext({ docs: [] });
+		snapshotListeners[0]?.onNext({
+			docs: [
+				snap("eventAttendance/e1_ana", {
+					eventId: "e1",
+					userId: "ana",
+					answer: "yes",
+					guests: 1,
+					updatedAt: { toDate: () => t1 },
+				}),
+			],
+		});
+
+		expect(onChange).toHaveBeenCalledTimes(2);
+		expect(onChange).toHaveBeenNthCalledWith(1, []);
+		expect(onChange).toHaveBeenNthCalledWith(2, [
+			{ userId: "ana", answer: "yes", guests: 1, updatedAt: t1 },
+		]);
+	});
+
+	test("unsubscribes from the Firestore listener when the returned function is called", () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		const unsubscribe = adapter.observe("e1", vi.fn(), vi.fn());
+		unsubscribe();
+
+		expect(snapshotListeners[0]?.unsubscribe).toHaveBeenCalledOnce();
+	});
+
+	test("forwards observation errors to onError", () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		const onChange = vi.fn();
+		const onError = vi.fn();
+		const readError = new Error("MARKER_ATTENDANCE_LISTEN_DENIED");
+
+		adapter.observe("e1", onChange, onError);
+		snapshotListeners[0]?.onError?.(readError);
+
+		expect(onError).toHaveBeenCalledExactlyOnceWith(readError);
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	test.each([1, 3, 5])(
+		"saves yes with %i companions and serverTimestamp to eventAttendance/{eventId}_{uid}",
+		async (guests) => {
+			const adapter = attendanceAdapter();
+			expect(adapter).toBeDefined();
+			if (!adapter) return;
+
+			await adapter.save("e1", "ana", { answer: "yes", guests });
+
+			expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+				{ path: "eventAttendance/e1_ana" },
+				{
+					eventId: "e1",
+					userId: "ana",
+					answer: "yes",
+					guests,
+					updatedAt: "server-time",
+				},
+			);
+		},
+	);
+
+	test.each([
+		["0 companions", { answer: "yes" as const, guests: 0 }],
+		["omitted guests", { answer: "yes" as const }],
+	])("omits guests when saving yes with %s", async (_label, input) => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		await adapter.save("e1", "ana", input);
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "eventAttendance/e1_ana" },
+			{
+				eventId: "e1",
+				userId: "ana",
+				answer: "yes",
+				updatedAt: "server-time",
+			},
+		);
+		const payload = setDoc.mock.calls[0]?.[1];
+		expect("guests" in (payload ?? {})).toBe(false);
+	});
+
+	test("removes guests when changing from yes with companions to no", async () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		documents.set("eventAttendance/e1_ana", {
+			eventId: "e1",
+			userId: "ana",
+			answer: "yes",
+			guests: 3,
+			updatedAt: "server-time",
+		});
+
+		await adapter.save("e1", "ana", { answer: "no" });
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "eventAttendance/e1_ana" },
+			{
+				eventId: "e1",
+				userId: "ana",
+				answer: "no",
+				updatedAt: "server-time",
+			},
+		);
+		const payload = setDoc.mock.calls[0]?.[1];
+		expect("guests" in (payload ?? {})).toBe(false);
+		const stored = documents.get("eventAttendance/e1_ana");
+		expect("guests" in (stored ?? {})).toBe(false);
+	});
+
+	test("never writes guests when saving no even if guests is passed", async () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+
+		await adapter.save("e1", "ana", { answer: "no", guests: 2 });
+
+		expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+			{ path: "eventAttendance/e1_ana" },
+			{
+				eventId: "e1",
+				userId: "ana",
+				answer: "no",
+				updatedAt: "server-time",
+			},
+		);
+		const payload = setDoc.mock.calls[0]?.[1];
+		expect("guests" in (payload ?? {})).toBe(false);
+	});
+
+	test.each([-1, 6, 1.5, Number.NaN])(
+		"rejects invalid companion count (%s) without writing to Firestore",
+		async (guests) => {
+			const adapter = attendanceAdapter();
+			expect(adapter).toBeDefined();
+			if (!adapter) return;
+
+			await expect(
+				adapter.save("e1", "ana", { answer: "yes", guests }),
+			).rejects.toThrow();
+			expect(setDoc).not.toHaveBeenCalled();
+		},
+	);
+
+	test("surfaces a write error when saving an attendance answer", async () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		setDoc.mockRejectedValueOnce(new Error("MARKER_ATTENDANCE_SAVE_DENIED"));
+
+		await expect(
+			adapter.save("e1", "ana", { answer: "yes", guests: 1 }),
+		).rejects.toThrow("MARKER_ATTENDANCE_SAVE_DENIED");
+	});
+
+	test("deletes eventAttendance/{eventId}_{uid} and leaves other users' answers alone", async () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		documents.set("eventAttendance/e1_ana", {
+			eventId: "e1",
+			userId: "ana",
+			answer: "yes",
+			guests: 2,
+			updatedAt: "server-time",
+		});
+		documents.set("eventAttendance/e1_luis", {
+			eventId: "e1",
+			userId: "luis",
+			answer: "yes",
+			updatedAt: "server-time",
+		});
+
+		await adapter.delete("e1", "ana");
+
+		expect(deleteDoc).toHaveBeenCalledExactlyOnceWith({
+			path: "eventAttendance/e1_ana",
+		});
+		expect(documents.has("eventAttendance/e1_ana")).toBe(false);
+		expect(documents.has("eventAttendance/e1_luis")).toBe(true);
+	});
+
+	test("surfaces a write error when deleting an attendance answer", async () => {
+		const adapter = attendanceAdapter();
+		expect(adapter).toBeDefined();
+		if (!adapter) return;
+		deleteDoc.mockRejectedValueOnce(
+			new Error("MARKER_ATTENDANCE_DELETE_DENIED"),
+		);
+
+		await expect(adapter.delete("e1", "ana")).rejects.toThrow(
+			"MARKER_ATTENDANCE_DELETE_DENIED",
+		);
 	});
 });

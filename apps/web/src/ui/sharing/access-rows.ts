@@ -7,9 +7,15 @@ import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
 import { msg, str } from "@lit/localize";
 import { css, html, nothing } from "lit";
 import type { SessionUser } from "../../application/ports/session.js";
+import type { EventRole } from "../../domain/event.js";
 import type { Person } from "./access-list.js";
 
 // Plain templates, like `CoverField.render()`: they take the dialog's styles.
+
+/** The same words wherever a role is chosen or shown. */
+export function roleName(role: EventRole | undefined): string {
+	return role === "editor" ? msg("Can edit") : msg("Can view");
+}
 
 /** You, first and unchangeable. Seeing yourself listed makes the list read. */
 export function renderOwner(user: SessionUser) {
@@ -88,7 +94,7 @@ export function renderPerson(
 					<span class="wa-visually-hidden">
 						${msg(str`Access for ${person.name}`)}
 					</span>
-					${person.role === "editor" ? msg("Editor") : msg("Viewer")}
+					${roleName(person.role)}
 				</wa-button>
 
 				<wa-dropdown-item
@@ -96,14 +102,14 @@ export function renderPerson(
 					value="viewer"
 					?checked=${person.role === "viewer"}
 				>
-					${msg("Viewer")}
+					${roleName("viewer")}
 				</wa-dropdown-item>
 				<wa-dropdown-item
 					type="checkbox"
 					value="editor"
 					?checked=${person.role === "editor"}
 				>
-					${msg("Editor")}
+					${roleName("editor")}
 				</wa-dropdown-item>
 				<wa-divider></wa-divider>
 				<wa-dropdown-item value="remove" variant="danger">

@@ -22,6 +22,10 @@ export const shareDialogStyles = [
 			min-inline-size: 9rem;
 		}
 
+		.share-link {
+			margin-block-end: var(--wa-space-l);
+		}
+
 		h3 {
 			margin: 0 0 var(--wa-space-s);
 			font-size: var(--wa-font-size-m);
@@ -46,7 +50,9 @@ export const shareDialogStyles = [
 			margin-block-end: var(--wa-space-l);
 		}
 
-		.link-value {
+		.link-value,
+		.offer-email {
+			min-inline-size: 0;
 			overflow-wrap: anywhere;
 		}
 	`,

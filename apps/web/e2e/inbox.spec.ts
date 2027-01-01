@@ -111,20 +111,26 @@ test("the header counts pending invitations, and the inbox answers them", async 
 	await inboxLink(guestPage).click();
 	await expect(guestPage).toHaveURL(/\/app\/inbox$/);
 
-	// Who, when and where, before deciding.
-	const firstItem = guestPage.getByRole("listitem").filter({ hasText: first });
+	// Who, when and where, before deciding. Answered ones stay on the page, in
+	// the history (HU-1331): pending items are looked for in the list above it.
+	const pending = guestPage
+		.locator("planu-invitations-inbox")
+		.getByRole("listitem");
+	const history = guestPage
+		.locator("planu-invite-history")
+		.getByRole("listitem");
+	const firstItem = pending.filter({ hasText: first });
 	await expect(firstItem).toContainText("invited you to see");
 	await expect(firstItem).toContainText("Madrid");
 
 	await firstItem.getByRole("button", { name: "Accept" }).click();
 	await expect(firstItem).toHaveCount(0);
+	await expect(history.filter({ hasText: first })).toContainText("Accepted");
 	await expect(inboxLink(guestPage)).toHaveAccessibleName(
 		/Pending invitations: 1/,
 	);
 	// The focus moves to the invitation that took its place.
-	const secondItem = guestPage
-		.getByRole("listitem")
-		.filter({ hasText: second });
+	const secondItem = pending.filter({ hasText: second });
 	await expect(
 		secondItem.getByRole("button", { name: "Accept" }),
 	).toBeFocused();
@@ -136,6 +142,8 @@ test("the header counts pending invitations, and the inbox answers them", async 
 	).toBeVisible();
 	await expect(inboxLink(guestPage)).toHaveAccessibleName("Inbox");
 	await expect(guestPage.getByRole("heading", { name: "Inbox" })).toBeFocused();
+	await expect(secondItem).toHaveCount(0);
+	await expect(history.filter({ hasText: second })).toContainText("Declined");
 
 	// Accepted: the event is now in the guest's plans; declined: it is not.
 	await guestPage.getByRole("link", { name: "Back to my plans" }).click();

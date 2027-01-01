@@ -126,7 +126,7 @@ export class ShareLinkSection {
 	render(online: boolean) {
 		const disabled = this.#busy || !online;
 		return html`<section class="share-link wa-stack">
-			<h3>${msg("Share by link")}</h3>
+			<h3>${msg("With a link")}</h3>
 			${
 				this.#error && this.#active !== undefined
 					? html`<wa-callout variant="danger" role="alert">${this.#error}</wa-callout>`

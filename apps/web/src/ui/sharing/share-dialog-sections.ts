@@ -1,11 +1,61 @@
 /** Stateless pieces of the share dialog. */
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
+import "@awesome.me/webawesome/dist/components/input/input.js";
+import "@awesome.me/webawesome/dist/components/option/option.js";
+import "@awesome.me/webawesome/dist/components/select/select.js";
 
 import { msg } from "@lit/localize";
 import { html, nothing } from "lit";
 import type { AccessList } from "./access-list.js";
+import { roleName } from "./access-rows.js";
 import type { PersonActionsController } from "./person-actions-controller.js";
+
+/** One field for both ways of naming a person. */
+export function renderInviteForm({
+	error,
+	disabled,
+	onSubmit,
+	onInput,
+}: {
+	error: string;
+	disabled: boolean;
+	onSubmit: (domEvent: SubmitEvent) => void;
+	onInput: () => void;
+}) {
+	return html`<form @submit=${onSubmit}>
+		<wa-input
+			name="email"
+			inputmode="email"
+			autocomplete="off"
+			autocapitalize="none"
+			spellcheck="false"
+			label=${msg("Invite by email or username")}
+			required
+			enterkeyhint="done"
+			@input=${onInput}
+		>
+			${
+				// In the hint slot, so the message is the field's description.
+				error
+					? html`<wa-callout slot="hint" variant="danger" role="alert">${error}</wa-callout>`
+					: nothing
+			}
+		</wa-input>
+		<wa-select
+			name="role"
+			label=${msg("Role")}
+			hint=${msg("Can view: see the plan. Can edit: also change its details. Neither can invite, remove people or delete the plan.")}
+			value="viewer"
+		>
+			<wa-option value="viewer">${roleName("viewer")}</wa-option>
+			<wa-option value="editor">${roleName("editor")}</wa-option>
+		</wa-select>
+		<wa-button type="submit" variant="brand" ?disabled=${disabled}>
+			${msg("Invite")}
+		</wa-button>
+	</form>`;
+}
 
 export function renderRestoreActions(
 	actions: PersonActionsController,
@@ -45,7 +95,7 @@ export function renderRestoreActions(
 
 export function renderHandoff(
 	handoff: { canShare: boolean } | undefined,
-	copied: boolean,
+	copy: "copied" | "failed" | undefined,
 	onShare: () => void,
 	onCopy: () => void,
 ) {
@@ -55,6 +105,11 @@ export function renderHandoff(
 	const { canShare } = handoff;
 	return html`
 		<p>${msg("planu does not send emails: send them the link yourself.")}</p>
+		${
+			copy === "failed"
+				? html`<wa-callout variant="danger" role="alert">${msg("The link could not be copied.")}</wa-callout>`
+				: nothing
+		}
 		<div class="handoff wa-cluster">
 			<div class="actions wa-cluster">
 				<wa-button
@@ -63,7 +118,7 @@ export function renderHandoff(
 				>
 					${canShare ? msg("Share") : msg("Copy link")}
 				</wa-button>
-				<span role="status">${copied ? msg("Link copied.") : nothing}</span>
+				<span role="status">${copy === "copied" ? msg("Link copied.") : nothing}</span>
 			</div>
 		</div>
 	`;
@@ -81,8 +136,8 @@ export function renderOffers(
 		<ul class="wa-list-plain">
 			${offers.map(
 				(offer) => html`<li>
-					<span>${offer.inviteeEmail}</span>
-					<span>${offer.role === "editor" ? msg("Editor") : msg("Viewer")}</span>
+					<span class="offer-email">${offer.inviteeEmail}</span>
+					<span>${roleName(offer.role)}</span>
 					<wa-button
 						data-action="withdraw-offer"
 						size="s"
