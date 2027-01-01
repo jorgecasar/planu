@@ -16,6 +16,18 @@ wa-input[type="search"] {
 	min-inline-size: 0;
 }
 
+/* Phones: search takes its own row, so «Clear filters» appears beside
+   «Filters» without narrowing it or adding a row. */
+@media (max-width: 40rem) {
+	wa-input[type="search"] {
+		flex-basis: 100%;
+	}
+
+	form > wa-button.clear {
+		align-self: center;
+	}
+}
+
 /* Heading face, like the other titles (typography.ts covers wa-dialog). */
 wa-drawer::part(title) {
 	font-family: var(--wa-font-family-heading);
