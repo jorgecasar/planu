@@ -42,7 +42,7 @@ function readValue(event: globalThis.Event): string {
 	return source?.value ?? "";
 }
 
-/** A preset, or the dates typed by hand («Choose dates», the default). */
+/** A preset, or the dates typed by hand («Choose dates»). */
 type When = DateRangePreset | "custom";
 
 /** Text search, date range, and which inbox to show. */
@@ -55,7 +55,7 @@ let remembered:
 	| {
 			ownerId: string;
 			searchTerm: string;
-			when: When;
+			when: When | undefined;
 			from: string;
 			fromTime: string;
 			to: string;
@@ -74,7 +74,8 @@ export class PlanuEventFilters extends LitElement {
 	@state() private drawerOpen = false;
 
 	@state() private searchTerm = "";
-	@state() private when: When = "custom";
+	/** Unset until the person picks one: no date filter. */
+	@state() private when: When | undefined;
 	@state() private from = "";
 	@state() private fromTime = "";
 	@state() private to = "";
@@ -176,12 +177,16 @@ export class PlanuEventFilters extends LitElement {
 	get #filtered(): boolean {
 		return (
 			this.searchTerm !== "" ||
-			this.when !== "custom" ||
+			this.#preset !== undefined ||
 			this.from !== "" ||
 			this.to !== "" ||
 			this.ownership !== "all" ||
 			this.tags.length > 0
 		);
+	}
+
+	get #preset(): DateRangePreset | undefined {
+		return this.when === "custom" ? undefined : this.when;
 	}
 
 	#renderSearch(end: unknown = nothing) {
@@ -436,9 +441,19 @@ export class PlanuEventFilters extends LitElement {
 		this.#emit();
 	}
 
+	/** Pressing the pressed option again removes the date filter. */
 	#pickWhen(chosen: When): void {
-		this.when = chosen;
+		if (this.when === chosen) this.#clearWhen();
+		else this.when = chosen;
 		this.#emit();
+	}
+
+	#clearWhen(): void {
+		this.when = undefined;
+		this.from = "";
+		this.fromTime = "";
+		this.to = "";
+		this.toTime = "";
 	}
 
 	#clear(): void {
@@ -452,11 +467,7 @@ export class PlanuEventFilters extends LitElement {
 
 	readonly #reset = (): void => {
 		this.searchTerm = "";
-		this.when = "custom";
-		this.from = "";
-		this.fromTime = "";
-		this.to = "";
-		this.toTime = "";
+		this.#clearWhen();
 		this.ownership = "all";
 		this.tags = [];
 		this.#emit();
@@ -472,7 +483,8 @@ export class PlanuEventFilters extends LitElement {
 	 */
 	#dateRange(): DateRange {
 		// Worked out on every emit, so a restored preset follows today.
-		if (this.when !== "custom") return rangeFor(this.when, new Date());
+		const preset = this.#preset;
+		if (preset) return rangeFor(preset, new Date());
 
 		const { from, fromTime, to, toTime } = this;
 		const start = from || (!toTime && to);

@@ -15,6 +15,7 @@ async function mount(
 // Chrome flags fields with no name or no autocomplete hint.
 test("every filter field carries a name and turns autocomplete off", async () => {
 	const el = await mount(["a"]);
+	await pickChooseDates(el);
 	const fields = el.shadowRoot?.querySelectorAll("wa-input, wa-checkbox") ?? [];
 	expect(fields.length).toBeGreaterThanOrEqual(6);
 	for (const field of fields) {
@@ -70,6 +71,26 @@ const isChecked = (el: PlanuEventFilters, tag: string): boolean | undefined =>
 
 const clearButton = (el: PlanuEventFilters): HTMLElement | null =>
 	el.shadowRoot?.querySelector("wa-button.clear") ?? null;
+
+const whenButtons = (el: PlanuEventFilters): HTMLButtonElement[] => [
+	...(el.shadowRoot?.querySelectorAll<HTMLButtonElement>(
+		'[role="group"] button',
+	) ?? []),
+];
+
+const whenButton = (
+	el: PlanuEventFilters,
+	label: string,
+): HTMLButtonElement => {
+	const found = whenButtons(el).find((b) => b.textContent?.trim() === label);
+	if (!found) throw new Error(`When button "${label}" not found`);
+	return found;
+};
+
+async function pickChooseDates(el: PlanuEventFilters): Promise<void> {
+	whenButton(el, "Choose dates").click();
+	await el.updateComplete;
+}
 
 const filtersToggle = (el: PlanuEventFilters): HTMLElement | null =>
 	el.shadowRoot?.querySelector("wa-button.filters-toggle") ?? null;
@@ -219,6 +240,8 @@ test("reordenar no le mueve el foco a quien navega con el teclado", async () => 
 
 test("cuatro campos: fecha y hora de inicio, fecha y hora de fin", async () => {
 	const el = await mount([]);
+	await openDrawer(el);
+	await pickChooseDates(el);
 
 	expect(
 		el.shadowRoot?.querySelector('[name="from"]')?.getAttribute("type"),
@@ -239,6 +262,8 @@ test("cuatro campos: fecha y hora de inicio, fecha y hora de fin", async () => {
 test("hora vacía es el día entero, igual que antes de este campo", async () => {
 	const el = await mount([]);
 	const emitted = listen(el);
+	await openDrawer(el);
+	await pickChooseDates(el);
 
 	await setField(el, "from", "2026-06-12");
 	await setField(el, "to", "2026-06-14");
@@ -257,6 +282,8 @@ test("hora vacía es el día entero, igual que antes de este campo", async () =>
 test("una hora en el rango se combina con su fecha", async () => {
 	const el = await mount([]);
 	const emitted = listen(el);
+	await openDrawer(el);
+	await pickChooseDates(el);
 
 	await setField(el, "from", "2026-06-12");
 	await setField(el, "fromTime", "19:00");
@@ -283,6 +310,7 @@ test("la fecha y la hora no se recortan en un grupo de 272 px", async () => {
 	// 129 px for the 12 h AM/PM time.
 	const el = await mount([]);
 	await openDrawer(el);
+	await pickChooseDates(el);
 	const floors = { from: 144, fromTime: 129, to: 144, toTime: 129 };
 
 	for (const width of ["17rem", "20rem", "30rem"]) {
@@ -303,20 +331,211 @@ test("la fecha y la hora no se recortan en un grupo de 272 px", async () => {
 test("limpiar borra también las dos horas", async () => {
 	const el = await mount([]);
 	const emitted = listen(el);
+	await openDrawer(el);
+	await pickChooseDates(el);
 
 	await setField(el, "from", "2026-06-12");
 	await setField(el, "fromTime", "19:00");
+	await setField(el, "toTime", "20:30");
 	clearButton(el)?.click();
 	await settle();
 	await el.updateComplete;
 
 	expect(emitted.at(-1)?.from).toBeNull();
+	expect(whenButton(el, "Choose dates").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	await pickChooseDates(el);
 	expect(
 		(el.shadowRoot?.querySelector('[name="fromTime"]') as InputHost | null)
 			?.value,
 	).toBe("");
+	expect(
+		(el.shadowRoot?.querySelector('[name="toTime"]') as InputHost | null)
+			?.value,
+	).toBe("");
 
 	el.remove();
+});
+
+// ── HU-1342: ninguna fecha marcada hasta que se elija ───────────────────────
+
+test("sin filtro de fecha, ninguna opción de fecha aparece marcada", async () => {
+	const el = await mount([]);
+	await openDrawer(el);
+
+	const buttons = whenButtons(el);
+	expect(buttons).toHaveLength(3);
+	expect(whenButton(el, "This weekend").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(el, "This month").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(el, "Choose dates").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+
+	el.remove();
+});
+
+test("los campos Desde y Hasta solo se muestran tras pulsar Elegir fechas", async () => {
+	const el = await mount([]);
+	await openDrawer(el);
+
+	expect(el.shadowRoot?.querySelector('[name="from"]')).toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="to"]')).toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="fromTime"]')).toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="toTime"]')).toBeNull();
+
+	await pickChooseDates(el);
+
+	expect(el.shadowRoot?.querySelector('[name="from"]')).not.toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="to"]')).not.toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="fromTime"]')).not.toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="toTime"]')).not.toBeNull();
+
+	el.remove();
+});
+
+test("volver a pulsar la opción marcada quita el filtro de fecha", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+	await openDrawer(el);
+
+	whenButton(el, "This weekend").click();
+	await el.updateComplete;
+	expect(whenButton(el, "This weekend").getAttribute("aria-pressed")).toBe(
+		"true",
+	);
+	expect(emitted.at(-1)?.from).not.toBeNull();
+	expect(emitted.at(-1)?.to).not.toBeNull();
+
+	whenButton(el, "This weekend").click();
+	await el.updateComplete;
+	expect(whenButton(el, "This weekend").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(el, "This month").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(el, "Choose dates").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(emitted.at(-1)?.from).toBeNull();
+	expect(emitted.at(-1)?.to).toBeNull();
+
+	el.remove();
+});
+
+test("las fechas puestas a mano siguen marcadas y visibles al volver a la lista", async () => {
+	const first = document.createElement(
+		"planu-event-filters",
+	) as PlanuEventFilters;
+	first.ownerId = "MARKER_OWNER_HU1342";
+	document.body.append(first);
+	await first.updateComplete;
+	await openDrawer(first);
+
+	expect(whenButton(first, "Choose dates").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	await pickChooseDates(first);
+	await setField(first, "from", "2026-06-12");
+	await setField(first, "to", "2026-06-14");
+	first.remove();
+
+	const second = document.createElement(
+		"planu-event-filters",
+	) as PlanuEventFilters;
+	second.ownerId = "MARKER_OWNER_HU1342";
+	document.body.append(second);
+	await second.updateComplete;
+	await settle();
+	await second.updateComplete;
+	await openDrawer(second);
+
+	expect(whenButton(second, "Choose dates").getAttribute("aria-pressed")).toBe(
+		"true",
+	);
+	expect(
+		(second.shadowRoot?.querySelector('[name="from"]') as InputHost | null)
+			?.value,
+	).toBe("2026-06-12");
+	expect(
+		(second.shadowRoot?.querySelector('[name="to"]') as InputHost | null)
+			?.value,
+	).toBe("2026-06-14");
+	expect(second.shadowRoot?.querySelector('[name="from"]')).not.toBeNull();
+	expect(second.shadowRoot?.querySelector('[name="to"]')).not.toBeNull();
+
+	second.remove();
+});
+
+test("limpiar todos los filtros deja ninguna opción de fecha marcada y sin campos", async () => {
+	const el = await mount([]);
+	await openDrawer(el);
+
+	await pickChooseDates(el);
+	await setField(el, "from", "2026-06-12");
+	expect(clearButton(el)).not.toBeNull();
+
+	clearButton(el)?.click();
+	await settle();
+	await el.updateComplete;
+
+	expect(whenButton(el, "This weekend").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(el, "This month").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(el, "Choose dates").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(el.shadowRoot?.querySelector('[name="from"]')).toBeNull();
+	expect(el.shadowRoot?.querySelector('[name="to"]')).toBeNull();
+
+	el.remove();
+});
+
+test("un estado recordado sin fecha no se muestra como filtrado", async () => {
+	const first = document.createElement(
+		"planu-event-filters",
+	) as PlanuEventFilters;
+	first.ownerId = "MARKER_OWNER_HU1342_CLEAN";
+	document.body.append(first);
+	await first.updateComplete;
+	// interact to store remembered state (default no date, no search)
+	await openDrawer(first);
+	whenButton(first, "This month").click();
+	await first.updateComplete;
+	whenButton(first, "This month").click(); // toggle off -> no date filter
+	await first.updateComplete;
+	first.remove();
+
+	const second = document.createElement(
+		"planu-event-filters",
+	) as PlanuEventFilters;
+	second.ownerId = "MARKER_OWNER_HU1342_CLEAN";
+	document.body.append(second);
+	await second.updateComplete;
+	await settle();
+	await second.updateComplete;
+
+	expect(clearButton(second)).toBeNull();
+	await openDrawer(second);
+	expect(whenButton(second, "This weekend").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(second, "This month").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+	expect(whenButton(second, "Choose dates").getAttribute("aria-pressed")).toBe(
+		"false",
+	);
+
+	second.remove();
 });
 
 test("con sólo una búsqueda, «Limpiar filtros» está a la vista", async () => {
@@ -338,6 +557,7 @@ test("con sólo una búsqueda, «Limpiar filtros» está a la vista", async () =
 
 test("la búsqueda queda fuera del cajón y el resto dentro", async () => {
 	const el = await mount(["cine"]);
+	await pickChooseDates(el);
 	const inDrawer = (selector: string) =>
 		el.shadowRoot
 			?.querySelector("wa-drawer")
@@ -398,6 +618,7 @@ test("el botón cuenta los filtros activos, no la búsqueda", async () => {
 	expect(toggleText(el)).toBe("Filters (1)");
 
 	await click(el, "arte");
+	await pickChooseDates(el);
 	await setField(el, "from", "2026-06-12");
 	expect(toggleText(el)).toBe("Filters (3)");
 
@@ -426,6 +647,7 @@ test("tras «Limpiar filtros» el foco queda en la búsqueda, no en el body", as
 
 test("el selector «hasta» no admite fechas anteriores a «desde», y viceversa", async () => {
 	const el = await mount([]);
+	await pickChooseDates(el);
 	const attr = (name: string, attribute: string) =>
 		el.shadowRoot?.querySelector(`[name="${name}"]`)?.getAttribute(attribute) ??
 		null;
@@ -453,6 +675,7 @@ test("el selector «hasta» no admite fechas anteriores a «desde», y viceversa
 test("una fecha escrita fuera del rango se ajusta al límite de la otra", async () => {
 	const el = await mount([]);
 	const emitted = listen(el);
+	await pickChooseDates(el);
 
 	await setField(el, "from", "2026-06-12");
 	await setField(el, "to", "2026-06-01");
@@ -509,6 +732,7 @@ test("los filtros se recuperan al volver (crear o editar), y no pasan a otra cue
 test("con sólo «desde» sin hora el rango cubre el día entero y con hora explícita deja «hasta» vacío", async () => {
 	const el = await mount([]);
 	const emitted = listen(el);
+	await pickChooseDates(el);
 
 	await setField(el, "from", "2026-06-15");
 	expect(emitted.at(-1)?.from?.toISOString()).toBe(
@@ -545,6 +769,7 @@ test("con sólo «desde» sin hora el rango cubre el día entero y con hora expl
 test("con sólo «hasta» sin hora el rango cubre el día entero y con hora explícita deja «desde» vacío", async () => {
 	const el = await mount([]);
 	const emitted = listen(el);
+	await pickChooseDates(el);
 
 	await setField(el, "to", "2026-06-15");
 	expect(emitted.at(-1)?.from?.toISOString()).toBe(
@@ -581,6 +806,7 @@ test("con sólo «hasta» sin hora el rango cubre el día entero y con hora expl
 test("vaciar uno de los dos extremos sin hora deja el día entero del extremo restante", async () => {
 	const el = await mount([]);
 	const emitted = listen(el);
+	await pickChooseDates(el);
 
 	await setField(el, "from", "2026-06-15");
 	await setField(el, "to", "2026-06-18");
