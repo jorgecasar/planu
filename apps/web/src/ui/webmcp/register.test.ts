@@ -98,6 +98,14 @@ function restablecerModelContext(): void {
 	(document as unknown as { modelContext?: unknown }).modelContext = undefined;
 }
 
+async function settleCall(tool: WebMcpTool, input: unknown): Promise<unknown> {
+	try {
+		return await tool.call(input);
+	} catch (error: unknown) {
+		return { rejected: error instanceof Error ? error.name : String(error) };
+	}
+}
+
 afterEach(() => {
 	restablecerModelContext();
 	document.body.replaceChildren();
@@ -210,7 +218,7 @@ describe("con document.modelContext", () => {
 		restablecerModelContext();
 	});
 
-	test("search_events rechaza una entrada que no valida el esquema de dominio", async () => {
+	test("search_events devuelve un error legible si la entrada no valida el esquema de dominio", async () => {
 		const modulo = await loadRegister();
 		expect(modulo.registerWebMcp).toBeDefined();
 		if (!modulo.registerWebMcp) return;
@@ -224,7 +232,61 @@ describe("con document.modelContext", () => {
 		expect(herramienta).toBeDefined();
 		if (!herramienta) return;
 
-		await expect(herramienta.call({ query: 42 })).rejects.toThrow();
+		const resultado = (await settleCall(herramienta, { query: 42 })) as {
+			error?: string;
+		};
+		expect(resultado).toEqual({ error: expect.any(String) });
+		expect(resultado.error).toMatch(/query/i);
+		expect(
+			(resultado.error ?? "").replace(/query/i, "").trim().length,
+		).toBeGreaterThan(0);
+		expect(repositorio.searchEvents).not.toHaveBeenCalled();
+
+		restablecerModelContext();
+	});
+
+	test("search_events trata cadenas vacías y etiquetas vacías como ausentes", async () => {
+		const modulo = await loadRegister();
+		expect(modulo.registerWebMcp).toBeDefined();
+		if (!modulo.registerWebMcp) return;
+
+		const modelo = fakeModelContext();
+		instalarModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const { signIn } = modulo.registerWebMcp({ eventRepository: repositorio });
+		signIn();
+		const herramienta = modelo.registradas.get("search_events")?.tool;
+		expect(herramienta).toBeDefined();
+		if (!herramienta) return;
+
+		const sinEtiquetas = await settleCall(herramienta, {
+			query: "",
+			from: "",
+			to: "",
+			tags: [],
+		});
+		expect(sinEtiquetas).toEqual([]);
+
+		const conEtiquetaVacia = await settleCall(herramienta, {
+			query: "",
+			from: "",
+			to: "",
+			tags: [""],
+		});
+		expect(conEtiquetaVacia).toEqual([]);
+
+		expect(repositorio.searchEvents).toHaveBeenCalledTimes(2);
+		for (const peticion of repositorio.peticiones as Array<{
+			query?: unknown;
+			from?: unknown;
+			to?: unknown;
+			tags?: unknown[];
+		}>) {
+			expect(peticion.query).toBeUndefined();
+			expect(peticion.from).toBeUndefined();
+			expect(peticion.to).toBeUndefined();
+			expect(peticion.tags ?? []).toEqual([]);
+		}
 
 		restablecerModelContext();
 	});
@@ -289,7 +351,7 @@ describe("con document.modelContext", () => {
 		restablecerModelContext();
 	});
 
-	test("get_event rechaza una entrada que no valida el esquema de dominio", async () => {
+	test("get_event devuelve un error legible si la entrada no valida el esquema de dominio", async () => {
 		const modulo = await loadRegister();
 		expect(modulo.registerWebMcp).toBeDefined();
 		if (!modulo.registerWebMcp) return;
@@ -303,7 +365,45 @@ describe("con document.modelContext", () => {
 		expect(herramienta).toBeDefined();
 		if (!herramienta) return;
 
-		await expect(herramienta.call({ id: 42 })).rejects.toThrow();
+		const resultado = (await settleCall(herramienta, { id: 42 })) as {
+			error?: string;
+		};
+		expect(resultado).toEqual({ error: expect.any(String) });
+		expect(resultado.error).toMatch(/id/i);
+		expect(
+			(resultado.error ?? "").replace(/id/i, "").trim().length,
+		).toBeGreaterThan(0);
+		expect(repositorio.getEvent).not.toHaveBeenCalled();
+
+		restablecerModelContext();
+	});
+
+	test("get_event con id vacío devuelve el mismo error legible que sin id y no consulta el listado", async () => {
+		const modulo = await loadRegister();
+		expect(modulo.registerWebMcp).toBeDefined();
+		if (!modulo.registerWebMcp) return;
+
+		const modelo = fakeModelContext();
+		instalarModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const { signIn } = modulo.registerWebMcp({ eventRepository: repositorio });
+		signIn();
+		const herramienta = modelo.registradas.get("get_event")?.tool;
+		expect(herramienta).toBeDefined();
+		if (!herramienta) return;
+
+		const conVacio = (await settleCall(herramienta, { id: "" })) as {
+			error?: string;
+		};
+		expect(conVacio).toEqual({ error: expect.any(String) });
+
+		const sinId = (await settleCall(herramienta, {})) as { error?: string };
+		expect(sinId).toEqual({ error: expect.any(String) });
+
+		expect(conVacio).toEqual(sinId);
+		expect(conVacio.error).toMatch(/id/i);
+		expect(repositorio.getEvent).not.toHaveBeenCalled();
+		expect(repositorio.searchEvents).not.toHaveBeenCalled();
 
 		restablecerModelContext();
 	});
@@ -362,6 +462,39 @@ describe("con document.modelContext", () => {
 
 		const resultado = await herramienta.call({ id: MARKER_ID_INEXISTENTE });
 		expect(resultado).toBeNull();
+
+		restablecerModelContext();
+	});
+
+	test("un fallo inesperado del repositorio sigue rechazando la llamada", async () => {
+		const modulo = await loadRegister();
+		expect(modulo.registerWebMcp).toBeDefined();
+		if (!modulo.registerWebMcp) return;
+
+		const modelo = fakeModelContext();
+		instalarModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const { signIn } = modulo.registerWebMcp({ eventRepository: repositorio });
+		signIn();
+		const buscar = modelo.registradas.get("search_events")?.tool;
+		const obtener = modelo.registradas.get("get_event")?.tool;
+		expect(buscar).toBeDefined();
+		expect(obtener).toBeDefined();
+		if (!buscar || !obtener) return;
+
+		repositorio.searchEvents.mockRejectedValueOnce(
+			new Error("MARKER_READ_FAILURE_HU1466"),
+		);
+		await expect(buscar.call({ query: "concierto" })).rejects.toThrow(
+			"MARKER_READ_FAILURE_HU1466",
+		);
+
+		repositorio.getEvent.mockRejectedValueOnce(
+			new Error("MARKER_GET_FAILURE_HU1466"),
+		);
+		await expect(obtener.call({ id: MARKER_ID_EVENTO })).rejects.toThrow(
+			"MARKER_GET_FAILURE_HU1466",
+		);
 
 		restablecerModelContext();
 	});

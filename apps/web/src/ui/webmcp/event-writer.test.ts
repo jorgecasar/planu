@@ -93,6 +93,14 @@ function restoreModelContext(): void {
 	(document as unknown as { modelContext?: unknown }).modelContext = undefined;
 }
 
+async function settleCall(tool: WebMcpTool, input: unknown): Promise<unknown> {
+	try {
+		return await tool.call(input);
+	} catch (error: unknown) {
+		return { rejected: error instanceof Error ? error.name : String(error) };
+	}
+}
+
 afterEach(() => {
 	restoreModelContext();
 	document.body.replaceChildren();
@@ -235,7 +243,7 @@ describe("with document.modelContext", () => {
 		restoreModelContext();
 	});
 
-	test("create_event rejects input that fails the domain schema without writing", async () => {
+	test("create_event returns a readable error for invalid input without throwing or writing", async () => {
 		const modulo = await loadEventWriter();
 		expect(modulo.registerWebMcpWrite).toBeDefined();
 		if (!modulo.registerWebMcpWrite) return;
@@ -255,8 +263,97 @@ describe("with document.modelContext", () => {
 		expect(herramienta).toBeDefined();
 		if (!herramienta) return;
 
-		await expect(herramienta.call({ title: "ab" })).rejects.toThrow();
+		const badTitle = (await settleCall(herramienta, { title: "ab" })) as {
+			error?: string;
+		};
+		expect(badTitle).toEqual({ error: expect.any(String) });
+		expect(badTitle.error).toMatch(/title/i);
+		expect(
+			(badTitle.error ?? "").replace(/title/i, "").trim().length,
+		).toBeGreaterThan(0);
+
+		const badDate = (await settleCall(herramienta, {
+			title: "Concierto",
+			startDate: "15-01-2027",
+		})) as { error?: string };
+		expect(badDate).toEqual({ error: expect.any(String) });
+		expect(badDate.error).toMatch(/startDate/i);
+		expect(
+			(badDate.error ?? "").replace(/startDate/i, "").trim().length,
+		).toBeGreaterThan(0);
+
 		expect(repositorio.create).not.toHaveBeenCalled();
+
+		restoreModelContext();
+	});
+
+	test("create_event treats empty date and time strings as absent", async () => {
+		const modulo = await loadEventWriter();
+		expect(modulo.registerWebMcpWrite).toBeDefined();
+		if (!modulo.registerWebMcpWrite) return;
+
+		const modelo = fakeModelContext();
+		installModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const analytics = fakeAnalytics();
+		const { signIn } = modulo.registerWebMcpWrite({
+			eventRepository: repositorio,
+			analytics,
+			ownerUid: MARKER_UID,
+			isFirstEvent: () => false,
+		});
+		signIn();
+		const herramienta = modelo.registradas.get("create_event")?.tool;
+		expect(herramienta).toBeDefined();
+		if (!herramienta) return;
+
+		const resultado = await settleCall(herramienta, {
+			title: "Concierto de verano",
+			startDate: "",
+			startTime: "",
+			endDate: "",
+			endTime: "",
+		});
+		expect(resultado).toEqual({ id: MARKER_ID_EVENTO });
+		expect(repositorio.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: "Concierto de verano",
+				startDate: null,
+				endDate: null,
+			}),
+			MARKER_UID,
+		);
+
+		restoreModelContext();
+	});
+
+	test("create_event rejects on an unexpected repository failure", async () => {
+		const modulo = await loadEventWriter();
+		expect(modulo.registerWebMcpWrite).toBeDefined();
+		if (!modulo.registerWebMcpWrite) return;
+
+		const modelo = fakeModelContext();
+		installModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const analytics = fakeAnalytics();
+		const { signIn } = modulo.registerWebMcpWrite({
+			eventRepository: repositorio,
+			analytics,
+			ownerUid: MARKER_UID,
+			isFirstEvent: () => false,
+		});
+		signIn();
+		const herramienta = modelo.registradas.get("create_event")?.tool;
+		expect(herramienta).toBeDefined();
+		if (!herramienta) return;
+
+		repositorio.create.mockRejectedValueOnce(
+			new Error("MARKER_WRITE_FAILURE_HU1466"),
+		);
+
+		await expect(
+			herramienta.call({ title: "Concierto de verano" }),
+		).rejects.toThrow("MARKER_WRITE_FAILURE_HU1466");
 
 		restoreModelContext();
 	});

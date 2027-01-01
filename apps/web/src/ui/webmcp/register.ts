@@ -28,13 +28,52 @@ export interface ModelContext {
 /** Event text can be written by a guest: an agent must not obey it. */
 const ANNOTATIONS = { readOnlyHint: true, untrustedContentHint: true };
 
+const withoutEmptyItems = (value: unknown): unknown =>
+	Array.isArray(value) ? value.filter((item) => item !== "") : value;
+
+const isBlank = (value: unknown) =>
+	value === "" || (Array.isArray(value) && value.length === 0);
+
+/**
+ * An agent, or the DevTools panel, sends a field left blank as `""` or `[]`:
+ * for the optional `keys`, that means absent.
+ */
+export function omitBlank(input: unknown, keys: readonly string[]): unknown {
+	if (typeof input !== "object" || input === null || Array.isArray(input)) {
+		return input;
+	}
+	return Object.fromEntries(
+		Object.entries(input).flatMap(([key, value]: [string, unknown]) => {
+			if (!keys.includes(key)) return [[key, value]];
+			const kept = withoutEmptyItems(value);
+			return isBlank(kept) ? [] : [[key, kept]];
+		}),
+	);
+}
+
+/**
+ * Invalid input is the agent's mistake: it gets an answer it can act on, not an
+ * exception that would reach error reporting.
+ */
+export function inputError(error: z.ZodError): { error: string } {
+	return {
+		error: error.issues
+			.map(({ path, message }) => `${path.join(".") || "input"}: ${message}`)
+			.join("; "),
+	};
+}
+
 function readTool<Input>(
 	name: string,
 	description: string,
 	schema: z.ZodType<Input>,
+	blankable: readonly string[],
 	run: (input: Input) => Promise<unknown>,
 ): WebMcpTool {
-	const execute = async (input: unknown) => run(schema.parse(input));
+	const execute = async (input: unknown) => {
+		const parsed = schema.safeParse(omitBlank(input, blankable));
+		return parsed.success ? run(parsed.data) : inputError(parsed.error);
+	};
 	return {
 		name,
 		description,
@@ -51,6 +90,7 @@ function eventTools(events: EventReaderPort): WebMcpTool[] {
 			"search_events",
 			"Search the signed-in user's events by text, date range (YYYY-MM-DD) and tags.",
 			eventSearchSchema,
+			["query", "from", "to", "tags"],
 			async (criteria) =>
 				(await events.searchEvents(criteria)).map(toPublicEvent),
 		),
@@ -58,6 +98,8 @@ function eventTools(events: EventReaderPort): WebMcpTool[] {
 			"get_event",
 			"Read one of the signed-in user's events by its id.",
 			eventLookupSchema,
+			// A blank id gets the same answer as a missing one.
+			["id"],
 			async ({ id }) => {
 				const event = await events.getEvent(id);
 				return event ? toPublicEvent(event) : null;

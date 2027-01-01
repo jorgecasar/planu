@@ -5,10 +5,18 @@ import { saveEvent } from "../../application/save-event.js";
 import { fromDateFields } from "../../domain/date-fields.js";
 import { writableEventSchema } from "../../domain/event-period.js";
 import { deviceTimeZone } from "../../domain/event-time-zone.js";
-import { toolSession, type WebMcpTool } from "./register.js";
+import {
+	inputError,
+	omitBlank,
+	toolSession,
+	type WebMcpTool,
+} from "./register.js";
 
-const date = z.iso.date().optional();
-const time = z.iso.time({ precision: -1 }).optional();
+const date = z.iso.date({ error: "Expected a YYYY-MM-DD date" }).optional();
+const time = z.iso
+	.time({ precision: -1, error: "Expected an HH:MM time" })
+	.optional();
+const PERIOD_FIELDS = ["startDate", "startTime", "endDate", "endTime"];
 
 /**
  * What an agent may set; anything else (owner, members, visibility) is
@@ -30,20 +38,25 @@ const inputSchema = z
 			(!input.startTime || input.startDate) &&
 			(!input.endTime || input.endDate) &&
 			Boolean(input.startTime) === Boolean(input.endTime),
-		{ message: "Give both times, each with its date, or neither." },
+		{
+			message: "Give both times, each with its date, or neither.",
+			path: ["startTime/endTime"],
+		},
 	);
 
-/** Throws, before anything is written, if the event is not valid. */
+/** Validates the whole event, before anything is written. */
 function toEvent(input: unknown, ownerUid: string) {
+	const parsed = inputSchema.safeParse(omitBlank(input, PERIOD_FIELDS));
+	if (!parsed.success) return parsed;
 	const {
 		startDate = "",
 		startTime = "",
 		endDate = "",
 		endTime = "",
 		...content
-	} = inputSchema.parse(input);
+	} = parsed.data;
 	const period = fromDateFields({ startDate, startTime, endDate, endTime });
-	return writableEventSchema().parse({
+	return writableEventSchema().safeParse({
 		...content,
 		...period,
 		userId: ownerUid,
@@ -60,14 +73,18 @@ interface WriterOptions {
 
 function createEventTool(options: WriterOptions): WebMcpTool {
 	const { eventRepository, analytics, ownerUid, isFirstEvent } = options;
-	const execute = async (input: unknown) => ({
-		id: await saveEvent(eventRepository, analytics, {
-			values: toEvent(input, ownerUid),
-			ownerUid,
-			editingId: undefined,
-			isFirstEvent,
-		}),
-	});
+	const execute = async (input: unknown) => {
+		const event = toEvent(input, ownerUid);
+		if (!event.success) return inputError(event.error);
+		return {
+			id: await saveEvent(eventRepository, analytics, {
+				values: event.data,
+				ownerUid,
+				editingId: undefined,
+				isFirstEvent,
+			}),
+		};
+	};
 	return {
 		name: "create_event",
 		description:

@@ -22,23 +22,35 @@ Usa Chrome 149 o superior.
 1. Abre <https://planu-app.web.app/app> e inicia sesión.
 2. Abre DevTools > Application > WebMCP.
 3. Comprueba que aparecen `search_events`, `get_event` y `create_event`.
-4. Ejecuta `create_event` con esta entrada y anota el `id` que devuelve:
+El panel pide **un campo por propiedad**, no un JSON entero: escribe cada
+valor, sin comillas, en su campo. Los que un paso no nombra se dejan vacíos.
 
-   ```json
-   { "title": "Prueba WebMCP", "startDate": "2027-01-15", "endDate": "2027-01-15" }
-   ```
+4. Ejecuta `create_event` y anota el `id` que devuelve:
+
+   | Campo | Valor |
+   | --- | --- |
+   | `title` | `Prueba WebMCP` |
+   | `startDate` | `2027-01-15` |
+   | `endDate` | `2027-01-15` |
 
 5. Ejecuta `search_events` y comprueba que sale el plan de prueba:
 
-   ```json
-   { "query": "Prueba WebMCP" }
-   ```
+   | Campo | Valor |
+   | --- | --- |
+   | `query` | `Prueba WebMCP` |
 
 6. Ejecuta `get_event` con el `id` del paso 4:
 
-   ```json
-   { "id": "<id>" }
-   ```
+   | Campo | Valor |
+   | --- | --- |
+   | `id` | el `id` anotado |
 
 7. Borra el plan de prueba desde la aplicación.
 8. Cierra la sesión y comprueba que las tres herramientas desaparecen del panel.
+
+## Si una llamada falla
+
+Una entrada no válida devuelve `{ "error": "…" }`, que nombra el campo y lo que
+se espera. Para informar de un fallo, pulsa la llamada en la lista del panel y
+copia el contenido de **Input** y el error tal como aparece (selecciona el texto
+y cópialo). Revisa antes que no lleven datos personales.
