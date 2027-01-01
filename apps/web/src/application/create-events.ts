@@ -1,4 +1,5 @@
 import { writableEventSchema } from "../domain/event-period.js";
+import { deviceTimeZone } from "../domain/event-time-zone.js";
 import type { GeneratedEvent } from "../domain/generated-event.js";
 import type { AnalyticsPort } from "./ports/analytics.js";
 import type { EventRepositoryPort } from "./ports/event-repository.js";
@@ -61,5 +62,6 @@ function writableValues(event: GeneratedEvent, ownerUid: string) {
 		tags: event.tags,
 		userId: ownerUid,
 		isPublic: false,
+		timeZone: deviceTimeZone(),
 	});
 }
