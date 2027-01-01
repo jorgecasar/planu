@@ -16,11 +16,18 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { handleAdminAiUsage } from "./admin-ai-usage.js";
 import { handleAdminListPremium } from "./admin-list-premium.js";
 import { handleAdminSetPremium } from "./admin-set-premium.js";
+import {
+	type CalendarLinkDeps,
+	handleCreateCalendarLink,
+	handleGetCalendarLinkStatus,
+	handleRevokeCalendarLink,
+} from "./calendar-link.js";
 import { isEventTooOld } from "./event-age.js";
 import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
 } from "./firestore-admin-stores.js";
+import { createFirestoreCalendarLinkStore } from "./firestore-calendar-link-store.js";
 import { createChangeNoticeStore } from "./firestore-change-notice-store.js";
 import { createFirestoreInviteStore } from "./firestore-invite-store.js";
 import {
@@ -375,6 +382,32 @@ export const previewShareLink = onCall(
 export const redeemShareLink = onCall(
 	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
 	(request) => handleRedeemShareLink(request, shareLinkDeps()),
+);
+
+const calendarLinkDeps = (): CalendarLinkDeps => ({
+	store: createFirestoreCalendarLinkStore(getFirestore(app, "planu")),
+	now: () => new Date(),
+});
+
+/**
+ * Creates or replaces the caller's secret calendar link (ADR 0050). App Check
+ * enforced; verification and the daily limit are checked in the handler.
+ */
+export const createCalendarLink = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) => handleCreateCalendarLink(request, calendarLinkDeps()),
+);
+
+/** Tells the caller whether they have an active link, never its hash. */
+export const getCalendarLinkStatus = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) => handleGetCalendarLinkStatus(request, calendarLinkDeps()),
+);
+
+/** Deletes the caller's calendar link: the old secret stops working at once. */
+export const revokeCalendarLink = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) => handleRevokeCalendarLink(request, calendarLinkDeps()),
 );
 
 /**

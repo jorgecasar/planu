@@ -44,7 +44,8 @@ async function releaseUsernames(
 
 /**
  * Deletes what a deleted account left behind that it owned: its events, its
- * write counter, its notification settings, its share links, its push tokens,
+ * write counter, its notification settings, its share links, its calendar link,
+ * its push tokens,
  * its event reminders, scheduled sends and change notices (and anonymises its AI usage records),
  * releases its usernames and deletes everything under `events/{uid}/` in Storage. It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
@@ -75,6 +76,10 @@ export async function sweepOwnedData(
 	const counter = writer.delete(firestore.collection("userQuotas").doc(uid));
 	const settings = writer.delete(
 		firestore.collection("notificationSettings").doc(uid),
+	);
+	// The secret calendar link (ADR 0050) is keyed by the uid.
+	const calendarLink = writer.delete(
+		firestore.collection("calendarLinks").doc(uid),
 	);
 	// AI usage records (ADR 0021) are anonymised, not deleted: the totals that
 	// size the service stay, but they stop identifying the account. Once
@@ -164,6 +169,7 @@ export async function sweepOwnedData(
 		deletions,
 		counter,
 		settings,
+		calendarLink,
 		anonymised,
 		quotaDeletions,
 		linkDeletions,

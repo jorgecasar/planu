@@ -543,6 +543,12 @@
         }
       },
       {
+        "path": "/calendarLinks/{uid}",
+        "definition": {
+          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0050). Un documento por cuenta con el uid del dueño, el hash del secreto, la creación y la caducidad."
+        }
+      },
+      {
         "path": "/rateLimits/{limitId}",
         "definition": {
           "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038)."
