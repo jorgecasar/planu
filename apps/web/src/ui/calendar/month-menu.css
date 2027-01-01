@@ -31,7 +31,8 @@
 }
 
 .day-heading,
-p.plans {
+.ideas-heading,
+.plans {
 	margin: 0;
 }
 
@@ -43,6 +44,12 @@ p.plans {
 	flex: 1;
 	min-block-size: 0;
 	overflow-y: auto;
+}
+
+/* With ideas below, the day's list scrolls with them, not on its own. */
+.plans .plans {
+	flex: none;
+	overflow: visible;
 }
 
 .create {

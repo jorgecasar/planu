@@ -18,7 +18,8 @@ async function openPlanPage(page: Page): Promise<void> {
 	await page.getByLabel("Title").fill(TITLE);
 	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
-	await page.getByRole("link", { name: TITLE }).click();
+	// The month panel offers the same idea: click the one in the list.
+	await page.locator("#listing").getByRole("link", { name: TITLE }).click();
 	await expect(page).toHaveURL(EVENT_URL);
 }
 
