@@ -65,11 +65,6 @@ import type { PlanuUndoDelete } from "./undo-delete-toast.js";
  */
 const SESSION_CHECK_TIMEOUT_MS = 8000;
 
-/** Font Awesome Free 6 «arrow-left» (CC BY 4.0), inline: `<wa-icon>` fetches
- * from an origin the CSP blocks (same reason as `event-card.ts`). */
-const ARROW_LEFT_PATH =
-	"M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z";
-
 /**
  * The listing's chunk, shared by its route and the pages under
  * `/app/events/` (new, edit, not found): those are
@@ -83,6 +78,18 @@ const loadDeferred = () => import("./shell-deferred.js");
 
 /** The list, and an event's page: its top bar has the way back (HU-1227). */
 const NO_BACK_LINK = /(app|events\/(?!new$)[^/]+)$/;
+
+/** Which column the back link lines up with: each `.back-link` column is the
+ * content width of that screen, which centres it. */
+function backColumn(path: string): string | undefined {
+	if (path.startsWith(`${EVENTS_PATH}/`)) return "editor";
+	return {
+		[PROFILE_PATH]: "profile",
+		[INBOX_PATH]: "wide",
+		[ADMIN_PATH]: "wide",
+		[NOTIFICATIONS_PATH]: "notifications",
+	}[path];
+}
 
 /**
  * Application root: routing, header and session guard.
@@ -206,11 +213,31 @@ export class PlanuApp extends LitElement {
 		}
 
 		.back-link {
-			display: inline-flex;
-			align-items: center;
-			gap: var(--wa-space-xs);
-			margin: var(--wa-space-m) var(--wa-space-l) 0;
+			--back-column: 100%;
+			display: block;
+			inline-size: fit-content;
+			margin-block-start: var(--wa-space-m);
+			margin-inline-start: max(
+				var(--wa-space-l),
+				(100% - var(--back-column)) / 2
+			);
 			color: var(--wa-color-brand-on-quiet, inherit);
+		}
+
+		.back-link[data-column="profile"] {
+			--back-column: 32rem;
+		}
+
+		.back-link[data-column="wide"] {
+			--back-column: 48rem;
+		}
+
+		.back-link[data-column="notifications"] {
+			--back-column: calc(36rem - 2 * var(--wa-space-l));
+		}
+
+		.back-link[data-column="editor"] {
+			--back-column: calc(40rem - 2 * var(--wa-space-l));
 		}
 
 		main {
@@ -627,11 +654,10 @@ export class PlanuApp extends LitElement {
 
 	/** Signed in, the pages with no other way back to the list get one. */
 	#renderBackLink() {
-		if (!this.user || NO_BACK_LINK.test(window.location.pathname))
-			return nothing;
-		return html`<a class="back-link" href=${HOME_PATH} @click=${this.#onBackClick}>
-			<svg viewBox="0 0 448 512" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d=${ARROW_LEFT_PATH}></path></svg>
-			${msg("Back to my plans")}
+		const path = window.location.pathname;
+		if (!this.user || NO_BACK_LINK.test(path)) return nothing;
+		return html`<a class="back-link" data-column=${ifDefined(backColumn(path))} href=${HOME_PATH} @click=${this.#onBackClick}>
+			<span aria-hidden="true">‹</span> ${msg("Plans")}
 		</a>`;
 	}
 

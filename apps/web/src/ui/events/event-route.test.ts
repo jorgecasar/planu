@@ -187,13 +187,16 @@ test("si el evento desaparece sin que lo borre esta página, lo dice", async () 
 	expect(navigations).toEqual([]);
 });
 
-test("un id que no existe enseña «Evento no encontrado» con un enlace a la lista", async () => {
+test("un id que no existe enseña «Plan no encontrado» con el enlace ‹ Planes a la lista", async () => {
 	for (const rest of ["nope/edit", "nope", "nope/other"]) {
 		const { el, navigations } = await mount(rest);
 		expect(el.querySelector("h2")?.textContent).toMatch(
 			/Plan not found|Plan no encontrado/,
 		);
-		expect(el.querySelector("a[href='/app']")).not.toBeNull();
+		const back = el.querySelector("a[href='/app']");
+		expect(back).not.toBeNull();
+		expect(back?.textContent?.replace(/\s+/g, " ").trim()).toBe("‹ Plans");
+		expect(back?.querySelector('[aria-hidden="true"]')?.textContent).toBe("‹");
 		expect(navigations).toEqual([]);
 		el.remove();
 	}
