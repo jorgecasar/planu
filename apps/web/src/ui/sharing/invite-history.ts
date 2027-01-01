@@ -66,6 +66,11 @@ export class PlanuInviteHistory extends LitElement {
 
 		wa-button {
 			margin-block-start: var(--wa-space-xs);
+			min-block-size: 44px;
+		}
+
+		wa-button::part(base) {
+			min-block-size: 44px;
 		}
 	`,
 	];
@@ -79,6 +84,8 @@ export class PlanuInviteHistory extends LitElement {
 	@state() private invites: DecidedInvite[] = [];
 	@state() private busyWith = "";
 	@state() private error = "";
+	/** Keeps the heading, and its focus, once the last row has left. */
+	@state() private keepHeading = false;
 
 	/** The account being watched; "" for none, `undefined` before looking. */
 	#uid: string | undefined;
@@ -104,6 +111,7 @@ export class PlanuInviteHistory extends LitElement {
 		this.invites = [];
 		this.busyWith = "";
 		this.error = "";
+		this.keepHeading = false;
 		if (!sharing || !uid) return;
 		this.#stop = sharing.watchDecidedInvites?.(uid, (invites) => {
 			this.invites = toHistory(invites);
@@ -116,9 +124,9 @@ export class PlanuInviteHistory extends LitElement {
 	}
 
 	override render() {
-		if (this.invites.length === 0) return nothing;
+		if (this.invites.length === 0 && !this.keepHeading) return nothing;
 		return html`
-			<h3>${msg("Invitation history")}</h3>
+			<h3 tabindex="-1" @blur=${this.#releaseHeading}>${msg("Invitation history")}</h3>
 			${
 				this.error
 					? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
@@ -128,6 +136,12 @@ export class PlanuInviteHistory extends LitElement {
 				${this.invites.map((invite) => this.#renderInvite(invite))}
 			</ul>
 		`;
+	}
+
+	/** A window losing focus also blurs: the heading is still the active one. */
+	#releaseHeading(event: FocusEvent): void {
+		if (this.shadowRoot?.activeElement === event.target) return;
+		this.keepHeading = false;
 	}
 
 	#renderInvite(invite: DecidedInvite) {
@@ -172,6 +186,8 @@ export class PlanuInviteHistory extends LitElement {
 		const pressed = this.shadowRoot?.activeElement as HTMLElement | null;
 		this.error = "";
 		this.busyWith = id;
+		// Set before asking: the row can leave before the answer arrives.
+		this.keepHeading = true;
 		let failed = false;
 		try {
 			await sharing.undoDeclineInvite(id);
@@ -183,12 +199,15 @@ export class PlanuInviteHistory extends LitElement {
 		if (uid !== this.#uid) return;
 		this.busyWith = "";
 		if (!failed) {
-			// The row and its button leave the history: the page takes the focus.
+			// The row and its button leave the history: the heading keeps the
+			// focus, unless the page takes it.
+			this.shadowRoot?.querySelector("h3")?.focus();
 			this.dispatchEvent(
 				new Event("planu-invites-focus-out", { bubbles: true, composed: true }),
 			);
 			return;
 		}
+		this.keepHeading = false;
 		this.error = msg("That did not work. Please try again.");
 		await this.updateComplete;
 		pressed?.focus();
