@@ -11,6 +11,7 @@ import type {
 	HomeSections,
 	MonthGroup,
 } from "../../domain/home-sections.js";
+import { planTimeZone } from "../../domain/shown-time-zone.js";
 import {
 	shouldRevealIdeas,
 	shouldRevealPast,
@@ -34,9 +35,14 @@ function daysLeftNote(days: number): string {
 }
 
 /** When it opens, if it has not yet; else how long it has left. */
-function anytimeNote({ opensOn, daysLeft }: AnytimePlan<StoredEvent>): string {
+function anytimeNote({
+	event,
+	opensOn,
+	daysLeft,
+}: AnytimePlan<StoredEvent>): string {
 	if (!opensOn) return daysLeftNote(daysLeft);
-	const day = formatEventDates(opensOn, opensOn, true, getLocale());
+	const zone = planTimeZone(event);
+	const day = formatEventDates(opensOn, opensOn, true, getLocale(), zone);
 	return msg(str`Opens on ${day}`);
 }
 
