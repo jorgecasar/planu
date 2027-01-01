@@ -10,12 +10,13 @@ import {
 	onDocumentCreated,
 	onDocumentWritten,
 } from "firebase-functions/v2/firestore";
-import { onCall } from "firebase-functions/v2/https";
+import { onCall, onRequest } from "firebase-functions/v2/https";
 import { onUserDeleted } from "firebase-functions/v2/identity";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { handleAdminAiUsage } from "./admin-ai-usage.js";
 import { handleAdminListPremium } from "./admin-list-premium.js";
 import { handleAdminSetPremium } from "./admin-set-premium.js";
+import { handleCalendarFeed, SECURITY_HEADERS } from "./calendar-feed.js";
 import {
 	type CalendarLinkDeps,
 	handleCreateCalendarLink,
@@ -27,6 +28,7 @@ import {
 	createFirestoreAuditStore,
 	createFirestoreUsageReader,
 } from "./firestore-admin-stores.js";
+import { createFirestoreCalendarFeedDeps } from "./firestore-calendar-feed-store.js";
 import { createFirestoreCalendarLinkStore } from "./firestore-calendar-link-store.js";
 import { createChangeNoticeStore } from "./firestore-change-notice-store.js";
 import { createFirestoreInviteStore } from "./firestore-invite-store.js";
@@ -425,6 +427,31 @@ export const getCalendarLinkStatus = onCall(
 export const revokeCalendarLink = onCall(
 	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
 	(request) => handleRevokeCalendarLink(request, calendarLinkDeps()),
+);
+
+/**
+ * Serves the calendar behind a secret link (ADR 0052). Public HTTP, as a
+ * calendar app cannot sign in. The URL holds the secret: never log it.
+ */
+export const calendarFeed = onRequest(
+	{ region: FUNCTIONS_REGION, maxInstances: 10 },
+	async (request, response) => {
+		response.set(SECURITY_HEADERS);
+		if (request.method !== "GET" && request.method !== "HEAD") {
+			response.set("allow", "GET, HEAD").status(405).end();
+			return;
+		}
+		try {
+			const result = await handleCalendarFeed(
+				{ token: request.query["token"] },
+				createFirestoreCalendarFeedDeps(getFirestore(app, "planu")),
+			);
+			response.set(result.headers).status(result.status).send(result.body);
+		} catch (error) {
+			logger.error("Calendar feed failed", { error: String(error) });
+			response.status(500).end();
+		}
+	},
 );
 
 /**

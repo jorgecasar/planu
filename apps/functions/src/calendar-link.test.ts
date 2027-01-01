@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { type Firestore, Timestamp } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isCalendarToken } from "./calendar-link.js";
 import { FUNCTIONS_REGION } from "./region.js";
 
 /**
@@ -691,6 +692,16 @@ describe("HU-1328 getCalendarLinkStatus", () => {
 		expect(toMillis(status["expiresAt"])).toBeGreaterThan(NOW.getTime());
 		expect(status["token"]).toBeUndefined();
 		expect(status["tokenHash"]).toBeUndefined();
+	});
+});
+
+describe("HU-1328 calendar link token format", () => {
+	it("accepts only the generated token format", () => {
+		const valid = "MARKER_TOKEN_HU1329_FEED0000000000000000000";
+		expect(isCalendarToken(valid)).toBe(true);
+		expect(isCalendarToken("MARKER_MALFORMED_TOKEN")).toBe(false);
+		expect(isCalendarToken("")).toBe(false);
+		expect(isCalendarToken(undefined)).toBe(false);
 	});
 });
 
