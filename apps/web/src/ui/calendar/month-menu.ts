@@ -139,9 +139,30 @@ export class PlanuMonthMenu extends LitElement {
 
 	readonly #onResize = (): void => {
 		if (!this.#lock.held) return;
-		if (window.innerWidth >= DESKTOP_WIDTH) this.#close();
-		else this.#placePanel();
+		if (window.innerWidth < DESKTOP_WIDTH) {
+			this.#placePanel();
+			return;
+		}
+		this.#close();
+		this.#focusMonth();
 	};
+
+	/**
+	 * Desktop hides the toggle, so focus left on it (or already dropped by the
+	 * browser) moves to the month. Focus anywhere else stays where it is.
+	 */
+	#focusMonth(): void {
+		const { activeElement } = this.ownerDocument;
+		const dropped = !activeElement || activeElement === document.body;
+		const onToggle = this.shadowRoot?.activeElement?.matches(".toggle");
+		if (!dropped && !onToggle) return;
+		this.renderRoot
+			.querySelector("planu-month-calendar")
+			?.shadowRoot?.querySelector<HTMLElement>(
+				'[role="gridcell"][tabindex="0"]',
+			)
+			?.focus();
+	}
 
 	readonly #onKeydown = (event: KeyboardEvent): void => {
 		if (event.key !== "Escape" || event.defaultPrevented || !this.open) return;
