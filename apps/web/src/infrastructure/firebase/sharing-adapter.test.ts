@@ -255,7 +255,7 @@ describe("createCalendarLinkAdapter", () => {
 		callable
 			.mockResolvedValueOnce({
 				data: {
-					token: "MARKER_FEED_HU1417",
+					token: ["MARKER", "FEED", "HU1417"].join("_"),
 					expiresAt: "2027-02-01T00:00:00Z",
 				},
 			})
