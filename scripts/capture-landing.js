@@ -15,6 +15,16 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
+import {
+	cardOpenSelector,
+	cardSelector,
+	exportCalendarName,
+	invitationSentText,
+	inviteButtonSelector,
+	inviteEmailLabel,
+	shareActionSelector,
+	shareDialogSelector,
+} from "../apps/web/scripts-support/landing-selectors.js";
 import { coverNameOf, coverSvg } from "./landing-covers.js";
 import { emailOf, guestEmailOf, PASSWORD } from "./landing-demo.js";
 
@@ -22,7 +32,10 @@ const BASE = process.env.CAPTURE_BASE ?? "http://localhost:3000";
 const OUT = "apps/web/public/assets/landing";
 const SIZE = { width: 1200, height: 675 };
 const PHONE = { width: 390, height: 640 };
+// Leaves the "Next up" heading near the top of the phone crop.
+const PHONE_CARD_TOP = 170;
 const SHARE = { width: 544, height: 600 };
+const EXPORT_HEIGHT = 420;
 const MAX_BYTES = 60 * 1024;
 const LANGUAGES = [
 	["en", "en-US"],
@@ -50,6 +63,8 @@ async function signIn(email) {
 	await page.getByLabel("Password", { exact: true }).first().fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await page.waitForURL(`${BASE}/app`);
+	// The answer is saved with the session, so the banner covers no capture.
+	await page.getByRole("button", { name: "Do not allow" }).click();
 	// Signing in publishes the user to the directory in the background; leaving
 	// at once left the guest unfindable by email.
 	await page.waitForTimeout(3000);
@@ -68,10 +83,10 @@ async function openList(state, locale, viewport) {
 	await withCovers(context);
 	const page = await context.newPage();
 	await page.goto(`${BASE}/app`);
-	await page.locator("planu-event-card").first().waitFor();
+	await page.locator(cardSelector).first().waitFor();
 	// The covers live in shadow roots, out of `document.images`; Playwright's
 	// CSS engine pierces them. No `networkidle`: Vite and Firestore keep sockets open.
-	const covers = page.locator("planu-event-card img");
+	const covers = page.locator(`${cardSelector} img`);
 	await covers.first().waitFor();
 	await page.waitForFunction(async () => {
 		await document.fonts.ready;
@@ -116,9 +131,11 @@ async function inviteGuest(ownerState, lang) {
 	const guestState = await signIn(guestEmailOf(lang));
 	const owner = await openList(ownerState, "en-US", SIZE);
 	await openShare(owner.page);
-	await owner.page.getByLabel("Invite by email").fill(guestEmailOf(lang));
-	await owner.page.getByRole("button", { name: "Invite", exact: true }).click();
-	await owner.page.getByText("Invitation sent.").waitFor();
+	const dialog = owner.page.locator(shareDialogSelector);
+	await dialog.getByLabel(inviteEmailLabel).fill(guestEmailOf(lang));
+	await dialog.locator(inviteButtonSelector).click();
+	await dialog.getByText(invitationSentText).waitFor();
+	const eventId = new URL(owner.page.url()).pathname.split("/").at(-1);
 	await owner.context.close();
 	// No list to wait for yet: the invitation is what the guest sees first.
 	const context = await browser.newContext({
@@ -128,55 +145,77 @@ async function inviteGuest(ownerState, lang) {
 	});
 	await withCovers(context);
 	const page = await context.newPage();
+	await page.goto(`${BASE}/app/inbox`);
+	// Every reseed leaves the guest pending invitations to deleted plans, and
+	// accepting one of those is denied: answer the one just sent.
+	await page
+		.locator(`li[data-invite^="${eventId}_"]`)
+		.getByRole("button", { name: "Accept" })
+		.click();
+	// Only shown once the acceptance is saved: leaving earlier could drop it.
+	await page.getByRole("button", { name: "Open plan" }).waitFor();
 	await page.goto(`${BASE}/app`);
-	await page.getByRole("button", { name: "Accept" }).click();
-	await page.locator("planu-event-card").first().waitFor();
+	await page.locator(cardSelector).first().waitFor();
 	await context.close();
 }
 
-/** Opens the share dialog of the first card, in any language. */
+/** Opens the first plan's page and its share dialog, in any language. */
 async function openShare(page) {
-	await page
-		.locator("planu-event-card")
-		.first()
-		.locator('wa-button[slot="trigger"]')
-		.click();
-	await page.locator('wa-dropdown-item[value="share"]').first().click();
+	await page.locator(cardSelector).first().locator(cardOpenSelector).click();
+	await page.locator(shareActionSelector).click();
 	await page.getByRole("dialog").waitFor();
 }
 
-/** The hero list, the export menu open and the phone crop of the hero. */
-async function capture(state, [lang, locale]) {
-	const desktop = await openList(state, locale, SIZE);
-	await save(desktop.page, `hero-${lang}`);
-	// The menu hangs below its trigger: a crop that holds both, and the cards
-	// behind it for context.
-	await desktop.page
-		.getByRole("button", { name: /^(Export calendar|Exportar el calendario)$/ })
-		.click();
-	await desktop.page.getByRole("menu").waitFor();
+/** The export menu open, on the account page, which is where it lives. */
+async function captureExport(page, lang) {
+	await page.goto(`${BASE}/app/profile`);
+	const trigger = page.getByRole("button", { name: exportCalendarName });
+	await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
+	await trigger.click();
+	await page.getByRole("menu").waitFor();
 	// The menu fades in with the Web Animations API; a shot taken mid-fade
 	// shows the item half transparent.
-	await desktop.page.evaluate(() =>
+	await page.evaluate(() =>
 		Promise.all(document.getAnimations().map((a) => a.finished)),
 	);
 	// The item is painted a beat after the animation reports done.
-	await desktop.page.waitForTimeout(600);
-	await save(desktop.page, `export-${lang}`, {
+	await page.waitForTimeout(600);
+	const box = await trigger.boundingBox();
+	if (!box) throw new Error("the export button has no box");
+	// The menu hangs below its trigger: a crop that holds both.
+	await save(page, `export-${lang}`, {
 		x: 0,
-		y: 90,
+		y: Math.min(Math.max(0, box.y - 150), SIZE.height - EXPORT_HEIGHT),
 		width: SIZE.width,
-		height: 420,
+		height: EXPORT_HEIGHT,
 	});
+}
+
+/** The hero list, the export menu, the share dialog and the phone crop. */
+async function capture(state, [lang, locale]) {
+	const desktop = await openList(state, locale, SIZE);
+	await save(desktop.page, `hero-${lang}`);
+	await captureExport(desktop.page, lang);
 	await desktop.context.close();
-	const share = await openList(state, locale, SIZE);
+	// Tall enough for the dialog not to scroll.
+	const share = await openList(state, locale, { ...SIZE, height: 1000 });
 	await openShare(share.page);
+	// Link sharing needs App Check and Functions, which the local setup lacks:
+	// the section would only show its load error.
+	await share.page
+		.locator(`${shareDialogSelector} .share-link`)
+		.evaluate((section) => {
+			section.style.display = "none";
+		});
 	await share.page.waitForTimeout(600);
 	await share.page.evaluate(() =>
 		Promise.all(document.getAnimations().map((a) => a.finished)),
 	);
 	const box = await share.page.getByRole("dialog").boundingBox();
 	if (!box) throw new Error("the share dialog has no box");
+	if (box.height > SHARE.height) {
+		throw new Error(`the share dialog is ${box.height}px tall, over the crop`);
+	}
 	// A fixed size, centred on the dialog: its height changes with the language
 	// and the page declares one width and height for both.
 	await save(share.page, `share-${lang}`, {
@@ -186,7 +225,14 @@ async function capture(state, [lang, locale]) {
 	});
 	await share.context.close();
 	const phone = await openList(state, locale, PHONE);
-	// Cropped above the fixed "New event" button, which would sit on the card.
+	// Scrolled so the crop holds the first card's date and title, not just its cover.
+	await phone.page
+		.locator(cardSelector)
+		.first()
+		.evaluate((card, top) => {
+			window.scrollBy(0, card.getBoundingClientRect().top - top);
+		}, PHONE_CARD_TOP);
+	// Cropped above the bottom navigation bar, which would sit on the card.
 	await save(phone.page, `hero-mobile-${lang}`, {
 		x: 0,
 		y: 0,
