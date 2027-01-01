@@ -63,6 +63,7 @@ import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import type { FailedPageRead } from "../../domain/event-from-links.js";
 import { writableEventSchema } from "../../domain/event-period.js";
 import { spansSeveralDays } from "../../domain/event-plan.js";
+import { timeZoneToSave } from "../../domain/event-time-zone.js";
 import {
 	type OpeningHours,
 	planWarning,
@@ -996,7 +997,7 @@ export class PlanuEventEditor extends LitElement {
 		this.saving = true;
 		try {
 			await saveEvent(eventRepository, this.analytics, {
-				values: parsed.data,
+				values: { ...parsed.data, ...timeZoneToSave(this.event, parsed.data) },
 				ownerUid: user.uid,
 				editingId: this.event?.id,
 				isFirstEvent: () => this.isFirstEvent,

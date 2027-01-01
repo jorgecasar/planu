@@ -4,6 +4,7 @@ import type { EventRepositoryPort } from "../../application/ports/event-reposito
 import { saveEvent } from "../../application/save-event.js";
 import { fromDateFields } from "../../domain/date-fields.js";
 import { writableEventSchema } from "../../domain/event-period.js";
+import { deviceTimeZone } from "../../domain/event-time-zone.js";
 import { toolSession, type WebMcpTool } from "./register.js";
 
 const date = z.iso.date().optional();
@@ -46,6 +47,7 @@ function toEvent(input: unknown, ownerUid: string) {
 		...content,
 		...period,
 		userId: ownerUid,
+		timeZone: deviceTimeZone(),
 	});
 }
 

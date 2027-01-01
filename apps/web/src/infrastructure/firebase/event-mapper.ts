@@ -70,6 +70,7 @@ export function toStoredEvent(
 		kind: document["kind"],
 		plannedAt: asDate(document["plannedAt"]),
 		plannedDurationMin: document["plannedDurationMin"],
+		timeZone: document["timeZone"],
 		shifts: mapList(document["shifts"], asShift),
 		closedDays: mapList(document["closedDays"], asDate),
 	});

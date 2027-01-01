@@ -1418,6 +1418,8 @@ describe("the set an editor may write is pinned", () => {
 		["coverFocus", { x: 0.2, y: 0.8 }],
 		["shifts", [{ start: "10:00", end: "14:00" }]],
 		["closedDays", ["2026-09-01"]],
+		// HU-1325: rewritten by whoever changes the date or the time.
+		["timeZone", "Europe/Madrid"],
 	];
 
 	/**

@@ -214,7 +214,7 @@ service cloud.firestore {
                   'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
                   'memberIds', 'roles', 'createdAt', 'tags', 'isPublic',
                   'kind', 'plannedAt', 'plannedDurationMin', 'coverFocus',
-                  'shifts', 'closedDays', 'updatedBy'])
+                  'shifts', 'closedDays', 'updatedBy', 'timeZone'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
             && isValidMembership(d)
@@ -258,6 +258,11 @@ service cloud.firestore {
             && (!('allDay' in d) || d.allDay is bool)
             // Optional for the same reason. It does not open reading.
             && (!('isPublic' in d) || d.isPublic is bool)
+            // HU-1325: IANA zone the hours were written in. Optional.
+            && (!('timeZone' in d)
+                || (d.timeZone is string
+                    && d.timeZone.size() > 0
+                    && d.timeZone.size() <= 64))
             && isValidCoverFocus(d)
             && isValidTags(d)
             && isValidPlan(d)
