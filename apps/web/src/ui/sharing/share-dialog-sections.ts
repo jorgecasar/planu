@@ -33,12 +33,14 @@ export function renderInviteForm({
 			label=${msg("Invite by email or username")}
 			required
 			enterkeyhint="done"
+			aria-invalid=${error ? "true" : "false"}
+			aria-describedby=${error ? "invite-error" : nothing}
 			@input=${onInput}
 		>
 			${
 				// In the hint slot, so the message is the field's description.
 				error
-					? html`<wa-callout slot="hint" variant="danger" role="alert">${error}</wa-callout>`
+					? html`<wa-callout id="invite-error" slot="hint" variant="danger" role="alert">${error}</wa-callout>`
 					: nothing
 			}
 		</wa-input>

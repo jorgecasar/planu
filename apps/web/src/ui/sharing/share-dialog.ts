@@ -167,6 +167,23 @@ export class PlanuShareDialog extends LitElement {
 		this.#link.sync(reopened);
 	}
 
+	override updated(changed: Map<string, unknown>): void {
+		if (changed.has("fieldError")) void this.#markInnerInput();
+	}
+
+	/**
+	 * `wa-input` does not forward `aria-invalid` to the `<input>` in its shadow
+	 * root, which is the one a screen reader is on.
+	 */
+	async #markInnerInput(): Promise<void> {
+		const field = this.shadowRoot?.querySelector("wa-input");
+		if (!field) return;
+		await field.updateComplete;
+		const input = field.shadowRoot?.querySelector("input");
+		if (this.fieldError) input?.setAttribute("aria-invalid", "true");
+		else input?.removeAttribute("aria-invalid");
+	}
+
 	/** Injected so tests can use their own; the app-wide one by default. */
 	@property({ attribute: false })
 	connectivity: Connectivity = appConnectivity();
@@ -344,6 +361,9 @@ export class PlanuShareDialog extends LitElement {
 			return;
 		}
 
+		// The button is disabled while sending, and a disabled control drops
+		// focus to the page: the field holds it instead.
+		form.querySelector("wa-input")?.focus();
 		this.busy = true;
 		const refusal =
 			invitee.kind === "email"

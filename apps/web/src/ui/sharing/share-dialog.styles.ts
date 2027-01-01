@@ -5,6 +5,12 @@ import { accessRowStyles } from "./access-rows.js";
 export const shareDialogStyles = [
 	webAwesomeStyles,
 	css`
+		/* Never wider than the screen, even without the theme's spacing tokens,
+		   which Web Awesome's own cap relies on. */
+		wa-dialog {
+			--width: min(31rem, 100%);
+		}
+
 		form {
 			display: grid;
 			/* One column, so the role help spans the whole form. */
