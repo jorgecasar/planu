@@ -54,8 +54,18 @@ p.plans {
 	inline-size: 100%;
 }
 
-a {
+a,
+.day-plans .wa-caption-m {
 	overflow-wrap: anywhere;
+}
+
+/* A comfortable touch target for the way to the place. */
+.place {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 44px;
+	min-inline-size: 44px;
+	max-inline-size: 100%;
 }
 
 /* Below the desktop width the open month is a panel between the app header and
@@ -68,7 +78,10 @@ a {
 		z-index: 4;
 		display: flex;
 		flex-direction: column;
-		padding: var(--wa-space-xs) var(--wa-space-l) 0;
+		padding: var(--wa-space-xs)
+			max(var(--wa-space-l), env(safe-area-inset-right))
+			env(safe-area-inset-bottom)
+			max(var(--wa-space-l), env(safe-area-inset-left));
 		background-color: var(--wa-color-surface-default);
 	}
 

@@ -4,6 +4,7 @@ import { html, nothing } from "lit";
 import type { StoredEvent } from "../../domain/event.js";
 import { formatEventTime } from "../../domain/format-dates.js";
 import { eventPath } from "../auth/guard.js";
+import { directionsUrl } from "../events/plan-line.js";
 import { buildMonthGrid, dayKey } from "./month-grid.js";
 
 /** The plans the grid marks on a day, by the grid's own rules. */
@@ -41,18 +42,30 @@ function follow(
 	navigate(path);
 }
 
-/** The hour, only on the day the plan starts, and the place. */
-function planDetails(plan: StoredEvent, day: Date, locale: string): string {
+/** The hour, only on the day the plan starts, and the way to the place. */
+function planDetails(plan: StoredEvent, day: Date, locale: string) {
 	const start = plan.startDate;
 	const timed = !plan.allDay && start && dayKey(start) === dayKey(day);
-	return [timed ? formatEventTime(start, locale) : "", plan.location]
-		.filter(Boolean)
-		.join(" · ");
+	const time = timed ? formatEventTime(start, locale) : "";
+	const { location } = plan;
+	if (!time && !location) return nothing;
+	const place = location
+		? html`<a
+				class="place"
+				href=${directionsUrl(location)}
+				target="_blank"
+				rel="noopener noreferrer"
+				>${location}</a
+			>`
+		: nothing;
+	const separator = time && location ? " · " : "";
+	return html`<span class="wa-caption-m">${time}${separator}${place}</span>`;
 }
 
 function renderRow(
 	plan: StoredEvent,
-	details: string,
+	day: Date,
+	locale: string,
 	navigate: (path: string) => void,
 ) {
 	const path = eventPath(plan.id);
@@ -62,7 +75,7 @@ function renderRow(
 			@click=${(event: MouseEvent) => follow(event, path, navigate)}
 			>${plan.title}</a
 		>
-		${details ? html`<span class="wa-caption-m">${details}</span>` : nothing}
+		${planDetails(plan, day, locale)}
 	</li>`;
 }
 
@@ -77,9 +90,7 @@ export interface DayPlans {
 
 function renderList({ day, plans, locale, navigate }: DayPlans) {
 	if (!day) return nothing;
-	const rows = plans.map((plan) =>
-		renderRow(plan, planDetails(plan, day, locale), navigate),
-	);
+	const rows = plans.map((plan) => renderRow(plan, day, locale, navigate));
 	return html`
 		<h2 class="day-heading wa-heading-m">
 			${dayHeading(day, plans.length, locale)}
