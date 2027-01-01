@@ -79,7 +79,8 @@ const loadDeferred = () => import("./shell-deferred.js");
 /** The list, and an event's page: its top bar has the way back (HU-1227). */
 const NO_BACK_LINK = /(app|events\/(?!new$)[^/]+)$/;
 
-/** Which column the back link lines up with; see `.back-link` in the styles. */
+/** Which column the back link lines up with: each `.back-link` column is the
+ * content width of that screen, which centres it. */
 function backColumn(path: string): string | undefined {
 	if (path.startsWith(`${EVENTS_PATH}/`)) return "editor";
 	return {
@@ -211,7 +212,6 @@ export class PlanuApp extends LitElement {
 			outline-offset: var(--wa-focus-ring-offset);
 		}
 
-		/* Each column is the content width of that screen, which centres it. */
 		.back-link {
 			--back-column: 100%;
 			display: block;
