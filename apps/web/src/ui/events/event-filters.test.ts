@@ -604,6 +604,37 @@ test("«Filtros» abre el cajón, también tras cerrarlo desde dentro", async ()
 const toggleText = (el: PlanuEventFilters): string =>
 	filtersToggle(el)?.textContent?.trim() ?? "";
 
+test("the phone filter counter counts «This weekend» and «This month» when selected", async () => {
+	const el = await mount([]);
+	expect(toggleText(el)).toBe("Filters");
+
+	whenButton(el, "This weekend").click();
+	await el.updateComplete;
+	expect(toggleText(el)).toBe("Filters (1)");
+
+	whenButton(el, "This month").click();
+	await el.updateComplete;
+	expect(toggleText(el)).toBe("Filters (1)");
+	el.remove();
+});
+
+test("going back to the dates option with no date filled in does not leave a date filter counted or applied", async () => {
+	const el = await mount([]);
+	const emitted = listen(el);
+
+	whenButton(el, "This weekend").click();
+	await el.updateComplete;
+
+	whenButton(el, "Choose dates").click();
+	await el.updateComplete;
+
+	expect(toggleText(el)).toBe("Filters");
+	const last = emitted.at(-1);
+	expect(last?.from ?? null).toBeNull();
+	expect(last?.to ?? null).toBeNull();
+	el.remove();
+});
+
 test("el botón cuenta los filtros activos, no la búsqueda", async () => {
 	const el = await mount(["arte", "cine"]);
 	expect(toggleText(el)).toBe("Filters");

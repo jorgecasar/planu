@@ -141,6 +141,7 @@ export class PlanuEventFilters extends LitElement {
 	#renderToolbar() {
 		const count = countDrawerFilters({
 			ownership: this.ownership,
+			preset: this.#preset,
 			from: this.from,
 			to: this.to,
 			tags: this.tags,
