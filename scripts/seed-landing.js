@@ -11,6 +11,7 @@
  * Writes as the user, through `firestore.rules`, like `seed-emulator.js`, and
  * dates are relative to today so the list always shows what is coming.
  */
+import { randomUUID } from "node:crypto";
 import { COVER_NAMES, coverUrl } from "./landing-covers.js";
 import {
 	EVENTS,
@@ -20,6 +21,11 @@ import {
 	PASSWORD,
 } from "./landing-demo.js";
 import { openVerifiedSession } from "./seed-session.js";
+import {
+	buildSeedEventFields,
+	createEventWrites,
+	deleteEventWrites,
+} from "./seed-writes.js";
 
 const FIRESTORE =
 	"http://localhost:8181/v1/projects/demo-planu/databases/planu/documents";
@@ -39,6 +45,33 @@ async function json(url, options) {
 		throw new Error(`${response.status} ${url}\n${JSON.stringify(body)}`);
 	}
 	return body;
+}
+
+// `:commit` takes the document itself in `update` and the bare name in `delete`.
+const toRestWrite = (w) =>
+	w.delete ? { delete: w.delete.name } : { update: w.update.document };
+
+const commit = (headers, writes) =>
+	json(`${FIRESTORE}:commit`, {
+		method: "POST",
+		headers,
+		body: JSON.stringify({ writes: writes.map(toRestWrite) }),
+	});
+
+// A missing quota document means the account has not created any event yet.
+async function readQuota(headers, uid) {
+	const url = `${FIRESTORE}/userQuotas/${uid}`;
+	const response = await fetch(url, { headers });
+	if (response.status === 404) return null;
+	const body = await response.json();
+	if (!response.ok) {
+		throw new Error(`${response.status} ${url}\n${JSON.stringify(body)}`);
+	}
+	const { events, lastEventId } = body.fields;
+	return {
+		events: Number(events.integerValue),
+		lastEventId: lastEventId.stringValue,
+	};
 }
 
 if (EVENTS.some(({ cover }) => !COVER_NAMES.includes(cover))) {
@@ -72,34 +105,33 @@ async function seed(lang) {
 			},
 		}),
 	});
-	for (const row of previous.filter((r) => r.document)) {
-		await fetch(`http://localhost:8181/v1/${row.document.name}`, {
-			method: "DELETE",
-			headers,
-		});
+	// Shared events also match the query, and only their owner can delete them.
+	const own = previous.filter(
+		(r) => r.document?.fields.userId.stringValue === uid,
+	);
+	for (const row of own) {
+		const eventId = row.document.name.split("/").at(-1);
+		const quota = await readQuota(headers, uid);
+		await commit(headers, deleteEventWrites(uid, eventId, quota));
 	}
 	for (const event of EVENTS) {
 		const { title, location, description, tags } = event[lang];
-		await json(`${FIRESTORE}/events`, {
-			method: "POST",
-			headers,
-			body: JSON.stringify({
-				fields: {
-					title: text(title),
-					description: text(description),
-					location: text(location),
-					imageUrl: text(coverUrl(event.cover)),
-					userId: text(uid),
-					memberIds: { arrayValue: { values: [text(uid)] } },
-					roles: { mapValue: { fields: {} } },
-					tags: { arrayValue: { values: tags.map(text) } },
-					allDay: { booleanValue: false },
-					startDate: { timestampValue: at(event.days, event.hour) },
-					endDate: { timestampValue: at(event.days, event.hour + 2) },
-					createdAt: { timestampValue: new Date().toISOString() },
-				},
+		const document = {
+			id: randomUUID(),
+			fields: buildSeedEventFields(uid, {
+				title,
+				description,
+				location,
+				imageUrl: coverUrl(event.cover),
+				tags,
+				allDay: false,
+				startDate: at(event.days, event.hour),
+				endDate: at(event.days, event.hour + 2),
+				createdAt: new Date().toISOString(),
 			}),
-		});
+		};
+		const quota = await readQuota(headers, uid);
+		await commit(headers, createEventWrites(uid, document, quota));
 	}
 	console.log(`${EVENTS.length} events for ${email}`);
 }

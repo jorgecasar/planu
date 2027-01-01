@@ -26,7 +26,11 @@
  */
 import { randomUUID } from "node:crypto";
 import { openVerifiedSession } from "./seed-session.js";
-import { createEventWrites, deleteEventWrites } from "./seed-writes.js";
+import {
+	buildSeedEventFields,
+	createEventWrites,
+	deleteEventWrites,
+} from "./seed-writes.js";
 
 const PROYECTO = "demo-planu";
 const BASE_DE_DATOS = "planu";
@@ -237,42 +241,23 @@ for (const [
 ] of EVENTOS) {
 	const evento = {
 		id: randomUUID(),
-		fields: {
-			title: { stringValue: title },
-			description: {
-				stringValue: "Sembrado para probar el orden y la agrupación.",
-			},
-			location: { stringValue: location },
-			imageUrl: { stringValue: "" },
-			userId: { stringValue: uid },
-			memberIds: { arrayValue: { values: [{ stringValue: uid }] } },
-			roles: { mapValue: { fields: {} } },
-			tags: { arrayValue: { values: tags.map((t) => ({ stringValue: t })) } },
-			allDay: { booleanValue: allDay },
+		fields: buildSeedEventFields(uid, {
+			title,
+			description: "Sembrado para probar el orden y la agrupación.",
+			location,
+			imageUrl: "",
+			tags,
+			allDay,
 			startDate:
 				ini === null
-					? { nullValue: null }
-					: {
-							timestampValue: dia(
-								ini,
-								horaIni?.[0] ?? 10,
-								horaIni?.[1] ?? 0,
-								allDay,
-							),
-						},
+					? null
+					: dia(ini, horaIni?.[0] ?? 10, horaIni?.[1] ?? 0, allDay),
 			endDate:
 				fin === null
-					? { nullValue: null }
-					: {
-							timestampValue: dia(
-								fin,
-								horaFin?.[0] ?? 20,
-								horaFin?.[1] ?? 0,
-								allDay,
-							),
-						},
-			createdAt: { timestampValue: creado(hecho) },
-		},
+					? null
+					: dia(fin, horaFin?.[0] ?? 20, horaFin?.[1] ?? 0, allDay),
+			createdAt: creado(hecho),
+		}),
 	};
 	await commit(createEventWrites(uid, evento, await leerCuota()));
 	n += 1;
