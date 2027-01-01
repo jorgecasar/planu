@@ -1,6 +1,12 @@
-import { createHash } from "node:crypto";
+import type { Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
+import {
+	accountComment,
+	callGithub,
+	ISSUES_URL,
+	reportLimitPrefix,
+} from "./report-trail.js";
 import { requireLiveAccount } from "./reserve-username.js";
 import {
 	dailyWindow,
@@ -13,9 +19,6 @@ const REPORTS_PER_ACCOUNT_PER_DAY = 10;
 const REPORTS_PER_DAY = 30;
 const MAX_ANSWERS_LENGTH = 2000;
 const MAX_DEVICE_FIELD_LENGTH = 512;
-const GITHUB_TIMEOUT_MS = 10_000;
-const ISSUES_URL =
-	"https://api.github.com/repos/jorgecasar/planu-reports/issues";
 
 /** The questions of each form, as in `.github/ISSUE_TEMPLATE`. */
 const FORMS = {
@@ -48,6 +51,7 @@ export interface ReportProblemDeps {
 	token: string;
 	fetch: typeof globalThis.fetch;
 	now: Date;
+	firestore: Pick<Firestore, "collection">;
 }
 
 function invalid(message: string): HttpsError {
@@ -101,9 +105,8 @@ async function spendQuota(
 	{ store, now }: ReportProblemDeps,
 ): Promise<void> {
 	const { day, dayEnd } = dailyWindow(now);
-	const account = createHash("sha256").update(uid).digest("hex");
 	const quotas = [
-		[`report_${account}_${day}`, REPORTS_PER_ACCOUNT_PER_DAY],
+		[`${reportLimitPrefix(uid)}${day}`, REPORTS_PER_ACCOUNT_PER_DAY],
 		[`reportAll_${day}`, REPORTS_PER_DAY],
 	] as const;
 	for (const [key, cap] of quotas) {
@@ -130,26 +133,56 @@ function toIssue({ type, fields }: Report) {
 	return { title, body: fenced(text), labels: ["por-revisar", label] };
 }
 
-/** The status of GitHub's answer; 0 when there was none. */
-async function postIssue(
-	report: Report,
-	{ token, fetch }: ReportProblemDeps,
-): Promise<number> {
+/** The number of the new issue, if GitHub's answer carries one. */
+async function issueNumber(response: Response): Promise<number | undefined> {
 	try {
-		const response = await fetch(ISSUES_URL, {
-			method: "POST",
-			headers: {
-				accept: "application/vnd.github+json",
-				authorization: `Bearer ${token}`,
-				"user-agent": "planu-functions",
-			},
-			body: JSON.stringify(toIssue(report)),
-			signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-		});
-		return response.status;
+		const { number } = asRecord(await response.json());
+		return Number.isSafeInteger(number) ? (number as number) : undefined;
 	} catch {
-		// The cause is dropped on purpose: it may quote the request.
-		return 0;
+		return undefined;
+	}
+}
+
+async function storeRecord(
+	number: number,
+	uid: string,
+	type: ReportType,
+	{ firestore, now }: ReportProblemDeps,
+): Promise<boolean> {
+	try {
+		await firestore
+			.collection("reports")
+			.doc(String(number))
+			.set({ uid, type, date: now, status: "open" });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Ties the sent report to its account: the record first, which is what deletion
+ * goes by, then the comment. A failure is only logged: the report is sent.
+ */
+async function leaveTrail(
+	response: Response,
+	uid: string,
+	type: ReportType,
+	deps: ReportProblemDeps,
+): Promise<void> {
+	const number = await issueNumber(response);
+	if (number === undefined || !(await storeRecord(number, uid, type, deps))) {
+		logger.error("Report sent but its record was not stored");
+		return;
+	}
+	const comment = await callGithub(`${ISSUES_URL}/${number}/comments`, deps, {
+		method: "POST",
+		body: JSON.stringify({ body: accountComment(uid) }),
+	});
+	if (comment?.status !== 201) {
+		logger.error("Report sent but its account comment was not", {
+			status: comment?.status ?? 0,
+		});
 	}
 }
 
@@ -165,10 +198,16 @@ export async function handleReportProblem(
 	const report = parseReport(data);
 	await requireLiveAccount(uid);
 	await spendQuota(uid, deps);
-	const status = await postIssue(report, deps);
-	if (status !== 201) {
-		logger.error("Report not sent to GitHub", { status });
+	const response = await callGithub(ISSUES_URL, deps, {
+		method: "POST",
+		body: JSON.stringify(toIssue(report)),
+	});
+	if (response?.status !== 201) {
+		logger.error("Report not sent to GitHub", {
+			status: response?.status ?? 0,
+		});
 		throw new HttpsError("unavailable", "The report could not be sent");
 	}
+	await leaveTrail(response, uid, report.type, deps);
 	return { ok: true };
 }
