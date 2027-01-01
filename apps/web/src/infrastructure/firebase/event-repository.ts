@@ -50,6 +50,8 @@ export function toContent(values: PlanuEvent) {
 		startDate: values.startDate ? Timestamp.fromDate(values.startDate) : null,
 		endDate: values.endDate ? Timestamp.fromDate(values.endDate) : null,
 		allDay: values.allDay,
+		// Only written when set, so a merge keeps the stored one (ADR 0049).
+		...(values.timeZone ? { timeZone: values.timeZone } : {}),
 		// Only written when set: absent means private (ADR 0035).
 		...(values.isPublic ? { isPublic: true } : {}),
 		tags: values.tags,

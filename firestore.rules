@@ -214,7 +214,7 @@ service cloud.firestore {
                   'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
                   'memberIds', 'roles', 'createdAt', 'tags', 'isPublic',
                   'kind', 'plannedAt', 'plannedDurationMin', 'coverFocus',
-                  'shifts', 'closedDays', 'updatedBy'])
+                  'shifts', 'closedDays', 'updatedBy', 'timeZone'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
             && isValidMembership(d)
@@ -258,6 +258,11 @@ service cloud.firestore {
             && (!('allDay' in d) || d.allDay is bool)
             // Optional for the same reason. It does not open reading.
             && (!('isPublic' in d) || d.isPublic is bool)
+            // HU-1325: IANA zone the hours were written in. Optional.
+            && (!('timeZone' in d)
+                || (d.timeZone is string
+                    && d.timeZone.size() > 0
+                    && d.timeZone.size() <= 64))
             && isValidCoverFocus(d)
             && isValidTags(d)
             && isValidPlan(d)
@@ -1056,6 +1061,21 @@ service cloud.firestore {
     // reaches a client.
     match /eventShareLinks/{linkId} {
       allow read, write: if false;
+    }
+
+    // Secret calendar subscription links (ADR 0050): server only.
+    match /calendarLinks/{uid} {
+      allow read, write: if false;
+    }
+
+    // Which account sent each report (HU-1369): written only by the server,
+    // read only by its owner.
+    match /reports/{id} {
+      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow list: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     // Rate limit counters (ADR 0038): server only, keyed by hashes.

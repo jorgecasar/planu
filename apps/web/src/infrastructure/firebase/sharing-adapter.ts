@@ -1,7 +1,8 @@
 /**
  * `SharingPort` adapter: the one file, along with its test, that knows
  * inviting, listing and managing an event's people touches Firestore.
- * `UsernamePort` lives here too: it reads the same `userProfiles` copy.
+ * `UsernamePort` lives here too: it reads the same `userProfiles` copy. So does
+ * `CalendarLinkPort`, which shares the way of calling a function.
  *
  * Moved here from the user directory and invitations modules, which used to
  * call Firestore directly (they now live in `firestore-schema/`) — see
@@ -28,6 +29,12 @@ import {
 	where,
 	writeBatch,
 } from "firebase/firestore";
+import {
+	CalendarLinkDailyLimitError,
+	type CalendarLinkPort,
+	type CalendarLinkStatus,
+	type CreatedCalendarLink,
+} from "../../application/ports/calendar-link.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type {
 	CreatedShareLink,
@@ -81,7 +88,8 @@ async function callFunction<Result>(
 	data:
 		| { eventId: string; token?: string }
 		| { username: string }
-		| { eventId: string; username: string; role: EventRole },
+		| { eventId: string; username: string; role: EventRole }
+		| Record<string, never>,
 ): Promise<Result> {
 	await startAppCheck(app, APP_CHECK_SITE_KEY);
 	const { getFunctions, httpsCallable } = await import("firebase/functions");
@@ -130,6 +138,48 @@ function shareLinkMethods(
 				eventId,
 				token,
 			}),
+	};
+}
+
+/** The `calendarFeed` function's address for this project, secret included. */
+function toCreatedCalendarLink(
+	projectId: string | undefined,
+	{ token, expiresAt }: { token?: string; expiresAt: string },
+): CreatedCalendarLink {
+	if (!projectId) throw new Error("The Firebase app has no project id");
+	if (!token) throw new Error("createCalendarLink returned no link");
+	const host = `${FUNCTIONS_REGION}-${projectId}.cloudfunctions.net`;
+	const address = `${host}/calendarFeed?token=${encodeURIComponent(token)}`;
+	return {
+		url: `https://${address}`,
+		webcalUrl: `webcal://${address}`,
+		expiresAt,
+	};
+}
+
+async function createCalendarLink(
+	app: FirebaseApp,
+): Promise<CreatedCalendarLink> {
+	try {
+		return toCreatedCalendarLink(
+			app.options.projectId,
+			await callFunction(app, "createCalendarLink", {}),
+		);
+	} catch (error) {
+		const { code } = Object(error) as { code?: unknown };
+		if (code !== "functions/resource-exhausted") throw error;
+		throw new CalendarLinkDailyLimitError({ cause: error });
+	}
+}
+
+/** `CalendarLinkPort` for the signed-in account. */
+export function createCalendarLinkAdapter(app: FirebaseApp): CalendarLinkPort {
+	return {
+		create: () => createCalendarLink(app),
+		status: () =>
+			callFunction<CalendarLinkStatus>(app, "getCalendarLinkStatus", {}),
+		revoke: () =>
+			callFunction<{ revoked: boolean }>(app, "revokeCalendarLink", {}),
 	};
 }
 
