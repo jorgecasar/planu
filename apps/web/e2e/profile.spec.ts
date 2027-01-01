@@ -48,7 +48,10 @@ test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
 	await page.goto("/app/profile");
 	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
 	await expect(page).toHaveURL(/\/app$/);
 	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 

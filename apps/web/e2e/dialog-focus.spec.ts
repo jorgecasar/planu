@@ -68,7 +68,7 @@ test("the share dialog traps Tab, closes on Escape and returns focus to the even
 	await expect.poll(() => focusPath(page)).toContain("planu-event-page");
 });
 
-test("the event editor page focuses the title and Back to my plans hands the keyboard back to the list", async ({
+test("the event editor page focuses the title and ‹ Planes hands the keyboard back to the list", async ({
 	page,
 }) => {
 	const email = newEmail();
@@ -76,7 +76,10 @@ test("the event editor page focuses the title and Back to my plans hands the key
 	await signIn(page, email);
 	await openEditorByHand(page);
 	await expect(page.getByLabel("Title")).toBeFocused();
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
 	await expectBackOnList(page);
 	await expect(page.getByLabel("Title")).toBeHidden();
 	// Tab needs something to land on: the list is painted after the URL changes.
