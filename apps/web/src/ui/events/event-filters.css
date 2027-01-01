@@ -11,9 +11,23 @@ form {
 	gap: var(--wa-space-s);
 }
 
+/* Under 15rem (narrower than any phone) search always takes its own row:
+   the basis turns huge there, so «Clear filters» adds no height. */
 wa-input[type="search"] {
-	flex: 1 1 6rem;
+	flex: 1 1 max(6rem, (15rem - 100%) * 999);
 	min-inline-size: 0;
+}
+
+/* Phones, only while filtered: search takes its own row, so «Clear filters»
+   sits beside «Filters» without narrowing it. Unfiltered, both share a row. */
+@media (max-width: 40rem) {
+	wa-input[type="search"]:has(~ wa-button.clear) {
+		flex-basis: 100%;
+	}
+
+	form > wa-button.clear {
+		align-self: center;
+	}
 }
 
 /* Heading face, like the other titles (typography.ts covers wa-dialog). */
