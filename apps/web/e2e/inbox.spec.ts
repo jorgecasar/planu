@@ -160,6 +160,55 @@ test("the header counts pending invitations, and the inbox answers them", async 
 	await guestPage.context().close();
 });
 
+test("a declined invitation can be moved back to pending and accepted", async ({
+	page,
+	browser,
+}) => {
+	const owner = newEmail();
+	const guest = newEmail();
+	const title = newTitle("Concierto");
+	await createVerifiedAccount(page, owner);
+	await createVerifiedAccount(page, guest);
+	const guestPage = await openSecondSession(browser, guest);
+
+	await signIn(page, owner);
+	await createEvent(page, title);
+	await invite(page, title, guest);
+
+	await inboxLink(guestPage).click();
+	const pending = guestPage
+		.locator("planu-invitations-inbox")
+		.getByRole("listitem")
+		.filter({ hasText: title });
+	const answered = guestPage
+		.locator("planu-invite-history")
+		.getByRole("listitem")
+		.filter({ hasText: title });
+
+	await pending.getByRole("button", { name: "Decline" }).click();
+	await expect(pending).toHaveCount(0);
+	await expect(answered).toContainText("Declined");
+
+	const results = await axeBuilder(guestPage).analyze();
+	expect(results.violations).toEqual([]);
+
+	await answered.getByRole("button", { name: "Move back to pending" }).click();
+	await expect(answered).toHaveCount(0);
+	await pending.getByRole("button", { name: "Accept" }).click();
+	await expect(pending).toHaveCount(0);
+	await expect(answered).toContainText("Accepted");
+
+	await guestPage
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
+	await expect(
+		guestPage.getByRole("heading", { name: title, exact: true }),
+	).toBeVisible();
+
+	await guestPage.context().close();
+});
+
 test("an unverified account sees its identity on My account, but not the inbox", async ({
 	page,
 }) => {
