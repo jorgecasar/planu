@@ -181,7 +181,7 @@ export function privacyPage(): TemplateResult {
 				)}
 			</p>
 
-			<h2>${msg("Notifications")}</h2>
+			<h2>${msg("Push notifications")}</h2>
 			<p>
 				${msg(
 					"Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and shared plans that change or are cancelled. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.",

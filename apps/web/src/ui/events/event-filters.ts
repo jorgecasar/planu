@@ -206,7 +206,6 @@ export class PlanuEventFilters extends LitElement {
 		return html`<wa-button
 			class="clear"
 			appearance="plain"
-			size="xs"
 			@click=${this.#clear}
 		>
 			${msg("Clear filters")}
