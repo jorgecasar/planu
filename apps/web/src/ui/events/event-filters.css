@@ -28,6 +28,11 @@ wa-input[type="search"] {
 	form > wa-button.clear {
 		align-self: center;
 	}
+
+	/* A finger needs 44px, and the two buttons of the row match. */
+	form > wa-button::part(base) {
+		min-block-size: 44px;
+	}
 }
 
 /* Heading face, like the other titles (typography.ts covers wa-dialog). */

@@ -179,8 +179,16 @@ export class PlanuApp extends LitElement {
 				background: var(--wa-color-surface-default);
 			}
 
+			.sections .count {
+				flex: none;
+			}
+
 			.sections a {
 				flex: 1;
+				flex-wrap: wrap;
+				min-width: 0;
+				padding-inline: var(--wa-space-2xs);
+				overflow-wrap: anywhere;
 				min-block-size: 3.5rem;
 				font-size: var(--wa-font-size-s);
 			}
