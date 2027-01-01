@@ -28,6 +28,23 @@ function toPlanFields({ plannedAt, plannedDurationMin }: Plan): PlanFields {
 }
 
 /**
+ * The plan the submitted form holds, empty when there is none; `undefined`
+ * when only one of day and time is written.
+ */
+export function readPlanFields(data: FormData): Plan | undefined {
+	const text = (name: keyof PlanFields) => String(data.get(name) ?? "");
+	const day = text("plannedDate");
+	const time = text("plannedTime");
+	if (!day && !time) return {};
+	if (!day || !time) return undefined;
+	const duration = text("plannedDurationMin");
+	return {
+		plannedAt: new Date(`${day}T${time}:00`),
+		...(duration ? { plannedDurationMin: Number(duration) } : {}),
+	};
+}
+
+/**
  * The plan of a `window` event in the editor (ADR 0032): a day within the
  * period, a time and a duration. The host decides when to render it.
  */
@@ -64,23 +81,6 @@ export class PlanField {
 		const at = time ?? fields.plannedTime;
 		if (!fields.plannedDate || !at) return undefined;
 		return new Date(`${fields.plannedDate}T${at}:00`);
-	}
-
-	/**
-	 * The plan the submitted form holds, empty when there is none; `undefined`
-	 * when only one of day and time is written.
-	 */
-	read(data: FormData): Plan | undefined {
-		const text = (name: keyof PlanFields) => String(data.get(name) ?? "");
-		const day = text("plannedDate");
-		const time = text("plannedTime");
-		if (!day && !time) return {};
-		if (!day || !time) return undefined;
-		const duration = text("plannedDurationMin");
-		return {
-			plannedAt: new Date(`${day}T${time}:00`),
-			...(duration ? { plannedDurationMin: Number(duration) } : {}),
-		};
 	}
 
 	/** `warning` is about the day and time, so it sits right after them. */

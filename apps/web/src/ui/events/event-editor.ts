@@ -6,9 +6,8 @@ import "@awesome.me/webawesome/dist/components/textarea/textarea.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ifDefined } from "lit/directives/if-defined.js";
 import {
 	eventRepositoryContext,
 	imageStoreContext,
@@ -25,13 +24,11 @@ import {
 } from "../../application/ports/analytics.js";
 import {
 	type CloudAiPort,
-	type CloudAiUsage,
 	cloudAiContext,
 } from "../../application/ports/cloud-ai.js";
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
 import type { ImageStorePort } from "../../application/ports/image-store.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import { saveEvent } from "../../application/save-event.js";
 import {
 	aiNeedsNetwork,
 	canOffer,
@@ -39,66 +36,46 @@ import {
 	type ModelAvailability,
 } from "../../domain/ai-availability.js";
 import {
-	describeCloudUsage,
-	describeInferenceSource,
-	type InferenceSourceName,
-} from "../../domain/ai-policy.js";
-import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
-import {
-	changeDateField,
-	clearEdges,
-	type DateFields,
-	endOnStartDay,
-	followStart,
-	fromDateFields,
-	isNextDayEnd,
-	oneDayEndDate,
-	startMoment,
-	toDateFields,
-} from "../../domain/date-fields.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
-import type { FailedPageRead } from "../../domain/event-from-links.js";
-import { writableEventSchema } from "../../domain/event-period.js";
-import { spansSeveralDays } from "../../domain/event-plan.js";
-import { timeZoneToSave } from "../../domain/event-time-zone.js";
-import {
-	type OpeningHours,
-	planWarning,
-	shouldWarnOutsideHours,
-} from "../../domain/opening-hours.js";
-import {
-	explainPageReason,
-	type PageReadErrorReason,
-} from "../../domain/page-read-error.js";
+import type { OpeningHours } from "../../domain/opening-hours.js";
 import { normalizeTags } from "../../domain/tags.js";
-import { getLocale } from "../../i18n/localization.js";
 import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { cloudReachable } from "./ai-model-session.js";
 import { CoverField, coverFieldStyles } from "./cover-field.js";
+import {
+	DraftEditorElement,
+	renderDraftNotices,
+	renderTagsWithSuggestions,
+	resolveEditorAiAvailability,
+} from "./event-editor-ai.js";
+import { EditorDates, editorDatesStyles } from "./event-editor-dates.js";
+import { EditorPlan } from "./event-editor-plan.js";
+import {
+	renderEditorActions,
+	showFieldError,
+	submitEventEditor,
+} from "./event-editor-save.js";
+import { editorStyles } from "./event-editor-styles.js";
 import { renderExtrasSection } from "./extras-section.js";
 import { renderSection, revealSection } from "./form-section.js";
-import { type Hours, HoursField, hoursFieldStyles } from "./hours-field.js";
-import { renderHoursWarning } from "./hours-warning.js";
+import { hoursFieldStyles } from "./hours-field.js";
 import {
 	type How,
 	howQuestionStyles,
 	renderHowQuestion,
-	selectHow,
 } from "./how-question.js";
 import { LeaveGuard } from "./leave-guard.js";
 import { PinnedActions, pinnedActionsStyles } from "./pinned-actions.js";
-import { PlanField } from "./plan-field.js";
 import { TagField, tagFieldStyles } from "./tag-field.js";
 import { TagSuggestionController } from "./tag-suggestion-controller.js";
 
-// `section.editing` pads itself: the "New event" page already pads its own.
 @customElement("planu-event-editor")
-export class PlanuEventEditor extends LitElement {
+export class PlanuEventEditor extends DraftEditorElement {
 	static override styles = [
 		webAwesomeStyles,
 		tagFieldStyles,
@@ -106,60 +83,8 @@ export class PlanuEventEditor extends LitElement {
 		pinnedActionsStyles,
 		hoursFieldStyles,
 		howQuestionStyles,
-		css`
-		:host {
-			display: block;
-			max-inline-size: 40rem;
-			margin-inline: auto;
-		}
-
-		section.editing {
-			padding: var(--wa-space-l);
-		}
-
-		h2 {
-			margin-block: 0 var(--wa-space-m);
-		}
-
-		form {
-			display: flex;
-			flex-direction: column;
-			gap: var(--wa-space-m);
-		}
-
-		fieldset {
-			min-inline-size: 0;
-			margin: 0;
-		}
-
-		[data-failed-urls] {
-			overflow-wrap: anywhere;
-		}
-
-		.dates {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--wa-space-m);
-			padding: 0;
-			border: 0;
-		}
-
-		.dates > legend {
-			padding: 0;
-			margin-block-end: var(--wa-space-xs);
-			font-size: var(--wa-font-size-s);
-			color: var(--wa-color-text-quiet);
-		}
-
-		.dates > * {
-			flex: 1 1 10rem;
-			min-inline-size: 0;
-		}
-
-		.dates > :is(wa-button, wa-callout, details, small) {
-			flex-basis: 100%;
-		}
-		`,
+		editorDatesStyles,
+		editorStyles,
 	];
 
 	@property({ type: Boolean }) open = false;
@@ -169,50 +94,6 @@ export class PlanuEventEditor extends LitElement {
 
 	/** The day a new plan opens on, when the person already chose it. */
 	@property({ attribute: false }) day: Date | undefined;
-
-	/** Values proposed by the AI to prefill a new event. */
-	@property({ attribute: false }) draft: Partial<PlanuEvent> | undefined;
-
-	/**
-	 * Where the generation resolved, to tell the user about it; `null` when
-	 * nothing generated the draft, which the person wrote or shared.
-	 */
-	@property({ attribute: false }) draftSource:
-		| InferenceSourceName
-		| null
-		| undefined;
-
-	/**
-	 * Tokens the server counted for a cloud generation; never set on device.
-	 * Set by the "New event" page, which ran the generator, as
-	 * `coverUploadFailed` is.
-	 */
-	@property({ attribute: false }) draftUsage: CloudAiUsage | undefined;
-	@property({ type: Boolean }) coverUploadFailed = false;
-
-	/** Links whose page the generator could not read. */
-	@property({ attribute: false }) failedUrls: readonly string[] = [];
-
-	/** Why each of them failed, in the same order as `failedUrls`. May carry more fields than shown here; the editor only reads `url` and `reason`. */
-	@property({ attribute: false })
-	failedPageReads: readonly (FailedPageRead & {
-		message?: string;
-		cause?: unknown;
-	})[] = [];
-
-	/**
-	 * Whether `draft` is T33's sample event and not something the AI
-	 * proposed.
-	 *
-	 * Not inferred from `draftSource === undefined`: that value already
-	 * meant "it was generated, but where isn't known" (see
-	 * `describeInferenceSource`), and reusing it here would have made the
-	 * sample announce itself as "Generated by AI", which is simply false.
-	 */
-	@property({ type: Boolean }) isSample = false;
-
-	/** Whether `draft` copies another plan: nothing generated it. */
-	@property({ attribute: false }) copy = false;
 
 	/**
 	 * Whether the account has no events yet, so creating one now is its
@@ -244,34 +125,15 @@ export class PlanuEventEditor extends LitElement {
 	@consume({ context: analyticsContext, subscribe: true })
 	private analytics: AnalyticsPort = noopAnalytics;
 
-	/**
-	 * What the user has typed in the four date/time fields so far. It only
-	 * feeds the `min`/`max` limits: the fields keep their own `.value`,
-	 * read on submit, so a draft or AI-generated value is never overwritten.
-	 */
-	@state() private typedDates: Partial<DateFields> = {};
-
-	/**
-	 * Whether the end is empty or still the default `followStart` put there
-	 * (HU-786), so it keeps following the start. An end the person writes,
-	 * or one the event or the draft already brought, is theirs.
-	 */
-	#endIsAuto = true;
-
-	/** The answer to "What is it like?", once the person gives one. */
-	@state() private chosenHow: How | undefined;
-
-	/** Picking one day moved the end date: said under the question. */
-	@state() private endMatched = false;
-
-	/** A typed end was pulled back to the start: said under the end fields. */
-	@state() private endCorrected = false;
-
-	private readonly planField = new PlanField(this, {
+	private readonly dates = new EditorDates(this, {
+		getSource: () => ({ day: this.day, ...this.event, ...this.draft }),
+		isOneDay: (now) =>
+			this.plan.selected({ ...this.event, ...this.draft }, now) === "single",
 		onEdit: () => this.#onEdit(),
 	});
 
-	private readonly hoursField = new HoursField(this, {
+	private readonly plan = new EditorPlan(this, {
+		getOpeningHours: () => this.openingHours,
 		onEdit: () => this.#onEdit(),
 	});
 
@@ -342,11 +204,7 @@ export class PlanuEventEditor extends LitElement {
 		// A new form (reopened, other event, new draft) starts from its own
 		// dates, not from what was typed into the previous one.
 		if (changed.has("open") || changed.has("event") || changed.has("draft")) {
-			this.typedDates = {};
-			// An end time only exists with an end date (it is read from it), so
-			// "no end date" is the same test the inputs use later: `!endDate &&
-			// !endTime`.
-			this.#endIsAuto = !{ ...this.event, ...this.draft }.endDate;
+			this.dates.restart({ ...this.event, ...this.draft });
 		}
 		// A sync of the same event from another device keeps what was typed.
 		const before = changed.get("event") as StoredEvent | undefined;
@@ -354,11 +212,8 @@ export class PlanuEventEditor extends LitElement {
 		if (changed.has("open") || changed.has("draft") || otherEvent) {
 			this.#touched = false;
 			this.leaveGuard.arm();
-			this.chosenHow = undefined;
-			this.endMatched = false;
-			this.endCorrected = false;
-			this.planField.reset();
-			this.hoursField.reset();
+			this.dates.clearNotices();
+			this.plan.reset();
 		}
 		// On opening, the form starts from what's being edited or from what
 		// the AI proposed. Without this the form would keep the previous
@@ -403,10 +258,17 @@ export class PlanuEventEditor extends LitElement {
 	 * next —a download that finishes, for example—.
 	 */
 	async #refreshAiAvailability(): Promise<void> {
-		this.localAvailability = await checkAvailability();
-		this.aiAvailable =
-			canOffer(this.localAvailability) ||
-			(await cloudReachable(this.user, this.cloudAi !== undefined));
+		const { aiAvailable } = await resolveEditorAiAvailability({
+			checkAvailability,
+			canOffer,
+			cloudReachable,
+			user: this.user,
+			hasCloudAi: this.cloudAi !== undefined,
+			onLocal: (availability) => {
+				this.localAvailability = availability;
+			},
+		});
+		this.aiAvailable = aiAvailable;
 	}
 
 	override render() {
@@ -420,60 +282,12 @@ export class PlanuEventEditor extends LitElement {
 				aria-label=${editing ? msg("Edit plan") : msg("New plan")}
 			>
 				${editing ? html`<h2>${msg("Edit plan")}</h2>` : nothing}
-				${
-					this.draftSource !== null && this.draft && !this.copy
-						? html`<wa-callout variant="neutral">
-								${
-									this.isSample
-										? msg(
-												"This is a sample plan. Change anything you like, then save it.",
-											)
-										: html`${describeInferenceSource(this.draftSource)}.
-											${msg("Review the details before saving.")}`
-								}
-								${
-									this.draftSource === "in_cloud" && this.draftUsage
-										? html`<small data-ai-usage role="status"
-												>${describeCloudUsage(this.draftUsage, getLocale())}</small
-											>`
-										: nothing
-								}
-							</wa-callout>`
-						: nothing
-				}
-
-				${
-					this.coverUploadFailed && this.draft
-						? html`<wa-callout variant="warning" data-cover-upload-failed role="status">
-								${msg("The cover image couldn't be uploaded. The plan is ready to review; you can add a cover by hand.")}
-							</wa-callout>`
-						: nothing
-				}
-
-				${this.#renderFailedUrls()}
+				${renderDraftNotices(this)}
 
 				${this.#renderForm(initial)}
 				${this.leaveGuard.render()}
 			</section>
 		`;
-	}
-
-	#renderFailedUrls() {
-		if (!this.draft) return nothing;
-		const failed: { url: string; reason?: PageReadErrorReason }[] =
-			this.failedPageReads.length > 0
-				? [...this.failedPageReads]
-				: this.failedUrls.map((url) => ({ url }));
-		if (failed.length === 0) return nothing;
-		return html`<wa-callout variant="warning" data-failed-urls role="status">
-			${msg("Couldn't read these pages:")}
-			${failed.map(
-				({ url, reason }) => html`
-					<br /><a href=${url} target="_blank" rel="noreferrer">${url}</a>
-					${reason ? html` – ${explainPageReason(reason)}` : nothing}
-				`,
-			)}
-		</wa-callout>`;
 	}
 
 	#onEdit(): void {
@@ -503,9 +317,8 @@ export class PlanuEventEditor extends LitElement {
 	 * event's values.
 	 */
 	#renderForm(initial: Partial<PlanuEvent>) {
-		const dates = this.#shownDates();
-		const live = { ...dates, ...this.typedDates };
-		const how = this.#selectedHow(initial, live);
+		const live = this.dates.current();
+		const how = this.plan.selected(initial, live);
 		return html`
 			<form id="event-form" @submit=${this.#onSubmit} @invalid=${this.#onInvalid}
 				@input=${this.#onEdit} @change=${this.#onEdit}>
@@ -518,14 +331,10 @@ export class PlanuEventEditor extends LitElement {
 						.value=${initial.title ?? ""}
 					></wa-input>
 
-					${renderHowQuestion(how, this.endMatched, this.#onHowChange, this.event)}
-					${this.#renderWhen(dates, live, how === "single")}
-					${
-						how === "window"
-							? [this.#renderHours(initial), this.#renderPlan(initial, live)]
-							: nothing
-					}
-					${this.#renderStartWarning(initial, live, how)}
+					${renderHowQuestion(how, this.dates.endMatched, this.#onHowChange, this.event)}
+					${this.dates.render(how === "single")}
+					${this.plan.render(initial, live, how)}
+					${this.plan.renderStartWarning(initial, live, how)}
 
 					<wa-input
 						name="location"
@@ -543,18 +352,17 @@ export class PlanuEventEditor extends LitElement {
 						"tags",
 						html`+ ${msg("Tags")}`,
 						Boolean(initial.tags?.length),
-						this.tagField.render(this.knownTags, (full) =>
-							this.tagSuggestions.render({
-								available: this.aiAvailable,
-								full,
-								offline: aiNeedsNetwork(
-									this.#network.online,
-									this.localAvailability,
-								),
-								onSuggest: () => void this.#onSuggestTags(),
-								onAccept: (tag) => this.#addAiSuggestedTag(tag),
-							}),
-						),
+						renderTagsWithSuggestions({
+							tagField: this.tagField,
+							suggestions: this.tagSuggestions,
+							knownTags: this.knownTags,
+							available: this.aiAvailable,
+							offline: aiNeedsNetwork(
+								this.#network.online,
+								this.localAvailability,
+							),
+							readField: (name) => this.#fieldValue(name),
+						}),
 					)}
 					${renderExtrasSection(
 						initial,
@@ -562,280 +370,27 @@ export class PlanuEventEditor extends LitElement {
 						this.coverField.render(),
 					)}
 
-					${
-						// By the buttons, where the person is when saving fails.
-						this.error
-							? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
-							: nothing
-					}
-					<div class="actions wa-cluster wa-justify-content-end">
-						<wa-button appearance="outlined" data-cancel @click=${this.#close}>
-							${msg("Cancel")}
-						</wa-button>
-						<wa-button
-							variant="brand"
-							type="submit"
-							?disabled=${this.saving || this.coverField.uploading}
-						>
-							${this.saving ? msg("Saving…") : msg("Save plan")}
-						</wa-button>
-					</div>
+					${renderEditorActions({
+						error: this.error,
+						saving: this.saving,
+						uploading: this.coverField.uploading,
+						onCancel: this.#close,
+					})}
 				</form>
 		`;
 	}
 
-	/**
-	 * Writes a field's error right below its control and focuses it. One with
-	 * no control on screen goes by the buttons.
-	 */
 	#fail(message: string, field?: PropertyKey): void {
-		const root = this.renderRoot;
-		root.querySelector("[data-field-error]")?.remove();
-		revealSection(root, field);
-		const name = field === "plannedAt" ? "plannedDate" : String(field);
-		const control = root.querySelector<HTMLElement>(
-			name === "hours"
-				? "[data-field=hours] wa-input,[data-add-shift]"
-				: `[name="${name}"]`,
-		);
-		this.error = control ? "" : message;
-		if (!control) return;
-		const note = document.createElement("small");
-		note.role = "alert";
-		note.dataset["fieldError"] = name;
-		note.style.color = "var(--wa-color-danger-on-quiet)";
-		note.textContent = message;
-		control.after(note);
-		control.focus();
-	}
-
-	/** One day asks for no end date, so its groups need no legend. */
-	#renderWhen(dates: DateFields, live: DateFields, oneDay: boolean) {
-		return html`<fieldset class="wa-stack" @change=${this.#onDateChange}>
-			<legend>${msg("When")}</legend>
-			<fieldset class="dates">
-				${oneDay ? nothing : html`<legend>${msg("Starts (optional)")}</legend>`}
-				<wa-input
-					type="date"
-					name="startDate"
-					label=${oneDay ? msg("Day") : msg("Start date")}
-					max=${ifDefined((!oneDay && live.endDate) || undefined)}
-					.value=${dates.startDate}
-				></wa-input>
-				<wa-input
-					type="time"
-					name="startTime"
-					label=${oneDay ? msg("Starts") : msg("Start time")}
-					.value=${dates.startTime}
-				></wa-input>
-				${oneDay ? nothing : this.#renderClear("start", msg("Clear start"), live)}
-			</fieldset>
-			<fieldset class="dates">
-				${oneDay ? nothing : html`<legend>${msg("Ends (optional)")}</legend>`}
-				${oneDay ? nothing : this.#renderEndDate(live)}
-				${this.#renderEndTime(dates, live, oneDay)}
-				${
-					oneDay
-						? this.#renderClearDay(live)
-						: this.#renderClear("end", msg("Clear end"), live)
-				}
-				${this.#renderEndCorrected()}
-			</fieldset>
-		</fieldset>`;
-	}
-
-	/** Bound to `live`: the field is created again after "One day". */
-	#renderEndDate(live: DateFields) {
-		return html`<wa-input
-			type="date"
-			name="endDate"
-			label=${msg("End date")}
-			min=${ifDefined(live.startDate || undefined)}
-			.value=${live.endDate}
-		></wa-input>`;
-	}
-
-	#renderEndTime(dates: DateFields, live: DateFields, oneDay: boolean) {
-		// Same day: the end can't come before the start. In "One day" an
-		// earlier end means the next day instead.
-		const sameDay = live.startDate !== "" && live.startDate === live.endDate;
-		const min = (!oneDay && sameDay && live.startTime) || undefined;
-		const nextDay = oneDay && isNextDayEnd(live);
-		return html`<wa-input
-			type="time"
-			name="endTime"
-			label=${oneDay ? msg("Ends") : msg("End time")}
-			hint=${ifDefined(nextDay ? msg("Ends the next day.") : undefined)}
-			min=${ifDefined(min)}
-			enterkeyhint="done"
-			.value=${dates.endTime}
-		></wa-input>`;
-	}
-
-	#renderEndCorrected() {
-		if (!this.endCorrected) return nothing;
-		return html`<small role="status" data-end-corrected
-			>${msg("The end was adjusted so it does not come before the start.")}</small
-		>`;
-	}
-
-	#renderClearDay(live: DateFields) {
-		if (!Object.values(live).join("")) return nothing;
-		return html`<wa-button
-			appearance="plain"
-			@click=${() => this.#clear("start", "end")}
-			>${msg("Clear date")}</wa-button
-		>`;
-	}
-
-	#selectedHow(initial: Partial<PlanuEvent>, dates: DateFields): How {
-		return selectHow(
-			this.chosenHow ?? initial.kind,
-			spansSeveralDays(fromDateFields(dates)),
-		);
-	}
-
-	/** Only "I pick which day I go" has a planned day. */
-	#renderPlan(initial: Partial<PlanuEvent>, live: DateFields) {
-		const warning = planWarning(
-			this.openingHours ?? this.hoursField.current(initial),
-			this.planField.day(initial),
-			this.planField.moment(initial),
-		);
-		return this.planField.render(initial, live, renderHoursWarning(warning));
-	}
-
-	/** ADR 0041: only a period event has shifts and closed days. */
-	#renderHours(initial: Partial<PlanuEvent>) {
-		return renderSection(
-			"hours",
-			msg("Opening hours"),
-			Boolean(initial.shifts?.length || initial.closedDays?.length),
-			this.hoursField.render(initial),
-		);
-	}
-
-	/**
-	 * A `multiDay` event drops its hours (ADR 0041). Without the fields on
-	 * screen, the stored ones are carried so an edit doesn't delete them.
-	 */
-	#readHours(how: How): { hours: Hours } | { error: string } {
-		if (how === "multiDay") return { hours: {} };
-		const stored: Partial<PlanuEvent> = { ...this.event, ...this.draft };
-		if (how === "window") return this.hoursField.read(stored);
-		const { shifts, closedDays } = stored;
-		return { hours: { shifts, closedDays } };
-	}
-
-	/**
-	 * A saved event nobody answered for, still showing what it opened with,
-	 * keeps its `kind`, set or not.
-	 */
-	#kindToSave(how: How): PlanuEvent["kind"] {
-		if (how === "single") return undefined;
-		const saved = this.event;
-		const untouched =
-			saved !== undefined &&
-			this.chosenHow === undefined &&
-			how === selectHow(saved.kind, spansSeveralDays(saved));
-		return untouched ? saved.kind : how;
-	}
-
-	/** Without plan fields, an untouched one-day event keeps its stored plan. */
-	#readPlan(how: How, data: FormData) {
-		const untouched =
-			this.chosenHow === undefined && Object.keys(this.typedDates).length === 0;
-		const { plannedAt, plannedDurationMin } = this.event ?? {};
-		if (how === "single" && untouched && plannedAt) {
-			return { plannedAt, plannedDurationMin };
-		}
-		return this.planField.read(data);
-	}
-
-	/** Without a planned day, a one-day period is judged by its start. */
-	#renderStartWarning(
-		initial: Partial<PlanuEvent>,
-		live: DateFields,
-		how: How,
-	) {
-		// A planned day is warned about next to its own fields.
-		if (how === "window" && this.planField.day(initial)) return nothing;
-		if (spansSeveralDays(fromDateFields(live))) return nothing;
-		const at = startMoment(live);
-		const event = { kind: how === "single" ? undefined : how };
-		if (!at || !shouldWarnOutsideHours(event, this.openingHours, at)) {
-			return nothing;
-		}
-		return renderHoursWarning("outsideHours");
+		this.error = showFieldError(this.renderRoot, message, field);
 	}
 
 	readonly #onHowChange = (domEvent: Event): void => {
-		this.chosenHow = (domEvent.target as HTMLInputElement).value as How;
-		this.endMatched = false;
-		if (this.chosenHow === "single") this.#matchEndToStart();
-		// Removed, not hidden: going back to `window` must not revive it.
-		if (this.chosenHow !== "multiDay") return;
-		this.planField.clear();
-		this.hoursField.clear();
+		const how = (domEvent.target as HTMLInputElement).value as How;
+		this.plan.choose(how);
+		this.dates.endMatched = false;
+		if (how === "single") this.dates.matchEndToStart();
+		this.requestUpdate();
 	};
-
-	/** One day: a period of several ends on the day it starts. */
-	#matchEndToStart(): void {
-		const next = endOnStartDay(this.#currentDates());
-		if (!next) return;
-		// Without an end time of its own, the end keeps following the start.
-		this.#endIsAuto = !next.endTime;
-		this.#writeDates(next);
-		this.typedDates = next;
-		this.endMatched = true;
-		this.endCorrected = false;
-	}
-
-	/**
-	 * Native date and time pickers can't always be emptied, on a phone above
-	 * all. Offered only while there is something to clear, and for the end only
-	 * without a start: a start alone can't be saved.
-	 */
-	#renderClear(edge: "start" | "end", label: string, live: DateFields) {
-		if (!live[`${edge}Date`] && !live[`${edge}Time`]) return nothing;
-		if (edge === "end" && (live.startDate || live.startTime)) return nothing;
-		return html`<wa-button appearance="plain" @click=${() => this.#clear(edge)}
-			>${label}</wa-button
-		>`;
-	}
-
-	/**
-	 * Empties one edge and leaves the other as it is; only a form with no dates
-	 * left goes back to an automatic end.
-	 */
-	#clear(...edges: ("start" | "end")[]): void {
-		const next = clearEdges(this.#currentDates(), edges);
-		this.#endIsAuto = !Object.values(next).join("");
-		this.#writeDates(next);
-		this.typedDates = next;
-		this.endMatched = false;
-		this.endCorrected = false;
-		this.#onEdit();
-		// The button goes away with the value: keep the focus in its group.
-		this.renderRoot
-			.querySelector<HTMLElement>(`[name="${edges[0]}Date"]`)
-			?.focus();
-	}
-
-	/** What the four fields hold now. */
-	#currentDates(): DateFields {
-		return { ...this.#shownDates(), ...this.typedDates };
-	}
-
-	/** Lit won't rewrite a field whose bound value didn't change. */
-	#writeDates(fields: DateFields): void {
-		for (const [key, value] of Object.entries(fields)) {
-			const input = this.renderRoot.querySelector<
-				HTMLElement & { value?: string }
-			>(`[name="${key}"]`);
-			if (input && input.value !== value) input.value = value;
-		}
-	}
 
 	/**
 	 * The browser blocks the submit on its own, and says nothing about a field
@@ -849,63 +404,6 @@ export class PlanuEventEditor extends LitElement {
 		},
 	};
 
-	/**
-	 * The dates the form opens with. An event with only a start — saved
-	 * before HU-786 — opens with its default end, so saving completes it.
-	 */
-	#shownDates(): DateFields {
-		const initial = { startDate: this.day, ...this.event, ...this.draft };
-		return followStart(toDateFields(initial), !initial.endDate);
-	}
-
-	/**
-	 * Tracks the date/time fields so the pickers can block impossible
-	 * ranges. The picker already greys out dates past the other end, but a
-	 * typed value can still land outside: it is pulled back to the limit.
-	 *
-	 * Changing the start fills or drags an automatic end (`followStart`);
-	 * writing the end makes it the person's, unless they empty it.
-	 */
-	#onDateChange(domEvent: Event): void {
-		const host = domEvent.target as HTMLElement & {
-			name?: string;
-			value?: string;
-		};
-		const name = host.name as keyof DateFields | undefined;
-		const now = this.#currentDates();
-		if (!name || !(name in now)) return;
-		const initial = { ...this.event, ...this.draft };
-		const oneDay = this.#selectedHow(initial, now) === "single";
-		const { value, next, endIsAuto } = changeDateField(
-			now,
-			name,
-			host.value ?? "",
-			{ endIsAuto: this.#endIsAuto, oneDay },
-		);
-		const corrected = (host.value ?? "") !== value;
-		if (corrected) host.value = value;
-		this.endCorrected = corrected && name.startsWith("end");
-		this.endMatched = false;
-		this.#endIsAuto = endIsAuto;
-		this.#writeDates(next);
-		this.typedDates = next;
-	}
-
-	/** The period the form holds; "One day" has no end date field to read. */
-	#readPeriod(how: How, text: (key: string) => string) {
-		const fields: DateFields = {
-			startDate: text("startDate"),
-			startTime: text("startTime"),
-			endDate: text("endDate"),
-			endTime: text("endTime"),
-		};
-		if (how === "single") {
-			const { endDate } = this.#currentDates();
-			fields.endDate = oneDayEndDate({ ...fields, endDate });
-		}
-		return fromDateFields(fields);
-	}
-
 	/** A `wa-input` can only take the focus once it has rendered its own input. */
 	async #focusTitle(): Promise<void> {
 		const title = this.renderRoot.querySelector<
@@ -913,14 +411,6 @@ export class PlanuEventEditor extends LitElement {
 		>('[name="title"]');
 		await title?.updateComplete;
 		title?.focus();
-	}
-
-	#addAiSuggestedTag(tag: string): void {
-		this.tagField.add(tag);
-		// It doesn't disappear from winning one: if the AI proposed three,
-		// accepting the first one shouldn't force repeating the save to get
-		// to the second.
-		this.tagSuggestions.accept(tag);
 	}
 
 	/** Pinned on a phone, Save can be pressed with its error out of sight. */
@@ -940,75 +430,31 @@ export class PlanuEventEditor extends LitElement {
 		const { eventRepository, user } = this;
 		if (!eventRepository || !user) return;
 
-		const data = new FormData(domEvent.target as HTMLFormElement);
-		const text = (key: string) => String(data.get(key) ?? "").trim();
-		const how = (text("kind") || "single") as How;
-		const { startDate, endDate, allDay } = this.#readPeriod(how, text);
-		const plan = this.#readPlan(how, data);
-		if (!plan) {
-			this.#fail(
-				msg("Choose both a day and a time for your plan."),
-				"plannedAt",
-			);
-			return;
-		}
-
-		const read = this.#readHours(how);
-		if ("error" in read) {
-			this.#fail(read.error, "hours");
-			return;
-		}
-
-		const parsed = writableEventSchema().safeParse({
-			...plan,
-			...read.hours,
-			title: text("title"),
-			description: text("description"),
-			location: text("location"),
-			startDate,
-			endDate,
-			allDay,
-			kind: this.#kindToSave(how),
-			imageUrl: this.coverField.imageUrl,
-			coverFocus: this.coverField.coverFocus,
-			infoUrl: text("infoUrl"),
-			userId: user.uid,
-			tags: this.tagField.tags,
-			isPublic: data.has("isPublic"),
+		const form = domEvent.target as HTMLFormElement;
+		const kind = String(new FormData(form).get("kind") ?? "").trim();
+		const result = await submitEventEditor({
+			form,
+			eventRepository,
+			user,
+			analytics: this.analytics,
+			event: this.event,
+			draft: this.draft,
+			isFirstEvent: this.isFirstEvent,
+			connectivity: this.connectivity,
+			how: (kind || "single") as How,
+			currentDates: this.dates.current(),
+			hoursField: this.plan.hoursField,
+			coverField: this.coverField,
+			tagField: this.tagField,
+			chosenHow: this.plan.chosenHow,
+			typedDates: this.dates.typed,
+			onSaving: () => {
+				this.saving = true;
+			},
 		});
-
-		if (!parsed.success) {
-			const issue = parsed.error.issues[0];
-			this.#fail(issue?.message ?? msg("Check the form."), issue?.path[0]);
-			return;
-		}
-
-		// Creating needs the server (a transaction); editing is stored on the
-		// device and syncs later. Say so before trying, not after a failure.
-		if (this.event === undefined && !this.connectivity.online()) {
-			this.#fail(
-				msg(
-					"You are offline. A new plan needs a connection; you can still edit the ones you have.",
-				),
-			);
-			return;
-		}
-
-		this.saving = true;
-		try {
-			await saveEvent(eventRepository, this.analytics, {
-				values: { ...parsed.data, ...timeZoneToSave(this.event, parsed.data) },
-				ownerUid: user.uid,
-				editingId: this.event?.id,
-				isFirstEvent: () => this.isFirstEvent,
-			});
-			this.#close();
-		} catch {
-			// The user sees the failure and can try again.
-			this.#fail(msg("The plan could not be saved. Please try again."));
-		} finally {
-			this.saving = false;
-		}
+		if (result.ok) this.#close();
+		else this.#fail(result.message, result.field);
+		this.saving = false;
 	}
 
 	/**
@@ -1022,25 +468,6 @@ export class PlanuEventEditor extends LitElement {
 			HTMLElement & { value?: string }
 		>(`[name="${name}"]`);
 		return (field?.value ?? "").trim();
-	}
-
-	/**
-	 * Asks the AI for up to three tags with whatever is written right now.
-	 * It's an explicit button and not something automatic on typing
-	 * —Title, description and location aren't wired to reactive state, so
-	 * firing this on every keystroke would have also required a
-	 * `debounce` with cancellation of the previous call— and it doesn't
-	 * depend on saving either: it can be requested, ignored and saved
-	 * without any, just like before this button existed.
-	 */
-	#onSuggestTags(): Promise<void> {
-		return this.tagSuggestions.suggest(() => ({
-			title: this.#fieldValue("title"),
-			description: this.#fieldValue("description"),
-			location: this.#fieldValue("location"),
-			knownTags: this.knownTags,
-			chosenTags: this.tagField.tags,
-		}));
 	}
 
 	#close(): void {
