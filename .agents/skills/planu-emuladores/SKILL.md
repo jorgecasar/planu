@@ -49,7 +49,8 @@ Los puertos no son los de por defecto: Firestore usa el **8181** y Hosting el
 `src/infrastructure/config.ts`; si cambias uno, cambia el otro.
 
 **Los e2e no usan esos emuladores.** `npm run test:e2e` arranca los suyos con
-`firebase.e2e.json` (Auth **9909**, Firestore **8981**, Storage **9919**) y su
+`firebase.e2e.json` (Auth **9909**, Firestore **8981**, Storage **9919**,
+Functions **5911**, que compila `apps/functions` antes de arrancar) y su
 propia aplicación en el **3200**, así que no borra los datos de
 `npm run emulators` ni reutiliza un `npm run dev` abierto. La aplicación toma
 esos puertos de `VITE_EMULATOR_{AUTH,FIRESTORE,STORAGE}_PORT`; las URL de

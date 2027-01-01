@@ -11,6 +11,9 @@ const APP_ENV = {
 	VITE_EMULATOR_AUTH_PORT: String(emulators.auth.port),
 	VITE_EMULATOR_FIRESTORE_PORT: String(emulators.firestore.port),
 	VITE_EMULATOR_STORAGE_PORT: String(emulators.storage.port),
+	VITE_EMULATOR_FUNCTIONS_PORT: String(emulators.functions.port),
+	// Fake: a spec that calls a function answers the token exchange itself.
+	VITE_APP_CHECK_SITE_KEY: "e2e-fake-site-key",
 	VITE_FIREBASE_API_KEY: API_KEY,
 	VITE_FIREBASE_AUTH_DOMAIN: "demo-planu.firebaseapp.com",
 	VITE_FIREBASE_PROJECT_ID: "demo-planu",
@@ -72,10 +75,11 @@ export default defineConfig({
 	webServer: [
 		{
 			// First, because the app servers below need them. No URL to probe: only
-			// this line says all three are up. A busy port makes it exit, so a
-			// running emulator is never reused (and never wiped).
+			// this line says all of them are up. A busy port makes it exit, so a
+			// running emulator is never reused (and never wiped). The functions
+			// emulator serves the compiled code, hence the build.
 			command:
-				"firebase emulators:start --config ../../firebase.e2e.json --project demo-planu --only auth,firestore,storage",
+				"npm run build --workspace @planu/functions && firebase emulators:start --config ../../firebase.e2e.json --project demo-planu --only auth,firestore,storage,functions",
 			wait: { stdout: /All emulators ready/ },
 			// SIGINT lets the CLI stop its Java children; a kill would orphan them.
 			gracefulShutdown: { signal: "SIGINT", timeout: 10_000 },

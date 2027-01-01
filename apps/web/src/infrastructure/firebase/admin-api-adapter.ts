@@ -7,10 +7,7 @@ import {
 	type PremiumAccount,
 } from "../../application/ports/admin-api.js";
 import { APP_CHECK_SITE_KEY } from "../config.js";
-import { startAppCheck } from "./app-check.js";
-
-/** Same region as the functions (`apps/functions/src/region.ts`). */
-const FUNCTIONS_REGION = "europe-west1";
+import { loadFunctions, startAppCheck } from "./app-check.js";
 
 const BY_CODE: Record<string, AdminFailureReason> = {
 	"functions/not-found": "not-found",
@@ -42,13 +39,8 @@ export function createAdminApiAdapter(
 	async function call<Req, Res>(name: string, data: Req): Promise<Res> {
 		try {
 			await startAppCheck(app, siteKey);
-			const { getFunctions, httpsCallable } = await import(
-				"firebase/functions"
-			);
-			const callable = httpsCallable<Req, Res>(
-				getFunctions(app, FUNCTIONS_REGION),
-				name,
-			);
+			const { functions, httpsCallable } = await loadFunctions(app);
+			const callable = httpsCallable<Req, Res>(functions, name);
 			return (await callable(data)).data;
 		} catch (cause) {
 			throw new AdminApiError(classify(cause), { cause });
