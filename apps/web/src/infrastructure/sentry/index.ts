@@ -91,10 +91,10 @@ export async function startErrorTracking(): Promise<void> {
 
 	init({
 		dsn,
-		// `sendDefaultPii` is not declared: its default is already `false` and
-		// the option is deprecated —it disappears in v11 of the SDK—. The
-		// events come from a private planner and there is no reason to send
-		// headers or IP addresses, so the default is exactly what we want.
+		// `userInfo` defaults to `true` in SDK v11, which asks Sentry to infer
+		// the IP address (and from it the location) of whoever sends an event or
+		// a session. The events come from a private planner: never infer it.
+		dataCollection: { userInfo: false },
 		release: import.meta.env.VITE_RELEASE,
 		// Errors only. Performance traces come from Firebase Performance, and
 		// enabling them here would duplicate cost and weight.
