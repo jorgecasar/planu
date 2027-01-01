@@ -268,7 +268,7 @@ export class PlanuProfileView extends LitElement {
 		return html`<div class="pages wa-cluster wa-gap-s">
 			${
 				user.emailVerified
-					? html`<a href=${NOTIFICATIONS_PATH}>${msg("Notifications")}</a>`
+					? html`<a href=${NOTIFICATIONS_PATH}>${msg("Notifications", { id: "sn" })}</a>`
 					: nothing
 			}
 			${
