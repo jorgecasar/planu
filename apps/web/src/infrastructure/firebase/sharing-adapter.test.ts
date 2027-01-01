@@ -218,6 +218,140 @@ describe("publishDirectoryEntry()", () => {
 	});
 });
 
+type CalendarLinkAdapterModule = {
+	createCalendarLinkAdapter: (app: FirebaseApp) => {
+		create: () => Promise<{
+			url: string;
+			webcalUrl: string;
+			expiresAt: string;
+		}>;
+		status: () => Promise<{
+			active: boolean;
+			createdAt?: string;
+			expiresAt?: string;
+		}>;
+		revoke: () => Promise<{ revoked: boolean }>;
+	};
+};
+
+function fakeApp(projectId = "MARKER_PROJECT_HU1417"): FirebaseApp {
+	return { name: "[DEFAULT]", options: { projectId } } as FirebaseApp;
+}
+
+describe("createCalendarLinkAdapter", () => {
+	test("exposes create, status and revoke operations", async () => {
+		// Criterion: web port offers create, status and revoke of the calendar link.
+		expect(adapterModule).toHaveProperty("createCalendarLinkAdapter");
+		const mod = adapterModule as unknown as CalendarLinkAdapterModule;
+		const adapter = mod.createCalendarLinkAdapter(fakeApp());
+		expect(typeof adapter.create).toBe("function");
+		expect(typeof adapter.status).toBe("function");
+		expect(typeof adapter.revoke).toBe("function");
+	});
+
+	test("calls calendar link functions in europe-west1 after App Check starts", async () => {
+		// Criterion: adapter calls createCalendarLink, getCalendarLinkStatus and revokeCalendarLink in europe-west1 after App Check starts.
+		expect(adapterModule).toHaveProperty("createCalendarLinkAdapter");
+		callable
+			.mockResolvedValueOnce({
+				data: {
+					token: "MARKER_FEED_HU1417",
+					expiresAt: "2027-02-01T00:00:00Z",
+				},
+			})
+			.mockResolvedValueOnce({
+				data: {
+					active: true,
+					createdAt: "2027-01-01T00:00:00Z",
+					expiresAt: "2027-02-01T00:00:00Z",
+				},
+			})
+			.mockResolvedValueOnce({ data: { revoked: true } });
+
+		const mod = adapterModule as unknown as CalendarLinkAdapterModule;
+		const adapter = mod.createCalendarLinkAdapter(fakeApp());
+		await adapter.create();
+		await adapter.status();
+		await adapter.revoke();
+
+		expect(initializeAppCheck).toHaveBeenCalled();
+		expect(getFunctions).toHaveBeenCalledWith(
+			expect.objectContaining({ name: "[DEFAULT]" }),
+			"europe-west1",
+		);
+		const calledNames = httpsCallable.mock.calls.map(
+			(call) => (call as unknown[])[1],
+		);
+		expect(calledNames).toEqual([
+			"createCalendarLink",
+			"getCalendarLinkStatus",
+			"revokeCalendarLink",
+		]);
+		expect(initializeAppCheck.mock.invocationCallOrder[0]).toBeLessThan(
+			callable.mock.invocationCallOrder[0] ?? 0,
+		);
+	});
+
+	test("create returns https feed address, webcal form and expiry without exposing the token value beyond the URL", async () => {
+		// Criterion: create returns https feed address, webcal form and expiry; token is never stored or logged.
+		expect(adapterModule).toHaveProperty("createCalendarLinkAdapter");
+		const feedValue = "MARKER_FEED_HU1417";
+		const expiresAt = "2027-02-01T00:00:00.000Z";
+		callable.mockResolvedValueOnce({ data: { token: feedValue, expiresAt } });
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+		try {
+			const mod = adapterModule as unknown as CalendarLinkAdapterModule;
+			const adapter = mod.createCalendarLinkAdapter(fakeApp("planu-app"));
+			const result = await adapter.create();
+
+			const expectedHttps = `https://europe-west1-planu-app.cloudfunctions.net/calendarFeed?token=${feedValue}`;
+			expect(result).toEqual({
+				url: expectedHttps,
+				webcalUrl: `webcal://europe-west1-planu-app.cloudfunctions.net/calendarFeed?token=${feedValue}`,
+				expiresAt,
+			});
+
+			const logged = [
+				...errorSpy.mock.calls,
+				...warnSpy.mock.calls,
+				...infoSpy.mock.calls,
+				...logSpy.mock.calls,
+			].flatMap((call) => call.map(String));
+			expect(logged.some((entry) => entry.includes(feedValue))).toBe(false);
+		} finally {
+			errorSpy.mockRestore();
+			warnSpy.mockRestore();
+			infoSpy.mockRestore();
+			logSpy.mockRestore();
+		}
+	});
+
+	test("tells a daily limit apart from other failures", async () => {
+		// Criterion: daily limit (resource-exhausted) is told apart from other failures.
+		expect(adapterModule).toHaveProperty("createCalendarLinkAdapter");
+		const mod = adapterModule as unknown as CalendarLinkAdapterModule;
+		const adapter = mod.createCalendarLinkAdapter(fakeApp());
+
+		const dailyLimit = Object.assign(new Error("quota"), {
+			code: "functions/resource-exhausted",
+		});
+		callable.mockRejectedValueOnce(dailyLimit);
+		await expect(adapter.create()).rejects.toMatchObject({
+			kind: "daily-limit",
+		});
+
+		const other = Object.assign(new Error("boom"), {
+			code: "functions/internal",
+		});
+		callable.mockRejectedValueOnce(other);
+		await expect(adapter.create()).rejects.toBe(other);
+	});
+});
+
 describe("listEmailOffers() and revokeEmailOffer() (GH-192)", () => {
 	test("lists the owner's offers for the event, and withdraws one", async () => {
 		const offer = {
