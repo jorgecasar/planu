@@ -31,6 +31,7 @@ vi.mock("../config.js", () => ({
 	APP_CHECK_SITE_KEY: "MARKER_HU987_APP_CHECK",
 	DATABASE_ID: "planu",
 	localBackends: () => false,
+	functionsEmulatorPort: () => undefined,
 }));
 
 // Same pattern as `event-repository.test.ts`: mock the SDK functions this

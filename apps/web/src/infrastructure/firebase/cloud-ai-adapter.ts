@@ -31,10 +31,7 @@ import {
 	type SuggestedInfo,
 } from "../../domain/suggested-info.js";
 import { APP_CHECK_SITE_KEY, DATABASE_ID } from "../config.js";
-import { startAppCheck } from "./app-check.js";
-
-/** Same region as the function (`apps/functions/src/region.ts`). */
-const FUNCTIONS_REGION = "europe-west1";
+import { loadFunctions, startAppCheck } from "./app-check.js";
 
 /**
  * `CloudAiPort` over the callable function `generateWithCloudAi`. The SDK is
@@ -70,11 +67,11 @@ async function generateOnce(
 	{ parts, responseSchema }: Parameters<CloudAiPort["generate"]>[0],
 ): ReturnType<CloudAiPort["generate"]> {
 	await startAppCheck(app, siteKey);
-	const { getFunctions, httpsCallable } = await import("firebase/functions");
+	const { functions, httpsCallable } = await loadFunctions(app);
 	const call = httpsCallable<
 		{ parts: typeof parts; responseSchema?: object },
 		Awaited<ReturnType<CloudAiPort["generate"]>>
-	>(getFunctions(app, FUNCTIONS_REGION), "generateWithCloudAi");
+	>(functions, "generateWithCloudAi");
 	const result = await call({
 		parts,
 		...(responseSchema ? { responseSchema } : {}),
@@ -94,11 +91,9 @@ export function createPageReaderAdapter(
 		async read(url) {
 			try {
 				await startAppCheck(app, siteKey);
-				const { getFunctions, httpsCallable } = await import(
-					"firebase/functions"
-				);
+				const { functions, httpsCallable } = await loadFunctions(app);
 				const call = httpsCallable<{ url: string }, PageContent>(
-					getFunctions(app, FUNCTIONS_REGION),
+					functions,
 					"readPageFromUrl",
 				);
 				return (await call({ url })).data;
@@ -123,13 +118,11 @@ export function createShareLinkPreviewAdapter(
 	return {
 		async preview(eventId, token) {
 			await startAppCheck(app, siteKey);
-			const { getFunctions, httpsCallable } = await import(
-				"firebase/functions"
-			);
+			const { functions, httpsCallable } = await loadFunctions(app);
 			const call = httpsCallable<
 				{ eventId: string; token: string },
 				ShareLinkPreview
-			>(getFunctions(app, FUNCTIONS_REGION), "previewShareLink");
+			>(functions, "previewShareLink");
 			return (await call({ eventId, token })).data;
 		},
 	};
@@ -150,11 +143,9 @@ export function createSuggestedInfoAdapter(
 		readCached: (infoUrl) => readSuggestedInfo(openDb, infoUrl),
 		async requestGeneration(eventId) {
 			await startAppCheck(app, siteKey);
-			const { getFunctions, httpsCallable } = await import(
-				"firebase/functions"
-			);
+			const { functions, httpsCallable } = await loadFunctions(app);
 			await httpsCallable<{ eventId: string }>(
-				getFunctions(app, FUNCTIONS_REGION),
+				functions,
 				"suggestEventInfo",
 			)({ eventId });
 		},

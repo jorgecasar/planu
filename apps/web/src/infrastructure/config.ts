@@ -1,3 +1,18 @@
+/** A usable TCP port, or `undefined`. */
+function parsePort(value: unknown): number | undefined {
+	const port = Number(value);
+	const valid = Number.isInteger(port) && port >= 1 && port <= 65_535;
+	return valid ? port : undefined;
+}
+
+/**
+ * Port of the Functions emulator. No default: only the end-to-end tests start
+ * one, so without a valid port the app keeps calling the deployed functions.
+ */
+export function functionsEmulatorPort(): number | undefined {
+	return parsePort(import.meta.env["VITE_EMULATOR_FUNCTIONS_PORT"]);
+}
+
 /**
  * The client configuration the Firebase SDK expects, declared here so this
  * file does not import the SDK and stays outside the Firebase boundary. It is
@@ -59,8 +74,8 @@ export const firebaseConfig: FirebaseClientConfig = {
 
 function emulatorPort(value: unknown, fallback: number): number {
 	if (value === undefined || value === "") return fallback;
-	const port = Number(value);
-	if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+	const port = parsePort(value);
+	if (port === undefined) {
 		throw new Error(`Invalid emulator port: ${String(value)}`);
 	}
 	return port;

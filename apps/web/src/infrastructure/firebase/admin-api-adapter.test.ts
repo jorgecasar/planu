@@ -19,6 +19,7 @@ vi.mock("firebase/functions", () => ({ getFunctions, httpsCallable }));
 vi.mock("../config.js", () => ({
 	APP_CHECK_SITE_KEY: "6Lfake-site-key",
 	localBackends: () => true,
+	functionsEmulatorPort: () => undefined,
 }));
 
 const { createAdminApiAdapter } = await import("./admin-api-adapter.js");
