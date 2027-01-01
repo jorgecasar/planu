@@ -325,6 +325,21 @@ function findClearButton(view: ViewProbe): HTMLElement | null {
 	);
 }
 
+/** The date fields only exist once «Choose dates» is pressed (HU-1342). */
+async function chooseDates(view: ViewProbe): Promise<void> {
+	const filters = getFilters(view) as
+		| (HTMLElement & { updateComplete: Promise<unknown> })
+		| null;
+	const button = [
+		...(filters?.shadowRoot?.querySelectorAll<HTMLButtonElement>(
+			'[role="group"] button',
+		) ?? []),
+	].find((each) => each.textContent?.trim() === "Choose dates");
+	if (!button) throw new Error("Choose dates button not found");
+	if (button.getAttribute("aria-pressed") !== "true") button.click();
+	await filters?.updateComplete;
+}
+
 async function setDateInput(
 	view: ViewProbe,
 	name: string,
@@ -435,6 +450,7 @@ test("at 1024px the left rail is a labelled region with filters inline and no ex
 		view.shadowRoot?.querySelector('planu-calendar-export[mode="agenda"]'),
 	).toBeNull();
 
+	await chooseDates(view);
 	const railControls = [
 		filters?.shadowRoot?.querySelector("wa-radio-group"),
 		filters?.shadowRoot?.querySelector('wa-input[name="from"]'),
@@ -586,6 +602,7 @@ test("below 1024px filters stay in the drawer with no left rail", async () => {
 		expect(sort).toBeNull();
 		expect(composedContains(drawer as Element, search)).toBe(false);
 
+		await chooseDates(view);
 		expect(
 			drawer?.contains(
 				filters?.shadowRoot?.querySelector("wa-radio-group") ?? null,
@@ -618,6 +635,7 @@ test("crossing from 1023px to 1024px preserves filter values, closes an open dra
 
 	await setSearch(view, "MARKER_CROSS_HU978");
 	await setOwnership(view, "mine");
+	await chooseDates(view);
 	await setDateInput(view, "from", CROSS_FROM_DAY);
 	await setDateInput(view, "to", CROSS_FROM_DAY);
 	await toggleTag(view, "music");
@@ -675,6 +693,7 @@ test("crossing from 1024px to 1023px preserves filter values, renders a closed d
 
 	await setSearch(view, "MARKER_BACK_HU978");
 	await setOwnership(view, "shared");
+	await chooseDates(view);
 	await setDateInput(view, "from", BACK_TO_DAY);
 	await setDateInput(view, "to", BACK_TO_DAY);
 	await toggleTag(view, "outdoor");

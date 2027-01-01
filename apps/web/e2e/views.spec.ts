@@ -248,6 +248,7 @@ test("el rango con hora coge la cena de las 19:30 y no la de las 21:00", async (
 
 	const hoy = dayFromToday(0);
 	await openFilters(page);
+	await page.getByRole("button", { name: "Choose dates" }).click();
 	await page.getByLabel("From", { exact: true }).fill(hoy);
 	await page.getByLabel("From time").fill("19:00");
 	await page.getByLabel("To", { exact: true }).fill(hoy);
