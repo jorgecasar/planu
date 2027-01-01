@@ -555,6 +555,12 @@
         }
       },
       {
+        "path": "/reports/{issueNumber}",
+        "definition": {
+          "description": "Qué cuenta envió cada reporte: uid, type (problem o idea), date y status (open). Sólo lo escribe el servidor y sólo lo lee su dueño; se borra con la cuenta, junto con el comentario que lleva su uid en la issue privada."
+        }
+      },
+      {
         "path": "/rateLimits/{limitId}",
         "definition": {
           "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038)."

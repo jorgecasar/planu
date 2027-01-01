@@ -5,14 +5,14 @@ import {
 	type Firestore,
 	Timestamp,
 } from "firebase-admin/firestore";
+import { type SweepReportsDeps, sweepReports } from "./sweep-reports.js";
 
 /** The one thing the sweep needs from a Storage bucket. */
 export interface SweepBucket {
 	deleteFiles(options: { prefix: string; force: boolean }): Promise<unknown>;
 }
 
-export interface SweepDeps {
-	readonly firestore: Firestore;
+export interface SweepDeps extends SweepReportsDeps {
 	readonly bucket: SweepBucket;
 }
 
@@ -47,14 +47,16 @@ async function releaseUsernames(
  * write counter, its notification settings, its share links, its calendar link,
  * its push tokens,
  * its event reminders, scheduled sends and change notices (and anonymises its AI usage records),
- * releases its usernames and deletes everything under `events/{uid}/` in Storage. It reads at the moment it runs,
+ * releases its usernames, deletes everything under `events/{uid}/` in Storage and
+ * the trail of its reports (HU-1369). It reads at the moment it runs,
  * so what was written after the client listed its data is swept too, and a
  * second run on a clean account finds nothing and does nothing.
  */
 export async function sweepOwnedData(
 	uid: string,
-	{ firestore, bucket }: SweepDeps,
+	{ bucket, ...reports }: SweepDeps,
 ): Promise<void> {
+	const { firestore } = reports;
 	// An empty uid would match nothing useful; a slash would widen the prefix.
 	if (uid.length === 0 || uid.includes("/")) {
 		throw new Error("sweepOwnedData needs the uid of the deleted account");
@@ -181,4 +183,6 @@ export async function sweepOwnedData(
 
 	// The trailing slash keeps `events/ab/` out of the sweep of `events/a/`.
 	await bucket.deleteFiles({ prefix: `events/${uid}/`, force: true });
+	// Last: GitHub being down must not keep the data above from being deleted.
+	await sweepReports(uid, reports);
 }

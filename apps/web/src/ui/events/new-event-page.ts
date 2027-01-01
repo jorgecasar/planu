@@ -310,62 +310,75 @@ export class PlanuNewEventPage extends LitElement {
 		`;
 	}
 
-	/** Nothing to press until the check ends, so no control comes and goes. */
+	/**
+	 * Writing it by hand needs no check and comes first: what the check brings
+	 * appears below, so nothing already on screen moves.
+	 */
 	#renderOptions() {
+		const checking = this.aiAvailable === undefined;
 		const offered = this.#aiOffered;
 		// The live region stays mounted, so what it receives is announced.
-		return html`<div class="wa-stack wa-gap-m" aria-live="polite">
-			${
-				this.aiAvailable === undefined
-					? html`<p><wa-spinner></wa-spinner> ${msg("Checking whether the AI is available…")}</p>`
-					: this.#renderChoices(offered)
-			}
+		return html`<div class="wa-stack wa-gap-m">
+			${this.#renderManual(checking || offered)}
+			<div class="wa-stack wa-gap-m" aria-live="polite">
+				${checking ? this.#renderChecking() : this.#renderAiChoices(offered)}
+			</div>
 		</div>`;
 	}
 
-	#renderChoices(offered: boolean) {
-		return html`${
-			offered
-				? html`<wa-textarea
-							label=${msg("Paste a link or a text")}
-							rows="4"
-							.value=${this.pasted}
-							@input=${this.#onPaste}
-						></wa-textarea>
-						<wa-button
-							data-fill
-							variant="brand"
-							?disabled=${this.pasted.trim() === ""}
-							@click=${this.#fill}
-						>
-							${msg("Fill it in for me")}
-						</wa-button>
-						<wa-button
-							data-mode="image"
-							variant="brand"
-							appearance="outlined"
-							@click=${() => this.#choose("image")}
-						>
-							${msg("Upload a photo of a poster")}
-						</wa-button>`
-				: // Available but not offered only happens without a network.
-					html`<p data-ai-unavailable>${
-						this.aiAvailable
-							? msg(
-									"You are offline and the AI needs a connection. You can write the plan yourself.",
-								)
-							: msg(
-									"The AI is not available in this browser or device. You can write the plan yourself.",
-								)
-					}</p>`
+	#renderManual(secondary: boolean) {
+		return html`<wa-button
+			data-mode="manual"
+			variant=${secondary ? "neutral" : "brand"}
+			appearance=${secondary ? "outlined" : "accent"}
+			@click=${() => this.#choose("manual")}
+		>
+			${msg("I'll write it myself")}
+		</wa-button>`;
+	}
+
+	/** The text says it all: the spinner's own label would be read too. */
+	#renderChecking() {
+		return html`<p>
+			<wa-spinner aria-hidden="true"></wa-spinner>
+			${msg("Checking whether the AI is available…")}
+		</p>`;
+	}
+
+	#renderAiChoices(offered: boolean) {
+		// Available but not offered only happens without a network.
+		if (!offered) {
+			return html`<p data-ai-unavailable>${
+				this.aiAvailable
+					? msg(
+							"You are offline and the AI needs a connection. You can write the plan yourself.",
+						)
+					: msg(
+							"The AI is not available in this browser or device. You can write the plan yourself.",
+						)
+			}</p>`;
 		}
+		return html`<wa-textarea
+				label=${msg("Paste a link or a text")}
+				rows="4"
+				.value=${this.pasted}
+				@input=${this.#onPaste}
+			></wa-textarea>
 			<wa-button
-				data-mode="manual"
-				variant=${offered ? "neutral" : "brand"}
-				appearance=${offered ? "outlined" : "accent"}
-				@click=${() => this.#choose("manual")}
+				data-fill
+				variant="brand"
+				?disabled=${this.pasted.trim() === ""}
+				@click=${this.#fill}
 			>
-				${msg("I'll write it myself")}
+				${msg("Fill it in for me")}
+			</wa-button>
+			<wa-button
+				data-mode="image"
+				variant="brand"
+				appearance="outlined"
+				@click=${() => this.#choose("image")}
+			>
+				${msg("Upload a photo of a poster")}
 			</wa-button>`;
 	}
 

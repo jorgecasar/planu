@@ -141,18 +141,17 @@ export class PlanuEventFilters extends LitElement {
 	#renderToolbar() {
 		const count = countDrawerFilters({
 			ownership: this.ownership,
+			preset: this.#preset,
 			from: this.from,
 			to: this.to,
 			tags: this.tags,
 		});
 
-		// Clear rides in the search's end slot, outside the drawer: a lone
-		// search stays clearable.
+		// Clear sits outside the drawer, so a lone search stays clearable, and
+		// outside the search field, so it never covers what is typed (HU-1399).
 		return html`
 			<form role="search" @submit=${this.#onSubmit}>
-				${this.#renderSearch(
-					this.#filtered ? this.#renderClear("end") : nothing,
-				)}
+				${this.#renderSearch()}
 
 				<wa-drawer
 					label=${msg("Filters")}
@@ -170,6 +169,7 @@ export class PlanuEventFilters extends LitElement {
 				>
 					${count > 0 ? msg(str`Filters (${count})`) : msg("Filters")}
 				</wa-button>
+				${this.#filtered ? this.#renderClear() : nothing}
 			</form>
 		`;
 	}
@@ -189,7 +189,7 @@ export class PlanuEventFilters extends LitElement {
 		return this.when === "custom" ? undefined : this.when;
 	}
 
-	#renderSearch(end: unknown = nothing) {
+	#renderSearch() {
 		return html`<wa-input
 			type="search"
 			name="search"
@@ -199,14 +199,11 @@ export class PlanuEventFilters extends LitElement {
 			enterkeyhint="search"
 			.value=${this.searchTerm}
 			@input=${this.#onSearch}
-		>
-			${end}
-		</wa-input>`;
+		></wa-input>`;
 	}
 
-	#renderClear(slot?: "end") {
+	#renderClear() {
 		return html`<wa-button
-			slot=${ifDefined(slot)}
 			class="clear"
 			appearance="plain"
 			size="xs"

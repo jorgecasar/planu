@@ -67,7 +67,6 @@ export class PlanuEventAttendance extends LitElement {
 	@property({ attribute: false }) event!: StoredEvent;
 
 	/** Injected so tests can use their own; the app-wide one by default. */
-	@property({ attribute: false })
 	connectivity: Connectivity = appConnectivity();
 
 	@consume({ context: userContext, subscribe: true })
@@ -83,7 +82,8 @@ export class PlanuEventAttendance extends LitElement {
 	@state() private answers: EventAttendance[] | undefined;
 	@state() private profiles: Map<string, PublicProfile> | undefined;
 	@state() private loadFailed = false;
-	@state() private busy = false;
+	/** The answer button whose save is under way. */
+	@state() private saving: Answer | undefined;
 	@state() private error: "save" | "guests" | undefined;
 	/** Companions chosen before saying yes. */
 	@state() private guests = 0;
@@ -122,6 +122,20 @@ export class PlanuEventAttendance extends LitElement {
 		}
 		this.#observe();
 		void this.#loadNames();
+		void this.#exposePressed();
+	}
+
+	/** `wa-button` does not forward ARIA to the control that takes the focus. */
+	async #exposePressed(): Promise<void> {
+		const toggles = this.renderRoot.querySelectorAll("wa-button[data-pressed]");
+		for (const host of toggles) {
+			await (host as LitElement).updateComplete;
+			const pressed = host.getAttribute("data-pressed");
+			if (pressed === null) continue;
+			host.shadowRoot
+				?.querySelector('[part~="base"]')
+				?.setAttribute("aria-pressed", pressed);
+		}
 	}
 
 	#stopObserving(): void {
@@ -155,7 +169,7 @@ export class PlanuEventAttendance extends LitElement {
 		this.profiles = undefined;
 		this.loadFailed = false;
 		this.error = undefined;
-		this.busy = false;
+		this.saving = undefined;
 		this.guests = 0;
 	}
 
@@ -213,7 +227,9 @@ export class PlanuEventAttendance extends LitElement {
 					step="1"
 					label=${msg("Companions")}
 					.value=${live(String(this.guests))}
-					?disabled=${this.busy}
+					?disabled=${
+						!this.#network.online || this.saving !== undefined || mine === "no"
+					}
 					@change=${(e: Event) => this.#changeGuests(e, mine)}
 				></wa-input>
 			</div>
@@ -228,11 +244,16 @@ export class PlanuEventAttendance extends LitElement {
 
 	#renderButton(answer: Answer, label: string, mine: Answer | undefined) {
 		const chosen = mine === answer;
+		const saving = this.saving === answer;
+		const blocked = this.saving !== undefined && !saving;
+		// The pressed button loads instead of being disabled: it keeps the focus.
 		return html`<wa-button
+			data-pressed=${chosen ? "true" : "false"}
 			variant=${chosen ? "brand" : "neutral"}
 			appearance=${chosen ? "accent" : "outlined"}
-			?disabled=${this.busy}
-			@click=${() => this.#write(chosen ? undefined : answer)}
+			?loading=${saving}
+			?disabled=${!this.#network.online || blocked}
+			@click=${() => this.#write(answer, chosen ? undefined : answer)}
 		>${label}</wa-button>`;
 	}
 
@@ -265,7 +286,7 @@ export class PlanuEventAttendance extends LitElement {
 		const silent = people.filter((p) => !p.row);
 		return html`
 			${this.#renderGroup(msg("Going"), going)}
-			<p>${msg(str`Total people: ${total}`)}</p>
+			${total > 0 ? html`<p>${msg(str`Total people: ${total}`)}</p>` : nothing}
 			${this.#renderGroup(msg("Not going"), notGoing)}
 			${this.#renderGroup(msg("No answer"), silent)}
 		`;
@@ -296,23 +317,24 @@ export class PlanuEventAttendance extends LitElement {
 		}
 		this.error = undefined;
 		const guests = parsed.data.guests ?? 0;
-		if (mine === "yes") void this.#write("yes", guests);
+		if (mine === "yes") void this.#write("yes", "yes", guests);
 		else this.guests = guests;
 	}
 
 	/** No answer removes the stored one. The lists only show what is stored. */
 	async #write(
+		pressed: Answer,
 		answer: Answer | undefined,
 		guests = this.guests,
 	): Promise<void> {
 		const { port, event, user } = this;
 		// An offline write would be queued and shown as if it had been saved.
-		if (!port || !user || this.busy || !this.#network.online) {
+		if (!port || !user || this.saving || !this.#network.online) {
 			this.requestUpdate();
 			return;
 		}
 		const observed = this.#observed;
-		this.busy = true;
+		this.saving = pressed;
 		this.error = undefined;
 		try {
 			if (answer) {
@@ -328,7 +350,7 @@ export class PlanuEventAttendance extends LitElement {
 			// The person is told; the lists keep showing what is stored.
 			if (observed === this.#observed) this.error = "save";
 		} finally {
-			if (observed === this.#observed) this.busy = false;
+			if (observed === this.#observed) this.saving = undefined;
 		}
 	}
 }
