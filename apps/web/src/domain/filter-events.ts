@@ -158,6 +158,8 @@ export function isNarrowed(filters: EventFilters): boolean {
 
 export interface DrawerFilters {
 	ownership?: OwnershipFilter;
+	/** A date preset such as «This weekend»; it replaces both ends. */
+	preset?: unknown;
 	/** Only whether each end is set matters, so any truthy value counts. */
 	from?: unknown;
 	to?: unknown;
@@ -173,10 +175,12 @@ export interface DrawerFilters {
  * date does nothing, and the caller only passes the date.
  */
 export function countDrawerFilters(filters: DrawerFilters): number {
+	const dates = filters.preset
+		? 1
+		: Number(Boolean(filters.from)) + Number(Boolean(filters.to));
 	return (
 		(filters.ownership !== undefined && filters.ownership !== "all" ? 1 : 0) +
-		(filters.from ? 1 : 0) +
-		(filters.to ? 1 : 0) +
+		dates +
 		(filters.tags?.length ?? 0)
 	);
 }
