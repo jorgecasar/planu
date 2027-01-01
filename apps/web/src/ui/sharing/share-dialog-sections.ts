@@ -15,11 +15,13 @@ import type { PersonActionsController } from "./person-actions-controller.js";
 export function renderInviteForm({
 	error,
 	disabled,
+	loading,
 	onSubmit,
 	onInput,
 }: {
 	error: string;
 	disabled: boolean;
+	loading: boolean;
 	onSubmit: (domEvent: SubmitEvent) => void;
 	onInput: () => void;
 }) {
@@ -33,12 +35,14 @@ export function renderInviteForm({
 			label=${msg("Invite by email or username")}
 			required
 			enterkeyhint="done"
+			aria-invalid=${error ? "true" : "false"}
+			aria-describedby=${error ? "invite-error" : nothing}
 			@input=${onInput}
 		>
 			${
 				// In the hint slot, so the message is the field's description.
 				error
-					? html`<wa-callout slot="hint" variant="danger" role="alert">${error}</wa-callout>`
+					? html`<wa-callout id="invite-error" slot="hint" variant="danger" role="alert">${error}</wa-callout>`
 					: nothing
 			}
 		</wa-input>
@@ -51,7 +55,12 @@ export function renderInviteForm({
 			<wa-option value="viewer">${roleName("viewer")}</wa-option>
 			<wa-option value="editor">${roleName("editor")}</wa-option>
 		</wa-select>
-		<wa-button type="submit" variant="brand" ?disabled=${disabled}>
+		<wa-button
+			type="submit"
+			variant="brand"
+			?disabled=${disabled}
+			?loading=${loading}
+		>
 			${msg("Invite")}
 		</wa-button>
 	</form>`;
