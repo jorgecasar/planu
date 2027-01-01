@@ -557,7 +557,7 @@
       {
         "path": "/reports/{issueNumber}",
         "definition": {
-          "description": "Qué cuenta envió cada reporte: uid, type (problem o idea), date y status (open). Sólo lo escribe el servidor y sólo lo lee su dueño; se borra con la cuenta, junto con el comentario que lleva su uid en la issue privada."
+          "description": "Qué cuenta envió cada reporte: uid, type (problem o idea), date, status (open, resolved o discarded) y closedAt (sólo al cerrarse). Sólo lo escribe el servidor y sólo lo lee su dueño; se borra con la cuenta o doce meses después de closedAt, junto con el comentario que lleva su uid en la issue privada."
         }
       },
       {
