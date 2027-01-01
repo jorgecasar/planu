@@ -84,7 +84,10 @@ test("the keyboard alone reaches and works every notification setting", async ({
 	};
 
 	// The last stop before the page's own controls.
-	await page.getByRole("link", { name: "Back to my plans" }).focus();
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.focus();
 	await turnOn(group("Invitations"));
 	await turnOn(group("Ending soon"));
 	await pickNextLead(group("Ending soon"), "2 days", "3 days");

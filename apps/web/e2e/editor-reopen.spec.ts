@@ -17,7 +17,10 @@ test("the event editor has no axe violation when opened a second time", async ({
 
 	await openEditorByHand(page);
 	await expectNoViolations(page, "first opening");
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
 	await expectBackOnList(page);
 	await expect(page.getByLabel("Title")).toBeHidden();
 

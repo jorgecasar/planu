@@ -89,7 +89,6 @@ export const templates = {
 	s1ede01492c47cb34: `No se pudo activar el enlace.`,
 	s1ee0fa5758ca499c: `Abiertos varios días y sin día elegido todavía.`,
 	s1fe67042cfe00f07: str`Crear ${0} planes`,
-	s20002d830a0d05f3: `Volver a mis planes`,
 	s20bf1bd21d2b0028: `Rellena el día cerrado.`,
 	s20ebe3a795b004d5: `Escríbelo a mano o deja que la IA lo rellene a partir de un cartel, un folleto o un texto.`,
 	s21612a1076b753c8: `No tienes conexión y la IA la necesita. Puedes escribir el plan tú.`,

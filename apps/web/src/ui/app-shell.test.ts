@@ -742,11 +742,13 @@ test("pulsar el logo con una tecla modificadora conserva el comportamiento nativ
 	el.remove();
 });
 
-test("el perfil y el panel de admin muestran el enlace Back to my plans, y la lista no", async () => {
+test("el perfil y el panel de admin muestran el enlace ‹ Planes, y la lista no", async () => {
 	const profile = await mountSignedIn("/app/profile", someone);
 	await vi.waitFor(() => expect(backLink(profile)).not.toBeNull());
-	expect(backLink(profile)?.getAttribute("href")).toBe("/app");
-	expect(backLink(profile)?.textContent).toContain("Back to my plans");
+	const link = backLink(profile);
+	expect(link?.getAttribute("href")).toBe("/app");
+	expect(link?.textContent).toContain("Plans");
+	expect(link?.querySelector('[aria-hidden="true"]')?.textContent).toBe("‹");
 	profile.remove();
 
 	const admin = await mountSignedIn("/app/admin", adminUser);
@@ -761,7 +763,7 @@ test("el perfil y el panel de admin muestran el enlace Back to my plans, y la li
 	home.remove();
 });
 
-test("pulsar Back to my plans vuelve a la lista y deja el foco en el contenido", async () => {
+test("pulsar ‹ Planes vuelve a la lista y deja el foco en el contenido", async () => {
 	const el = await mountSignedIn("/app/profile", someone);
 	const link = await vi.waitFor(() => {
 		const found = backLink(el);
