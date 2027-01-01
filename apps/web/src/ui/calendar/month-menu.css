@@ -17,21 +17,140 @@
 }
 
 .day-plans {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wa-space-xs);
+	min-block-size: 0;
 	margin-block-start: var(--wa-space-s);
+	overflow-y: auto;
+}
+
+/* In CSS so the button's text is only its label. */
+.plus::before {
+	content: "+";
+}
+
+.day-heading,
+p.plans {
+	margin: 0;
+}
+
+.day-heading::first-letter {
+	text-transform: uppercase;
+}
+
+.plans {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+}
+
+.create {
+	padding-block: var(--wa-space-2xs);
+	background-color: var(--wa-color-surface-default);
+}
+
+.create wa-button {
+	inline-size: 100%;
 }
 
 a {
 	overflow-wrap: anywhere;
 }
 
+/* Below the desktop width the open month is a panel between the app header and
+   the bottom bar: the day's list scrolls, the button stays at its foot. */
+@media (max-width: 1023.98px) {
+	:host([open]) {
+		position: fixed;
+		inset-block: var(--planu-panel-top, 0px) 0;
+		inset-inline: 0;
+		z-index: 4;
+		display: flex;
+		flex-direction: column;
+		padding: var(--wa-space-xs) var(--wa-space-l) 0;
+		background-color: var(--wa-color-surface-default);
+	}
+
+	.panel.open {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-block-size: 0;
+		overflow-y: auto;
+	}
+
+	planu-month-calendar {
+		flex: none;
+		max-block-size: 65%;
+		overflow-y: auto;
+	}
+
+	.day-plans {
+		flex: 1;
+	}
+}
+
+/* The app shell puts its sections in a bottom bar at this width. */
+@media (max-width: 40rem) {
+	:host([open]) {
+		inset-block-end: var(--planu-bar-size, 0px);
+	}
+}
+
 /* Desktop: the month is fixed beside the list, so there is nothing to open. */
 @media (min-width: 1024px) {
+	:host {
+		display: flex;
+		flex-direction: column;
+		max-block-size: calc(100dvh - 2 * var(--wa-space-l));
+	}
+
 	.toggle {
 		display: none;
 	}
 
 	.panel {
-		display: block;
+		display: flex;
+		flex-direction: column;
+		min-block-size: 0;
 		margin-block-start: 0;
+		overflow-y: auto;
+	}
+
+	planu-month-calendar {
+		flex: none;
+	}
+
+	.day-plans {
+		min-block-size: 12rem;
+	}
+}
+
+/* Short screens, landscape or large text: the whole panel scrolls as one and
+   only the button stays pinned. */
+@media (max-height: 40rem) {
+	planu-month-calendar {
+		max-block-size: none;
+		overflow: visible;
+	}
+
+	.day-plans {
+		display: contents;
+	}
+
+	.day-heading,
+	.plans,
+	.create {
+		flex: none;
+	}
+
+	.plans {
+		overflow: visible;
+	}
+
+	.create {
+		position: sticky;
+		inset-block-end: 0;
 	}
 }

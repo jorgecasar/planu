@@ -12,6 +12,7 @@ import {
 } from "../../domain/grid-keyboard.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import { planCount } from "./day-plans.js";
 import styles from "./month-calendar.css?inline";
 import {
 	buildMonthGrid,
@@ -181,16 +182,11 @@ export class PlanuMonthCalendar extends LitElement {
 				${
 					count > 0
 						? html`<span class="mark" aria-hidden="true"></span>
-								<span class="wa-visually-hidden">${this.#planCount(count)}</span>`
+								<span class="wa-visually-hidden">${planCount(count)}</span>`
 						: nothing
 				}
 			</div>
 		`;
-	}
-
-	/** Two forms: the whole sentence changes between singular and plural. */
-	#planCount(count: number): string {
-		return count === 1 ? msg("1 plan") : msg(str`${count} plans`);
 	}
 
 	/**

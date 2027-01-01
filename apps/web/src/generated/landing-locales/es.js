@@ -451,6 +451,7 @@ export const templates = {
 	sa3830f66eea347c9: `Permitir notificaciones en este dispositivo`,
 	sa3a042445be96633: `Analizar`,
 	sa3bdc472cceada46: `Planes con fecha este mes.`,
+	sa3f1155ad82fea0b: `No hay planes este día.`,
 	sa42417ae6b087ee8: `Ideas sin fecha`,
 	sa4566e57540b0066: `Ver 1 plan`,
 	sa47331bc9a5b2287: `Queda 1 día`,

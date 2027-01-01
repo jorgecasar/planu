@@ -239,11 +239,14 @@ export class PlanuEventsView extends LitElement {
 
         ${
 					all.length > 0
-						? html`<planu-month-menu .events=${visible}></planu-month-menu>`
+						? html`<planu-month-menu
+								controls="filters listing"
+								.events=${visible}
+							></planu-month-menu>`
 						: nothing
 				}
 
-        <div class="listing">
+        <div id="listing" class="listing">
           <planu-push-ask-card
             .allNotices=${true}
             @planu-push-ask-close=${this.#onPushAskClose}
@@ -273,6 +276,7 @@ export class PlanuEventsView extends LitElement {
 	#renderFilters(all: StoredEvent[], matches: number) {
 		const ready = this.eventsSnapshot?.status === "ready";
 		return html`<planu-event-filters
+      id="filters"
       .ownerId=${this.user?.uid}
       .matchCount=${ready ? matches : undefined}
       .availableTags=${collectTags(all)}
