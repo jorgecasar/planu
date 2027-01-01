@@ -148,6 +148,40 @@ test("the reconsider button has a touch target of at least 44 px and stays fully
 	expect(rect.bottom).toBeLessThanOrEqual(640);
 });
 
+test("the callout message part does not clip overflow at 320 px wide", async () => {
+	await page.viewport(320, 640);
+	const { el } = await mount([
+		decidedInvite({
+			eventTitle: `MARKER_HU1404_LONG_TITLE_${"planificacion".repeat(20)}`,
+		}),
+	]);
+
+	const callout = el.shadowRoot?.querySelector("wa-callout");
+	expect(callout).not.toBeNull();
+	if (!(callout instanceof HTMLElement)) return;
+	const message =
+		callout.shadowRoot?.querySelector<HTMLElement>("[part~='message']");
+	expect(message).not.toBeNull();
+	if (!message) return;
+
+	const style = getComputedStyle(message);
+	expect(style.overflow).toBe("visible");
+});
+
+test("the reconsider button inner part wraps long labels and keeps a 44 px touch target", async () => {
+	await page.viewport(320, 640);
+	const { el } = await mount([decidedInvite()]);
+
+	const button = reconsiderButton(el);
+	const base = button.shadowRoot?.querySelector<HTMLElement>("[part~='base']");
+	expect(base).not.toBeNull();
+	if (!base) return;
+
+	const style = getComputedStyle(base);
+	expect(style.whiteSpace).toBe("normal");
+	expect(base.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+});
+
 test("after reconsidering an invitation, focus moves to a visible element instead of the document body", async () => {
 	await page.viewport(320, 640);
 	const invite = decidedInvite();

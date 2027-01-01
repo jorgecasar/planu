@@ -64,13 +64,23 @@ export class PlanuInviteHistory extends LitElement {
 			margin-block-start: var(--wa-space-l);
 		}
 
+		/* Lets the button's focus ring show and long labels shrink. */
+		wa-callout::part(message) {
+			overflow: visible;
+			min-inline-size: 0;
+		}
+
 		wa-button {
 			margin-block-start: var(--wa-space-xs);
+			max-inline-size: 100%;
 			min-block-size: 44px;
 		}
 
-		wa-button::part(base) {
+		wa-button::part(button) {
+			block-size: auto;
 			min-block-size: 44px;
+			padding-block: var(--wa-space-2xs);
+			white-space: normal;
 		}
 	`,
 	];
