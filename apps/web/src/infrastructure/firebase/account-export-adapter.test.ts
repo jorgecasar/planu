@@ -545,6 +545,122 @@ describe("notification settings (HU-825)", () => {
 		});
 	});
 });
+
+describe("reports in the account export (HU-1572)", () => {
+	type ReportExportEntry = {
+		issueNumber: number;
+		date: Date;
+		type: string;
+		status: string;
+		comment: string;
+	};
+	type ExportWithReports = AccountExportSource & {
+		reports?: ReportExportEntry[];
+	};
+
+	test("the export contains the account's two reports with their comments and none from another account", async () => {
+		answers.set("reports|uid == ana", [
+			snap("reports/101", {
+				uid: "ana",
+				type: "problem",
+				status: "open",
+				issueNumber: 101,
+				comment: "MARKER_HU1572_COMMENT_A",
+				date: {
+					toDate: () => new Date("2026-12-01T08:30:00.000Z"),
+				},
+			}),
+			snap("reports/202", {
+				uid: "ana",
+				type: "suggestion",
+				status: "closed",
+				issueNumber: 202,
+				comment: "MARKER_HU1572_COMMENT_B",
+				date: {
+					toDate: () => new Date("2026-12-15T12:00:00.000Z"),
+				},
+			}),
+		]);
+
+		const out = (await adapterFor("ana@example.com").read(
+			"ana",
+		)) as ExportWithReports;
+
+		expect(out.reports).toEqual([
+			{
+				issueNumber: 101,
+				date: new Date("2026-12-01T08:30:00.000Z"),
+				type: "problem",
+				status: "open",
+				comment: "MARKER_HU1572_COMMENT_A",
+			},
+			{
+				issueNumber: 202,
+				date: new Date("2026-12-15T12:00:00.000Z"),
+				type: "suggestion",
+				status: "closed",
+				comment: "MARKER_HU1572_COMMENT_B",
+			},
+		]);
+
+		const asked = getDocs.mock.calls.map(([key]) => String(key));
+		expect(asked).toContain("reports|uid == ana");
+		expect(asked.some((key) => key.includes("uid == luis"))).toBe(false);
+		const text = JSON.stringify(out);
+		expect(text).not.toContain("MARKER_HU1572_OTHER_ACCOUNT");
+		// The email hash query is still used for invites, not for reports.
+		expect(asked.filter((k) => k.includes(HASH)).length).toBeGreaterThan(0);
+	});
+
+	test("a report without comment is exported with an empty comment and an account without reports gets an empty list", async () => {
+		answers.set("reports|uid == ana", [
+			snap("reports/303", {
+				uid: "ana",
+				type: "problem",
+				status: "open",
+				issueNumber: 303,
+				date: {
+					toDate: () => new Date("2026-12-20T09:00:00.000Z"),
+				},
+			}),
+		]);
+
+		const withMissingComment = (await adapterFor(null).read(
+			"ana",
+		)) as ExportWithReports;
+		expect(withMissingComment.reports).toEqual([
+			{
+				issueNumber: 303,
+				date: new Date("2026-12-20T09:00:00.000Z"),
+				type: "problem",
+				status: "open",
+				comment: "",
+			},
+		]);
+
+		answers.set("reports|uid == ana", []);
+		const withNoReports = (await adapterFor(null).read(
+			"ana",
+		)) as ExportWithReports;
+		expect(withNoReports.reports).toEqual([]);
+	});
+
+	test("a failed read of reports fails the export", async () => {
+		getDocs.mockImplementation(async (key: string) => {
+			if (String(key).startsWith("reports|")) {
+				throw new Error("MARKER_HU1572_REPORTS_READ_FAILED");
+			}
+			return { docs: answers.get(key) ?? pDocs(key) };
+		});
+
+		await expect(adapterFor("ana@example.com").read("ana")).rejects.toThrow(
+			"MARKER_HU1572_REPORTS_READ_FAILED",
+		);
+		getDocs.mockImplementation(async (key: string) => ({
+			docs: answers.get(key) ?? pDocs(key),
+		}));
+	});
+});
 test("push adapter (HU-901): dynamic messaging, SW, 1 doc/device, unregister", async () => {
 	expect(msgLoaded).toBe(false);
 	const sw = { scope: "/app" } as ServiceWorkerRegistration;

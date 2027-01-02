@@ -42,6 +42,23 @@ export interface ShareLinkDates {
 	expiresAt: Date;
 }
 
+/** A report the person sent (HU-1572). */
+export interface ExportReportSource {
+	issueNumber: number;
+	date: Date;
+	type: string;
+	status: string;
+	comment: string;
+}
+
+export interface ExportReport {
+	issueNumber: number;
+	date: string;
+	type: string;
+	status: string;
+	comment: string;
+}
+
 export interface AccountExportSource {
 	uid: string;
 	email: string | null;
@@ -58,6 +75,7 @@ export interface AccountExportSource {
 	shareLinks?: ShareLinkDates[];
 	/** The links could not be read: an empty list would claim there are none. */
 	shareLinksReadError?: boolean;
+	reports?: ExportReportSource[];
 }
 
 export interface ExportInvite {
@@ -81,6 +99,7 @@ export interface AccountExport {
 	shareLinks: Array<{ eventId: string; createdAt: string; expiresAt: string }>;
 	/** Only present when `shareLinks` is empty because reading them failed. */
 	shareLinksReadError?: true;
+	reports: ExportReport[];
 }
 
 const ownInvite = ({
@@ -98,6 +117,20 @@ const ownShareLink = ({ eventId, createdAt, expiresAt }: ShareLinkDates) => ({
 	eventId,
 	createdAt: createdAt.toISOString(),
 	expiresAt: expiresAt.toISOString(),
+});
+
+const ownReport = ({
+	issueNumber,
+	date,
+	type,
+	status,
+	comment,
+}: ExportReportSource): ExportReport => ({
+	issueNumber,
+	date: date.toISOString(),
+	type,
+	status,
+	comment,
 });
 
 export function buildAccountExport(
@@ -127,5 +160,6 @@ export function buildAccountExport(
 		eventAttendance: source.eventAttendance ?? [],
 		shareLinks: (source.shareLinks ?? []).map(ownShareLink),
 		...(source.shareLinksReadError && { shareLinksReadError: true }),
+		reports: (source.reports ?? []).map(ownReport),
 	};
 }
