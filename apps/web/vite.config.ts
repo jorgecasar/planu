@@ -196,6 +196,13 @@ export default defineConfig(({ mode, command }) => {
 								test: /\/(domain\/(build-ics|google-calendar-url)|ui\/(events\/calendar-export|profile\/account-calendar-export))\.ts$/,
 								includeDependenciesRecursively: false,
 							},
+							// Out of `event-page`, which is at its budget: its only user,
+							// it would be inlined there.
+							{
+								name: "description",
+								test: /\/ui\/events\/description\.ts$/,
+								includeDependenciesRecursively: false,
+							},
 						],
 					},
 				},

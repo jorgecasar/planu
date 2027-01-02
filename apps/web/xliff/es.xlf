@@ -1394,10 +1394,6 @@
   <source>No date yet</source>
   <target>Sin fecha todavía</target>
 </trans-unit>
-<trans-unit id="sb8d560a14042e94c">
-  <source>The soonest plan from today on.</source>
-        <target>El plan más cercano a partir de hoy.</target>
-</trans-unit>
 <trans-unit id="s008b9f50e4983291">
   <source>Plans that have no date yet.</source>
         <target>Planes que aún no tienen fecha.</target>
@@ -2809,6 +2805,14 @@
 <trans-unit id="s9af12f16d739fb03">
   <source>The app keeps in your browser your session, your privacy choice and what it needs to work offline. Google reCAPTCHA may store its cookies to curb abuse. Only if you accept, Firebase Analytics also stores an identifier to recognise repeat visits.</source>
   <target>La aplicación guarda en tu navegador tu sesión, tu elección de privacidad y lo necesario para funcionar sin conexión. Google reCAPTCHA puede guardar sus cookies para frenar abusos. Sólo si aceptas, Firebase Analytics guarda además un identificador para reconocer visitas repetidas.</target>
+</trans-unit>
+<trans-unit id="s44ef1526bf1d8106">
+  <source>Tomorrow</source>
+  <target>Mañana</target>
+</trans-unit>
+<trans-unit id="sb5d619d4371f0d57">
+  <source>In <x id="0" equiv-text="${days}"/> days</source>
+  <target>En <x id="0" equiv-text="${days}"/> días</target>
 </trans-unit>
 </body>
 </file>

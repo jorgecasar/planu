@@ -1,0 +1,49 @@
+/* «Next up» (HU-1456): no box, the date in display size. */
+.next-plan {
+	position: relative;
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.next-plan :is(img, .cover-placeholder) {
+	margin-block-end: var(--wa-space-m);
+	border-radius: var(--wa-panel-border-radius);
+}
+
+.relative {
+	margin: 0;
+	color: var(--wa-color-brand-on-quiet);
+	font-weight: var(--wa-font-weight-semibold);
+}
+
+/* Wraps between weekday and number, never inside them. */
+.display-date {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--wa-space-s);
+	margin: 0 0 var(--wa-space-xs);
+	font-family: var(--wa-font-family-heading);
+	font-size: var(--wa-font-size-3xl);
+	font-weight: var(--wa-font-weight-bold);
+	line-height: var(--wa-line-height-condensed);
+}
+
+.display-date > span {
+	white-space: nowrap;
+}
+
+/* `Intl` writes some languages' weekdays in lower case. */
+.weekday::first-letter {
+	text-transform: uppercase;
+}
+
+.day-number {
+	font-variant-numeric: tabular-nums;
+}
+
+.where {
+	margin: var(--wa-space-2xs) 0 0;
+	color: var(--wa-color-text-quiet);
+}
