@@ -163,7 +163,13 @@ test("renders sections in actionable order: next, months, go whenever you like, 
 	expect(headings[4]).toMatch(/ideas/i);
 	expect(headings[5]).toBe("Past");
 
-	const nextCards = sectionCards(sectionByHeading(groups, /^Next up$/));
+	const nextSection = sectionByHeading(groups, /^Next up$/);
+	const nextHeading = nextSection?.querySelector("h2");
+	expect(nextHeading?.classList.contains("wa-visually-hidden")).toBe(true);
+	expect(nextHeading?.getAttribute("aria-describedby")).toBeNull();
+	expect(nextSection?.querySelector(".group-help")).toBeNull();
+
+	const nextCards = sectionCards(nextSection);
 	expect(
 		nextCards.map((c) => [c.event.title, c.hasAttribute("compact")]),
 	).toEqual([["Tonight concert", false]]);

@@ -114,20 +114,20 @@ test("la tarjeta de Lo próximo arranca en el mismo borde izquierdo que su títu
 		});
 
 		const section = sectionByClass(el, "next");
-		const heading = section?.querySelector<HTMLElement>(".group-title") ?? null;
+		const heading = section?.querySelector<HTMLElement>("h2") ?? null;
 		const card =
 			section?.querySelector<HTMLElement>("planu-event-card") ?? null;
 		const grid = section?.querySelector<HTMLElement>(".grid") ?? null;
 
 		expect(heading).not.toBeNull();
+		expect(heading?.classList.contains("wa-visually-hidden")).toBe(true);
 		expect(card).not.toBeNull();
 		expect(grid).not.toBeNull();
 
-		const headingRect = (heading as HTMLElement).getBoundingClientRect();
 		const cardRect = (card as HTMLElement).getBoundingClientRect();
 		const gridRect = (grid as HTMLElement).getBoundingClientRect();
 
-		expect(Math.abs(cardRect.left - headingRect.left)).toBeLessThanOrEqual(2);
+		expect(Math.abs(cardRect.left - gridRect.left)).toBeLessThanOrEqual(2);
 		expect(Math.abs(cardRect.right - gridRect.right)).toBeLessThanOrEqual(2);
 
 		el.remove();
