@@ -1,7 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
-import { parseReport, type Report, type ReportKind } from "./report-options.js";
+import { parseReport, type Report } from "./report-options.js";
 import { callGithub, ISSUES_URL, reportLimitPrefix } from "./report-trail.js";
 import { requireLiveAccount } from "./reserve-username.js";
 import {
@@ -53,7 +53,7 @@ function toIssue(report: Report) {
 		["Navegador", report.browser],
 		["Dispositivo", report.device],
 		["Versión", report.appVersion],
-		["Comentario", report.hasComment ? "sí" : "no"],
+		["Comentario", report.comment.trim() ? "sí" : "no"],
 	];
 	const body = lines
 		.filter(([, value]) => value !== undefined)
@@ -73,22 +73,26 @@ async function issueNumber(response: Response): Promise<number | undefined> {
 }
 
 /**
- * Ties the sent report to its account, which is what deletion goes by. A
- * failure is only logged: the report is sent.
+ * Ties the sent report to its account, which is what deletion goes by, and
+ * keeps the comment. A failure is only logged: the report is sent.
  */
 async function storeRecord(
 	response: Response,
 	uid: string,
-	type: ReportKind,
+	{ kind, comment }: Report,
 	{ firestore, now }: ReportProblemDeps,
 ): Promise<void> {
 	const number = await issueNumber(response);
 	try {
 		if (number === undefined) throw new Error("No issue number");
-		await firestore
-			.collection("reports")
-			.doc(String(number))
-			.set({ uid, type, date: now, status: "open" });
+		await firestore.collection("reports").doc(String(number)).set({
+			uid,
+			type: kind,
+			date: now,
+			status: "open",
+			issueNumber: number,
+			comment,
+		});
 	} catch {
 		logger.error("Report sent but its record was not stored");
 	}
@@ -96,8 +100,8 @@ async function storeRecord(
 
 /**
  * Opens an issue in the private reports repository with the options the person
- * chose. Neither the account nor the comment is logged or sent, and no error
- * carries the token.
+ * chose. Neither the account nor the comment is logged or sent to GitHub, and no
+ * error carries the token.
  */
 export async function handleReportProblem(
 	{ auth, data }: ShareLinkCall,
@@ -117,6 +121,6 @@ export async function handleReportProblem(
 		});
 		throw new HttpsError("unavailable", "The report could not be sent");
 	}
-	await storeRecord(response, uid, report.kind, deps);
+	await storeRecord(response, uid, report, deps);
 	return { ok: true };
 }
