@@ -92,7 +92,7 @@ export class PlanuMonthMenu extends LitElement {
 				aria-label=${`${short}, ${title}`}
 				@click=${this.#onToggle}
 			>
-				${short} <span class="arrow" aria-hidden="true"></span>
+				${short}&nbsp;<span class="arrow" aria-hidden="true"></span>
 			</button>
 			<div id="panel" class=${this.open ? "panel open" : "panel"}>
 				<planu-month-calendar

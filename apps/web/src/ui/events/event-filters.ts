@@ -42,8 +42,8 @@ function readValue(event: globalThis.Event): string {
 	return source?.value ?? "";
 }
 
-/** Below this width «Filters» shows an icon, so the header row fits (HU-1457). */
-const COMPACT_QUERY = "(max-width: 23.5rem)";
+/** On phones «Filters» shows an icon, so the header row fits (HU-1457). */
+const COMPACT_QUERY = "(max-width: 40rem)";
 
 /** A preset, or the dates typed by hand («Choose dates»). */
 type When = DateRangePreset | "custom";
@@ -185,7 +185,7 @@ export class PlanuEventFilters extends LitElement {
 		>
 			${compact ? icon : nothing}
 			<span class=${compact ? "wa-visually-hidden" : ""}>${label}</span>
-			${compact && count > 0 ? html`<span aria-hidden="true">${count}</span>` : nothing}
+			${compact && count > 0 ? html`<span class="filters-count" aria-hidden="true" data-count=${count}></span>` : nothing}
 		</wa-button>`;
 	}
 

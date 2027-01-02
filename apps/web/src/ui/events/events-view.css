@@ -71,6 +71,19 @@ planu-event-filters {
 	}
 }
 
+/* Phones: tighter gaps, so the search keeps a usable width. */
+@media (max-width: 40rem) {
+	planu-month-menu:not([open]) {
+		margin-inline-start: var(--wa-space-2xs);
+	}
+}
+
+@media (max-width: 23.5rem) {
+	:host {
+		padding-inline: var(--wa-space-s);
+	}
+}
+
 /* Desktop (HU-978): the filters are a rail with the list beside it, and the
    month on its other side (HU-1176). Rail and month span both rows, which is
    the room their sticky position travels in. */

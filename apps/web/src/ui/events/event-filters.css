@@ -50,8 +50,14 @@ form.toolbar {
 	margin-inline-start: var(--wa-space-s);
 }
 
-/* Phones: «Clear filters» on a second row, and «Filters» keeps room for its
-   count, so the search does not change width when filtering. */
+/* The compact count, drawn here so the button's text stays its label. */
+.filters-count::after {
+	content: attr(data-count);
+}
+
+/* Phones: «Clear filters» on a second row, and the compact «Filters» keeps room
+   for its count, so the search does not change width when filtering.
+   Keep in step with `COMPACT_QUERY`. */
 @media (max-width: 40rem) {
 	.toolbar > wa-button.clear {
 		grid-area: 2 / 1 / auto / -1;
@@ -65,15 +71,13 @@ form.toolbar {
 		min-inline-size: 44px;
 	}
 
-	.toolbar > wa-button.filters-toggle::part(base) {
-		min-inline-size: 8rem;
+	.toolbar > wa-button.filters-toggle {
+		margin-inline-start: var(--wa-space-2xs);
 	}
-}
 
-/* Keep in step with `COMPACT_QUERY`. */
-@media (max-width: 23.5rem) {
 	.toolbar > wa-button.filters-toggle::part(base) {
-		min-inline-size: 4rem;
+		min-inline-size: 3.75rem;
+		padding-inline: var(--wa-space-2xs);
 	}
 }
 

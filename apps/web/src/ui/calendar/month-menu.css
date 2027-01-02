@@ -12,6 +12,21 @@
 @media (max-width: 40rem) {
 	.toggle {
 		min-block-size: 44px;
+		padding-inline: var(--wa-space-xs);
+	}
+}
+
+/* The narrowest phones: the year goes under the month, never dropped, and the
+   search keeps its room. */
+@media (max-width: 23.5rem) {
+	.toggle {
+		inline-size: min-content;
+		min-inline-size: 44px;
+		padding-block: 0;
+		padding-inline: var(--wa-space-2xs);
+		font-size: var(--wa-font-size-s);
+		line-height: var(--wa-line-height-condensed);
+		white-space: normal;
 	}
 }
 
