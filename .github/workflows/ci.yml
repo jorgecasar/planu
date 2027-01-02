@@ -38,12 +38,21 @@ jobs:
       VITE_AI_CLOUD_FALLBACK: "false"
 
     steps:
+      # `fetch-depth: 0`: la selección compara con la rama base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
+
+      # Qué toca esta PR (HU-1488). En `main` siempre sale «todo». Se filtran
+      # pasos, nunca el job: así cada check obligatorio informa siempre.
+      - name: Elegir qué ejecutar
+        id: select
+        run: node scripts/ci-select.js >> "$GITHUB_OUTPUT"
 
       # Los emuladores de Firestore y Storage corren sobre la JVM. 25 como
       # mínimo: firebase-tools 16 rechaza cualquier versión anterior y aborta
@@ -86,6 +95,7 @@ jobs:
       # `vmstat` se deja: sigue siendo útil para `npm test`/`test:rules`, que
       # también corren aquí y podrían sufrir la misma contención.
       - name: Tests con emuladores
+        if: steps.select.outputs.web == 'all'
         run: |
           nproc
           vmstat 1 > vmstat.log &
@@ -98,7 +108,15 @@ jobs:
       # Sonar corre en local (kj scan), no en CI: aquí sólo se comprueba que los
       # lcov que lee existen y son más nuevos que `src/`, para que una rama que
       # rompa la cobertura (o el script que la mide) falle antes de llegar allí.
+      # Sólo los tests que alcanzan lo cambiado, siguiendo las importaciones.
+      - name: Tests web del cambio
+        if: steps.select.outputs.web == 'changed'
+        env:
+          TZ: America/Santiago
+        run: npm run test --workspace @planu/web -- --changed "origin/$GITHUB_BASE_REF" --passWithNoTests
+
       - name: Informes de cobertura frescos
+        if: steps.select.outputs.coverage == 'true'
         run: node scripts/check-coverage-fresh.js
 
       - name: CPU/RAM del runner si algo falla
@@ -132,24 +150,36 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
+      - name: Elegir qué ejecutar
+        id: select
+        run: node scripts/ci-select.js >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.select.outputs.e2e != ''
         with:
           distribution: temurin
           java-version: 25
       - run: npm ci
+        if: steps.select.outputs.e2e != ''
       - run: npx playwright install --with-deps chromium
+        if: steps.select.outputs.e2e != ''
 
       # `--trace retain-on-failure` sólo aquí: con `retries: 0` la opción del
-      # config (`on-first-retry`) no graba nunca nada.
+      # config (`on-first-retry`) no graba nunca nada. `SPECS` vacío son todas;
+      # con pocas, una partición puede quedarse sin ninguna.
       - name: Tests e2e con emuladores
+        if: steps.select.outputs.e2e != ''
+        env:
+          SPECS: ${{ steps.select.outputs.e2e != 'all' && steps.select.outputs.e2e || '' }}
         run: |
           npx firebase emulators:exec --project demo-planu \
             --only auth,firestore,storage \
-            "npm run test:e2e --workspace @planu/web -- --trace retain-on-failure --shard=${{ matrix.shard }}/3"
+            "npm run test:e2e --workspace @planu/web -- ${SPECS} --trace retain-on-failure --shard=${{ matrix.shard }}/3 --pass-with-no-tests"
 
       - name: Trazas de Playwright si algo falla
         if: failure()
@@ -174,14 +204,22 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
+      - name: Elegir qué ejecutar
+        id: select
+        run: node scripts/ci-select.js >> "$GITHUB_OUTPUT"
       - run: npm ci
+        if: steps.select.outputs.lighthouse == 'true'
       - run: npx playwright install --with-deps chromium
+        if: steps.select.outputs.lighthouse == 'true'
 
       - name: Lighthouse landing (mediana de 5, móvil)
+        if: steps.select.outputs.lighthouse == 'true'
         run: |
           npm run build:landing
           npm run lighthouse:landing -w @planu/web
@@ -193,19 +231,30 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
+      - name: Elegir qué ejecutar
+        id: select
+        run: node scripts/ci-select.js >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.select.outputs.functions == 'true'
         with:
           distribution: temurin
           java-version: 25
       - run: npm ci
+        if: steps.select.outputs.functions == 'true'
       - run: npm run build --workspace @planu/functions
+        if: steps.select.outputs.functions == 'true'
       - run: npm run typecheck --workspace @planu/functions
+        if: steps.select.outputs.functions == 'true'
       - run: npm run test --workspace @planu/functions
+        if: steps.select.outputs.functions == 'true'
       - name: Tests de functions con emuladores
+        if: steps.select.outputs.functions == 'true'
         run: |
           npx firebase emulators:exec --config firebase.e2e.json --project demo-planu \
             --only firestore,storage \
