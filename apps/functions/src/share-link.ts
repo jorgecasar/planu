@@ -48,8 +48,16 @@ export interface ShareLinkStore {
 	getEventOwner(eventId: string): Promise<unknown>;
 	/** Title and dates only; never description or location. */
 	getEventSummary(eventId: string): Promise<Omit<PublicSnapshot, "ownerName">>;
-	/** Atomically counts one use of `key`; false when `cap` is already spent. */
-	reserve(key: string, cap: number, expiresAt: Date): Promise<boolean>;
+	/**
+	 * Atomically counts one use of `key`; false when `cap` is already spent.
+	 * With `now`, a counter expired by then starts again.
+	 */
+	reserve(
+		key: string,
+		cap: number,
+		expiresAt: Date,
+		now?: Date,
+	): Promise<boolean>;
 	/** Replaces any previous link of the event. */
 	save(record: ShareLinkRecord): Promise<void>;
 	find(eventId: string): Promise<ShareLinkRecord | undefined>;
