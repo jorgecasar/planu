@@ -5,6 +5,23 @@
 
 .toggle {
 	inline-size: 100%;
+	white-space: nowrap;
+}
+
+/* A finger needs 44px, like the other controls of the row. */
+@media (max-width: 40rem) {
+	.toggle {
+		min-block-size: 44px;
+	}
+}
+
+/* In CSS so it is not read as part of the label (WCAG 2.5.3). */
+.arrow::after {
+	content: "▾";
+}
+
+.toggle[aria-expanded="true"] .arrow::after {
+	content: "▴";
 }
 
 .panel {
