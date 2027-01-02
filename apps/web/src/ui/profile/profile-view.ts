@@ -35,6 +35,7 @@ import "./account-calendar-export.js";
 import "./change-email-form.js";
 import "./display-name-form.js";
 import "./export-data-button.js";
+import "./theme-row.js";
 import "./username-form.js";
 import {
 	appConnectivity,
@@ -215,6 +216,7 @@ export class PlanuProfileView extends LitElement {
 					: nothing
 			}
 			<li>${this.#reports.render()}</li>
+			<li><planu-theme-row></planu-theme-row></li>
 			<li><planu-account-calendar-export class="wa-stack"></planu-account-calendar-export></li>
 			<li><planu-export-data-button></planu-export-data-button></li>
 			<li>${reportProblemLink()}</li>
