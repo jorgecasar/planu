@@ -1,6 +1,7 @@
 /**
  * Everything a report may carry (HU-1501). All but the comment come from these
- * lists or a checked format, so only they can reach GitHub.
+ * lists or a checked format, so only they can reach GitHub. The comment stays in
+ * Firestore (HU-1506).
  */
 import { HttpsError } from "firebase-functions/v2/https";
 
@@ -51,7 +52,7 @@ export interface Report {
 	browser: (typeof BROWSERS)[number];
 	device: (typeof DEVICES)[number];
 	appVersion: string;
-	hasComment: boolean;
+	comment: string;
 }
 
 function invalid(message: string): HttpsError {
@@ -90,13 +91,14 @@ function parseProblemType(
 }
 
 /** An idea needs a comment: the lists cannot say what it is. */
-function parseHasComment(kind: ReportKind, value: unknown = ""): boolean {
+function parseComment(kind: ReportKind, value: unknown = ""): string {
 	if (typeof value !== "string" || value.length > MAX_COMMENT_LENGTH) {
 		throw invalid("Invalid comment");
 	}
-	const hasComment = value.trim() !== "";
-	if (kind === "idea" && !hasComment) throw invalid("An idea needs a comment");
-	return hasComment;
+	if (kind === "idea" && value.trim() === "") {
+		throw invalid("An idea needs a comment");
+	}
+	return value;
 }
 
 export function parseReport(data: unknown): Report {
@@ -109,6 +111,6 @@ export function parseReport(data: unknown): Report {
 		browser: oneOf(BROWSERS, fields["browser"]),
 		device: oneOf(DEVICES, fields["device"]),
 		appVersion: parseVersion(fields["appVersion"]),
-		hasComment: parseHasComment(kind, fields["comment"]),
+		comment: parseComment(kind, fields["comment"]),
 	};
 }
