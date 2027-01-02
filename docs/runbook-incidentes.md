@@ -247,8 +247,8 @@ Aplica al `sw.js` propio de la app (ADR 0030). Los ficheros con huella en el nom
 ### Cómo llega una versión nueva
 
 1. Cada despliegue genera un `sw.js` distinto (lleva la lista de ficheros y un nombre de caché derivado de su huella). Se sirve con `Cache-Control: no-cache`, así que el navegador lo comprueba en cada navegación a `/app`.
-2. El worker nuevo se instala en segundo plano y **espera**: no se activa solo. La página enseña «Hay una versión nueva de planu» con «Actualizar ahora» y «Más tarde».
-3. Al aceptar, la página le envía `SKIP_WAITING`, el worker toma el control y la página se recarga una vez. Al activarse borra las cachés `planu-shell-*` de versiones anteriores.
+2. El worker nuevo se instala en segundo plano y **espera**: no se activa solo ni avisa a la persona.
+3. Cuando no hay nada a medias, la página le envía `SKIP_WAITING` al estar en segundo plano o tras una navegación dentro de la aplicación; el worker toma el control y la página se recarga una vez (no repite en la misma pestaña en 5 minutos). Al activarse borra las cachés `planu-shell-*` de versiones anteriores.
 4. Las navegaciones a `/app/**` van **primero a la red**: con conexión siempre se recibe el `app.html` del despliegue actual. El shell guardado solo se usa sin red.
 
 ### Comprobar qué hay desplegado
@@ -258,7 +258,7 @@ Aplica al `sw.js` propio de la app (ADR 0030). Los ficheros con huella en el nom
 
 ### Si una versión mala quedó cacheada
 
-1. **Desplegar la corrección.** Con conexión, el `app.html` nuevo llega en la siguiente navegación y el `sw.js` nuevo se descarga a la vez. Quien ve el aviso de versión nueva solo tiene que aceptarlo.
+1. **Desplegar la corrección.** Con conexión, el `app.html` nuevo llega en la siguiente navegación y el `sw.js` nuevo se descarga a la vez. La versión nueva se aplica sola; no hay que pedir nada a las personas usuarias.
 2. **Si el worker en sí está roto** (no arranca la página, o sirve algo que no es): desplegar un `sw.js` que se retira a sí mismo, con este contenido exacto, en `apps/web/public/sw.js` (el build lo sobrescribe con el real, así que hay que sustituir el plugin `serviceWorker()` en `vite.config.ts` durante el incidente):
 
    ```js

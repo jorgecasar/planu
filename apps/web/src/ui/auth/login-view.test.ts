@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { SessionPort } from "../../application/ports/session.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import { SessionError } from "../../domain/session-error.js";
 import "./login-view.js";
 import { loginNoticeState } from "./login-notice.js";
@@ -330,4 +331,37 @@ test("la página de acceso enlaza de vuelta a la landing", async () => {
 	expect(link?.getAttribute("href")).toBe("/");
 	expect(link?.textContent?.trim()).toBe("Back to the home page");
 	el.remove();
+});
+
+test("holds busyGuard while the login form has unsaved input and releases on clear or disconnect", async () => {
+	window.history.replaceState({}, "");
+	const el = await mount();
+	try {
+		expect(busyGuard.isBusy()).toBe(false);
+
+		const email = el.shadowRoot?.querySelector<HTMLInputElement>(
+			'wa-tab-panel[name="signin"] wa-input[name="email"]',
+		);
+		if (!email) throw new Error("No sign-in email field");
+
+		email.value = "ana@example.com";
+		email.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		email.value = "";
+		email.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(false);
+
+		email.value = "ana@example.com";
+		email.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		el.remove();
+		expect(busyGuard.isBusy()).toBe(false);
+	} finally {
+		el.remove();
+	}
 });

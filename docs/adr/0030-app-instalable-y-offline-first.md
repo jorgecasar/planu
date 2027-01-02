@@ -100,3 +100,22 @@ analiza solo: la imagen se previsualiza y el texto se escribe en el área, y la
 persona confirma; sin red ni modelo local se ven con el aviso de que hace falta
 conexión. Un worker anterior a #764 redirige a `/app?shared=1`; la lista sigue
 abriendo «Nuevo evento» con esa imagen durante la actualización.
+
+## Enmienda: actualizar sin aviso (HU-1480)
+
+Sustituye el aviso de actualización: el que cita las consecuencias y el respaldo
+«Actualizar ahora» de la enmienda HU-759.
+
+- **Sin aviso.** La versión en espera se aplica sola.
+- **Cuándo.** Solo sin nada a medias (`busyGuard` libre): con la página oculta o
+  tras una navegación pedida dentro de la aplicación (`planu-navigated`). Nunca
+  solo por detectarla con la página visible.
+- **Qué retiene.** Toda pantalla con datos escritos sin guardar, además del
+  editor y los análisis en curso.
+- **Sin bucles.** Como mucho una vez por carga y no repite en la misma pestaña
+  durante 5 minutos (`sessionStorage`); sin almacenamiento no se aplica sola.
+- **Otras pestañas.** La que no pidió aplicar no se recarga al cambiar el
+  worker, y la recarga por un fragmento que ya no existe espera a que no haya
+  nada a medias.
+- **Consecuencia.** La defensa ante un worker defectuoso queda en el `no-cache`
+  de `/sw.js` y el procedimiento del runbook.

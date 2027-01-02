@@ -5,7 +5,6 @@ import "./auth/login-view.js";
 import "./consent/consent-banner.js";
 import "./connectivity-toast.js";
 import "./offline-notice.js";
-import "./update-notice.js";
 
 import { registerTranslation } from "@awesome.me/webawesome/dist/utilities/localize.js";
 import { consume, provide } from "@lit/context";
@@ -98,6 +97,16 @@ function backColumn(path: string): string | undefined {
  * `--planu-bar-size` is the bottom bar's height, safe area included; on narrow
  * screens the consent banner sticks above that bar, and the page ends above it.
  */
+/** The router starts its own `goto` on `popstate`: keeping it lets us wait. */
+class TrackedRouter extends Router {
+	entered: Promise<void> = Promise.resolve();
+
+	override goto(path: string): Promise<void> {
+		this.entered = super.goto(path);
+		return this.entered;
+	}
+}
+
 @customElement("planu-app")
 export class PlanuApp extends LitElement {
 	static override styles = [
@@ -281,6 +290,9 @@ export class PlanuApp extends LitElement {
 	/** A route chunk failed to load and a reload already happened (#613). */
 	@state() private loadFailed = false;
 
+	/** The page is about to reload to replace a lost chunk. */
+	#reloading = false;
+
 	/** The ID token carries the `admin` claim: only decides what is shown. */
 	@state() private isAdmin = false;
 
@@ -323,10 +335,35 @@ export class PlanuApp extends LitElement {
 		this.#unsubscribeDeletion = this.deletion.subscribe(() =>
 			this.requestUpdate(),
 		);
+		window.addEventListener("popstate", this.#onPopState);
 	}
 
 	#onNavigateRequest(event: CustomEvent<NavigateRequest>): void {
-		void this.#navigate(event.detail.path, {}, event.detail.replace);
+		void this.#navigateAsAsked(event.detail.path, event.detail.replace);
+	}
+
+	/**
+	 * Back or forward. The router, listening since before, is already loading
+	 * the route: only announce it, unless a newer one has taken its place.
+	 */
+	readonly #onPopState = async (): Promise<void> => {
+		const { entered } = this.#router;
+		await entered;
+		if (entered === this.#router.entered) await this.#announceNavigation();
+	};
+
+	/** A navigation the person asked for, as opposed to a redirect. */
+	async #navigateAsAsked(path: string, replace?: boolean): Promise<void> {
+		if (await this.#navigate(path, {}, replace)) {
+			await this.#announceNavigation();
+		}
+	}
+
+	/** The destination is on screen: a waiting update may reload it now. */
+	async #announceNavigation(): Promise<void> {
+		await this.updateComplete;
+		if (this.loadFailed || this.#reloading) return;
+		window.dispatchEvent(new Event("planu-navigated"));
 	}
 
 	/** A lost chunk rejects, loudly, before anything is written. */
@@ -354,7 +391,7 @@ export class PlanuApp extends LitElement {
 	 * importing it here statically would put the whole SDK into the startup of
 	 * anyone who only reaches the login. `enter()` resolves before rendering.
 	 */
-	readonly #router = new Router(this, [
+	readonly #router = new TrackedRouter(this, [
 		{
 			path: HOME_PATH,
 			enter: () => this.enterPrivate(loadEventsView),
@@ -428,7 +465,10 @@ export class PlanuApp extends LitElement {
 			// A tab left open across a deploy points to chunks that no longer
 			// exist. Reload once on this route so the new build loads; if it
 			// already did, surface the error as before.
-			if (reloadOnceOnStaleChunk()) return false;
+			if (reloadOnceOnStaleChunk()) {
+				this.#reloading = true;
+				return false;
+			}
 			this.errorReporter.report(error, "route-load");
 			// Nothing else will tell the person: show the failure instead of
 			// leaving the spinner or the previous view, and do not navigate.
@@ -501,6 +541,7 @@ export class PlanuApp extends LitElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
+		window.removeEventListener("popstate", this.#onPopState);
 		this.#unsubscribeDeletion?.();
 		this.#cancelSessionCheckTimeout?.();
 		this.#cancelSessionCheckTimeout = undefined;
@@ -556,17 +597,20 @@ export class PlanuApp extends LitElement {
 	 * Without this, between the URL change and the import resolving, the
 	 * previous view kept showing: after signing up, the login form appeared
 	 * under the header until the listing arrived.
+	 * `false` when already at that address, query and fragment included.
 	 */
 	async #navigate(
 		path: string,
 		state: object = {},
 		replace?: boolean,
-	): Promise<void> {
-		if (window.location.pathname === path) return;
+	): Promise<boolean> {
+		const target = new URL(path, window.location.href);
+		if (target.href === window.location.href) return false;
 
 		if (replace) window.history.replaceState(state, "", path);
 		else window.history.pushState(state, "", path);
-		await this.#resolveRoute(path);
+		await this.#resolveRoute(target.pathname);
+		return true;
 	}
 
 	/**
@@ -674,7 +718,7 @@ export class PlanuApp extends LitElement {
 			return false;
 		}
 		event.preventDefault();
-		await this.#navigate(path);
+		await this.#navigateAsAsked(path);
 		return true;
 	}
 

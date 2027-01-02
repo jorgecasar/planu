@@ -60,7 +60,7 @@ export function createWorker(scope: WorkerScope, config: WorkerConfig): void {
 	handlePush(scope as WorkerScope & PushScope);
 
 	scope.addEventListener("install", (event: LifecycleEvent) => {
-		// No `skipWaiting` here: a new version waits for the person to accept it
+		// No `skipWaiting` here: a new version waits for a page to ask for it
 		// (the page sends SKIP_WAITING), so the code never changes under a form.
 		event.waitUntil(
 			(async () => {

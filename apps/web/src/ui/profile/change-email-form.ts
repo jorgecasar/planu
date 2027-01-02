@@ -10,6 +10,7 @@ import type {
 	SessionUser,
 } from "../../application/ports/session.js";
 import { authErrorMessage } from "../../domain/auth-errors.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 
 /**
  * A mistyped address at sign-up can never be verified — the link goes to
@@ -34,6 +35,13 @@ export class PlanuChangeEmailForm extends LitElement {
 	@state() private sendingChangeEmail = false;
 	@state() private changeEmailSentTo = "";
 	@state() private changeEmailError = "";
+
+	#busyHold = new BusyHoldController(this);
+
+	protected override updated(): void {
+		const edited = this.changingEmail && this.newEmail !== "";
+		this.#busyHold.set(this.sendingChangeEmail || edited);
+	}
 
 	protected override createRenderRoot(): HTMLElement {
 		return this;

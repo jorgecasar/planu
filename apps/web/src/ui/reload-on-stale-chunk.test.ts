@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { busyGuard } from "../domain/busy-guard.js";
 import {
 	RELOAD_FLAG,
 	RELOAD_WINDOW_MS,
@@ -51,4 +52,19 @@ test("si el almacenamiento falla, recarga una vez igualmente", () => {
 	};
 	expect(reloadOnceOnStaleChunk(d)).toBe(true);
 	expect(d.reload).toHaveBeenCalledTimes(1);
+});
+
+test("does not reload on stale chunk while busyGuard is held, and reloads once released", () => {
+	const release = busyGuard.hold();
+	try {
+		const blocked = deps(1_000_000);
+		expect(reloadOnceOnStaleChunk(blocked)).toBe(false);
+		expect(blocked.reload).not.toHaveBeenCalled();
+	} finally {
+		release();
+	}
+
+	const allowed = deps(1_000_000);
+	expect(reloadOnceOnStaleChunk(allowed)).toBe(true);
+	expect(allowed.reload).toHaveBeenCalledTimes(1);
 });

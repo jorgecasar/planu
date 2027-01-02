@@ -19,9 +19,9 @@ import type { InstallPort } from "../../domain/install-state.js";
 export class PlanuInstallToast extends LitElement {
 	/** Light DOM: it renders into `app-shell`'s shadow root, which already
 	 * carries the shared Web Awesome sheets. Importing `webAwesomeStyles` in
-	 * its own lazy chunk made Rollup regroup the shared code (see
-	 * `update-notice.ts`), so its few rules ride in the template, scoped by
-	 * its tag so they never reach the rest of the shell. */
+	 * its own lazy chunk made Rollup regroup the shared code, so its few rules
+	 * ride in the template, scoped by its tag so they never reach the rest of
+	 * the shell. */
 	protected override createRenderRoot(): HTMLElement {
 		return this;
 	}

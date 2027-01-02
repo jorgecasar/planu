@@ -11,6 +11,7 @@ import type {
 import type { SharingPort } from "../../application/ports/sharing.js";
 import { updateDisplayName } from "../../application/update-display-name.js";
 import { authErrorMessage } from "../../domain/auth-errors.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 
 /**
  * Edits the display name from the profile. Light DOM, like
@@ -27,6 +28,14 @@ export class PlanuDisplayNameForm extends LitElement {
 	@state() private saving = false;
 	@state() private status = "";
 	@state() private error = "";
+
+	#busyHold = new BusyHoldController(this);
+
+	protected override updated(): void {
+		const edited =
+			this.draft !== undefined && this.draft !== (this.user?.displayName ?? "");
+		this.#busyHold.set(this.saving || edited);
+	}
 
 	protected override createRenderRoot(): HTMLElement {
 		return this;

@@ -28,6 +28,7 @@ import {
 } from "../../domain/auth-errors.js";
 import { SessionError } from "../../domain/session-error.js";
 import { getLocale } from "../../i18n/localization.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { landingPathFor } from "./landing-path.js";
 import { type LoginNotice, takeLoginNotice } from "./login-notice.js";
@@ -110,6 +111,14 @@ export class PlanuLoginView extends LitElement {
 	@state() private notice: LoginNotice | undefined;
 	@state() private resetSent = false;
 	@state() private resetCooldown = 0;
+	/** Something is typed in either form. */
+	@state() private typed = false;
+
+	#busyHold = new BusyHoldController(this);
+
+	protected override updated(): void {
+		this.#busyHold.set(this.typed || this.busy);
+	}
 
 	#noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	#cooldownTimer: ReturnType<typeof setInterval> | undefined;
@@ -264,6 +273,9 @@ export class PlanuLoginView extends LitElement {
 
 	/** Typing again is the fix: the message under the field has done its job. */
 	#onInput(): void {
+		this.typed = [...this.renderRoot.querySelectorAll("wa-input")].some(
+			(input) => Boolean(input.value),
+		);
 		if (!this.errorAt) return;
 		this.error = "";
 		this.errorAt = null;

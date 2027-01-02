@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { SessionUser } from "../../application/ports/session.js";
 import type { DirectoryEntry } from "../../application/ports/sharing.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import type { StoredEvent } from "../../domain/event.js";
 import "./share-dialog.js";
 
@@ -1052,4 +1053,42 @@ test("sin red no se puede invitar y se explica", async () => {
 	expect(el.shadowRoot?.querySelector("[data-offline]")?.textContent).toMatch(
 		/connection/i,
 	);
+});
+
+test("holds busyGuard while the invite field has unsaved input and releases on clear, close or disconnect", async () => {
+	const sharing = fakeSharing(async () => null);
+	const el = document.createElement("planu-share-dialog");
+	Object.assign(el, { user: OWNER, sharing, event: EVENT, open: true });
+	document.body.append(el);
+	try {
+		const input = await vi.waitFor(() => {
+			const found = el.shadowRoot?.querySelector<HTMLInputElement>(
+				"wa-input[name=email]",
+			);
+			if (!found) throw new Error("No invite field yet");
+			return found;
+		});
+		expect(busyGuard.isBusy()).toBe(false);
+
+		input.value = "guest@example.com";
+		input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		input.value = "";
+		input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(false);
+
+		input.value = "guest@example.com";
+		input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		el.open = false;
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(false);
+	} finally {
+		el.remove();
+	}
 });

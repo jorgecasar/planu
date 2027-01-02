@@ -12,6 +12,7 @@ import {
 	type SharingPort,
 	sharingContext,
 } from "../../application/ports/sharing.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import type { StoredEvent } from "../../domain/event.js";
 import type {
 	EventAttendance,
@@ -382,4 +383,51 @@ test('the list shows "Ana +2" and the total of people adds the guests', async ()
 	expect(content).toContain("Ana +2");
 	// Total people: Ana + 2 guests + Bea = 4
 	expect(content).toMatch(/4/);
+});
+
+test("holds busyGuard while companions are entered before saving and releases on save or disconnect", async () => {
+	await loadModule();
+	const { el, port, host } = await mount({ answers: [] });
+	try {
+		expect(busyGuard.isBusy()).toBe(false);
+
+		const guests = el.shadowRoot?.querySelector<HTMLInputElement>(
+			'wa-input[name="guests"]',
+		);
+		if (!guests) throw new Error("No guests input");
+		guests.value = "2";
+		guests.dispatchEvent(new Event("change"));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		const going = [
+			...(el.shadowRoot?.querySelectorAll("wa-button") ?? []),
+		].find((b) => b.textContent?.trim() === "I'm going") as
+			| HTMLElement
+			| undefined;
+		if (!going) throw new Error("No I'm going button");
+		going.click();
+		await vi.waitFor(() => expect(port.save).toHaveBeenCalledTimes(1));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(false);
+	} finally {
+		host.remove();
+	}
+
+	const second = await mount({ answers: [] });
+	try {
+		const guests = second.el.shadowRoot?.querySelector<HTMLInputElement>(
+			'wa-input[name="guests"]',
+		);
+		if (!guests) throw new Error("No guests input");
+		guests.value = "1";
+		guests.dispatchEvent(new Event("change"));
+		await second.el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		second.host.remove();
+		expect(busyGuard.isBusy()).toBe(false);
+	} finally {
+		second.host.remove();
+	}
 });
