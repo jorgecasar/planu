@@ -14,6 +14,7 @@ export function precachePaths(files: readonly string[]): string[] {
 			file === "favicon.svg" ||
 			file === "logo.svg" ||
 			file === "manifest.webmanifest" ||
+			file === "theme.js" ||
 			// Scripts and styles of the bundle. Hidden source maps are not served, and
 			// the landing's images live in `assets/landing/`.
 			/^assets\/[^/]+\.(?:js|css)$/.test(file) ||
