@@ -395,10 +395,16 @@ test("the hamburger menu is gone and name and email live as text on My account",
 			1000,
 		);
 		expect(profile).not.toBeNull();
-		const values = [
-			...(profile?.shadowRoot?.querySelectorAll("dl dd") ?? []),
-		].map((dd) => dd.textContent?.trim());
-		expect(values).toEqual(["Ana", "a@example.com"]);
+		const root = profile?.shadowRoot;
+		expect(root?.querySelector("[data-signed-in-as]")?.textContent).toContain(
+			"a@example.com",
+		);
+		const name = await waitUntil(
+			() =>
+				root?.querySelector<HTMLInputElement>('wa-input[name="displayName"]'),
+			1000,
+		);
+		expect(name?.value).toBe("Ana");
 	} finally {
 		host.remove();
 	}
@@ -419,10 +425,9 @@ test("without a name My account shows the email without a header menu", async ()
 			1000,
 		);
 		expect(profile).not.toBeNull();
-		const values = [
-			...(profile?.shadowRoot?.querySelectorAll("dl dd") ?? []),
-		].map((dd) => dd.textContent?.trim());
-		expect(values).toContain("a@example.com");
+		expect(
+			profile?.shadowRoot?.querySelector("[data-signed-in-as]")?.textContent,
+		).toContain("a@example.com");
 	} finally {
 		host.remove();
 	}

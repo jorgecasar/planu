@@ -194,10 +194,6 @@
   <source>End date cannot be earlier than start date.</source>
         <target>La fecha de fin no puede ser anterior a la de inicio.</target>
 </trans-unit>
-<trans-unit id="sef49aec68fd1dc66">
-  <source>Name</source>
-        <target>Nombre</target>
-</trans-unit>
 <trans-unit id="s0df0e8c4f3c2eba6">
   <source>Not set</source>
         <target>Sin definir</target>
@@ -953,14 +949,6 @@
 <trans-unit id="se724e8e0ccb7f52c">
   <source>Display name</source>
   <target>Nombre para mostrar</target>
-</trans-unit>
-<trans-unit id="sa2d9a2a247421c1b">
-  <source>Save name</source>
-  <target>Guardar nombre</target>
-</trans-unit>
-<trans-unit id="s254c112418e216bd">
-  <source>Name saved.</source>
-  <target>Nombre guardado.</target>
 </trans-unit>
 <trans-unit id="sdc0ecd74db17bcbb">
   <source>Download my data</source>
@@ -2102,10 +2090,6 @@
   <source>Username saved.</source>
   <target>Nombre de usuario guardado.</target>
 </trans-unit>
-<trans-unit id="sd813ae617ab38f80">
-  <source>Save username</source>
-  <target>Guardar nombre de usuario</target>
-</trans-unit>
 <trans-unit id="sa7af8d4b5a9b94d3">
   <source>Use at least 3 characters.</source>
   <target>Usa al menos 3 caracteres.</target>
@@ -2757,6 +2741,14 @@
 <trans-unit id="s006cfaab51257b9a">
   <source>Time zone: <x id="0" equiv-text="${zone}"/></source>
   <target>Zona horaria: <x id="0" equiv-text="${zone}"/></target>
+</trans-unit>
+<trans-unit id="sb22dad16ae95f4fe">
+  <source>Signed in as <x id="0" equiv-text="${email}"/></source>
+  <target>Has entrado como <x id="0" equiv-text="${email}"/></target>
+</trans-unit>
+<trans-unit id="s6662c148026141b4">
+  <source>How others will see you</source>
+  <target>Cómo te verán los demás</target>
 </trans-unit>
 </body>
 </file>

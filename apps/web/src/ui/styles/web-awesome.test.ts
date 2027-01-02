@@ -302,7 +302,7 @@ test("every element in a root is border-box, the wa-* hosts included", async () 
 	const root = host.shadowRoot;
 	if (!root) throw new Error("no shadow root");
 	// That rule also beats each wa-* host's own `:host{box-sizing:border-box}`.
-	for (const selector of ["div", "p", "dl", "wa-button", "wa-card"]) {
+	for (const selector of ["div", "p", "ul", "wa-button", "wa-card"]) {
 		const el = root.querySelector(selector);
 		if (!el) throw new Error(`no ${selector}`);
 		expect(getComputedStyle(el).boxSizing, selector).toBe("border-box");

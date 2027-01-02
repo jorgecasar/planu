@@ -91,8 +91,8 @@ test("renombrar desde el perfil actualiza Auth, userProfiles y el directorio", a
 	await page.goto("/app/profile");
 
 	await page.getByLabel("Display name").fill("Ana Maria");
-	await page.getByRole("button", { name: "Save name" }).click();
-	await expect(page.getByText("Name saved.")).toBeVisible();
+	await page.getByLabel("Display name").press("Enter");
+	await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
 	// Auth: a fresh sign-in reads the stored account, not this page's cache.
 	const signedIn = await page.request.post(

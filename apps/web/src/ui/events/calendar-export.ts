@@ -61,6 +61,22 @@ export class PlanuCalendarExport extends LitElement {
 		css`
 		:host {
 			display: inline-block;
+			max-inline-size: 100%;
+		}
+
+		/* A long label wraps instead of overflowing a narrow row. */
+		wa-button[slot="trigger"] {
+			max-inline-size: 100%;
+		}
+
+		wa-button[slot="trigger"]::part(button) {
+			block-size: auto;
+			min-block-size: var(--wa-form-control-height);
+			max-inline-size: 100%;
+		}
+
+		wa-button[slot="trigger"]::part(label) {
+			white-space: normal;
 		}
 
 		/*

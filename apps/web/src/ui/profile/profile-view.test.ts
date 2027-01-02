@@ -1,5 +1,6 @@
 import { ContextProvider } from "@lit/context";
 import { afterEach, expect, test, vi } from "vitest";
+import xliff from "../../../xliff/es.xlf?raw";
 import {
 	type EventsStatus,
 	eventsContext,
@@ -15,6 +16,7 @@ import type {
 import type { SharingPort } from "../../application/ports/sharing.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { SessionError } from "../../domain/session-error.js";
+import { initLocale } from "../../i18n/localization.js";
 import { DeletionGuard } from "../auth/deletion-guard.js";
 import type { PlanuCalendarExport } from "../events/calendar-export.js";
 import "./profile-view.js";
@@ -899,9 +901,12 @@ test("un email largo se parte en el móvil en vez de desbordar la tarjeta", asyn
 	el.style.display = "block";
 	await el.updateComplete;
 
-	const dl = el.shadowRoot?.querySelector("dl");
-	if (!dl) throw new Error("No dl");
-	expect(dl.scrollWidth).toBeLessThanOrEqual(dl.clientWidth);
+	const signedIn = el.shadowRoot?.querySelector<HTMLElement>(
+		"[data-signed-in-as]",
+	);
+	expect(signedIn).not.toBeNull();
+	if (!signedIn) return;
+	expect(signedIn.scrollWidth).toBeLessThanOrEqual(signedIn.clientWidth);
 });
 
 const VERIFIED: SessionUser = { ...UNVERIFIED, emailVerified: true };
@@ -1041,4 +1046,162 @@ test("Mi cuenta pide la suscripción de planes al montarse y la suelta al salir"
 
 	el.remove();
 	expect(setEventsInterest).toHaveBeenLastCalledWith(false);
+});
+
+test("arriba muestra el correo con el que se ha entrado, sin repetir el nombre como dato aparte", async () => {
+	const el = await mount(VERIFIED);
+	const root = el.shadowRoot;
+
+	const signedIn = root?.querySelector<HTMLElement>("[data-signed-in-as]");
+	const identity = root?.querySelector<HTMLElement>("section[data-identity]");
+	expect(signedIn).not.toBeNull();
+	expect(signedIn?.textContent).toContain(VERIFIED.email ?? "");
+	expect(root?.querySelector("dl")).toBeNull();
+	expect(
+		[...(root?.querySelectorAll("dt") ?? [])].find(
+			(dt) => dt.textContent?.trim() === "Name",
+		),
+	).toBeUndefined();
+	if (signedIn && identity) {
+		expect(
+			signedIn.compareDocumentPosition(identity) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	}
+});
+
+test("«Cómo te verán los demás» agrupa Nombre y Nombre de usuario sin botones de guardar", async () => {
+	const el = await mount(VERIFIED);
+	const identity = el.shadowRoot?.querySelector<HTMLElement>(
+		"section[data-identity]",
+	);
+
+	expect(identity).not.toBeNull();
+	if (!identity) return;
+
+	const heading = identity.querySelector("h2, h3, h4");
+	expect(heading?.textContent?.trim()).toBe("How others will see you");
+	expect(identity.querySelector("planu-display-name-form")).not.toBeNull();
+	expect(identity.querySelector("planu-username-form")).not.toBeNull();
+	expect(
+		identity.querySelector('wa-button[type="submit"], button[type="submit"]'),
+	).toBeNull();
+});
+
+test("avisos, informes, exportar calendario, descargar datos y privacidad y términos forman una lista uniforme", async () => {
+	const el = await mount(VERIFIED);
+	const list =
+		el.shadowRoot?.querySelector<HTMLUListElement>("ul[data-settings]");
+
+	expect(list).not.toBeNull();
+	if (!list) return;
+
+	const items = [...list.querySelectorAll<HTMLLIElement>(":scope > li")];
+	const notifications = items.find((li) =>
+		li.querySelector('a[href="/app/settings/notifications"]'),
+	);
+	const reports = items.find((li) => li.querySelector("wa-checkbox"));
+	const calendar = items.find((li) =>
+		li.querySelector("planu-account-calendar-export"),
+	);
+	const exportData = items.find((li) =>
+		li.querySelector("planu-export-data-button"),
+	);
+	const legal = items.find(
+		(li) =>
+			li.querySelector('a[href$="/privacy.html"]') &&
+			li.querySelector('a[href$="/terms.html"]'),
+	);
+
+	expect(notifications).toBeDefined();
+	expect(reports).toBeDefined();
+	expect(calendar).toBeDefined();
+	expect(exportData).toBeDefined();
+	expect(legal).toBeDefined();
+	expect(
+		new Set([notifications, reports, calendar, exportData, legal]).size,
+	).toBe(5);
+
+	const order = [notifications, reports, calendar, exportData, legal].map(
+		(item) => (item ? items.indexOf(item) : -1),
+	);
+	expect(order[0]).toBeLessThan(order[1] ?? -1);
+	expect(order[1]).toBeLessThan(order[2] ?? -1);
+	expect(order[2]).toBeLessThan(order[3] ?? -1);
+	expect(order[3]).toBeLessThan(order[4] ?? -1);
+});
+
+test("cerrar sesión y borrar la cuenta quedan al final y todo lo disponible hoy se mantiene", async () => {
+	const el = await mount(VERIFIED);
+	el.isAdmin = true;
+	await el.updateComplete;
+	const root = el.shadowRoot;
+
+	const settings = root?.querySelector<HTMLElement>("ul[data-settings]");
+	const signOut = button(el, "Sign out");
+	const deleteAccountBtn = button(el, "Delete account");
+
+	expect(settings).not.toBeNull();
+	expect(root?.querySelector("planu-display-name-form")).not.toBeNull();
+	expect(root?.querySelector("planu-username-form")).not.toBeNull();
+	expect(
+		root?.querySelector('a[href="/app/settings/notifications"]'),
+	).not.toBeNull();
+	expect(root?.querySelector('a[href="/app/admin"]')).not.toBeNull();
+	expect(root?.querySelector("wa-checkbox")).not.toBeNull();
+	expect(root?.querySelector("planu-account-calendar-export")).not.toBeNull();
+	expect(root?.querySelector("planu-export-data-button")).not.toBeNull();
+	expect(root?.querySelector('a[href^="mailto:"]')).not.toBeNull();
+	expect(root?.querySelector('a[href$="/privacy.html"]')).not.toBeNull();
+	expect(root?.querySelector('a[href$="/terms.html"]')).not.toBeNull();
+	expect(signOut).toBeDefined();
+	expect(deleteAccountBtn).toBeDefined();
+
+	if (!settings || !signOut || !deleteAccountBtn) return;
+	expect(settings.contains(signOut)).toBe(false);
+	expect(settings.contains(deleteAccountBtn)).toBe(false);
+	expect(
+		settings.compareDocumentPosition(signOut) &
+			Node.DOCUMENT_POSITION_FOLLOWING,
+	).toBeTruthy();
+	expect(
+		signOut.compareDocumentPosition(deleteAccountBtn) &
+			Node.DOCUMENT_POSITION_FOLLOWING,
+	).toBeTruthy();
+});
+
+test("los textos nuevos de Mi cuenta van con msg(), están traducidos al español y usan «plan»", async () => {
+	const en = await mount(VERIFIED);
+	const enHeading =
+		en.shadowRoot
+			?.querySelector(
+				"section[data-identity] h2, section[data-identity] h3, section[data-identity] h4",
+			)
+			?.textContent?.trim() ?? "";
+	const enSignedIn =
+		en.shadowRoot?.querySelector("[data-signed-in-as]")?.textContent?.trim() ??
+		"";
+	expect(enHeading).toBe("How others will see you");
+	expect(enSignedIn).toContain(VERIFIED.email ?? "");
+
+	vi.spyOn(navigator, "languages", "get").mockReturnValue(["es-ES"]);
+	expect(await initLocale()).toBe("es");
+
+	const es = await mount(VERIFIED);
+	const esHeading =
+		es.shadowRoot
+			?.querySelector(
+				"section[data-identity] h2, section[data-identity] h3, section[data-identity] h4",
+			)
+			?.textContent?.trim() ?? "";
+	const esSignedIn =
+		es.shadowRoot?.querySelector("[data-signed-in-as]")?.textContent?.trim() ??
+		"";
+
+	expect(esHeading).not.toBe("");
+	expect(esHeading).not.toBe(enHeading);
+	expect(esSignedIn).toContain(VERIFIED.email ?? "");
+	expect(esSignedIn).not.toBe(enSignedIn);
+	expect(xliff).toContain("<source>How others will see you</source>");
+	expect(es.shadowRoot?.textContent ?? "").not.toMatch(/\beventos?\b/i);
 });

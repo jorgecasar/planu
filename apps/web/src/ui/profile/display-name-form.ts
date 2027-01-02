@@ -1,7 +1,7 @@
-import "@awesome.me/webawesome/dist/components/button/button.js";
+import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
 import { msg } from "@lit/localize";
-import { html, LitElement } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ZodError } from "zod";
 import type {
@@ -12,12 +12,14 @@ import type { SharingPort } from "../../application/ports/sharing.js";
 import { updateDisplayName } from "../../application/update-display-name.js";
 import { authErrorMessage } from "../../domain/auth-errors.js";
 import { BusyHoldController } from "../busy-hold-controller.js";
+import { FieldCommit } from "./field-commit.js";
 
 /**
- * Edits the display name from the profile. Light DOM, like
- * `planu-change-email-form`: markup and styles stay in the profile's shadow
- * root. On success it fires `display-name-updated` with the refreshed user,
- * because `updateProfile` does not make `onAuthStateChanged` fire.
+ * Edits the display name from the profile, saving when the field is left or on
+ * Enter. Light DOM, like `planu-change-email-form`: markup and styles stay in
+ * the profile's shadow root. On success it fires `display-name-updated` with
+ * the refreshed user, because `updateProfile` does not make
+ * `onAuthStateChanged` fire.
  */
 @customElement("planu-display-name-form")
 export class PlanuDisplayNameForm extends LitElement {
@@ -29,7 +31,10 @@ export class PlanuDisplayNameForm extends LitElement {
 	@state() private status = "";
 	@state() private error = "";
 
+	/** Committed while a save was in flight: saved right after it. */
+	#queued: string | undefined;
 	#busyHold = new BusyHoldController(this);
+	readonly #field = new FieldCommit(() => this.#commit(this.draft));
 
 	protected override updated(): void {
 		const edited =
@@ -42,59 +47,95 @@ export class PlanuDisplayNameForm extends LitElement {
 	}
 
 	override render() {
+		// Hidden while empty, not removed: a live region has to stay to be heard.
+		const status = this.saving ? msg("Saving…") : this.status;
 		return html`
-			<form class="wa-stack wa-gap-s" @submit=${this.#onSubmit}>
+			<form class="wa-stack wa-gap-2xs" @submit=${this.#onCommit}>
 				<wa-input
 					name="displayName"
 					autocomplete="name"
 					label=${msg("Display name")}
 					.value=${this.draft ?? this.user?.displayName ?? ""}
 					@input=${this.#onInput}
+					@change=${this.#onCommit}
+					@keydown=${this.#field.onKeydown}
+					@focus=${this.#field.onFocus}
+					@blur=${this.#field.onBlur}
 				></wa-input>
-				<p aria-live="polite">${this.status}</p>
-				<p aria-live="assertive">${this.error}</p>
-				<wa-button type="submit" ?disabled=${this.saving}>
-					${this.saving ? msg("Saving…") : msg("Save name")}
-				</wa-button>
+				${
+					this.error
+						? html`<wa-callout variant="danger" role="alert">${this.error}</wa-callout>`
+						: nothing
+				}
+				<p role="status" class=${status ? "" : "wa-visually-hidden"}>${status}</p>
 			</form>
 		`;
 	}
 
 	#onInput(event: Event): void {
+		this.#field.failed = false;
 		this.draft = (event.target as HTMLInputElement).value;
+		this.status = "";
+		this.error = "";
 	}
 
-	async #onSubmit(event: Event): Promise<void> {
+	/** The field changed, or the form was submitted. */
+	#onCommit(event: Event): void {
 		event.preventDefault();
-		const { session, sharing } = this;
-		if (!session || !sharing || this.saving) return;
+		this.#commit(this.draft);
+	}
 
+	#commit(value: string | undefined): void {
+		const { session, sharing } = this;
+		if (!session || !sharing || value === undefined) return;
+		if (this.saving) {
+			this.#queued = value;
+			return;
+		}
+		if (value.trim() === (this.user?.displayName ?? "")) {
+			if (this.draft === value) this.draft = undefined;
+			return;
+		}
+		void this.#save(session, sharing, value);
+	}
+
+	async #save(
+		session: SessionPort,
+		sharing: SharingPort,
+		value: string,
+	): Promise<void> {
+		this.#field.failed = false;
 		this.saving = true;
 		this.status = "";
 		this.error = "";
 		try {
-			const updated = await updateDisplayName(
-				session,
-				sharing,
-				this.draft ?? this.user?.displayName ?? "",
-			);
-			this.draft = undefined;
-			this.status = msg("Name saved.");
-			this.dispatchEvent(
-				new CustomEvent("display-name-updated", {
-					detail: updated,
-					bubbles: true,
-					composed: true,
-				}),
-			);
+			this.#onSaved(await updateDisplayName(session, sharing, value), value);
 		} catch (cause) {
+			this.#field.failed = !(cause instanceof ZodError);
 			this.error =
 				cause instanceof ZodError
 					? (cause.issues[0]?.message ?? "")
 					: authErrorMessage(cause);
 		} finally {
 			this.saving = false;
+			const queued = this.#queued;
+			this.#queued = undefined;
+			if (queued !== value) this.#commit(queued);
 		}
+	}
+
+	#onSaved(updated: SessionUser, value: string): void {
+		this.user = updated;
+		// Whatever was typed while saving stays.
+		if (this.draft === value) this.draft = undefined;
+		this.status = msg("Saved.");
+		this.dispatchEvent(
+			new CustomEvent("display-name-updated", {
+				detail: updated,
+				bubbles: true,
+				composed: true,
+			}),
+		);
 	}
 }
 

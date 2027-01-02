@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type {
 	SessionPort,
 	SessionUser,
@@ -37,6 +38,29 @@ async function submit(
 	el.querySelector("form")?.requestSubmit();
 }
 
+async function changeTo(
+	el: HTMLElementTagNameMap["planu-display-name-form"],
+	name: string,
+) {
+	const input = el.querySelector<HTMLInputElement>("wa-input");
+	if (!input) throw new Error("No display name field");
+	input.value = name;
+	input.dispatchEvent(new Event("input"));
+	await el.updateComplete;
+	input.dispatchEvent(new Event("change", { bubbles: true }));
+	await el.updateComplete;
+}
+
+test("renders no submit button", async () => {
+	const el = await mount({});
+
+	expect(
+		el.querySelector(
+			'wa-button[type="submit"], button[type="submit"], wa-button',
+		),
+	).toBeNull();
+});
+
 test("saves through both ports, announces it and fires display-name-updated", async () => {
 	const renamed = { ...USER, displayName: "Ana Maria" };
 	const updateDisplayName = vi.fn().mockResolvedValue(renamed);
@@ -55,8 +79,50 @@ test("saves through both ports, announces it and fires display-name-updated", as
 	const event: CustomEvent<SessionUser> = updated.mock.calls[0]?.[0];
 	expect(event.detail).toBe(renamed);
 	await el.updateComplete;
-	expect(el.querySelector('[aria-live="polite"]')?.textContent).toBe(
-		"Name saved.",
+	expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+		"Saved.",
+	);
+});
+
+test("saves on change when the value changed and is valid, confirming Saved. next to the field", async () => {
+	const renamed = { ...USER, displayName: "Ana Maria" };
+	const updateDisplayName = vi.fn().mockResolvedValue(renamed);
+	const publishDirectoryEntry = vi.fn().mockResolvedValue(undefined);
+	const el = await mount({ updateDisplayName }, {
+		publishDirectoryEntry,
+	} as Partial<SharingPort>);
+	const updated = vi.fn();
+	el.addEventListener("display-name-updated", updated);
+
+	await changeTo(el, "Ana Maria");
+
+	await vi.waitFor(() => expect(updated).toHaveBeenCalledTimes(1));
+	expect(updateDisplayName).toHaveBeenCalledWith("Ana Maria");
+	expect(publishDirectoryEntry).toHaveBeenCalledWith(renamed);
+	await el.updateComplete;
+	expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+		"Saved.",
+	);
+});
+
+test("does not save on change or submit when the value is unchanged", async () => {
+	const updateDisplayName = vi.fn();
+	const publishDirectoryEntry = vi.fn();
+	const el = await mount({ updateDisplayName }, {
+		publishDirectoryEntry,
+	} as Partial<SharingPort>);
+
+	const input = el.querySelector<HTMLInputElement>("wa-input");
+	if (!input) throw new Error("No display name field");
+	input.dispatchEvent(new Event("change", { bubbles: true }));
+	await el.updateComplete;
+	el.querySelector("form")?.requestSubmit();
+	await el.updateComplete;
+
+	expect(updateDisplayName).not.toHaveBeenCalled();
+	expect(publishDirectoryEntry).not.toHaveBeenCalled();
+	expect(el.querySelector('[role="status"]')?.textContent?.trim() ?? "").toBe(
+		"",
 	);
 });
 
@@ -68,10 +134,69 @@ test("an empty name shows the validation message and calls nothing", async () =>
 
 	await vi.waitFor(() =>
 		expect(
-			el.querySelector('[aria-live="assertive"]')?.textContent?.trim(),
+			el
+				.querySelector('[role="alert"], [aria-live="assertive"]')
+				?.textContent?.trim(),
 		).not.toBe(""),
 	);
 	expect(updateDisplayName).not.toHaveBeenCalled();
+});
+
+test("does not save on change when the value is invalid and shows the error next to the field", async () => {
+	const updateDisplayName = vi.fn();
+	const el = await mount({ updateDisplayName });
+
+	await changeTo(el, "   ");
+
+	await vi.waitFor(() =>
+		expect(
+			el
+				.querySelector('[role="alert"], [aria-live="assertive"]')
+				?.textContent?.trim(),
+		).not.toBe(""),
+	);
+	expect(updateDisplayName).not.toHaveBeenCalled();
+	expect(el.querySelector('[role="status"]')?.textContent?.trim() ?? "").toBe(
+		"",
+	);
+});
+
+/** Types as a person does, so Enter and leaving the field fire real events. */
+async function retype(el: Element, value: string) {
+	const input = el.querySelector<HTMLInputElement>("wa-input");
+	if (!input) throw new Error("No display name field");
+	await userEvent.click(input);
+	await userEvent.keyboard("{Control>}a{/Control}{Meta>}a{/Meta}");
+	await userEvent.keyboard(value);
+}
+
+test("one press of Enter tries to save once, even when it fails", async () => {
+	const updateDisplayName = vi.fn().mockRejectedValue(new Error("offline"));
+	const el = await mount({ updateDisplayName });
+
+	await retype(el, "Ana Maria");
+	await userEvent.keyboard("{Enter}");
+
+	await vi.waitFor(() => expect(updateDisplayName).toHaveBeenCalled());
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	expect(updateDisplayName).toHaveBeenCalledTimes(1);
+});
+
+test("leaving the field again retries a save that failed", async () => {
+	const updateDisplayName = vi.fn().mockRejectedValue(new Error("offline"));
+	const el = await mount({ updateDisplayName });
+
+	await retype(el, "Ana Maria");
+	await userEvent.tab();
+	await vi.waitFor(() => expect(updateDisplayName).toHaveBeenCalledTimes(1));
+	await new Promise((resolve) => setTimeout(resolve, 50));
+
+	const input = el.querySelector<HTMLInputElement>("wa-input");
+	if (!input) throw new Error("No display name field");
+	await userEvent.click(input);
+	await userEvent.tab();
+
+	await vi.waitFor(() => expect(updateDisplayName).toHaveBeenCalledTimes(2));
 });
 
 test("holds busyGuard while the display name has unsaved input and releases on save or disconnect", async () => {

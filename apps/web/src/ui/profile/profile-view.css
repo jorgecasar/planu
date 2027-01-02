@@ -1,0 +1,74 @@
+:host {
+	display: block;
+	padding: var(--wa-space-l);
+}
+
+wa-card {
+	inline-size: min(32rem, 100%);
+	margin-inline: auto;
+}
+
+h2,
+h3,
+[data-identity] p,
+[data-signed-in-as],
+.change-email-status {
+	margin: 0;
+}
+
+[data-signed-in] {
+	flex-wrap: nowrap;
+}
+
+wa-callout + [data-signed-in] {
+	margin-block-start: var(--wa-space-m);
+}
+
+[data-identity] {
+	margin-block-start: var(--wa-space-l);
+}
+
+[data-signed-in-as] {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+planu-change-email-form {
+	display: block;
+}
+
+[data-settings] {
+	/* Grows with the text size, never under a finger's 44px. */
+	--wa-form-control-height: max(44px, 2.75rem);
+	list-style: none;
+	margin: var(--wa-space-m) 0 0;
+	padding: 0;
+}
+
+[data-settings] li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: center;
+	justify-items: start;
+	min-block-size: 44px;
+	margin: 0;
+	padding-block: var(--wa-space-2xs);
+	border-block-start: var(--wa-border-width-s) solid
+		var(--wa-color-surface-border);
+}
+
+[data-settings] a {
+	display: inline-flex;
+	align-items: center;
+	min-inline-size: 44px;
+	min-block-size: 44px;
+}
+
+[data-settings] wa-checkbox::part(checkbox) {
+	align-items: center;
+	min-block-size: 44px;
+}
+
+.change-email {
+	margin-block-start: var(--wa-space-s);
+}

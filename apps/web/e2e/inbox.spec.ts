@@ -218,9 +218,7 @@ test("an unverified account sees its identity on My account, but not the inbox",
 	await expect(page).toHaveURL(/\/app\/profile$/);
 
 	await expect(
-		page.getByRole("main").getByRole("definition").filter({
-			hasText: unverified,
-		}),
+		page.getByRole("main").getByText(`Signed in as ${unverified}`),
 	).toBeVisible();
 	await expect(inboxLink(page)).toHaveCount(0);
 
