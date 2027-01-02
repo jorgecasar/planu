@@ -1,12 +1,8 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { HttpsError } from "firebase-functions/v2/https";
-import {
-	accountComment,
-	callGithub,
-	ISSUES_URL,
-	reportLimitPrefix,
-} from "./report-trail.js";
+import { parseReport, type Report, type ReportKind } from "./report-options.js";
+import { callGithub, ISSUES_URL, reportLimitPrefix } from "./report-trail.js";
 import { requireLiveAccount } from "./reserve-username.js";
 import {
 	dailyWindow,
@@ -17,34 +13,11 @@ import {
 
 const REPORTS_PER_ACCOUNT_PER_DAY = 10;
 const REPORTS_PER_DAY = 30;
-const MAX_ANSWERS_LENGTH = 2000;
-const MAX_DEVICE_FIELD_LENGTH = 512;
 
-/** The questions of each form, as in `.github/ISSUE_TEMPLATE`. */
-const FORMS = {
-	problem: {
-		title: "Fallo contado desde Planu",
-		label: "bug",
-		required: ["action", "actual", "expected"],
-		optional: [],
-	},
-	idea: {
-		title: "Idea contada desde Planu",
-		label: "enhancement",
-		required: ["goal", "reason"],
-		optional: ["done"],
-	},
+const ISSUE_KINDS = {
+	problem: { title: "Fallo contado desde Planu", label: "bug" },
+	idea: { title: "Idea contada desde Planu", label: "enhancement" },
 } as const;
-
-const DEVICE_FIELDS = ["browser", "screenSize", "language"] as const;
-
-type ReportType = keyof typeof FORMS;
-type Field = [name: string, value: string];
-
-interface Report {
-	type: ReportType;
-	fields: Field[];
-}
 
 export interface ReportProblemDeps {
 	store: Pick<ShareLinkStore, "reserve">;
@@ -52,51 +25,6 @@ export interface ReportProblemDeps {
 	fetch: typeof globalThis.fetch;
 	now: Date;
 	firestore: Pick<Firestore, "collection">;
-}
-
-function invalid(message: string): HttpsError {
-	return new HttpsError("invalid-argument", message);
-}
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-	(value ?? {}) as Record<string, unknown>;
-
-function parseAnswers(type: ReportType, data: unknown): Field[] {
-	const answers = asRecord(data);
-	const { required, optional } = FORMS[type];
-	const fields: Field[] = [];
-	for (const name of [...required, ...optional]) {
-		const value = answers[name] ?? "";
-		if (typeof value !== "string") throw invalid("Answers must be text");
-		if (value.trim() !== "") fields.push([name, value]);
-		else if ((required as readonly string[]).includes(name)) {
-			throw invalid("A required answer is missing");
-		}
-	}
-	const length = fields.reduce((total, [, value]) => total + value.length, 0);
-	if (length > MAX_ANSWERS_LENGTH) throw invalid("The answers are too long");
-	return fields;
-}
-
-function parseDevice(data: Record<string, unknown>): Field[] {
-	return DEVICE_FIELDS.map((name) => {
-		const value = data[name];
-		if (typeof value !== "string" || value.length > MAX_DEVICE_FIELD_LENGTH) {
-			throw invalid("Invalid device information");
-		}
-		return [name, value];
-	});
-}
-
-/** Keeps only the known fields: anything else the client sends is dropped. */
-function parseReport(data: unknown): Report {
-	const request = asRecord(data);
-	const { type } = request;
-	if (type !== "problem" && type !== "idea") {
-		throw invalid("A valid report type is required");
-	}
-	const answers = parseAnswers(type, request["answers"]);
-	return { type, fields: [...answers, ...parseDevice(request)] };
 }
 
 /** The account first, so one over its limit does not spend everyone's. */
@@ -116,79 +44,60 @@ async function spendQuota(
 	}
 }
 
-/**
- * One code block whose fence is longer than any backtick run inside, so the
- * text cannot close it and its markdown and mentions stay inert.
- */
-function fenced(text: string): string {
-	const runs = text.match(/`+/g) ?? [];
-	const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
-	const fence = "`".repeat(Math.max(3, longest + 1));
-	return `${fence}text\n${text}\n${fence}`;
-}
-
-function toIssue({ type, fields }: Report) {
-	const { title, label } = FORMS[type];
-	const text = fields.map(([name, value]) => `${name}:\n${value}`).join("\n\n");
-	return { title, body: fenced(text), labels: ["por-revisar", label] };
+/** List values and the version only: never anything the person typed. */
+function toIssue(report: Report) {
+	const { title, label } = ISSUE_KINDS[report.kind];
+	const lines = [
+		["Pantalla", report.screen],
+		["Tipo de problema", report.problemType],
+		["Navegador", report.browser],
+		["Dispositivo", report.device],
+		["Versión", report.appVersion],
+		["Comentario", report.hasComment ? "sí" : "no"],
+	];
+	const body = lines
+		.filter(([, value]) => value !== undefined)
+		.map(([name, value]) => `${name}: ${value}`)
+		.join("\n");
+	return { title, body, labels: ["por-revisar", label] };
 }
 
 /** The number of the new issue, if GitHub's answer carries one. */
 async function issueNumber(response: Response): Promise<number | undefined> {
 	try {
-		const { number } = asRecord(await response.json());
+		const { number } = ((await response.json()) ?? {}) as { number?: unknown };
 		return Number.isSafeInteger(number) ? (number as number) : undefined;
 	} catch {
 		return undefined;
 	}
 }
 
+/**
+ * Ties the sent report to its account, which is what deletion goes by. A
+ * failure is only logged: the report is sent.
+ */
 async function storeRecord(
-	number: number,
+	response: Response,
 	uid: string,
-	type: ReportType,
+	type: ReportKind,
 	{ firestore, now }: ReportProblemDeps,
-): Promise<boolean> {
+): Promise<void> {
+	const number = await issueNumber(response);
 	try {
+		if (number === undefined) throw new Error("No issue number");
 		await firestore
 			.collection("reports")
 			.doc(String(number))
 			.set({ uid, type, date: now, status: "open" });
-		return true;
 	} catch {
-		return false;
-	}
-}
-
-/**
- * Ties the sent report to its account: the record first, which is what deletion
- * goes by, then the comment. A failure is only logged: the report is sent.
- */
-async function leaveTrail(
-	response: Response,
-	uid: string,
-	type: ReportType,
-	deps: ReportProblemDeps,
-): Promise<void> {
-	const number = await issueNumber(response);
-	if (number === undefined || !(await storeRecord(number, uid, type, deps))) {
 		logger.error("Report sent but its record was not stored");
-		return;
-	}
-	const comment = await callGithub(`${ISSUES_URL}/${number}/comments`, deps, {
-		method: "POST",
-		body: JSON.stringify({ body: accountComment(uid) }),
-	});
-	if (comment?.status !== 201) {
-		logger.error("Report sent but its account comment was not", {
-			status: comment?.status ?? 0,
-		});
 	}
 }
 
 /**
- * Opens an issue in the private reports repository with what the person wrote.
- * Neither the account nor the text is logged, and no error carries the token.
+ * Opens an issue in the private reports repository with the options the person
+ * chose. Neither the account nor the comment is logged or sent, and no error
+ * carries the token.
  */
 export async function handleReportProblem(
 	{ auth, data }: ShareLinkCall,
@@ -208,6 +117,6 @@ export async function handleReportProblem(
 		});
 		throw new HttpsError("unavailable", "The report could not be sent");
 	}
-	await leaveTrail(response, uid, report.type, deps);
+	await storeRecord(response, uid, report.kind, deps);
 	return { ok: true };
 }
