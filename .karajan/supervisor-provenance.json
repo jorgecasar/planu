@@ -1,6 +1,6 @@
 {
   "kj_version": "5.62.1",
-  "generated_at": "2027-01-02T10:41:15.464Z",
+  "generated_at": "2027-01-02T14:26:05.981Z",
   "generation": {
     "profile": "standard",
     "cmds": {
@@ -52,6 +52,10 @@
       "sha256": "12c5cce77927c242f1f7ee7f7eb081250576a3d0cd0f1a0b0e069a0b3e8ba6d9"
     },
     {
+      "file": ".github/workflows/production-smoke.yml",
+      "sha256": "2296f340b9cbe4b7e39b1d1d6564404bbced34c726a4fde2ed3c585670109fe8"
+    },
+    {
       "file": ".karajan/hooks/commit-msg",
       "sha256": "74a7e414723f9b39b9ccc00e22f4bcbf7615940e85cdcc831c9ef770803662e3"
     },
@@ -73,18 +77,18 @@
     }
   ],
   "signature": {
-    "cid": "e2a73cca4ecff33598bee366f937559c",
-    "nonce": "3adc073023648103e22c0ed45aa82a90",
+    "cid": "97e3ea79fe87ec1f9a31d1ff0a220515",
+    "nonce": "328ac149d3bcd0770712312c75161eeb",
     "project": "jorgecasar/planu",
-    "filesHash": "95858e54af98751775665d99a5697feeab4ad00fbeae0f6558f904caf14672e9",
+    "filesHash": "8bb0490ae923b4e56e960160895552502868cf27cbc4b6575b882e3a6927a34f",
     "v": 2,
     "kjVersion": "5.62.1",
-    "issuedMs": 1798886460665,
-    "expiresMs": 1798886610665,
+    "issuedMs": 1798899943818,
+    "expiresMs": 1798900093818,
     "type": "webauthn",
     "credentialId": "7DAqkaLoc1yKn4yjU7vD7w",
     "authenticatorData": "rXNnteqvZsxVFoAzmjFmd-OrJ0TSokRWHcqrVw7x-rQdAAAAAA",
-    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiUGoxZFJvOXdsbjJ3ck1nZWRIY1Zfa25WWlplb2NCQnV5eUNqRGlsMk00QSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
-    "signature": "MEYCIQCcmu2AyGCM4DD91eDNcdqdopHj9OiGB8-MgVWsc_S_AwIhAJ__MsHlZAQZvoFl4mRn3s-NBUA8oeW8uRZNGFnUu6wW"
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2g5a0Yza3RRYlZRSVAtT0hCWjFlT04teXBmT2pnQ3VOeVd2UkhfNDdfWSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+    "signature": "MEQCIE7DZTNHUcdOsDmDwNiv_gFs60BV8TLnlRKICMLu6ut1AiAzswwzQdvFx2o1qXcYz_OhdV-sCK9dMECuOzw-a9KN9w"
   }
 }
