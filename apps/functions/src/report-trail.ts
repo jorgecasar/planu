@@ -9,7 +9,10 @@ const GITHUB_TIMEOUT_MS = 10_000;
 export const ISSUES_URL =
 	"https://api.github.com/repos/jorgecasar/planu-reports/issues";
 
-/** The server's comment; deletion finds it by this exact text. */
+/**
+ * The comment older reports carry; none is written any more (HU-1501).
+ * Deletion finds it by this exact text.
+ */
 export const accountComment = (uid: string): string => `Account: ${uid}`;
 
 /** The `rateLimits` id of an account's daily counter, up to the day. */
