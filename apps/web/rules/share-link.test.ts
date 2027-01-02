@@ -11,8 +11,10 @@ import {
 	doc,
 	getDoc,
 	getDocs,
+	serverTimestamp,
 	setDoc,
 	updateDoc,
+	writeBatch,
 } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
 
@@ -46,6 +48,8 @@ beforeEach(async () => {
 		const db = ctx.firestore();
 		await setDoc(doc(db, "events/e1"), {
 			title: "Concert",
+			description: "",
+			location: "Madrid",
 			userId: OWNER,
 			memberIds: [OWNER, EDITOR, READER],
 			roles: { [EDITOR]: "editor", [READER]: "viewer" },
@@ -70,6 +74,31 @@ const CALLERS = [
 test("positive control: the owner reads the event the link belongs to", async () => {
 	const db = verified(OWNER).firestore();
 	await assertSucceeds(getDoc(doc(db, "events/e1")));
+});
+
+// The role value the share link function writes for who joins through it.
+test("the owner edits the event and removes a member with the link's role value", async () => {
+	const db = verified(OWNER).firestore();
+	const event = doc(db, "events/e1");
+	await assertSucceeds(
+		updateDoc(event, { title: "Concert night", updatedBy: OWNER }),
+	);
+
+	// ADR 0015: a removal leaves a tombstone in the same write.
+	const removal = writeBatch(db);
+	removal.update(event, {
+		memberIds: [OWNER, EDITOR],
+		roles: { [EDITOR]: "editor" },
+		updatedBy: OWNER,
+	});
+	removal.set(doc(db, `eventInvites/e1_${READER}`), {
+		eventId: "e1",
+		inviteeUid: READER,
+		invitedBy: OWNER,
+		status: "removed",
+		decidedAt: serverTimestamp(),
+	});
+	await assertSucceeds(removal.commit());
 });
 
 describe.each([

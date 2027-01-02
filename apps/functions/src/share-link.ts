@@ -28,7 +28,7 @@ export interface ShareLinkRecord extends PublicSnapshot {
 }
 
 /** The role a link grants to someone who was not a member yet. */
-export const LINK_ROLE = "reader";
+export const LINK_ROLE = "viewer";
 
 /**
  * What joining through a link did: the caller's role, or why they cannot
