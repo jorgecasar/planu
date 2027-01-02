@@ -25,7 +25,7 @@ export const LEDGER_COLLECTION = "_migrations";
 /** `_migrationBackups/{migrationId}/docs/{docId}`. Server only. */
 export const BACKUP_COLLECTION = "_migrationBackups";
 /** Below Firestore's 500 writes per batch. */
-export const MAX_BATCH_OPS = 400;
+const MAX_BATCH_OPS = 400;
 const DEFAULT_PAGE_SIZE = 300;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>

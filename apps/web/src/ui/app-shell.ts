@@ -1,8 +1,5 @@
-import "@awesome.me/webawesome/dist/components/avatar/avatar.js";
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
-import "@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js";
-import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
 import "./auth/login-view.js";
 import "./consent/consent-banner.js";
@@ -16,15 +13,19 @@ import { msg } from "@lit/localize";
 import { Router } from "@lit-labs/router";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { sessionContext, userContext } from "../application/context.js";
+import { ifDefined } from "lit/directives/if-defined.js";
+import {
+	pendingEventDeletionContext,
+	userContext,
+} from "../application/context.js";
+import type { PendingDeletion } from "../application/delete-event.js";
 import {
 	type ErrorReporterPort,
 	errorReporterContext,
 	noopErrorReporter,
 } from "../application/ports/error-reporter.js";
-import type { SessionPort, SessionUser } from "../application/ports/session.js";
+import type { SessionUser } from "../application/ports/session.js";
 import { watchSessionCheckTimeout } from "../domain/session-check-timeout.js";
-import { getLocale } from "../i18n/localization.js";
 import { canonicalAppPath } from "./app-path.js";
 import { DeletionGuard, deletionGuardContext } from "./auth/deletion-guard.js";
 import {
@@ -32,13 +33,19 @@ import {
 	EVENTS_PATH,
 	guardRedirect,
 	HOME_PATH,
+	INBOX_PATH,
+	isVerified,
 	LOGIN_PATH,
+	NOTIFICATIONS_PATH,
 	PROFILE_PATH,
+	SHARE_PATH,
 } from "./auth/guard.js";
-import { signOutToLanding } from "./auth/landing-path.js";
 import { loginNoticeState } from "./auth/login-notice.js";
+import type { InboxChange } from "./inbox/inbox-link.js";
+import type { NavigateRequest } from "./navigation.js";
 import { reloadOnceOnStaleChunk } from "./reload-on-stale-chunk.js";
 import { webAwesomeStyles } from "./styles/web-awesome.js";
+import type { PlanuUndoDelete } from "./undo-delete-toast.js";
 
 /**
  * `userContext` normally resolves within a few hundred milliseconds.
@@ -58,11 +65,6 @@ import { webAwesomeStyles } from "./styles/web-awesome.js";
  */
 const SESSION_CHECK_TIMEOUT_MS = 8000;
 
-/** Font Awesome Free 6 «arrow-left» (CC BY 4.0), inline: `<wa-icon>` fetches
- * from an origin the CSP blocks (same reason as `event-card.ts`). */
-const ARROW_LEFT_PATH =
-	"M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z";
-
 /**
  * The listing's chunk, shared by its route and the pages under
  * `/app/events/` (new, edit, not found): those are
@@ -74,20 +76,37 @@ const loadEventsView = () => import("./events/events-view.js");
 /** What the shell needs once it is up, in one lazy chunk (#795): see it. */
 const loadDeferred = () => import("./shell-deferred.js");
 
-/** What a page asks for with `planu-navigate`: it knows no router. */
-export interface NavigateRequest {
-	path: string;
-	/** Replace the current entry, so Back does not return to it. */
-	replace?: boolean;
+/** The list, and an event's page: its top bar has the way back (HU-1227). */
+const NO_BACK_LINK = /(app|events\/(?!new$)[^/]+)$/;
+
+/** Which column the back link lines up with: each `.back-link` column is the
+ * content width of that screen, which centres it. */
+function backColumn(path: string): string | undefined {
+	if (path.startsWith(`${EVENTS_PATH}/`)) return "editor";
+	return {
+		[PROFILE_PATH]: "profile",
+		[INBOX_PATH]: "wide",
+		[ADMIN_PATH]: "wide",
+		[NOTIFICATIONS_PATH]: "notifications",
+	}[path];
 }
 
-/** Application root: routing, header and session guard. */
+/**
+ * Application root: routing, header and session guard.
+ *
+ * Style notes live here because comments inside `css` ship in the bundle:
+ * `--planu-bar-size` is the bottom bar's height, safe area included; on narrow
+ * screens the consent banner sticks above that bar, and the page ends above it.
+ */
 @customElement("planu-app")
 export class PlanuApp extends LitElement {
 	static override styles = [
 		webAwesomeStyles,
 		css`
 		:host {
+			--planu-bar-size: calc(
+				3.5rem + var(--wa-border-width-s) + env(safe-area-inset-bottom, 0px)
+			);
 			display: flex;
 			flex-direction: column;
 			min-block-size: 100dvh;
@@ -119,18 +138,106 @@ export class PlanuApp extends LitElement {
 			block-size: 40px;
 		}
 
+		.sections {
+			display: flex;
+			gap: var(--wa-space-2xs);
+		}
+
+		.sections a {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: var(--wa-space-2xs);
+			min-inline-size: 44px;
+			min-block-size: 44px;
+			padding-inline: var(--wa-space-s);
+			border-block-end: solid var(--wa-border-width-l) transparent;
+			color: var(--wa-color-text-quiet);
+			text-align: center;
+			text-decoration: none;
+		}
+
+		.sections a[aria-current] {
+			border-block-end-color: currentColor;
+			color: var(--wa-color-brand-on-quiet);
+			font-weight: var(--wa-font-weight-semibold);
+		}
+
+		.bar-space {
+			display: none;
+		}
+
+		@media (max-width: 40rem) {
+			.sections {
+				position: fixed;
+				inset-inline: 0;
+				inset-block-end: 0;
+				z-index: 5;
+				padding: 0 env(safe-area-inset-right, 0px)
+					env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+				border-block-start: solid var(--wa-border-width-s)
+					var(--wa-color-surface-border);
+				background: var(--wa-color-surface-default);
+			}
+
+			.sections .count {
+				flex: none;
+			}
+
+			.sections a {
+				flex: 1;
+				flex-wrap: wrap;
+				min-width: 0;
+				padding-inline: var(--wa-space-2xs);
+				overflow-wrap: anywhere;
+				min-block-size: 3.5rem;
+				font-size: var(--wa-font-size-s);
+			}
+
+			header ~ planu-consent-banner {
+				bottom: var(--planu-bar-size);
+			}
+
+			.bar-space {
+				display: block;
+				flex: none;
+				block-size: var(--planu-bar-size);
+			}
+		}
+
 		h1 a:focus-visible,
+		.sections a:focus-visible,
 		.back-link:focus-visible {
 			outline: var(--wa-focus-ring);
 			outline-offset: var(--wa-focus-ring-offset);
 		}
 
 		.back-link {
-			display: inline-flex;
-			align-items: center;
-			gap: var(--wa-space-xs);
-			margin: var(--wa-space-m) var(--wa-space-l) 0;
+			--back-column: 100%;
+			display: block;
+			inline-size: fit-content;
+			margin-block-start: var(--wa-space-m);
+			margin-inline-start: max(
+				var(--wa-space-l),
+				(100% - var(--back-column)) / 2
+			);
 			color: var(--wa-color-brand-on-quiet, inherit);
+		}
+
+		.back-link[data-column="profile"] {
+			--back-column: 32rem;
+		}
+
+		.back-link[data-column="wide"] {
+			--back-column: 48rem;
+		}
+
+		.back-link[data-column="notifications"] {
+			--back-column: calc(36rem - 2 * var(--wa-space-l));
+		}
+
+		.back-link[data-column="editor"] {
+			--back-column: calc(40rem - 2 * var(--wa-space-l));
 		}
 
 		main {
@@ -177,13 +284,20 @@ export class PlanuApp extends LitElement {
 	/** The ID token carries the `admin` claim: only decides what is shown. */
 	@state() private isAdmin = false;
 
+	/** What `planu-inbox-link` last had to announce. */
+	@state() private inboxStatus = "";
+
+	/** The account `inboxStatus` belongs to. */
+	#inboxUid: string | undefined;
+
 	#cancelSessionCheckTimeout: (() => void) | undefined;
+
+	@provide({ context: pendingEventDeletionContext })
+	@state()
+	protected hiddenPlans: { isHidden(id: string): boolean } | undefined;
 
 	@consume({ context: errorReporterContext, subscribe: true })
 	private errorReporter: ErrorReporterPort = noopErrorReporter;
-
-	@consume({ context: sessionContext, subscribe: true })
-	private session: SessionPort | undefined;
 
 	/**
 	 * Held here, above the route, so an account deletion outlives the profile
@@ -213,6 +327,24 @@ export class PlanuApp extends LitElement {
 
 	#onNavigateRequest(event: CustomEvent<NavigateRequest>): void {
 		void this.#navigate(event.detail.path, {}, event.detail.replace);
+	}
+
+	/** A lost chunk rejects, loudly, before anything is written. */
+	async #onDeleteRequest(event: CustomEvent<PendingDeletion>): Promise<void> {
+		await loadDeferred();
+		(
+			this.renderRoot.querySelector("planu-undo-delete") as PlanuUndoDelete
+		).schedule(event.detail);
+	}
+
+	#onHiddenPlans(event: CustomEvent): void {
+		this.hiddenPlans = event.detail;
+	}
+
+	/** A rename or a verification fires no auth event: the profile says so. */
+	#onUserUpdated(event: CustomEvent<SessionUser>): void {
+		this.user = event.detail;
+		this.requestUpdate();
 	}
 
 	/**
@@ -245,7 +377,29 @@ export class PlanuApp extends LitElement {
 		{
 			path: PROFILE_PATH,
 			enter: () => this.enterPrivate(() => import("./profile/profile-view.js")),
-			render: () => html`<planu-profile-view></planu-profile-view>`,
+			render: () =>
+				html`<planu-profile-view .isAdmin=${this.isAdmin}></planu-profile-view>`,
+		},
+		{
+			// The listing's chunk imports the inbox's (`inbox/inbox.ts`).
+			path: INBOX_PATH,
+			enter: () => this.enterPrivate(loadEventsView),
+			render: () => html`<planu-inbox-page></planu-inbox-page>`,
+		},
+		{
+			path: NOTIFICATIONS_PATH,
+			enter: () =>
+				this.enterPrivate(() =>
+					loadDeferred().then((m) => m.loadNotificationSettings()),
+				),
+			render: () =>
+				html`<planu-notification-settings-view></planu-notification-settings-view>`,
+		},
+		{
+			// No session needed: the link is the credential.
+			path: SHARE_PATH,
+			enter: () => this.enterPrivate(loadDeferred, true),
+			render: () => html`<planu-share-preview-page></planu-share-preview-page>`,
 		},
 		{
 			path: ADMIN_PATH,
@@ -255,15 +409,19 @@ export class PlanuApp extends LitElement {
 	]);
 
 	/**
-	 * Loads a private route, and only if there is a session.
+	 * Loads a private route, and only if there is a session. `open` is for the
+	 * one route that needs none.
 	 *
 	 * Rejecting it while the session is being checked avoids two things:
 	 * downloading the data SDK to someone who is only going to see the login,
 	 * and a race between this import and the guard's redirect that left the
 	 * page blank.
 	 */
-	private async enterPrivate(load: () => Promise<unknown>): Promise<boolean> {
-		if (!this.user || this.deletion.running) return false;
+	private async enterPrivate(
+		load: () => Promise<unknown>,
+		open?: boolean,
+	): Promise<boolean> {
+		if (!(open || this.user) || this.deletion.running) return false;
 		try {
 			await load();
 		} catch (error) {
@@ -292,18 +450,18 @@ export class PlanuApp extends LitElement {
 			void this.#navigate(HOME_PATH);
 			return false;
 		}
-		return this.enterPrivate(() => import("./admin/admin-view.js"));
+		return this.enterPrivate(() => loadDeferred().then((m) => m.loadAdmin()));
 	}
 
-	/** `hasAdminClaim`, from the deferred chunk; losing it counts as "no". */
+	/** `onSession`, from the deferred chunk; losing it counts as "no". */
 	#hasAdminClaim(user: SessionUser | null | undefined): Promise<boolean> {
 		return loadDeferred().then(
-			(m) => m.hasAdminClaim(user),
+			(m) => m.onSession(user),
 			() => false,
 		);
 	}
 
-	/** Reads the claim for the header menu, ignoring answers for a past session. */
+	/** Reads the claim for My account, ignoring answers for a past session. */
 	async #loadAdminClaim(user: SessionUser | null): Promise<void> {
 		const admin = await this.#hasAdminClaim(user);
 		if ((this.user?.uid ?? null) === (user?.uid ?? null)) this.isAdmin = admin;
@@ -356,8 +514,16 @@ export class PlanuApp extends LitElement {
 	 */
 	#seenUid: string | null | undefined;
 
+	/** One account's invitations never show in another's header. */
+	#resetInboxOnAccountChange(): void {
+		if (this.user?.uid === this.#inboxUid) return;
+		this.#inboxUid = this.user?.uid;
+		this.inboxStatus = "";
+	}
+
 	override willUpdate(): void {
 		this.#watchSessionCheck();
+		this.#resetInboxOnAccountChange();
 		// Not even the session ending moves us: the deletion decides first.
 		if (this.deletion.running) return;
 
@@ -412,15 +578,16 @@ export class PlanuApp extends LitElement {
 	 */
 	async #resolveRoute(path: string): Promise<void> {
 		this.navigating = true;
+		const asked = window.location.pathname;
 		try {
 			await this.#router.goto(path);
 		} finally {
 			this.navigating = false;
 		}
-	}
-
-	#onSignOut(): void {
-		if (this.session) void signOutToLanding(this.session, getLocale());
+		// The router keeps whichever load ends last: if the person moved on
+		// meanwhile, this one has just covered the page they asked for.
+		const now = window.location.pathname;
+		if (now !== asked) await this.#resolveRoute(now);
 	}
 
 	override render() {
@@ -448,8 +615,9 @@ export class PlanuApp extends LitElement {
 			${this.user ? this.#renderHeader(this.user) : null}
 			<planu-offline-notice></planu-offline-notice>
 			<planu-connectivity-toast></planu-connectivity-toast>
-			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest}>
+			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onUserUpdated} @email-verified=${this.#onUserUpdated} @planu-delete-event=${this.#onDeleteRequest}>
 				${this.#renderBackLink()}
+				<planu-share-redeem .user=${this.user}></planu-share-redeem>
 				${
 					this.loadFailed
 						? html`<div class="checking">
@@ -468,7 +636,9 @@ export class PlanuApp extends LitElement {
 				}
 			</main>
 			<planu-consent-banner></planu-consent-banner>
-			<planu-install-toast></planu-install-toast>
+			<planu-install-toast></planu-install-toast><planu-tz></planu-tz>
+			<planu-undo-delete @planu-hidden-plans=${this.#onHiddenPlans}></planu-undo-delete>
+			${this.user ? html`<div class="bar-space"></div>` : nothing}
 		`;
 	}
 
@@ -482,17 +652,17 @@ export class PlanuApp extends LitElement {
 		this.renderRoot.querySelector<HTMLElement>("main")?.focus();
 	}
 
-	/** Signed in, every page but the list has no other way back to it. */
+	/** Signed in, the pages with no other way back to the list get one. */
 	#renderBackLink() {
-		if (!this.user || window.location.pathname === HOME_PATH) return nothing;
-		return html`<a class="back-link" href=${HOME_PATH} @click=${this.#onPlansLink}>
-			<svg viewBox="0 0 448 512" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d=${ARROW_LEFT_PATH}></path></svg>
-			${msg("Back to my plans")}
+		const path = window.location.pathname;
+		if (!this.user || NO_BACK_LINK.test(path)) return nothing;
+		return html`<a class="back-link" data-column=${ifDefined(backColumn(path))} href=${HOME_PATH} @click=${this.#onBackClick}>
+			<span aria-hidden="true">‹</span> ${msg("Plans")}
 		</a>`;
 	}
 
 	/** Client-side navigation unless the click asks for a new tab or window. */
-	#onPlansLink(event: MouseEvent): void {
+	async #followLink(event: MouseEvent, path: string): Promise<boolean> {
 		if (
 			event.defaultPrevented ||
 			event.button !== 0 ||
@@ -501,55 +671,66 @@ export class PlanuApp extends LitElement {
 			event.shiftKey ||
 			event.altKey
 		) {
-			return;
+			return false;
 		}
 		event.preventDefault();
-		void this.#navigate(HOME_PATH).then(() =>
-			this.renderRoot.querySelector<HTMLElement>("main")?.focus(),
+		await this.#navigate(path);
+		return true;
+	}
+
+	/** The back link goes away with the page: focus moves to `main`. */
+	async #onBackClick(event: MouseEvent): Promise<void> {
+		if (await this.#followLink(event, HOME_PATH)) {
+			this.renderRoot.querySelector<HTMLElement>("main")?.focus();
+		}
+	}
+
+	#renderSectionLink(path: string, current: boolean, content: unknown) {
+		return html`<a
+			href=${path}
+			aria-current=${ifDefined(current ? "page" : undefined)}
+			@click=${(event: MouseEvent) => this.#followLink(event, path)}
+			>${content}</a
+		>`;
+	}
+
+	/** Bottom bar on narrow screens, inside the header on wide ones. */
+	#renderSections(user: SessionUser) {
+		const here = window.location.pathname;
+		const inPlans = here === HOME_PATH || here.startsWith(`${EVENTS_PATH}/`);
+		const inAccount = [PROFILE_PATH, NOTIFICATIONS_PATH, ADMIN_PATH].includes(
+			here,
 		);
+		return html`<nav class="sections" aria-label=${msg("Main")}>
+			${this.#renderSectionLink(HOME_PATH, inPlans, msg("Plans"))}
+			${
+				isVerified(user)
+					? this.#renderSectionLink(
+							INBOX_PATH,
+							here === INBOX_PATH,
+							html`${msg("Inbox")}<planu-inbox-link @planu-inbox-change=${this.#onInboxChange}></planu-inbox-link>`,
+						)
+					: nothing
+			}
+			${this.#renderSectionLink(PROFILE_PATH, inAccount, msg("My account"))}
+		</nav>`;
 	}
 
 	#renderHeader(user: SessionUser) {
-		const label = user.displayName ?? user.email ?? msg("Account");
 		return html`
 			<header>
-				<h1><a href=${HOME_PATH} @click=${this.#onPlansLink}>
-					<img src="/logo.svg" alt="planu" width="40" height="40" loading="eager" />
+				<h1><a href=${HOME_PATH} @click=${this.#onBackClick}>
+					<img src="/logo.svg" alt="planu" width="40" height="40" />
 				</a></h1>
-				<wa-dropdown @wa-select=${this.#onMenuSelect}>
-					<wa-button slot="trigger" appearance="plain" aria-label=${label}>
-						<wa-avatar
-							label=${label}
-							initials=${(user.email?.[0] ?? "?").toUpperCase()}
-							image=${user.photoURL ?? ""}
-						></wa-avatar>
-					</wa-button>
-					<wa-dropdown-item value="profile">${msg("Profile")}</wa-dropdown-item>
-					${
-						this.isAdmin
-							? html`<wa-dropdown-item value="admin">${msg("Admin")}</wa-dropdown-item>`
-							: nothing
-					}
-					<wa-dropdown-item value="signout">${msg("Sign out")}</wa-dropdown-item>
-				</wa-dropdown>
+				${this.#renderSections(user)}
+				<planu-new-plan-link></planu-new-plan-link>
+				<span class="wa-visually-hidden" role="status">${this.inboxStatus}</span>
 			</header>
 		`;
 	}
 
-	#onMenuSelect(event: Event): void {
-		const item = (event as CustomEvent<{ item: { value: string } }>).detail
-			.item;
-		// `/app/profile`, no `/profile`: la ruta corta sólo existe como
-		// redirect 301 en `firebase.json`, que Hosting aplica pero
-		// `@lit-labs/router` no conoce. El clic no hacía nada porque `goto()`
-		// no encontraba esa ruta; sólo un refresco —que sí pasa por Hosting—
-		// disimulaba el fallo.
-		// Same treatment as the guard redirect: a failed route load has no UI
-		// to recover in, and the rejection reaches Sentry's global
-		// unhandledrejection handler.
-		if (item.value === "profile") void this.#navigate(PROFILE_PATH);
-		if (item.value === "admin") void this.#navigate(ADMIN_PATH);
-		if (item.value === "signout") this.#onSignOut();
+	#onInboxChange(event: CustomEvent<InboxChange>): void {
+		this.inboxStatus = event.detail.status;
 	}
 }
 

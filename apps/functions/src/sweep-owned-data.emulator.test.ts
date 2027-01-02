@@ -6,7 +6,7 @@ import { sweepOwnedData } from "./sweep-owned-data.js";
 
 // Runs against the Firestore and Storage emulators: `npm run test:emulators`.
 const app = initializeApp(
-	{ projectId: "planu-app", storageBucket: "planu-app.firebasestorage.app" },
+	{ projectId: "demo-planu", storageBucket: "demo-planu.firebasestorage.app" },
 	"sweep-owned-data-test",
 );
 const firestore = getFirestore(app, "planu");
@@ -174,6 +174,18 @@ describe("sweepOwnedData", () => {
 
 		expect(await eventsOf(GONE)).toBe(0);
 		expect(await imagesOf(GONE)).toBe(0);
+	});
+
+	it("deletes the account's notification settings and no one else's", async () => {
+		const settings = (uid: string) =>
+			firestore.collection("notificationSettings").doc(uid);
+		await settings(GONE).set({ invitations: true });
+		await settings(STAYS).set({ invitations: true });
+
+		await sweepOwnedData(GONE, { firestore, bucket });
+
+		expect((await settings(GONE).get()).exists).toBe(false);
+		expect((await settings(STAYS).get()).exists).toBe(true);
 	});
 
 	it("is idempotent: a second run on a clean account does not fail", async () => {

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import {
 	assertFails,
 	assertSucceeds,
-	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
@@ -15,13 +14,16 @@ import {
 	getDocs,
 	query,
 	serverTimestamp,
-	setDoc,
 	Timestamp,
-	updateDoc,
 	where,
-	writeBatch,
 } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
+import {
+	initializeTestEnvironment,
+	setDoc,
+	updateDoc,
+	writeBatch,
+} from "./support/stamped-writes.js";
 
 const OWNER = "owner-uid";
 const GUEST = "guest-uid";
@@ -64,7 +66,7 @@ const anInvite = (extra: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-invites-test",
+		projectId: "demo-planu-invites-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

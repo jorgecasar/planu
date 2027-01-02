@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 
 // Runs against the Firestore emulator: `npm run test:emulators`.
-const app = initializeApp({ projectId: "planu-app" }, "usage-store-test");
+const app = initializeApp({ projectId: "demo-planu" }, "usage-store-test");
 const firestore = getFirestore(app, "planu");
 const store = createFirestoreUsageStore(firestore);
 

@@ -1,4 +1,4 @@
-import { ContextConsumer } from "@lit/context";
+import { type Context, ContextConsumer } from "@lit/context";
 import { getApps } from "firebase/app";
 import { LitElement } from "lit";
 import { afterEach, expect, test, vi } from "vitest";
@@ -24,6 +24,52 @@ vi.hoisted(() => {
 	}
 });
 
+// Pass-through mocks: they behave as the real modules until a test signs in by
+// hand, which only the last one does.
+const push = vi.hoisted(() => ({
+	authCallbacks: [] as Array<(user: unknown) => void>,
+	calls: [] as string[],
+	loadSettings: vi.fn(async () => ({
+		invitations: true,
+		expiring: false,
+		starting: false,
+		expiringLeadMin: 2880,
+		startingLeadMin: 1440,
+		consentVersion: 1,
+		updatedAt: null,
+	})),
+}));
+vi.mock("firebase/auth", async (importOriginal) => {
+	const original = await importOriginal<typeof import("firebase/auth")>();
+	return {
+		...original,
+		onAuthStateChanged: (
+			...args: Parameters<typeof original.onAuthStateChanged>
+		) => {
+			push.authCallbacks.push(args[1] as (user: unknown) => void);
+			return original.onAuthStateChanged(...args);
+		},
+		signOut: async () => {},
+	};
+});
+vi.mock("./account-export-adapter.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./account-export-adapter.js")>()),
+	createNotificationSettingsAdapter: () => ({ load: push.loadSettings }),
+	createEventReminderAdapter: () => ({ marker: "MARKER_HU1016_REMINDERS" }),
+}));
+vi.mock("./sharing-adapter.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./sharing-adapter.js")>()),
+	createSharingAdapter: () => ({
+		publishDirectoryEntry: async () => {},
+		claimPendingOffers: async () => {},
+	}),
+}));
+vi.mock("../../application/push-registration.js", () => ({
+	syncPushRegistration: async (_port: unknown, state: { session: string }) => {
+		push.calls.push(state.session);
+	},
+}));
+
 import {
 	eventsContext,
 	eventsInterestContext,
@@ -34,6 +80,7 @@ import {
 	analyticsContext,
 	noopAnalytics,
 } from "../../application/ports/analytics.js";
+import { eventReminderContext } from "../../application/ports/event-reminder.js";
 import { firebaseConfig } from "../config.js";
 import {
 	initializeFirebase,
@@ -87,6 +134,60 @@ function mount(): { provider: PlanuFirebaseProvider; probe: Probe } {
 
 afterEach(() => {
 	for (const provider of mounted.splice(0)) provider.remove();
+});
+
+// First on purpose: once a later test has closed Firestore, a sign in reloads
+// the page. It also checks what a sign in publishes: no other test can.
+test("a sign-in sync pending at sign out never re-registers after the unlink", async () => {
+	let answer!: () => void;
+	push.loadSettings.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				answer = () =>
+					resolve({
+						invitations: true,
+						expiring: false,
+						starting: false,
+						expiringLeadMin: 2880,
+						startingLeadMin: 1440,
+						consentVersion: 1,
+						updatedAt: null,
+					});
+			}),
+	);
+	const { probe } = mount();
+	await vi.waitFor(() => expect(probe.user.value).toBeNull());
+	const { auth } = initializeFirebase();
+	const user = {
+		uid: "uid-test",
+		email: null,
+		emailVerified: true,
+		providerData: [],
+	};
+	Object.defineProperty(auth, "currentUser", {
+		configurable: true,
+		get: () => user,
+	});
+	try {
+		push.authCallbacks.at(-1)?.(user);
+		await vi.waitFor(() => expect(push.loadSettings).toHaveBeenCalled());
+		const reminders = new ContextConsumer(probe, {
+			context: eventReminderContext,
+			subscribe: true,
+		});
+		const published = reminders.value;
+
+		const signedOut = probe.session.value?.signOut();
+		setTimeout(answer, 50);
+		await signedOut;
+
+		await vi.waitFor(() => expect(push.calls).toContain("signed-out"));
+		await new Promise((r) => setTimeout(r, 30));
+		expect(push.calls).toEqual(["signed-out"]);
+		expect(published).toEqual({ marker: "MARKER_HU1016_REMINDERS" });
+	} finally {
+		Reflect.deleteProperty(auth, "currentUser");
+	}
 });
 
 test("initializeFirebase builds the app once and hands back the same services", () => {
@@ -187,4 +288,41 @@ test("with no session, a leftover local copy of data is dropped (ADR 0030)", asy
 			name,
 		);
 	});
+});
+
+test("the provider publishes the suggested-info port through suggestedInfoContext", async () => {
+	type Port = { readCached?: unknown; requestGeneration?: unknown };
+	const portPath = "../../application/ports/suggested-info.js";
+	const mod = (await import(/* @vite-ignore */ portPath).catch(
+		() => undefined,
+	)) as
+		| { suggestedInfoContext?: Context<unknown, Port | undefined> }
+		| undefined;
+	expect(mod?.suggestedInfoContext).toBeDefined();
+	if (!mod?.suggestedInfoContext) return;
+	const { probe } = mount();
+	await probe.updateComplete;
+	const consumer = new ContextConsumer(probe, {
+		context: mod.suggestedInfoContext,
+		subscribe: true,
+	});
+	expect(typeof consumer.value?.readCached).toBe("function");
+	expect(typeof consumer.value?.requestGeneration).toBe("function");
+});
+
+test("the provider publishes the page-reader port through pageReaderContext", async () => {
+	type Port = { read?: unknown };
+	const portPath = "../../application/ports/page-reader.ts";
+	const mod = (await import(/* @vite-ignore */ portPath).catch(
+		() => undefined,
+	)) as { pageReaderContext?: Context<unknown, Port | undefined> } | undefined;
+	expect(mod?.pageReaderContext).toBeDefined();
+	if (!mod?.pageReaderContext) return;
+	const { probe } = mount();
+	await probe.updateComplete;
+	const consumer = new ContextConsumer(probe, {
+		context: mod.pageReaderContext,
+		subscribe: true,
+	});
+	expect(typeof consumer.value?.read).toBe("function");
 });

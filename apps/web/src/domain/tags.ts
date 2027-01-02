@@ -176,11 +176,6 @@ export function addTag(tags: readonly string[], raw: string): AddTagResult {
 	return { kind: "added", tags: [...tags, tag] };
 }
 
-/** `tags` without `tag`; the others keep their order. */
-export function removeTag(tags: readonly string[], tag: string): string[] {
-	return tags.filter((each) => each !== tag);
-}
-
 /**
  * Every distinct tag across `events`, alphabetically.
  *

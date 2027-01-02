@@ -10,8 +10,8 @@ import {
 import type { AiModelPort } from "../../application/ports/ai-model.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { createAiModelSession, type TokenClaims } from "./ai-model-session.js";
-import { suggestTagsWithAi, TAG_SUGGESTION_SCHEMA } from "./suggest-tags.js";
 import { renderTagList } from "./tag-list.js";
+import { TAG_SUGGESTION_SCHEMA } from "./tag-suggestion-schema.js";
 
 /** What the model is shown, read at the moment it's about to be asked. */
 export interface TagSuggestionInput {
@@ -140,6 +140,7 @@ export class TagSuggestionController implements ReactiveController {
 			this.#downloading = false;
 			this.#host.requestUpdate();
 
+			const { suggestTagsWithAi } = await import("./suggest-tags.js");
 			const suggestions = await suggestTagsWithAi(
 				(parts) =>
 					this.#tagSession(aiModel)
@@ -151,8 +152,8 @@ export class TagSuggestionController implements ReactiveController {
 			if (!current()) return;
 			this.suggested = suggestions;
 		} catch {
-			// Only a failed `warmUp()` (an interrupted download) lands here;
-			// silence, as in `suggestTagsWithAi()`: nobody asked beyond "try it".
+			// A failed `warmUp()` (an interrupted download) or chunk load lands
+			// here; silence, as in `suggestTagsWithAi()`: nobody asked beyond "try it".
 		} finally {
 			if (current()) {
 				this.#suggesting = false;
@@ -162,7 +163,21 @@ export class TagSuggestionController implements ReactiveController {
 		}
 	}
 
-	/** The button, the download's progress and what the AI proposed. */
+	/**
+	 * The button, the download's progress and what the AI proposed. Comments
+	 * stay out of the template: HTML ones ship, in a budgeted chunk.
+	 *
+	 * The button is deliberately explicit: automatic on typing would require a
+	 * debounce with cancellation, and tying it to save —the earlier design— let
+	 * a suggestion in flight apply to a different event if the editor reopened
+	 * in the meantime. Hidden entirely without AI, just like "Generate with
+	 * AI": a button that always fails is worse than no button.
+	 *
+	 * The AI list is deliberately distinct from "Suggested tags": that one
+	 * filters the known vocabulary by what's being typed; this one is proposed
+	 * by the AI on request, and conflating the two would be worse than keeping
+	 * them separate.
+	 */
 	render({
 		available,
 		full,
@@ -171,13 +186,6 @@ export class TagSuggestionController implements ReactiveController {
 		onAccept,
 	}: TagSuggestionView) {
 		return html`
-			<!-- The button is deliberately explicit: automatic on typing
-			     would require a debounce with cancellation, and tying it to
-			     save —the earlier design— let a suggestion in flight apply
-			     to a different event if the editor reopened in the
-			     meantime. Hidden entirely without AI, just like "Generate
-			     with AI": a button that always fails is worse than no
-			     button. -->
 			${
 				available
 					? html`<wa-button
@@ -212,11 +220,6 @@ export class TagSuggestionController implements ReactiveController {
 					: nothing
 			}
 
-			<!-- Deliberately distinct from "Suggested tags": that one
-			     filters the known vocabulary by what's being typed; this
-			     one is proposed by the AI when the button above is
-			     clicked, and conflating the two sections would be worse
-			     than keeping them separate. -->
 			${renderTagList(
 				"ai-suggestions",
 				msg("Tags suggested by AI"),

@@ -1,0 +1,59 @@
+import { css, type ReactiveController, type ReactiveElement } from "lit";
+
+/**
+ * For the host's `styles`: its `.actions` stand apart from the form, and on a
+ * phone they stay at the bottom. The system colours keep the bar visible where
+ * no theme is loaded.
+ */
+export const pinnedActionsStyles = css`.actions{padding:var(--wa-space-s);border-top:thin solid var(--wa-color-surface-border,GrayText);background:var(--wa-color-surface-raised,Canvas)}@media(max-width:40rem){.actions{padding-bottom:calc(var(--wa-space-s) + env(safe-area-inset-bottom));bottom:0;position:sticky;z-index:1}}`;
+
+/** The height to reserve: none unless the media query above pins the bar. */
+function pinnedHeight(bar: HTMLElement): string {
+	if (getComputedStyle(bar).position !== "sticky") return "";
+	return `${bar.offsetHeight}px`;
+}
+
+function reserve(height: string): void {
+	const { style } = document.documentElement;
+	style.setProperty("--planu-bottom-bar", height);
+	style.setProperty("scroll-padding-block-end", height);
+}
+
+/**
+ * Keeps the pinned `.actions` from covering anything (#840): a focused field
+ * scrolls clear of them, and what is fixed to the bottom edge adds
+ * `--planu-bottom-bar` to its own offset.
+ */
+export class PinnedActions implements ReactiveController {
+	#bar: HTMLElement | null = null;
+
+	readonly #resize = new ResizeObserver(() => {
+		if (this.#bar) reserve(pinnedHeight(this.#bar));
+	});
+
+	constructor(private readonly host: ReactiveElement) {
+		host.addController(this);
+	}
+
+	/** Reconnected with the form still open, nothing updates the host. */
+	hostConnected(): void {
+		this.hostUpdated();
+	}
+
+	hostUpdated(): void {
+		this.#watch(this.host.renderRoot.querySelector<HTMLElement>(".actions"));
+	}
+
+	hostDisconnected(): void {
+		this.#watch(null);
+	}
+
+	#watch(bar: HTMLElement | null): void {
+		if (bar === this.#bar) return;
+		this.#resize.disconnect();
+		this.#bar = bar;
+		// The border box: pinning may change nothing but the padding.
+		if (bar) this.#resize.observe(bar, { box: "border-box" });
+		else reserve("");
+	}
+}

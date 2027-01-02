@@ -1650,7 +1650,10 @@ garantiza conflictos.
 
 ## Deuda transversal
 
-- [ ] **T56 · Proteger `main` contra pushes que reescriben historia** · XS · sin dependencias
+- [x] **T56 · Proteger `main` contra pushes que reescriben historia** · XS · sin dependencias
+  - **Hecha (#1135):** `gh api repos/jorgecasar/planu/branches/main/protection`
+    → salida 0, con `allow_force_pushes` y `allow_deletions` en `false` y
+    `enforce_admins` en `true`. No se ha intentado un `push --force` real.
   - Motivo, y no es hipotético: **el 21/08/2026 un force-push borró de `main` tres
     PR ya fusionadas** —#18 (T33), #19 (T36) y #20 (T42)—. `main` estaba en
     `35c860c`, con los tres merges dentro, y un push de `7b15c9a` lo dejó
@@ -1670,7 +1673,12 @@ garantiza conflictos.
     (`git diff origin/main origin/<rama> --name-only`), y ni ésa detecta que un
     merge ha desaparecido de la historia.
 
-- [ ] **T43 · El diálogo se queda translúcido al reabrirlo** · S · sin dependencias
+- [x] **T43 · El diálogo se queda translúcido al reabrirlo** · S · sin dependencias
+  - **Cerrada sin cambios en la aplicación (#1134):** desde #761 el editor es
+    una página, no un `wa-dialog`, y la segunda apertura sale sin violaciones de
+    axe. `npx playwright test editor-reopen.spec.ts --repeat-each=5` → salida 0,
+    5 de 5. Con el editor a opacidad 0,3 el mismo test falla por
+    `color-contrast`, así que detecta el síntoma.
   - Síntoma: abrir el editor de eventos, cerrarlo y volver a abrirlo deja el
     contenido del `wa-dialog` a opacidad parcial. Axe mide entonces contrastes
     de entre **1,3:1 y 4,4:1** sobre el propio título del diálogo y sobre la
@@ -1753,7 +1761,10 @@ garantiza conflictos.
     - `npm run test:e2e` → **64 e2e, código 0** (`PORT=3005`, emuladores
       compartidos ya arriba).
 
-- [ ] **T57 · El pipeline no puede fallar por un e2e roto** · XS · sin dependencias
+- [x] **T57 · El pipeline no puede fallar por un e2e roto** · XS · sin dependencias
+  - **Hecha (#1135):** `retries: 0` en `apps/web/playwright.config.ts:39`. En
+    el run de CI `52782971625`, el intento 1 terminó en `failure` por un fallo
+    en `e2e (1)` y el intento 3 en `success`, sin reintentos dentro del job.
   - Especificado en [`docs/spec-ci-e2e-reliability.md`](../docs/spec-ci-e2e-reliability.md).
   - Motivo, verificado contra el run real `32602746219` (push a `main` tras
     T40, 22/08/2026): `apps/web/playwright.config.ts` tenía

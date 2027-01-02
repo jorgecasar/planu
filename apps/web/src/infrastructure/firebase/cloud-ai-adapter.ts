@@ -1,4 +1,5 @@
 import type { FirebaseApp } from "firebase/app";
+import type { Firestore } from "firebase/firestore";
 import {
 	CloudAiError,
 	type CloudAiPort,
@@ -7,15 +8,30 @@ import {
 	type ErrorReporterPort,
 	noopErrorReporter,
 } from "../../application/ports/error-reporter.js";
+import type {
+	PageContent,
+	PageReaderPort,
+} from "../../application/ports/page-reader.js";
+import type {
+	ShareLinkPreview,
+	ShareLinkPreviewPort,
+} from "../../application/ports/share-link-preview.js";
+import type { SuggestedInfoPort } from "../../application/ports/suggested-info.js";
 import {
 	classifyAiFailure,
 	isUnexpectedAiFailure,
 } from "../../domain/ai-failure.js";
-import { APP_CHECK_SITE_KEY } from "../config.js";
-import { startAppCheck } from "./app-check.js";
-
-/** Same region as the function (`apps/functions/src/region.ts`). */
-const FUNCTIONS_REGION = "europe-west1";
+import {
+	classifyPageReadError,
+	PageReadError,
+} from "../../domain/page-read-error.js";
+import {
+	infoUrlKey,
+	parseSuggestedInfo,
+	type SuggestedInfo,
+} from "../../domain/suggested-info.js";
+import { APP_CHECK_SITE_KEY, DATABASE_ID } from "../config.js";
+import { loadFunctions, startAppCheck } from "./app-check.js";
 
 /**
  * `CloudAiPort` over the callable function `generateWithCloudAi`. The SDK is
@@ -51,14 +67,108 @@ async function generateOnce(
 	{ parts, responseSchema }: Parameters<CloudAiPort["generate"]>[0],
 ): ReturnType<CloudAiPort["generate"]> {
 	await startAppCheck(app, siteKey);
-	const { getFunctions, httpsCallable } = await import("firebase/functions");
+	const { functions, httpsCallable } = await loadFunctions(app);
 	const call = httpsCallable<
 		{ parts: typeof parts; responseSchema?: object },
 		Awaited<ReturnType<CloudAiPort["generate"]>>
-	>(getFunctions(app, FUNCTIONS_REGION), "generateWithCloudAi");
+	>(functions, "generateWithCloudAi");
 	const result = await call({
 		parts,
 		...(responseSchema ? { responseSchema } : {}),
 	});
 	return result.data;
+}
+
+/**
+ * `PageReaderPort` over the callable `readPageFromUrl`: the server fetches the
+ * page and validates the URL. App Check first, SDK loaded on the first read.
+ */
+export function createPageReaderAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+): PageReaderPort {
+	return {
+		async read(url) {
+			try {
+				await startAppCheck(app, siteKey);
+				const { functions, httpsCallable } = await loadFunctions(app);
+				const call = httpsCallable<{ url: string }, PageContent>(
+					functions,
+					"readPageFromUrl",
+				);
+				return (await call({ url })).data;
+			} catch (cause) {
+				const online = globalThis.navigator?.onLine ?? true;
+				throw new PageReadError(classifyPageReadError(cause, online), {
+					cause,
+				});
+			}
+		},
+	};
+}
+
+/**
+ * `ShareLinkPreviewPort` over the callable `previewShareLink`. No sign-in: App
+ * Check and the token guard it.
+ */
+export function createShareLinkPreviewAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+): ShareLinkPreviewPort {
+	return {
+		async preview(eventId, token) {
+			await startAppCheck(app, siteKey);
+			const { functions, httpsCallable } = await loadFunctions(app);
+			const call = httpsCallable<
+				{ eventId: string; token: string },
+				ShareLinkPreview
+			>(functions, "previewShareLink");
+			return (await call({ eventId, token })).data;
+		},
+	};
+}
+
+/**
+ * `SuggestedInfoPort` over the shared `suggestedInfo` collection and the
+ * callable `suggestEventInfo`. The app passes its own `openDb`: Firestore must
+ * be started with the local cache options before anyone else asks for it.
+ */
+export function createSuggestedInfoAdapter(
+	app: FirebaseApp,
+	siteKey: string = APP_CHECK_SITE_KEY,
+	openDb: () => Promise<Firestore> = async () =>
+		(await import("firebase/firestore")).getFirestore(app, DATABASE_ID),
+): SuggestedInfoPort {
+	return {
+		readCached: (infoUrl) => readSuggestedInfo(openDb, infoUrl),
+		async requestGeneration(eventId) {
+			await startAppCheck(app, siteKey);
+			const { functions, httpsCallable } = await loadFunctions(app);
+			await httpsCallable<{ eventId: string }>(
+				functions,
+				"suggestEventInfo",
+			)({ eventId });
+		},
+	};
+}
+
+/** Expired entries count as absent: their deletion is not immediate. */
+async function readSuggestedInfo(
+	openDb: () => Promise<Firestore>,
+	infoUrl: string,
+): Promise<SuggestedInfo | null> {
+	const key = await infoUrlKey(infoUrl);
+	if (key === null) return null;
+	const { doc, getDoc, Timestamp } = await import("firebase/firestore");
+	const snapshot = await getDoc(doc(await openDb(), "suggestedInfo", key));
+	if (!snapshot.exists()) return null;
+	const data = snapshot.data();
+	const toDate = (value: unknown) =>
+		value instanceof Timestamp ? value.toDate() : value;
+	const info = parseSuggestedInfo({
+		...data,
+		updatedAt: toDate(data["updatedAt"]),
+		expiresAt: toDate(data["expiresAt"]),
+	});
+	return info && info.expiresAt.getTime() > Date.now() ? info : null;
 }

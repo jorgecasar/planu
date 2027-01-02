@@ -25,7 +25,7 @@ export interface AdminAiUsageDeps {
 	now?: () => Date;
 }
 
-export interface UserUsage {
+interface UserUsage {
 	/** 8-hex-char prefix of SHA-256(uid), like scripts/ai-usage-report.js. */
 	user: string;
 	deleted: boolean;
@@ -46,8 +46,8 @@ export interface AdminAiUsageResult {
 	truncated: boolean;
 }
 
-export const DEFAULT_DAYS = 30;
-export const MAX_DAYS = 90;
+const DEFAULT_DAYS = 30;
+const MAX_DAYS = 90;
 const DELETED_LABEL = "deleted accounts";
 
 export function clampDays(value: unknown): number {

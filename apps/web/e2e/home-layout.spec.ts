@@ -15,15 +15,20 @@ async function createEvent(
 	await openEditorByHand(page);
 	await expect(page.getByLabel("Title")).toBeVisible();
 	await page.getByLabel("Title").fill(title);
-	if (extra.description)
+	if (extra.description) {
 		await page.getByLabel("Description").fill(extra.description);
-	if (extra.start) await page.getByLabel("Start date").fill(extra.start);
+	}
+	if (extra.start)
+		await page.getByLabel("Day", { exact: true }).fill(extra.start);
+	if (extra.tags) await page.locator("summary", { hasText: "Tags" }).click();
 	for (const tag of extra.tags ?? []) {
 		await page.getByRole("textbox", { name: "Tags" }).fill(tag);
 		await page.getByRole("textbox", { name: "Tags" }).press("Enter");
 	}
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expectBackOnList(page);
+	// HU-1201: here an undated plan lands in the folded ideas group.
+	if (!extra.start) await page.locator(".undated wa-details summary").click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
 
@@ -72,8 +77,9 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	const first = page.locator("planu-event-card").first();
 	await expect(first.getByRole("heading")).toHaveText("Concierto de verano");
 	expect(await inViewport(page, first.getByRole("heading"))).toBe(true);
-	const firstActions = first.getByRole("button", { name: /^More actions/ });
-	expect(await inViewport(page, firstActions)).toBe(true);
+	// The card itself is the action now: its link must be in view.
+	expect(await inViewport(page, first.getByRole("link"))).toBe(true);
+	await expect(first.getByRole("button")).toHaveCount(0);
 	expect(
 		await inViewport(
 			page,
@@ -81,10 +87,10 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 		),
 	).toBe(true);
 	await expect(
-		page.getByRole("heading", { name: "Not planned yet (1)" }),
+		page.getByRole("heading", { name: "Ideas with no date" }),
 	).toBeVisible();
 
-	// Search and «Filters» share one row: view, order and export wait in it.
+	// Search and «Filters» share one row, with the view above it.
 	const search = await page
 		.getByRole("searchbox", { name: "Search" })
 		.boundingBox();
@@ -98,16 +104,22 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 				((filters?.y ?? 0) + (filters?.height ?? 0)),
 		),
 	).toBeLessThan(8);
-	await expect(page.getByRole("radiogroup", { name: "View" })).toBeHidden();
+	// GH-848: in the header, icon only, never fixed over the list.
+	const newPlan = page.getByRole("link", { name: "New plan" });
+	expect(await inViewport(page, newPlan)).toBe(true);
+	const box = await newPlan.boundingBox();
+	expect(box?.width).toBeGreaterThanOrEqual(44);
+	expect(box?.height).toBeGreaterThanOrEqual(44);
 
-	// Inline, never fixed over the list or the privacy banner.
-	const newEvent = page.getByRole("button", { name: "New event" });
-	expect(await inViewport(page, newEvent)).toBe(true);
-	expect(
-		await page
-			.locator("planu-events-view wa-button.new")
-			.evaluate((el) => getComputedStyle(el).position),
-	).not.toBe("fixed");
+	// HU-1179: the bottom bar's links, each at least 44px.
+	const sections = page.getByRole("navigation", { name: "Main" });
+	for (const name of ["Plans", "Inbox", "My account"]) {
+		const link = sections.getByRole("link", { name });
+		expect(await inViewport(page, link)).toBe(true);
+		const linkBox = await link.boundingBox();
+		expect(linkBox?.width).toBeGreaterThanOrEqual(44);
+		expect(linkBox?.height).toBeGreaterThanOrEqual(44);
+	}
 	const consent = page.getByRole("region", { name: "Your privacy choices" });
 	if ((await consent.count()) > 0) {
 		await consent
@@ -119,41 +131,17 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	expect(results.violations).toEqual([]);
 });
 
-test("en escritorio, «Nuevo evento» va en la misma fila que la búsqueda", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await signUpVerified(page);
-
-	const newEvent = page.locator("planu-events-view wa-button.new");
-	await expect(newEvent).toBeVisible();
-	expect(
-		await newEvent.evaluate((el) => getComputedStyle(el).position),
-	).not.toBe("fixed");
-	const search = await page
-		.getByRole("searchbox", { name: "Search" })
-		.boundingBox();
-	const button = await newEvent.boundingBox();
-	expect(
-		Math.abs(
-			(search?.y ?? 0) +
-				(search?.height ?? 0) -
-				((button?.y ?? 0) + (button?.height ?? 0)),
-		),
-	).toBeLessThan(8);
-});
-
-test("vista, orden y exportar se abren en el cajón de «Filters»", async ({
-	page,
-}) => {
+test("exportar está en «My account», no en «Filters»", async ({ page }) => {
 	await page.setViewportSize(PHONE);
 	await signUpVerified(page);
+	// HU-1256: the filters only exist once there is a plan.
+	await createEvent(page, "Plan to export");
 
+	const exporter = page.getByRole("button", { name: "Export calendar" });
 	await openFilters(page);
-	await expect(page.getByRole("radiogroup", { name: "View" })).toBeVisible();
-	await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
-	await expect(
-		page.getByRole("button", { name: "Export calendar" }),
-	).toBeVisible();
+	await expect(exporter).toHaveCount(0);
 	await closeFilters(page);
+
+	await page.getByRole("link", { name: "My account" }).click();
+	await expect(exporter).toBeVisible();
 });

@@ -1,7 +1,7 @@
 import { msg } from "@lit/localize";
 
-/** Which of the two inputs the current generation came from. */
-export type WorkingOn = "image" | "text";
+/** Which input the current generation came from. */
+export type WorkingOn = "image" | "text" | "link";
 
 /**
  * What's happening right now, phrased with the words of the input that
@@ -22,6 +22,9 @@ export function progressMessage(state: {
 	}
 	if (state.preparing) return msg("Getting the AI model ready…");
 	if (state.uploading) return msg("Saving the image…");
+	if (state.on === "link") {
+		return msg("Reading the page and pulling out the event…");
+	}
 	return state.on === "text"
 		? msg("Reading your text and pulling out the event…")
 		: msg("Reading the image and pulling out the event…");

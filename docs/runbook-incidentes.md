@@ -39,7 +39,10 @@ una decisión pendiente: TODO(owner).
   capturadas, llegan los **fallos gestionados** (los que la app captura y
   explica con un mensaje: subida de la portada con IA, recarga de la lista de
   compartidos, errores inesperados de la IA en la nube, fallo de arranque o de
-  carga de una ruta) mediante el puerto `ErrorReporter`. Cada uno lleva sólo una
+  carga de una ruta, y fallos inesperados de la copia local o del registro y
+  actualización del service worker; el almacenamiento bloqueado o lleno, la
+  falta de soporte y las descargas fallidas no se envían) mediante el puerto
+  `ErrorReporter`. Cada uno lleva sólo una
   etiqueta fija (`context`, p. ej. `ai-cover-upload`), el nombre del error y un
   mensaje fijo: ni usuario, ni texto, ni mensaje original. Sin consentimiento,
   sin DSN o en desarrollo no se envía nada.
@@ -92,7 +95,7 @@ Responder por escrito, con hora, y dejarlo en el registro del incidente:
 4. ¿Sigue el acceso abierto? ¿Desde cuándo?
 5. ¿Los datos estaban expuestos en claro? Recordatorio: la URL de
    `getDownloadURL()` de una imagen lleva un token portador y no depende de las
-   reglas (ver AGENTS.md, «Estado de seguridad»).
+   reglas (ver AGENTS.md, «Seguridad»).
 6. ¿Riesgo para las personas (suplantación, exposición de agenda o ubicación,
    daño reputacional)? ¿Alto riesgo? Decide el responsable con el asesor:
    TODO(owner).

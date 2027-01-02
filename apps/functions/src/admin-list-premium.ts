@@ -13,7 +13,7 @@ export const PAGE_SIZE = 1000;
  */
 export const MAX_PAGES = 10;
 
-export interface AccountRecord {
+interface AccountRecord {
 	uid: string;
 	email?: string | undefined;
 	displayName?: string | undefined;

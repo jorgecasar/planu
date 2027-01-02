@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import {
 	claimShared,
-	claimSharedImage,
 	consumeSharedParam,
 	expectSharedImage,
 } from "./shared-image-inbox.js";
@@ -9,7 +8,7 @@ import {
 const file = new File(["x"], "shared-image.png", { type: "image/png" });
 
 test("with nothing announced there is nothing to claim", async () => {
-	expect(await claimSharedImage()).toBeNull();
+	expect(await claimShared()).toBeUndefined();
 });
 
 test("the announced image is handed out once, even while it is still being read", async () => {
@@ -17,13 +16,13 @@ test("the announced image is handed out once, even while it is still being read"
 		new Promise((resolve) => setTimeout(() => resolve(file), 5)),
 	);
 
-	expect(await claimSharedImage()).toBe(file);
-	expect(await claimSharedImage()).toBeNull();
+	expect(await claimShared()).toBe(file);
+	expect(await claimShared()).toBeUndefined();
 });
 
 test("a failed read is no image", async () => {
 	expectSharedImage(Promise.reject(new Error("boom")));
-	expect(await claimSharedImage()).toBeNull();
+	expect(await claimShared()).toBeNull();
 });
 
 test("consumeSharedParam reports the flag and cleans the address, keeping the rest", () => {
@@ -69,11 +68,6 @@ test("claimShared hands out a shared text too, once; nothing announced is undefi
 	expectSharedImage(Promise.resolve("Cena el viernes"));
 	expect(await claimShared()).toBe("Cena el viernes");
 	expect(claimShared()).toBeUndefined();
-});
-
-test("claimSharedImage ignores a shared text", async () => {
-	expectSharedImage(Promise.resolve("Cena"));
-	expect(await claimSharedImage()).toBeNull();
 });
 
 test("a failed read claimed with claimShared is nothing", async () => {

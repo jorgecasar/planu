@@ -121,7 +121,7 @@ export class PlanuInstallToast extends LitElement {
 		return html`<style>
 				planu-install-toast {
 					position: fixed;
-					inset-block-end: var(--wa-space-l);
+					inset-block-end: calc(var(--wa-space-l) + var(--planu-bottom-bar, 0px));
 					inset-inline: var(--wa-space-l);
 					display: flex;
 					justify-content: center;

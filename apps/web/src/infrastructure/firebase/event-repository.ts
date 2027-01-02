@@ -19,12 +19,15 @@ import type {
 	EventRepositoryPort,
 } from "../../application/ports/event-repository.js";
 import { appConnectivity } from "../../domain/connectivity.js";
+import { isCentered } from "../../domain/cover-focus.js";
 import type { PlanuEvent } from "../../domain/event.js";
+import { boundedWrite } from "../bounded-write.js";
 import {
 	INVITES_COLLECTION,
 	inviteId,
 	inviteTombstone,
 } from "../firestore-schema/invitations.js";
+import { writtenBy } from "../firestore-schema/updated-by.js";
 import { PENDING_INVITES_BY_EMAIL_COLLECTION } from "../firestore-schema/user-directory.js";
 import { USER_QUOTAS_COLLECTION } from "../firestore-schema/user-quota.js";
 
@@ -47,7 +50,63 @@ export function toContent(values: PlanuEvent) {
 		startDate: values.startDate ? Timestamp.fromDate(values.startDate) : null,
 		endDate: values.endDate ? Timestamp.fromDate(values.endDate) : null,
 		allDay: values.allDay,
+		// Only written when set, so a merge keeps the stored one (ADR 0049).
+		...(values.timeZone ? { timeZone: values.timeZone } : {}),
+		// Only written when set: absent means private (ADR 0035).
+		...(values.isPublic ? { isPublic: true } : {}),
 		tags: values.tags,
+		...focusContent(values),
+		...planContent(values),
+		...hoursContent(values),
+	};
+}
+
+/** Opening hours (ADR 0041): an empty list is not written. */
+function hoursContent({ shifts, closedDays }: PlanuEvent) {
+	return {
+		...(shifts?.length ? { shifts: shifts.map(shiftContent) } : {}),
+		...(closedDays?.length
+			? { closedDays: closedDays.map((day) => Timestamp.fromDate(day)) }
+			: {}),
+	};
+}
+
+function shiftContent(shift: NonNullable<PlanuEvent["shifts"]>[number]) {
+	return {
+		...shift,
+		startDate: Timestamp.fromDate(shift.startDate),
+		endDate: Timestamp.fromDate(shift.endDate),
+	};
+}
+
+/** Written only off-centre: absent means centred (HU-807). */
+function focusContent({ coverFocus }: PlanuEvent) {
+	return coverFocus && !isCentered(coverFocus) ? { coverFocus } : {};
+}
+
+/** The plan fields (ADR 0032), each one written only when it has a value. */
+function planContent({ kind, plannedAt, plannedDurationMin }: PlanuEvent) {
+	return {
+		...(kind ? { kind } : {}),
+		...(plannedAt ? { plannedAt: Timestamp.fromDate(plannedAt) } : {}),
+		...(plannedDurationMin ? { plannedDurationMin } : {}),
+	};
+}
+
+/**
+ * With `merge`, leaving a key out would not clear it: an update deletes every
+ * optional field the event no longer has.
+ */
+function updateContent(values: PlanuEvent) {
+	return {
+		kind: deleteField(),
+		plannedAt: deleteField(),
+		plannedDurationMin: deleteField(),
+		coverFocus: deleteField(),
+		shifts: deleteField(),
+		closedDays: deleteField(),
+		...toContent(values),
+		isPublic: values.isPublic ? true : deleteField(),
 	};
 }
 
@@ -68,14 +127,18 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 
 	readonly #graceMs: number;
 
+	readonly #writerUid: () => string | undefined;
+
 	constructor(
 		firestore: Firestore,
 		online: () => boolean = () => appConnectivity().online(),
 		graceMs = 4000,
+		writerUid: () => string | undefined = () => undefined,
 	) {
 		this.#firestore = firestore;
 		this.#online = online;
 		this.#graceMs = graceMs;
+		this.#writerUid = writerUid;
 	}
 
 	async create(values: PlanuEvent, ownerUid: string): Promise<CreatedEvent> {
@@ -87,26 +150,42 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// quick writes do not read the same number: Firestore retries the one
 		// that lost, which a batch built on a stale read would not.
 		//
-		// A transaction needs the server, so offline there is nothing to wait
-		// for: it fails at once and the editor says why, instead of staying on
-		// "Saving".
-		if (!this.#online()) {
-			throw new Error("offline: creating an event needs a connection");
-		}
+		// A transaction needs the server, so offline (ADR 0031, option A) the
+		// event and the counter go in a batch built on the cached counter: the
+		// SDK queues it and sends it when the connection returns, and the rules
+		// still enforce the cap on the server.
 		const quota = this.#quotaRef(ownerUid);
 		const ref = doc(collection(this.#firestore, "events"));
+		const content = {
+			...toContent(values),
+			userId: ownerUid,
+			memberIds: [ownerUid],
+			roles: {},
+			...writtenBy(ownerUid),
+			createdAt: serverTimestamp(),
+		};
+		if (!this.#online()) {
+			const held = eventsHeld(await getDoc(quota));
+			const batch = writeBatch(this.#firestore);
+			batch.set(ref, content);
+			batch.set(quota, { events: held + 1, lastEventId: ref.id });
+			await this.#commitLocally(batch.commit());
+			return { id: ref.id };
+		}
 		await runTransaction(this.#firestore, async (tx) => {
 			const held = eventsHeld(await tx.get(quota));
-			tx.set(ref, {
-				...toContent(values),
-				userId: ownerUid,
-				memberIds: [ownerUid],
-				roles: {},
-				createdAt: serverTimestamp(),
-			});
+			tx.set(ref, content);
 			tx.set(quota, { events: held + 1, lastEventId: ref.id });
 		});
 		return { id: ref.id };
+	}
+
+	/**
+	 * Offline, a commit settles only when the server confirms: the write is
+	 * already on the device, so the caller does not wait for it.
+	 */
+	#commitLocally(commit: Promise<void>): Promise<void> {
+		return boundedWrite(commit, this.#online, this.#graceMs);
 	}
 
 	#quotaRef(ownerUid: string) {
@@ -120,34 +199,12 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// is what the share dialog is for.
 		const write = setDoc(
 			doc(this.#firestore, "events", id),
-			toContent(values),
+			{ ...updateContent(values), ...writtenBy(this.#writerUid()) },
 			{
 				merge: true,
 			},
 		);
-		// Offline, Firestore settles this promise only when the server confirms,
-		// which can be hours away. The change is already stored on the device and
-		// shown, and it is sent when the connection returns (ADR 0030), so the
-		// editor must not wait. A server that later refuses it has nobody left to
-		// tell, so the rejection is dropped rather than left unhandled.
-		//
-		// `navigator.onLine` is not enough: with a network that is up but leads
-		// nowhere it says yes and the server never answers. So even online the
-		// wait has a limit; a refusal that comes sooner (rules) still reaches
-		// the editor.
-		write.catch(() => {});
-		if (!this.#online()) return;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		try {
-			await Promise.race([
-				write,
-				new Promise<void>((resolve) => {
-					timer = setTimeout(resolve, this.#graceMs);
-				}),
-			]);
-		} finally {
-			clearTimeout(timer);
-		}
+		await boundedWrite(write, this.#online, this.#graceMs);
 	}
 
 	async delete(id: string, ownerUid: string): Promise<void> {
@@ -155,26 +212,50 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// a legacy event that was never counted, which has nothing to give back.
 		const quota = this.#quotaRef(ownerUid);
 		const eventRef = doc(this.#firestore, "events", id);
+		if (!this.#online()) return this.#deleteLocally(id, ownerUid);
 		await runTransaction(this.#firestore, async (tx) => {
 			const held = eventsHeld(await tx.get(quota));
 			tx.delete(eventRef);
 			if (held > 0) tx.set(quota, { events: held - 1, lastEventId: id });
 		});
+		await this.#cleanUpAfterDelete(id, ownerUid);
+	}
+
+	/**
+	 * ADR 0031: the same writes as `delete()`, in a queued batch on the cached
+	 * counter. Cleanup needs the server, and the event gone there, so it runs
+	 * once the batch is confirmed instead of holding up the caller.
+	 */
+	async #deleteLocally(id: string, ownerUid: string): Promise<void> {
+		const quota = this.#quotaRef(ownerUid);
+		const held = eventsHeld(await getDoc(quota));
+		const batch = writeBatch(this.#firestore);
+		batch.delete(doc(this.#firestore, "events", id));
+		if (held > 0) batch.set(quota, { events: held - 1, lastEventId: id });
+		const commit = batch.commit();
+		commit.then(() => this.#cleanUpAfterDelete(id, ownerUid)).catch(() => {});
+		await this.#commitLocally(commit);
+	}
+
+	async #cleanUpAfterDelete(id: string, ownerUid: string): Promise<void> {
 		// Cleanup runs after the event is gone, never in the same batch: the rules
 		// let the owner delete invitations and offers only once the event no longer
-		// exists. The event is already deleted, so a failure here must not reject
-		// (the card would claim "could not be deleted" and a retry would be
-		// denied); it is logged and the leftovers stay orphaned.
-		for (const name of [
+		// exists. Both collections are cleaned in parallel; a failure in one never
+		// rejects the deletion and never stops the other. Each failure is logged and
+		// the leftovers stay orphaned.
+		const collections = [
 			INVITES_COLLECTION,
 			PENDING_INVITES_BY_EMAIL_COLLECTION,
-		]) {
-			try {
-				await this.#deleteOwnedBy(name, id, ownerUid);
-			} catch (error) {
+		];
+		const results = await Promise.allSettled(
+			collections.map((name) => this.#deleteOwnedBy(name, id, ownerUid)),
+		);
+		for (const [index, name] of collections.entries()) {
+			const result = results[index];
+			if (result?.status === "rejected") {
 				console.error(
 					`Cleanup of ${name} after deleting event ${id} failed`,
-					error,
+					result.reason,
 				);
 			}
 		}
@@ -210,6 +291,7 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		batch.update(ref, {
 			memberIds: arrayRemove(uid),
 			[`roles.${uid}`]: deleteField(),
+			...writtenBy(uid),
 		});
 		batch.set(
 			doc(this.#firestore, INVITES_COLLECTION, inviteId(id, uid)),

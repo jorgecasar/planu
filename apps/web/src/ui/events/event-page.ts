@@ -2,12 +2,14 @@ import "@awesome.me/webawesome/dist/components/badge/badge.js";
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-import "./event-editor.js";
+import "@awesome.me/webawesome/dist/components/tag/tag.js";
 // Always loaded before this page (the shell enters `/app/events/*` through
 // it). Imported here so the bundler sees that everything this page shares
 // with the listing is already loaded: without it, each shared module split
 // into a chunk of its own, and the shell's preload map grew with each one.
 import "./events-view.js";
+import "./kind-question.js";
+import "./suggested-info.js";
 
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
@@ -19,33 +21,39 @@ import {
 } from "../../application/context.js";
 import type { EventRepositoryPort } from "../../application/ports/event-repository.js";
 import type { SessionUser } from "../../application/ports/session.js";
-import { hasPlannedTime } from "../../domain/build-ics.js";
 import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
-import type { StoredEvent } from "../../domain/event.js";
-import { formatEventDates } from "../../domain/format-dates.js";
-import { linkify } from "../../domain/linkify.js";
-import type { NavigateRequest } from "../app-shell.js";
-import { HOME_PATH } from "../auth/guard.js";
+import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import { needsKindQuestion } from "../../domain/event-plan.js";
+import { repeatEventDraft } from "../../domain/repeat-event.js";
+import { tagHue } from "../../domain/tags.js";
+import { editEventPath, HOME_PATH } from "../auth/guard.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { loadDialog } from "../load-dialog.js";
-import {
-	canDelete,
-	canEdit,
-	canLeave,
-	canManageMembers,
-	roleFor,
-} from "../sharing/permissions.js";
+import type { NavigateRequest } from "../navigation.js";
+import { canEdit, canManageMembers, roleFor } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import { downloadEventFile, openInGoogleCalendar } from "./calendar-export.js";
+import { renderDescription } from "./description.js";
+import {
+	type EventPageActions,
+	eventPageActionStyles,
+	renderActionRow,
+	renderTopBar,
+} from "./event-page-actions.js";
+import { renderOpeningHours } from "./opening-hours-section.js";
+import {
+	renderLocation,
+	renderPagePeriod,
+	renderPlanLine,
+} from "./plan-line.js";
+import { renderTagList } from "./tag-list.js";
+import { tagChipStyles } from "./tag-styles.js";
 
-/** The share dialog's chunk loads when someone first opens it, as on the card. */
+/** The share dialog's chunk loads when someone first opens it. */
 const loadShareDialog = loadDialog(() => import("../sharing/share-dialog.js"));
-
-/** Which confirmation is open: none, deleting or leaving. */
-type Confirm = "" | "delete" | "leave";
+const loadMemberSections = loadDialog(() => import("./member-sections.js"));
 
 /**
  * An event's own page (`/app/events/:id`, #805): its cover whole, what, when
@@ -55,11 +63,14 @@ type Confirm = "" | "delete" | "leave";
  *
  * The delete and leave confirmations repeat the card's on purpose, with the
  * same texts: the card's actions move here in #806, and theirs go away.
+ *
+ * The cover is shown whole, never cropped: the card shows the 16:9 cut.
  */
 @customElement("planu-event-page")
 export class PlanuEventPage extends LitElement {
 	static override styles = [
 		webAwesomeStyles,
+		tagChipStyles,
 		css`
 			:host {
 				display: block;
@@ -68,11 +79,11 @@ export class PlanuEventPage extends LitElement {
 				padding: var(--wa-space-l);
 			}
 
-			/* Whole, never cropped: the card shows the 16:9 cut. */
 			img {
 				display: block;
 				max-inline-size: 100%;
 				max-block-size: 70dvh;
+				object-fit: contain;
 				margin-inline: auto;
 				border-radius: var(--wa-border-radius-m);
 			}
@@ -85,20 +96,22 @@ export class PlanuEventPage extends LitElement {
 				outline: none;
 			}
 
-			.meta {
-				display: grid;
-				gap: var(--wa-space-2xs);
-				color: var(--wa-color-text-quiet);
+			.description {
+				margin-block: var(--wa-space-m);
 			}
 
-			.description {
+			planu-markdown:not(:defined) {
 				white-space: pre-line;
 			}
 
-			.actions {
-				margin-block-start: var(--wa-space-l);
+			.tags {
+				display: flex;
+				flex-wrap: wrap;
+				gap: var(--wa-space-2xs);
+				margin: var(--wa-space-s) 0 0;
 			}
 		`,
+		eventPageActionStyles,
 	];
 
 	@property({ attribute: false }) event!: StoredEvent;
@@ -116,12 +129,13 @@ export class PlanuEventPage extends LitElement {
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
-	@state() private editing = false;
 	@state() private sharing = false;
-	@state() private confirm: Confirm = "";
+	@state() private leaving = false;
 	@state() private busy = false;
 	@state() private error = "";
 	@state() private coverFailed = false;
+	/** The draft of a repeat, while the person writes it. */
+	@state() private copy: Partial<PlanuEvent> | undefined;
 
 	#network = new ConnectivityController(this, () => this.connectivity);
 
@@ -130,20 +144,28 @@ export class PlanuEventPage extends LitElement {
 		return this.user?.uid ?? "";
 	}
 
+	override connectedCallback(): void {
+		super.connectedCallback();
+		void loadMemberSections();
+	}
+
 	/** Arriving here, the keyboard and screen reader start at the title. */
 	protected override firstUpdated(): void {
 		this.renderRoot.querySelector<HTMLElement>("h2")?.focus();
 	}
 
 	override render() {
+		if (this.copy) return this.#renderRepeat(this.copy);
 		const { event } = this;
 		const uid = this.#uid;
 		const online = this.#network.online;
 		const role = roleFor(event, uid);
+		const actions = this.#actions(uid, online);
 		return html`
+			${renderTopBar(actions)}
 			${this.#renderCover()}
 			<h2 tabindex="-1">${event.title}</h2>
-			<div class="meta">
+			<div class="meta wa-stack wa-gap-2xs wa-color-text-quiet" style="overflow-wrap: anywhere">
 				${
 					role === "editor" || role === "viewer"
 						? html`<span><wa-badge variant="neutral">
@@ -151,19 +173,14 @@ export class PlanuEventPage extends LitElement {
 							</wa-badge></span>`
 						: nothing
 				}
-				<span>${formatEventDates(event.startDate, event.endDate, event.allDay)}</span>
-				${event.location ? html`<span>${event.location}</span>` : nothing}
+				${renderPagePeriod(event)}
+				${renderPlanLine(event)}
+				${renderLocation(event)}
 			</div>
-			${
-				event.description
-					? html`<p class="description">${linkify(event.description).map(
-							({ text, href }) =>
-								href
-									? html`<a href=${href} target="_blank" rel="noopener noreferrer">${text}</a>`
-									: text,
-						)}</p>`
-					: nothing
-			}
+			${renderActionRow(actions)}
+			${online ? nothing : html`<p data-offline>${msg("Some actions need a connection")}</p>`}
+			${event.description ? renderDescription(event.description) : nothing}
+			${renderOpeningHours(event)}
 			${
 				event.infoUrl
 					? html`<p><a
@@ -174,49 +191,25 @@ export class PlanuEventPage extends LitElement {
 						>${msg("More information")}</a></p>`
 					: nothing
 			}
-			<div class="actions wa-cluster wa-gap-xs">
-				${
-					canEdit(event, uid)
-						? html`<wa-button data-action="edit" variant="brand" @click=${() => {
-								this.editing = true;
-							}}>${msg("Edit")}</wa-button>`
-						: nothing
-				}
-				${
-					canManageMembers(event, uid)
-						? html`<wa-button data-action="share" appearance="outlined" ?disabled=${!online} @click=${this.#openShare}>
-								${msg("Share")}
-							</wa-button>`
-						: nothing
-				}
-				${
-					// Only a plan —a day and a time— goes to the calendar (ADR 0032).
-					hasPlannedTime(event)
-						? html`<wa-button data-action="ics" appearance="outlined" @click=${() => downloadEventFile(event)}>
-									${msg("Add to calendar (.ics)")}
-								</wa-button>
-								<wa-button data-action="google" appearance="outlined" ?disabled=${!online} @click=${() => openInGoogleCalendar(event)}>
-									${msg("Add to Google Calendar")}
-								</wa-button>`
-						: nothing
-				}
-				${
-					canLeave(event, uid)
-						? html`<wa-button data-action="leave" variant="danger" appearance="outlined" ?disabled=${!online} @click=${() => this.#ask("leave")}>
-								${msg("Leave")}
-							</wa-button>`
-						: nothing
-				}
-				${
-					canDelete(event, uid)
-						? html`<wa-button data-action="delete" variant="danger" appearance="outlined" ?disabled=${!online} @click=${() => this.#ask("delete")}>
-								${msg("Delete")}
-							</wa-button>`
-						: nothing
-				}
-			</div>
-			${online ? nothing : html`<p data-offline>${msg("Some actions need a connection")}</p>`}
-			${this.#renderConfirm("leave")} ${this.#renderConfirm("delete")}
+			${
+				event.isPublic && event.infoUrl
+					? html`<planu-suggested-info .eventId=${event.id} .infoUrl=${event.infoUrl} .online=${online}></planu-suggested-info>`
+					: nothing
+			}
+			${renderTagList(
+				"tags",
+				msg("Tags"),
+				event.tags,
+				(tag) =>
+					html`<wa-tag size="s" style=${`--hue: ${tagHue(tag)}`}>${tag}</wa-tag>`,
+			)}
+			${
+				canEdit(event, uid) && needsKindQuestion(event)
+					? html`<planu-kind-question .event=${event}></planu-kind-question>`
+					: nothing
+			}
+			${role ? html`<planu-event-attendance .event=${event}></planu-event-attendance><planu-event-reminder .event=${event}></planu-event-reminder>` : nothing}
+			${this.#renderLeaveConfirm()}
 			${
 				canManageMembers(event, uid)
 					? html`<planu-share-dialog
@@ -228,28 +221,49 @@ export class PlanuEventPage extends LitElement {
 						></planu-share-dialog>`
 					: nothing
 			}
-			${
-				canEdit(event, uid)
-					? html`<planu-event-editor
-							.knownTags=${this.knownTags}
-							.open=${this.editing}
-							.event=${event}
-							@planu-editor-close=${() => {
-								this.editing = false;
-							}}
-						></planu-event-editor>`
-					: nothing
-			}
 		`;
+	}
+
+	#actions(uid: string, online: boolean): EventPageActions {
+		return {
+			event: this.event,
+			uid,
+			online,
+			back: () => this.#navigate(HOME_PATH),
+			edit: () => this.#navigate(editEventPath(this.event.id)),
+			repeat: () => {
+				this.copy = repeatEventDraft(this.event);
+			},
+			share: () => this.#openShare(),
+			leave: () => this.#askLeave(),
+			remove: () => this.#delete(),
+		};
 	}
 
 	override willUpdate(changed: Map<string, unknown>): void {
 		// A failed cover belongs to the image that failed: a new one is tried.
 		if (changed.has("event")) {
-			const previous = (changed.get("event") as StoredEvent | undefined)
-				?.imageUrl;
-			if (previous !== this.event?.imageUrl) this.coverFailed = false;
+			const previous = changed.get("event") as StoredEvent | undefined;
+			if (previous?.imageUrl !== this.event?.imageUrl) this.coverFailed = false;
+			// A copy of one plan must not stay open over another's page.
+			if (previous?.id !== this.event?.id) this.copy = undefined;
 		}
+	}
+
+	/**
+	 * Saved or cancelled, back to the list, as from «New plan». The editor is
+	 * not imported: the route that loads this page has already defined it, and
+	 * importing it here would split its chunk.
+	 */
+	#renderRepeat(copy: Partial<PlanuEvent>) {
+		return html`<h2>${msg("New plan")}</h2>
+			<planu-event-editor
+				open
+				.copy=${true}
+				.knownTags=${this.knownTags}
+				.draft=${copy}
+				@planu-editor-close=${this.#goHome}
+			></planu-event-editor>`;
 	}
 
 	#renderCover() {
@@ -266,24 +280,17 @@ export class PlanuEventPage extends LitElement {
 		/>`;
 	}
 
-	#renderConfirm(kind: "delete" | "leave") {
+	#renderLeaveConfirm() {
 		const { title } = this.event;
-		const leave = kind === "leave";
 		return html`<wa-dialog
-			label=${leave ? msg("Leave event") : msg("Delete event")}
-			.open=${this.confirm === kind}
+			label=${msg("Leave plan")}
+			.open=${this.leaving}
 			@wa-hide=${this.#cancel}
 		>
 			<p>
-				${
-					leave
-						? msg(
-								str`You will stop seeing “${title}”. Its owner would have to invite you again.`,
-							)
-						: msg(
-								str`This permanently deletes “${title}”. It cannot be undone.`,
-							)
-				}
+				${msg(
+					str`You will stop seeing “${title}”. Its owner would have to invite you again.`,
+				)}
 			</p>
 			${
 				this.error
@@ -297,19 +304,28 @@ export class PlanuEventPage extends LitElement {
 				slot="footer"
 				variant="danger"
 				?disabled=${this.busy}
-				@click=${() => this.#remove(kind)}
+				@click=${this.#leave}
 			>
-				${
-					leave
-						? this.busy
-							? msg("Leaving…")
-							: msg("Leave")
-						: this.busy
-							? msg("Deleting…")
-							: msg("Delete")
-				}
+				${this.busy ? msg("Leaving…") : msg("Leave")}
 			</wa-button>
 		</wa-dialog>`;
+	}
+
+	#emit<T>(type: string, detail: T): void {
+		this.dispatchEvent(
+			new CustomEvent<T>(type, { detail, bubbles: true, composed: true }),
+		);
+	}
+
+	#navigate(path: string): void {
+		this.#emit<NavigateRequest>("planu-navigate", { path });
+	}
+
+	#goHome(): void {
+		this.#emit<NavigateRequest>("planu-navigate", {
+			path: HOME_PATH,
+			replace: true,
+		});
 	}
 
 	#openShare(): void {
@@ -317,46 +333,40 @@ export class PlanuEventPage extends LitElement {
 		this.sharing = true;
 	}
 
-	#ask(kind: Confirm): void {
+	#askLeave(): void {
 		this.error = "";
-		this.confirm = kind;
+		this.leaving = true;
 	}
 
 	#cancel(): void {
-		this.confirm = "";
+		this.leaving = false;
 	}
 
-	/** Done, the event is no longer here to show: back to the list. */
-	async #remove(kind: "delete" | "leave"): Promise<void> {
+	/** No confirmation: the shell holds the deletion so it can be undone. */
+	#delete(): void {
+		this.#emit("planu-delete-event", {
+			id: this.event.id,
+			ownerUid: this.#uid,
+		});
+		this.#goHome();
+	}
+
+	/** Left, the event is no longer here to show: back to the list. */
+	async #leave(): Promise<void> {
 		const { eventRepository, event } = this;
 		if (!eventRepository || this.busy) return;
 		this.busy = true;
 		this.error = "";
 		// The local copy drops the event before the write ends, and this page
 		// with it: the route hears this first and then sends the list.
-		this.dispatchEvent(
-			new CustomEvent("planu-event-removing", {
-				detail: { id: event.id },
-				bubbles: true,
-				composed: true,
-			}),
-		);
+		this.#emit("planu-event-removing", { id: event.id });
 		try {
-			if (kind === "leave") await eventRepository.leave(event.id, this.#uid);
-			else await eventRepository.delete(event.id, this.#uid);
-			this.confirm = "";
-			this.dispatchEvent(
-				new CustomEvent<NavigateRequest>("planu-navigate", {
-					detail: { path: HOME_PATH, replace: true },
-					bubbles: true,
-					composed: true,
-				}),
-			);
+			await eventRepository.leave(event.id, this.#uid);
+			this.leaving = false;
+			this.#goHome();
 		} catch {
-			this.error =
-				kind === "leave"
-					? msg("You could not be removed from this event.")
-					: msg("The event could not be deleted. Please try again.");
+			// The user sees the failure and can try again.
+			this.error = msg("You could not be removed from this plan.");
 		} finally {
 			this.busy = false;
 		}

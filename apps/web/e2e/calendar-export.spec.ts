@@ -2,8 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { axeBuilder } from "./tests/axe.js";
-import { openCardMenu } from "./tests/card-actions.js";
-import { openFilters } from "./tests/filters.js";
+import { openEventPage, openMoreMenu } from "./tests/card-actions.js";
 import { expectBackOnList, openEditorByHand } from "./tests/new-event.js";
 import { signUpVerified } from "./verified-account.js";
 
@@ -36,13 +35,20 @@ async function createEvent(
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
 	if (dates) {
-		await page.getByLabel("Start date").fill(dates.start);
+		// Only an end on another day needs "Several days in a row".
+		const several = dates.end !== undefined && dates.end !== dates.start;
+		if (several) {
+			await page.getByRole("radio", { name: /^Several days in a row/ }).click();
+		}
+		const field = (oneDay: string, severalDays: string) =>
+			page.getByLabel(several ? severalDays : oneDay, { exact: true });
+		await field("Day", "Start date").fill(dates.start);
 		if (dates.startTime)
-			await page.getByLabel("Start time").fill(dates.startTime);
-		if (dates.end) await page.getByLabel("End date").fill(dates.end);
-		if (dates.endTime) await page.getByLabel("End time").fill(dates.endTime);
+			await field("Starts", "Start time").fill(dates.startTime);
+		if (several && dates.end) await page.getByLabel("End date").fill(dates.end);
+		if (dates.endTime) await field("Ends", "End time").fill(dates.endTime);
 	}
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	// El diálogo es modal: hasta que termina su animación de cierre el resto de
@@ -50,21 +56,25 @@ async function createEvent(
 	await expectBackOnList(page);
 }
 
+/** The whole agenda is exported from the account page (HU-1258). */
+async function openAccount(page: Page): Promise<void> {
+	await page.getByRole("link", { name: "My account" }).click();
+}
+
 /** Pulsa una opción del menú de exportación y devuelve el fichero descargado. */
 async function exportar(
 	page: Page,
-	trigger: "Add to calendar (.ics)" | "Export calendar",
+	trigger: "Download .ics" | "Export calendar",
 ): Promise<{ nombre: string; contenido: string }> {
 	const descarga = page.waitForEvent("download");
-	if (trigger === "Add to calendar (.ics)") {
-		// GH-770: a planned event's card offers the download straight from its
-		// «⋯» menu, with no submenu.
-		await openCardMenu(page);
+	if (trigger === "Download .ics") {
+		// A planned event's page offers the download in its «⋯» menu.
+		await openEventPage(page);
+		await openMoreMenu(page);
 		await page.getByRole("menuitem", { name: trigger }).click();
 	} else {
-		// The listing's export lives in the «Filters» drawer since #777.
-		await openFilters(page);
-		await page.getByRole("button", { name: trigger }).first().click();
+		await openAccount(page);
+		await page.getByRole("button", { name: trigger }).click();
 		await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 	}
 
@@ -85,7 +95,7 @@ test("un evento con fechas se descarga como .ics", async ({ page }) => {
 		endTime: "23:00",
 	});
 
-	const { nombre, contenido } = await exportar(page, "Add to calendar (.ics)");
+	const { nombre, contenido } = await exportar(page, "Download .ics");
 
 	expect(nombre).toBe("concierto-de-verano.ics");
 	expect(contenido.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
@@ -99,7 +109,9 @@ test("un evento con fechas se descarga como .ics", async ({ page }) => {
 	}
 });
 
-test("el .ics de la agenda respeta los filtros activos", async ({ page }) => {
+test("el .ics de la agenda lleva todos los planes, aunque haya filtros", async ({
+	page,
+}) => {
 	await signUp(page);
 	await createEvent(page, "Concierto de verano", { start: "2026-06-12" });
 	await createEvent(page, "Cena de empresa", { start: "2026-07-01" });
@@ -112,23 +124,23 @@ test("el .ics de la agenda respeta los filtros activos", async ({ page }) => {
 	const { nombre, contenido } = await exportar(page, "Export calendar");
 
 	expect(nombre).toBe("planu-agenda.ics");
-	expect(contenido.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+	expect(contenido.match(/BEGIN:VEVENT/g)).toHaveLength(2);
 	expect(contenido).toContain("SUMMARY:Concierto de verano");
-	expect(contenido).not.toContain("Cena de empresa");
+	expect(contenido).toContain("SUMMARY:Cena de empresa");
 });
 
 test("un evento sin fechas no ofrece añadirlo al calendario", async ({
 	page,
 }) => {
-	// Before GH-188 the card offered it and then warned there was nothing to
-	// export. Now the offer is not made.
+	// Before GH-188 it was offered and then warned there was nothing to export.
+	// Now the offer is not made.
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
-	await openCardMenu(page, "Concierto de verano");
-	await expect(page.getByRole("menuitem", { name: "Share" })).toBeVisible();
+	await openEventPage(page, "Concierto de verano");
+	await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
 	await expect(
-		page.getByRole("menuitem", { name: "Add to calendar" }),
+		page.getByRole("button", { name: /Add to .*calendar/i }),
 	).toHaveCount(0);
 });
 
@@ -141,7 +153,7 @@ test("una agenda sin fechas avisa y no descarga nada", async ({ page }) => {
 		descargas += 1;
 	});
 
-	await openFilters(page);
+	await openAccount(page);
 	await page.getByRole("button", { name: "Export calendar" }).click();
 	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 
@@ -155,7 +167,7 @@ test("el aviso de exportación no tiene violaciones de accesibilidad", async ({
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
-	await openFilters(page);
+	await openAccount(page);
 	await page.getByRole("button", { name: "Export calendar" }).click();
 	await page.getByRole("menuitem", { name: "Download .ics file" }).click();
 	await expect(page.getByRole("alert")).toBeVisible();
@@ -199,7 +211,7 @@ test("un evento con hora exporta DTSTART con hora, no VALUE=DATE", async ({
 		endTime: "23:00",
 	});
 
-	const { contenido } = await exportar(page, "Add to calendar (.ics)");
+	const { contenido } = await exportar(page, "Download .ics");
 
 	expect(contenido).toContain(
 		`DTSTART:${icsDateTime(new Date(2026, 5, 12, 19, 30))}`,
@@ -244,7 +256,7 @@ test("un evento a las 00:00 con hora explícita exporta DTSTART con hora, no VAL
 		startTime: "00:00",
 	});
 
-	const { contenido } = await exportar(page, "Add to calendar (.ics)");
+	const { contenido } = await exportar(page, "Download .ics");
 
 	expect(contenido).toContain(
 		`DTSTART:${icsDateTime(new Date(2026, 5, 20, 0, 0))}`,

@@ -1,7 +1,15 @@
 import { expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import "./app-shell.js";
-import { ContextEvent } from "@lit/context";
+import { ContextEvent, ContextProvider } from "@lit/context";
+import axe from "axe-core";
+import { userContext } from "../application/context.js";
 import type { SessionUser } from "../application/ports/session.js";
+import {
+	type ReceivedInvite,
+	type SharingPort,
+	sharingContext,
+} from "../application/ports/sharing.js";
 import type { PlanuApp } from "./app-shell.js";
 import {
 	type DeletionGuard,
@@ -310,27 +318,215 @@ test("desmontar antes del plazo cancela el temporizador", async () => {
 	}
 });
 
-test("elegir Perfil en el menú de la cabecera navega al perfil", async () => {
+async function waitUntil<T>(
+	probe: () => T | null | undefined,
+	timeoutMs = 200,
+): Promise<T | null> {
+	const deadline = Date.now() + timeoutMs;
+	let value = probe();
+	while (!value && Date.now() < deadline) {
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		value = probe();
+	}
+	return value ?? null;
+}
+
+test("elegir Mi cuenta en la navegación navega al perfil", async () => {
 	window.history.pushState({}, "", "/app");
 	const el = document.createElement("planu-app") as PlanuApp;
 	document.body.append(el);
-	resolveSessionTo(el, someone);
-	const dropdown = await vi.waitFor(() => {
-		const found = el.shadowRoot?.querySelector("wa-dropdown");
-		if (!found) throw new Error("no header yet");
-		return found;
-	});
+	try {
+		resolveSessionTo(el, someone);
+		await el.updateComplete;
+		const link = await waitUntil(
+			() =>
+				el.shadowRoot?.querySelector<HTMLAnchorElement>(
+					'nav a[href="/app/profile"]',
+				),
+			200,
+		);
+		expect(link).not.toBeNull();
+		if (!link) return;
 
-	const item = el.shadowRoot?.querySelector(
-		'wa-dropdown-item[value="profile"]',
+		link.click();
+
+		await vi.waitFor(() => {
+			expect(window.location.pathname).toBe("/app/profile");
+			expect(el.shadowRoot?.querySelector("planu-profile-view")).not.toBeNull();
+		});
+	} finally {
+		el.remove();
+	}
+});
+
+const primaryNavOf = (el: PlanuApp) =>
+	waitUntil(() => {
+		const navs = [
+			...(el.shadowRoot?.querySelectorAll<HTMLElement>("nav") ?? []),
+		];
+		return (
+			navs.find((nav) => nav.querySelector('a[href="/app/profile"]')) ?? null
+		);
+	}, 200);
+
+async function mountSignedInWithContext(path: string, user: SessionUser) {
+	window.history.pushState({}, "", path);
+	const host = document.createElement("div");
+	new ContextProvider(host, { context: userContext, initialValue: user });
+	document.body.append(host);
+	const el = document.createElement("planu-app") as PlanuApp;
+	host.append(el);
+	await el.updateComplete;
+	return { host, el };
+}
+
+test("the hamburger menu is gone and name and email live as text on My account", async () => {
+	const { host, el } = await mountSignedInWithContext("/app/profile", {
+		...plainUser,
+		displayName: "Ana",
+	});
+	try {
+		expect(el.shadowRoot?.querySelector("header wa-dropdown")).toBeNull();
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+
+		const profile = await waitUntil(
+			() => el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(profile).not.toBeNull();
+		const values = [
+			...(profile?.shadowRoot?.querySelectorAll("dl dd") ?? []),
+		].map((dd) => dd.textContent?.trim());
+		expect(values).toEqual(["Ana", "a@example.com"]);
+	} finally {
+		host.remove();
+	}
+});
+
+test("without a name My account shows the email without a header menu", async () => {
+	const { host, el } = await mountSignedInWithContext(
+		"/app/profile",
+		plainUser,
 	);
-	dropdown.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
+	try {
+		expect(el.shadowRoot?.querySelector("header wa-dropdown")).toBeNull();
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
 
-	await vi.waitFor(() => {
-		expect(window.location.pathname).toBe("/app/profile");
-		expect(el.shadowRoot?.querySelector("planu-profile-view")).not.toBeNull();
+		const profile = await waitUntil(
+			() => el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(profile).not.toBeNull();
+		const values = [
+			...(profile?.shadowRoot?.querySelectorAll("dl dd") ?? []),
+		].map((dd) => dd.textContent?.trim());
+		expect(values).toContain("a@example.com");
+	} finally {
+		host.remove();
+	}
+});
+
+test("a name saved in the profile updates the shell session without a reload", async () => {
+	const el = await mountSignedIn("/app/profile", plainUser);
+	try {
+		await el.updateComplete;
+		expect(el.shadowRoot?.querySelector("header wa-dropdown")).toBeNull();
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		const view = await waitUntil(
+			() => el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(view).not.toBeNull();
+		if (!view) return;
+
+		view.dispatchEvent(
+			new CustomEvent("display-name-updated", {
+				detail: { ...plainUser, displayName: "Ana" },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+		await el.updateComplete;
+
+		expect(
+			(el as unknown as { user: SessionUser | null | undefined }).user
+				?.displayName,
+		).toBe("Ana");
+	} finally {
+		el.remove();
+	}
+});
+
+test("the navigation passes axe without a header dropdown menu", async () => {
+	const el = await mountSignedIn("/app/profile", {
+		...plainUser,
+		displayName: "Ana",
 	});
-	el.remove();
+	try {
+		await el.updateComplete;
+		expect(el.shadowRoot?.querySelector("header wa-dropdown")).toBeNull();
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		if (!nav) return;
+
+		const { violations } = await axe.run(nav, {
+			runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+		});
+		expect(violations.map(({ id }) => id)).toEqual([]);
+	} finally {
+		el.remove();
+	}
+});
+
+test("navigation order: Plans, Inbox, My account; secondary items live on My account", async () => {
+	const { host, el } = await mountSignedInWithContext(
+		"/app/profile",
+		adminUser,
+	);
+	try {
+		expect(el.shadowRoot?.querySelector("header wa-dropdown")).toBeNull();
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		if (!nav) return;
+
+		const links = [...nav.querySelectorAll<HTMLAnchorElement>("a[href]")];
+		expect(links.map((a) => a.getAttribute("href"))).toEqual([
+			"/app",
+			"/app/inbox",
+			"/app/profile",
+		]);
+		expect(links[0]?.textContent?.trim()).toContain("Plans");
+		expect(links[1]?.textContent?.trim()).toContain("Inbox");
+		expect(links[2]?.textContent?.trim()).toContain("My account");
+
+		const profile = await waitUntil(
+			() => el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(profile).not.toBeNull();
+		if (!profile) return;
+		const adminLink = await waitUntil(
+			() => profile.shadowRoot?.querySelector('[href="/app/admin"]'),
+			300,
+		);
+		expect(adminLink).not.toBeNull();
+		expect(
+			profile.shadowRoot
+				?.querySelector('[href="/app/settings/notifications"]')
+				?.textContent?.trim(),
+		).toBe("Notifications");
+		const privacy = profile.shadowRoot?.querySelector(
+			'a[href$="/privacy.html"]',
+		);
+		expect(privacy?.getAttribute("href")).toBe("/privacy.html");
+		// A new tab: nothing unsaved is lost, so the leave guard has nothing to ask.
+		expect(privacy?.getAttribute("target")).toBe("_blank");
+	} finally {
+		host.remove();
+	}
 });
 
 type Enter = (load: () => Promise<unknown>) => Promise<boolean>;
@@ -379,45 +575,67 @@ async function mountSignedIn(path: string, user: SessionUser) {
 	return el;
 }
 
-test("el menú de la cabecera ofrece Admin sólo con el claim admin", async () => {
-	const admin = await mountSignedIn("/app/profile", adminUser);
-	await vi.waitFor(() =>
-		expect(
-			admin.shadowRoot?.querySelector('wa-dropdown-item[value="admin"]'),
-		).not.toBeNull(),
-	);
-	admin.remove();
+test("Mi cuenta ofrece Admin sólo con el claim admin", async () => {
+	const admin = await mountSignedInWithContext("/app/profile", adminUser);
+	try {
+		const profile = await waitUntil(
+			() => admin.el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(profile).not.toBeNull();
+		const adminLink = await waitUntil(
+			() => profile?.shadowRoot?.querySelector('[href="/app/admin"]'),
+			300,
+		);
+		expect(adminLink).not.toBeNull();
+	} finally {
+		admin.host.remove();
+	}
 
-	const plain = await mountSignedIn("/app/profile", plainUser);
-	await vi.waitFor(() =>
-		expect(plain.shadowRoot?.querySelector("wa-dropdown")).not.toBeNull(),
-	);
-	await new Promise((resolve) => setTimeout(resolve, 50));
-	expect(
-		plain.shadowRoot?.querySelector('wa-dropdown-item[value="admin"]'),
-	).toBeNull();
-	plain.remove();
+	const plain = await mountSignedInWithContext("/app/profile", plainUser);
+	try {
+		const profile = await waitUntil(
+			() => plain.el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(profile).not.toBeNull();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(
+			profile?.shadowRoot?.querySelector('[href="/app/admin"]'),
+		).toBeNull();
+	} finally {
+		plain.host.remove();
+	}
 });
 
-test("elegir Admin en el menú navega al panel", async () => {
-	const el = await mountSignedIn("/app", adminUser);
-	const item = await vi.waitFor(() => {
-		const found = el.shadowRoot?.querySelector(
-			'wa-dropdown-item[value="admin"]',
+test("elegir Admin en Mi cuenta navega al panel", async () => {
+	const { host, el } = await mountSignedInWithContext(
+		"/app/profile",
+		adminUser,
+	);
+	try {
+		const profile = await waitUntil(
+			() => el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
 		);
-		if (!found) throw new Error("no admin item yet");
-		return found;
-	});
+		expect(profile).not.toBeNull();
+		const link = await waitUntil(
+			() =>
+				profile?.shadowRoot?.querySelector<HTMLElement>('[href="/app/admin"]'),
+			300,
+		);
+		expect(link).not.toBeNull();
+		if (!link) return;
 
-	el.shadowRoot
-		?.querySelector("wa-dropdown")
-		?.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
+		link.click();
 
-	await vi.waitFor(() => {
-		expect(window.location.pathname).toBe("/app/admin");
-		expect(el.shadowRoot?.querySelector("planu-admin-view")).not.toBeNull();
-	});
-	el.remove();
+		await vi.waitFor(() => {
+			expect(window.location.pathname).toBe("/app/admin");
+			expect(el.shadowRoot?.querySelector("planu-admin-view")).not.toBeNull();
+		});
+	} finally {
+		host.remove();
+	}
 });
 
 test("abrir /app/admin con el claim admin muestra el panel", async () => {
@@ -434,6 +652,18 @@ test("abrir /app/admin sin el claim admin lleva al inicio y no carga el panel", 
 
 	await vi.waitFor(() => expect(window.location.pathname).toBe("/app"));
 	expect(el.shadowRoot?.querySelector("planu-admin-view")).toBeNull();
+	el.remove();
+});
+
+test("/app/settings/notifications shows the settings page, linked from nowhere", async () => {
+	const el = await mountSignedIn("/app/settings/notifications", plainUser);
+
+	await vi.waitFor(() =>
+		expect(
+			el.shadowRoot?.querySelector("planu-notification-settings-view"),
+		).not.toBeNull(),
+	);
+	expect(el.shadowRoot?.querySelector('[href*="/settings"]')).toBeNull();
 	el.remove();
 });
 
@@ -499,18 +729,26 @@ test("pulsar el logo con una tecla modificadora conserva el comportamiento nativ
 		button: 0,
 		ctrlKey: true,
 	});
+	// On macOS Ctrl opens no tab: unstopped, the test page itself navigates.
+	let prevented = true;
+	link.addEventListener("click", (event) => {
+		prevented = event.defaultPrevented;
+		event.preventDefault();
+	});
 	link.dispatchEvent(click);
 
-	expect(click.defaultPrevented).toBe(false);
+	expect(prevented).toBe(false);
 	expect(window.location.pathname).toBe("/app/profile");
 	el.remove();
 });
 
-test("el perfil y el panel de admin muestran el enlace Back to my plans, y la lista no", async () => {
+test("el perfil y el panel de admin muestran el enlace ‹ Planes, y la lista no", async () => {
 	const profile = await mountSignedIn("/app/profile", someone);
 	await vi.waitFor(() => expect(backLink(profile)).not.toBeNull());
-	expect(backLink(profile)?.getAttribute("href")).toBe("/app");
-	expect(backLink(profile)?.textContent).toContain("Back to my plans");
+	const link = backLink(profile);
+	expect(link?.getAttribute("href")).toBe("/app");
+	expect(link?.textContent).toContain("Plans");
+	expect(link?.querySelector('[aria-hidden="true"]')?.textContent).toBe("‹");
 	profile.remove();
 
 	const admin = await mountSignedIn("/app/admin", adminUser);
@@ -525,7 +763,7 @@ test("el perfil y el panel de admin muestran el enlace Back to my plans, y la li
 	home.remove();
 });
 
-test("pulsar Back to my plans vuelve a la lista y deja el foco en el contenido", async () => {
+test("pulsar ‹ Planes vuelve a la lista y deja el foco en el contenido", async () => {
 	const el = await mountSignedIn("/app/profile", someone);
 	const link = await vi.waitFor(() => {
 		const found = backLink(el);
@@ -658,4 +896,368 @@ test("una página que pide planu-navigate con replace vuelve a la lista sin apil
 	});
 	expect(window.history.length).toBe(length);
 	el.remove();
+});
+
+// ── GH-804 / HU-864 / HU-1179: the inbox inside primary navigation ─────────
+
+test("con sesión, la bandeja se reutiliza dentro del enlace de navegación y su módulo se carga aparte", async () => {
+	const el = await mountSignedIn("/app/profile", someone);
+	try {
+		await el.updateComplete;
+		expect(el.shadowRoot?.querySelector("header wa-dropdown")).toBeNull();
+		const link = await waitUntil(
+			() =>
+				el.shadowRoot?.querySelector(
+					'nav a[href="/app/inbox"] planu-inbox-link',
+				),
+			500,
+		);
+		expect(link).not.toBeNull();
+		expect(customElements.get("planu-inbox-link")).toBeDefined();
+		expect(el.shadowRoot?.querySelector("planu-new-plan-link")).not.toBeNull();
+		expect(customElements.get("planu-new-plan-link")).toBeDefined();
+	} finally {
+		el.remove();
+	}
+});
+
+test("/app/inbox es una página privada: la bandeja", async () => {
+	const el = await mountSignedIn("/app/inbox", someone);
+
+	await vi.waitFor(() => {
+		expect(window.location.pathname).toBe("/app/inbox");
+		expect(el.shadowRoot?.querySelector("planu-inbox-page")).not.toBeNull();
+	});
+	el.remove();
+});
+
+test("/app/inbox?invite=<id> conserva el parámetro y enfoca esa invitación en la bandeja (HU-958)", async () => {
+	const invites = [
+		receivedInvite("MARKER_INV_OTHER"),
+		receivedInvite("MARKER_INV_SHELL"),
+	];
+	const watchReceivedInvites = vi.fn(
+		(_uid: string, next: (list: ReceivedInvite[]) => void) => {
+			next(invites);
+			return () => {};
+		},
+	);
+	const { host, el } = await mountWithSharing(
+		"/app/inbox?invite=MARKER_INV_SHELL",
+		plainUser,
+		{ watchReceivedInvites } as unknown as SharingPort,
+	);
+	try {
+		const page = await vi.waitFor(() => {
+			const found = el.shadowRoot?.querySelector("planu-inbox-page");
+			if (!found) throw new Error("no inbox page yet");
+			return found;
+		});
+
+		expect(window.location.pathname).toBe("/app/inbox");
+		expect(window.location.search).toBe("?invite=MARKER_INV_SHELL");
+		await vi.waitFor(() => {
+			const list = page.querySelector("planu-invitations-inbox");
+			const target = list?.shadowRoot?.querySelector(
+				'li[data-invite="MARKER_INV_SHELL"]',
+			);
+			const active = list?.shadowRoot?.activeElement;
+			expect(target).not.toBeNull();
+			expect(active).not.toBeNull();
+			expect(target?.contains(active as Node)).toBe(true);
+		});
+	} finally {
+		host.remove();
+	}
+});
+
+const receivedInvite = (id: string) =>
+	({
+		id,
+		eventId: `event-${id}`,
+		eventTitle: id,
+		inviteeUid: "u1",
+		invitedByName: "Bea",
+		role: "viewer",
+	}) as ReceivedInvite;
+
+function fakeSharing() {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	const watchReceivedInvites = vi.fn(
+		(_uid: string, next: (invites: ReceivedInvite[]) => void) => {
+			push = next;
+			return () => {};
+		},
+	);
+	return {
+		port: { watchReceivedInvites } as unknown as SharingPort,
+		watchReceivedInvites,
+		push: (invites: ReceivedInvite[]) => push(invites),
+	};
+}
+
+async function mountWithSharing(
+	path: string,
+	user: SessionUser,
+	sharing: SharingPort,
+) {
+	window.history.pushState({}, "", path);
+	const host = document.createElement("div");
+	const users = new ContextProvider(host, {
+		context: userContext,
+		initialValue: user,
+	});
+	new ContextProvider(host, { context: sharingContext, initialValue: sharing });
+	document.body.append(host);
+	const el = document.createElement("planu-app") as PlanuApp;
+	host.append(el);
+	await el.updateComplete;
+	return { host, el, users };
+}
+
+/** Text a screen reader reads inside `root`, skipping `<style>` and `aria-hidden="true"`. */
+function accessibleText(root: Node): string {
+	const parts: string[] = [];
+	const walk = (node: Node): void => {
+		if (node.nodeType === Node.TEXT_NODE) {
+			const text = node.textContent?.trim();
+			if (text) parts.push(text);
+			return;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) return;
+		const el = node as Element;
+		if (el.tagName === "STYLE" || el.getAttribute("aria-hidden") === "true") {
+			return;
+		}
+		for (const child of el.childNodes) walk(child);
+	};
+	walk(root);
+	return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+function headerStatus(el: PlanuApp): string {
+	return (
+		el.shadowRoot?.querySelector("[role='status']")?.textContent?.trim() ?? ""
+	);
+}
+
+test("desaparece el menú de tres rayas y cada enlace de navegación mide al menos 44px", async () => {
+	const el = await mountSignedIn("/app/profile", {
+		...plainUser,
+		displayName: "Ana",
+	});
+	try {
+		await el.updateComplete;
+		expect(el.shadowRoot?.querySelector("header wa-dropdown")).toBeNull();
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		if (!nav) return;
+
+		const links = [...nav.querySelectorAll<HTMLAnchorElement>("a[href]")];
+		expect(links).toHaveLength(3);
+		for (const link of links) {
+			const box = link.getBoundingClientRect();
+			expect(box.width).toBeGreaterThanOrEqual(44);
+			expect(box.height).toBeGreaterThanOrEqual(44);
+		}
+	} finally {
+		el.remove();
+	}
+});
+
+test("elegir Bandeja en la navegación lleva a /app/inbox", async () => {
+	const el = await mountSignedIn("/app/profile", plainUser);
+	try {
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		if (!nav) return;
+		const link = nav.querySelector<HTMLAnchorElement>('a[href="/app/inbox"]');
+		expect(link).not.toBeNull();
+
+		link?.click();
+
+		await vi.waitFor(() => {
+			expect(window.location.pathname).toBe("/app/inbox");
+			expect(el.shadowRoot?.querySelector("planu-inbox-page")).not.toBeNull();
+		});
+	} finally {
+		el.remove();
+	}
+});
+
+test("con invitaciones pendientes el enlace de Bandeja muestra el contador y su nombre accesible lo dice; sin pendientes desaparecen", async () => {
+	const sharing = fakeSharing();
+	const { host, el } = await mountWithSharing(
+		"/app/profile",
+		{ ...plainUser, displayName: "Ana" },
+		sharing.port,
+	);
+	try {
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		if (!nav) return;
+		const inboxLink = nav.querySelector<HTMLAnchorElement>(
+			'a[href="/app/inbox"]',
+		) as HTMLAnchorElement;
+
+		await vi.waitFor(() =>
+			expect(sharing.watchReceivedInvites).toHaveBeenCalledWith(
+				"u1",
+				expect.any(Function),
+			),
+		);
+
+		sharing.push([]);
+		await el.updateComplete;
+		expect(inboxLink.querySelector(".count")).toBeNull();
+		expect(headerStatus(el)).toBe("");
+
+		sharing.push([receivedInvite("a"), receivedInvite("b")]);
+		await vi.waitFor(() => {
+			expect(inboxLink.querySelector(".count")?.textContent?.trim()).toBe("2");
+		});
+		expect(inboxLink.querySelector(".count")?.getAttribute("aria-hidden")).toBe(
+			"true",
+		);
+		expect(accessibleText(inboxLink)).toContain("Inbox");
+		expect(accessibleText(inboxLink)).toContain("Pending invitations: 2");
+		expect(headerStatus(el)).toBe("Pending invitations: 2");
+
+		const header = el.shadowRoot?.querySelector("header") as HTMLElement;
+		const { violations } = await axe.run(header, {
+			runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+		});
+		expect(violations.map(({ id }) => id)).toEqual([]);
+
+		sharing.push([]);
+		await vi.waitFor(() => {
+			expect(inboxLink.querySelector(".count")).toBeNull();
+		});
+		expect(headerStatus(el)).toBe("No pending invitations");
+	} finally {
+		host.remove();
+	}
+});
+
+test("una cuenta sin verificar no ve la bandeja en la navegación ni escucha invitaciones", async () => {
+	const sharing = fakeSharing();
+	const { host, el } = await mountWithSharing(
+		"/app/profile",
+		{ ...plainUser, displayName: "Ana", emailVerified: false },
+		sharing.port,
+	);
+	try {
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		if (!nav) return;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		await el.updateComplete;
+
+		expect(nav.querySelector('a[href="/app/inbox"]')).toBeNull();
+		expect(nav.querySelector('a[href="/app/profile"]')).not.toBeNull();
+		expect(sharing.watchReceivedInvites).not.toHaveBeenCalled();
+	} finally {
+		host.remove();
+	}
+});
+
+test("al cambiar de cuenta no queda rastro de las invitaciones de la anterior", async () => {
+	const sharing = fakeSharing();
+	const { host, el, users } = await mountWithSharing(
+		"/app/profile",
+		plainUser,
+		sharing.port,
+	);
+	try {
+		const nav = await primaryNavOf(el);
+		expect(nav).not.toBeNull();
+		if (!nav) return;
+		await vi.waitFor(() =>
+			expect(sharing.watchReceivedInvites).toHaveBeenCalled(),
+		);
+		sharing.push([receivedInvite("a")]);
+		await vi.waitFor(() =>
+			expect(headerStatus(el)).toBe("Pending invitations: 1"),
+		);
+
+		// Muted: the link clears itself too, the shell must not depend on that.
+		const link = el.shadowRoot?.querySelector("planu-inbox-link") as Element;
+		link.dispatchEvent = () => true;
+		users.setValue({ ...plainUser, uid: "u2", emailVerified: false });
+
+		await vi.waitFor(() => expect(headerStatus(el)).toBe(""));
+	} finally {
+		host.remove();
+	}
+});
+
+// ── HU-953 / HU-1179: Notifications link in My account ──────────────────────
+
+test("choosing Notifications in My account opens /app/settings/notifications", async () => {
+	const { host, el } = await mountSignedInWithContext(
+		"/app/profile",
+		plainUser,
+	);
+	try {
+		const profile = await waitUntil(
+			() => el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(profile).not.toBeNull();
+		const link = await waitUntil(
+			() =>
+				profile?.shadowRoot?.querySelector<HTMLElement>(
+					'[href="/app/settings/notifications"]',
+				),
+			200,
+		);
+		expect(link).not.toBeNull();
+		if (!link) return;
+		expect(link.textContent?.trim()).toBe("Notifications");
+
+		link.click();
+
+		await vi.waitFor(() => {
+			expect(window.location.pathname).toBe("/app/settings/notifications");
+			expect(
+				el.shadowRoot?.querySelector("planu-notification-settings-view"),
+			).not.toBeNull();
+		});
+	} finally {
+		host.remove();
+	}
+});
+
+test("the Notifications option in My account is reachable and activatable with the keyboard", async () => {
+	const { host, el } = await mountSignedInWithContext(
+		"/app/profile",
+		plainUser,
+	);
+	try {
+		const profile = await waitUntil(
+			() => el.shadowRoot?.querySelector("planu-profile-view"),
+			1000,
+		);
+		expect(profile).not.toBeNull();
+		const link = await waitUntil(
+			() =>
+				profile?.shadowRoot?.querySelector<HTMLElement>(
+					'[href="/app/settings/notifications"]',
+				),
+			200,
+		);
+		expect(link).not.toBeNull();
+		if (!link) return;
+
+		link.focus();
+		await userEvent.keyboard("{Enter}");
+		await vi.waitFor(() => {
+			expect(window.location.pathname).toBe("/app/settings/notifications");
+			expect(
+				el.shadowRoot?.querySelector("planu-notification-settings-view"),
+			).not.toBeNull();
+		});
+	} finally {
+		host.remove();
+	}
 });

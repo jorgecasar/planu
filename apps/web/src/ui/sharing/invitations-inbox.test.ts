@@ -25,6 +25,7 @@ const SHARING = {
 	watchReceivedInvites: vi.fn(),
 	acceptInvite: fakes.acceptInvite,
 	declineInvite: fakes.declineInvite,
+	findProfiles: vi.fn().mockResolvedValue(new Map()),
 };
 
 function invite(id: string, eventTitle: string, role = "viewer") {
@@ -78,7 +79,7 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-test("muestra cada invitación pendiente con quién invita y con qué rol, sin decidir ninguna: el consentimiento es explícito", async () => {
+test("muestra cada invitación pendiente con el título destacado, quién invita y con qué rol, sin decidir ninguna: el consentimiento es explícito", async () => {
 	const el = await mount();
 
 	expect(SHARING.watchReceivedInvites.mock.calls[0]?.[0]).toBe("u2");
@@ -87,11 +88,55 @@ test("muestra cada invitación pendiente con quién invita y con qué rol, sin d
 
 	const items = [...(el.shadowRoot?.querySelectorAll("li") ?? [])];
 	expect(
-		items.map((li) => li.textContent?.replace(/\s+/g, " ").trim()),
-	).toEqual([
-		expect.stringContaining("Ana invited you to see “Cena”."),
-		expect.stringContaining("Ana invited you to edit “Viaje”."),
-	]);
+		items.map((li) => li.querySelector("h3")?.textContent?.trim()),
+	).toEqual(["Cena", "Viaje"]);
+	const [viewerText, editorText] = items.map(
+		(li) => li.textContent?.replace(/\s+/g, " ").trim() ?? "",
+	);
+	expect(viewerText).toContain("Ana");
+	expect(viewerText).toMatch(/\b(view|viewer|see|read)\b/i);
+	expect(viewerText).not.toMatch(/\b(edit|editor)\b/i);
+	expect(editorText).toContain("Ana");
+	expect(editorText).toMatch(/\b(edit|editor)\b/i);
+});
+
+test("shows the inviter username next to the name when the profile has one (HU-1249)", async () => {
+	fakes.invites = [
+		{
+			...invite("inv-1", "Cena"),
+			invitedBy: "ana-uid",
+			invitedByName: "Ana",
+		} as ReceivedInvite & { invitedBy?: string },
+	];
+	SHARING.findProfiles.mockResolvedValue(
+		new Map([
+			["ana-uid", { displayName: "Ana", photoURL: "", username: "ana" }],
+		]),
+	);
+	const el = await mount();
+	await el.updateComplete;
+
+	expect(SHARING.findProfiles).toHaveBeenCalledWith(["ana-uid"]);
+	expect(itemText(el, "Cena")).toContain("Ana · @ana");
+});
+
+test("without an inviter username the invitation looks as before (HU-1249)", async () => {
+	fakes.invites = [
+		{
+			...invite("inv-1", "Cena"),
+			invitedBy: "ana-uid",
+			invitedByName: "Ana",
+		} as ReceivedInvite & { invitedBy?: string },
+	];
+	SHARING.findProfiles.mockResolvedValue(
+		new Map([["ana-uid", { displayName: "Ana", photoURL: "" }]]),
+	);
+	const el = await mount();
+	await el.updateComplete;
+
+	const text = itemText(el, "Cena");
+	expect(text).toContain("Ana");
+	expect(text).not.toContain("@ana");
 });
 
 test("sin invitaciones pendientes no pinta nada", async () => {
@@ -146,11 +191,36 @@ test("mientras se decide, los botones de esa invitación se desactivan y mientra
 
 	button(el, "Viaje", "Decline").click();
 	finish();
-	await vi.waitFor(() =>
-		expect(button(el, "Cena", "Accept").hasAttribute("disabled")).toBe(false),
-	);
+	// Let the answer settle first: `updateComplete` alone can be the render
+	// from before it, and this would check nothing.
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	await el.updateComplete;
+	// Decided but not yet removed by the watch: still locked, no second submit.
+	expect(button(el, "Cena", "Accept").hasAttribute("disabled")).toBe(true);
+	button(el, "Cena", "Accept").click();
 	expect(fakes.acceptInvite).toHaveBeenCalledTimes(1);
 	expect(fakes.declineInvite).not.toHaveBeenCalled();
+});
+
+test("tras decidir, los botones siguen bloqueados hasta que la lista deja de mostrar esa invitación", async () => {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		next(fakes.invites);
+		return () => {};
+	});
+	const el = await mount();
+
+	button(el, "Cena", "Accept").click();
+	await vi.waitFor(() => expect(fakes.acceptInvite).toHaveBeenCalledTimes(1));
+	await el.updateComplete;
+	expect(button(el, "Cena", "Accept").hasAttribute("disabled")).toBe(true);
+
+	push([invite("inv-2", "Viaje", "editor")]);
+	await vi.waitFor(() =>
+		expect(button(el, "Viaje", "Accept").hasAttribute("disabled")).toBe(false),
+	);
+	expect(el.shadowRoot?.textContent).not.toContain("Cena");
 });
 
 for (const [label, fake] of [
@@ -237,13 +307,21 @@ test("muestra cuándo y dónde es el evento si la invitación lo trae", async ()
 	];
 	const el = await mount();
 
+	const item = [...(el.shadowRoot?.querySelectorAll("li") ?? [])].find((li) =>
+		li.textContent?.includes("Cabalgata de Reyes"),
+	);
+	expect(item?.querySelector("h3")?.textContent?.trim()).toBe(
+		"Cabalgata de Reyes",
+	);
 	const text = itemText(el, "Cabalgata de Reyes");
-	expect(text).toContain("Ana invited you to edit “Cabalgata de Reyes”.");
-	expect(text).toContain("When");
+	expect(text).toContain("Ana");
+	expect(text).toMatch(/\b(edit|editor)\b/i);
 	expect(text).toContain("Jan 5, 2027");
 	expect(text).toContain("6:00");
-	expect(text).toContain("Where");
 	expect(text).toContain("Plaza Mayor");
+	expect(text.indexOf("Cabalgata de Reyes")).toBeLessThan(text.indexOf("Ana"));
+	expect(text.indexOf("Ana")).toBeLessThan(text.indexOf("Jan 5, 2027"));
+	expect(text.indexOf("Jan 5, 2027")).toBeLessThan(text.indexOf("Plaza Mayor"));
 });
 
 test("un evento de día entero muestra la fecha sin hora", async () => {
@@ -280,7 +358,11 @@ test("sin nombre del que invita dice «Someone», nunca un dato que el invitado 
 	fakes.invites = [{ ...invite("inv-1", "Cena"), invitedByName: "" }];
 	const el = await mount();
 
-	expect(itemText(el, "Cena")).toContain("Someone invited you to see “Cena”.");
+	const item = el.shadowRoot?.querySelector("li");
+	expect(item?.querySelector("h3")?.textContent?.trim()).toBe("Cena");
+	const text = itemText(el, "Cena");
+	expect(text).toContain("Someone");
+	expect(text.indexOf("Cena")).toBeLessThan(text.indexOf("Someone"));
 });
 
 test("avisa de cuántas invitaciones hay pendientes, para que la lista no diga «no tienes eventos» debajo", async () => {
@@ -300,4 +382,94 @@ test("avisa de cuántas invitaciones hay pendientes, para que la lista no diga �
 	push([]);
 	await el.updateComplete;
 	expect(counts.at(-1)).toBe(0);
+});
+
+// ── GH-804: the inbox page builds on this list ──────────────────────────────
+
+test("no informa de ninguna cuenta hasta que la escucha responde: «no hay nada» sería adivinar", async () => {
+	const counts: number[] = [];
+	document.body.addEventListener("planu-invites-change", (e) =>
+		counts.push((e as CustomEvent<{ count: number }>).detail.count),
+	);
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		return () => {};
+	});
+	const el = await mount();
+	expect(counts).toEqual([]);
+
+	push([]);
+	await el.updateComplete;
+	expect(counts).toEqual([0]);
+});
+
+/** The element focused inside `el`'s shadow root, if any. */
+function focusedText(el: PlanuInvitationsInbox): string {
+	const active = el.shadowRoot?.activeElement;
+	const item = active?.closest("li");
+	return `${item?.dataset["invite"] ?? ""}:${active?.textContent?.trim() ?? ""}`;
+}
+
+test("al decidir una invitación, el foco pasa a la que ocupa su sitio, o a la anterior", async () => {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	fakes.invites = [
+		invite("inv-1", "Cena"),
+		invite("inv-2", "Viaje"),
+		invite("inv-3", "Feria"),
+	];
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		next(fakes.invites);
+		return () => {};
+	});
+	const el = await mount();
+
+	fakes.acceptInvite.mockImplementationOnce(async () => {
+		push([invite("inv-1", "Cena"), invite("inv-3", "Feria")]);
+	});
+	button(el, "Viaje", "Accept").click();
+	await vi.waitFor(() => expect(focusedText(el)).toBe("inv-3:Accept"));
+
+	fakes.declineInvite.mockImplementationOnce(async () => {
+		push([invite("inv-1", "Cena")]);
+	});
+	button(el, "Feria", "Decline").click();
+	await vi.waitFor(() => expect(focusedText(el)).toBe("inv-1:Accept"));
+});
+
+test("al decidir la última, avisa de que el foco no tiene dónde quedarse para que la página lo recoja", async () => {
+	let push: (invites: ReceivedInvite[]) => void = () => {};
+	fakes.invites = [invite("inv-1", "Cena")];
+	SHARING.watchReceivedInvites.mockImplementation((_uid, next) => {
+		push = next;
+		next(fakes.invites);
+		return () => {};
+	});
+	const focusOut = vi.fn();
+	document.body.addEventListener("planu-invites-focus-out", focusOut);
+	const el = await mount();
+
+	fakes.declineInvite.mockImplementationOnce(async () => push([]));
+	button(el, "Cena", "Decline").click();
+
+	await vi.waitFor(() => expect(focusOut).toHaveBeenCalledOnce());
+	document.body.removeEventListener("planu-invites-focus-out", focusOut);
+});
+
+test("si decidir falla, el foco vuelve al botón pulsado y nadie recibe el aviso", async () => {
+	fakes.acceptInvite.mockRejectedValueOnce(new Error("permission-denied"));
+	const focusOut = vi.fn();
+	document.body.addEventListener("planu-invites-focus-out", focusOut);
+	const el = await mount();
+
+	button(el, "Cena", "Accept").focus();
+	button(el, "Cena", "Accept").click();
+	await vi.waitFor(() =>
+		expect(alertText(el)).toBe("That did not work. Please try again."),
+	);
+
+	await vi.waitFor(() => expect(focusedText(el)).toBe("inv-1:Accept"));
+	expect(focusOut).not.toHaveBeenCalled();
+	document.body.removeEventListener("planu-invites-focus-out", focusOut);
 });

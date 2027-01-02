@@ -19,6 +19,7 @@ const event = (overrides: Partial<PlanuEvent> = {}): PlanuEvent => ({
 	memberIds: ["u1"],
 	roles: {},
 	allDay: true,
+	isPublic: false,
 	tags: [],
 	...overrides,
 });

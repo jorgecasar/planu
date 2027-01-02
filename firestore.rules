@@ -24,8 +24,7 @@ service cloud.firestore {
     }
 
     // ADR 0020: the most events one account may hold at once. Provisional,
-    // and the only place the number lives on the rules side (the client keeps
-    // its own copy in infrastructure/firestore-schema/user-quota.ts).
+    // and the only place the number lives.
     function maxEvents() {
       return 500;
     }
@@ -109,12 +108,16 @@ service cloud.firestore {
       // `createdAt` counts as membership, not content: T19 will order by it,
       // and an editor able to rewrite it could pin any event to the top of
       // everyone's listing — or drop it out of the ordering entirely.
+      // `isPublic` is the owner's decision (ADR 0035), so it is not content
+      // either; an absent field counts as false.
       function changesContentOnly() {
         return request.resource.data.userId == resource.data.userId
             && request.resource.data.memberIds == resource.data.memberIds
             && request.resource.data.roles == resource.data.roles
             && request.resource.data.get('createdAt', null)
-               == resource.data.get('createdAt', null);
+               == resource.data.get('createdAt', null)
+            && request.resource.data.get('isPublic', false)
+               == resource.data.get('isPublic', false);
       }
 
       // Joining an event you were invited to.
@@ -155,7 +158,7 @@ service cloud.firestore {
             && request.resource.data.roles.diff(rolesOf(resource.data))
                  .affectedKeys().hasOnly([uid()].toSet())
             && request.resource.data.diff(resource.data)
-                 .affectedKeys().hasOnly(['memberIds', 'roles'].toSet())
+                 .affectedKeys().hasOnly(['memberIds', 'roles', 'updatedBy'].toSet())
             // Joining spends any email offer to the caller's address for this
             // event (GH-147). Left behind, it lets them back in after being
             // removed: they erase their own record (ADR 0013) and claim it.
@@ -179,7 +182,7 @@ service cloud.firestore {
             && request.resource.data.roles.diff(rolesOf(resource.data))
                  .affectedKeys().hasOnly([uid()].toSet())
             && request.resource.data.diff(resource.data)
-                 .affectedKeys().hasOnly(['memberIds', 'roles'].toSet())
+                 .affectedKeys().hasOnly(['memberIds', 'roles', 'updatedBy'].toSet())
             // With a tombstone in the same batch (ADR 0015). Without it, a
             // guest who left could erase their record and redeem an offer
             // the owner sent while they were still in.
@@ -209,13 +212,18 @@ service cloud.firestore {
         return d.keys().hasOnly(
                  ['title', 'description', 'location', 'userId',
                   'startDate', 'endDate', 'imageUrl', 'infoUrl', 'allDay',
-                  'memberIds', 'roles', 'createdAt', 'tags'])
+                  'memberIds', 'roles', 'createdAt', 'tags', 'isPublic',
+                  'kind', 'plannedAt', 'plannedDurationMin', 'coverFocus',
+                  'shifts', 'closedDays', 'updatedBy', 'timeZone'])
             && d.keys().hasAll(['title', 'description', 'location', 'userId',
                                 'memberIds', 'roles'])
             && isValidMembership(d)
             && (!('createdAt' in d)
                 || d.createdAt == null || d.createdAt is timestamp)
             && d.userId is string
+            // HU-1356: whoever writes signs the plan. Plans stored before lack
+            // it, stay readable and get it on their next write.
+            && d.updatedBy == uid()
             // The minimum of 3 matches the client's Zod schema.
             && d.title is string && d.title.size() >= 3 && d.title.size() <= 200
             && d.description is string && d.description.size() <= 5000
@@ -248,7 +256,71 @@ service cloud.firestore {
             // `default(true)` on read; the rule only has to keep the field
             // honest when it is present.
             && (!('allDay' in d) || d.allDay is bool)
-            && isValidTags(d);
+            // Optional for the same reason. It does not open reading.
+            && (!('isPublic' in d) || d.isPublic is bool)
+            // HU-1325: IANA zone the hours were written in. Optional.
+            && (!('timeZone' in d)
+                || (d.timeZone is string
+                    && d.timeZone.size() > 0
+                    && d.timeZone.size() <= 64))
+            && isValidCoverFocus(d)
+            && isValidTags(d)
+            && isValidPlan(d)
+            && isValidOpeningHours(d);
+      }
+
+      // ADR 0041: shifts and closed days. Optional, NOT in hasAll, and never
+      // on a multiDay event. There are no loops here, so only the list sizes
+      // are bounded; the elements are not checked.
+      function isValidOpeningHours(d) {
+        return (!('shifts' in d) && !('closedDays' in d))
+            || (d.get('kind', 'window') != 'multiDay'
+                && d.get('shifts', []) is list
+                && d.get('shifts', []).size() <= 10
+                && d.get('closedDays', []) is list
+                && d.get('closedDays', []).size() <= 100);
+      }
+
+      // HU-807: where the listing crops the cover, as fractions of the image.
+      // Optional and not in hasAll: absent means centred.
+      function isValidCoverFocus(d) {
+        return !('coverFocus' in d)
+            || (d.coverFocus is map
+                && d.coverFocus.keys().hasOnly(['x', 'y'])
+                && d.coverFocus.keys().hasAll(['x', 'y'])
+                && d.coverFocus.x is number
+                && d.coverFocus.x >= 0 && d.coverFocus.x <= 1
+                && d.coverFocus.y is number
+                && d.coverFocus.y >= 0 && d.coverFocus.y <= 1);
+      }
+
+      // ADR 0032: the plan. All three fields are optional and NOT in hasAll,
+      // so events written before them stay editable.
+      function isValidPlan(d) {
+        return (!('kind' in d) || d.kind in ['multiDay', 'window'])
+            && (!('plannedDurationMin' in d)
+                || (d.plannedDurationMin is int
+                    && d.plannedDurationMin >= 15
+                    && d.plannedDurationMin <= 1440))
+            && (!('plannedAt' in d)
+                || d.plannedAt == null
+                || (d.plannedAt is timestamp && isPlannedWithinPeriod(d)));
+      }
+
+      // A `multiDay` event has no single planned instant, and without a full
+      // period there is nothing to plan within. All-day dates are midnight in
+      // the writer's zone and the client compares them by local day, which the
+      // rules cannot know, hence the margin. A missing allDay reads as true, as
+      // in the client's schema.
+      function isPlannedWithinPeriod(d) {
+        let start = d.get('startDate', null);
+        let end = d.get('endDate', null);
+        let allDay = d.get('allDay', true);
+        return d.get('kind', 'window') != 'multiDay'
+            && start is timestamp
+            && end is timestamp
+            && d.plannedAt >= (allDay ? start - duration.value(1, 'd') : start)
+            && d.plannedAt <= (allDay ? end + duration.value(2, 'd') : end);
       }
 
       // HU-786: an event never has only a start. No dates, only an end (a
@@ -799,6 +871,172 @@ service cloud.firestore {
       allow delete: if isSelf() && resource.data.events == 0;
     }
 
+    // Minutes of notice: 1h, 3h, 1d, 2d, 3d, 1w.
+    function isLeadTime(minutes) {
+      return minutes is int
+          && minutes in [60, 180, 1440, 2880, 4320, 10080];
+    }
+
+    // HU-824: what a user wants to be notified about. Theirs alone.
+    match /notificationSettings/{settingsUid} {
+
+      function isSelf() {
+        return request.auth != null && request.auth.uid == settingsUid;
+      }
+
+      function hasValidSettings() {
+        let d = request.resource.data;
+        let required = ['invitations', 'expiring', 'starting', 'expiringLeadMin',
+                        'startingLeadMin', 'consentVersion', 'updatedAt'];
+        return d.keys().hasOnly(required.concat(['timeZone']))
+            && d.keys().hasAll(required)
+            // HU-1088: accepted settings must carry a time zone; refused ones
+            // (consentVersion 0) may still lack it, as before the migration. A
+            // time zone that is present must always be a 1-64 char string,
+            // even when consent is refused; it is only *required* while
+            // consentVersion > 0.
+            && (!('timeZone' in d)
+                || (d.timeZone is string
+                    && d.timeZone.size() > 0
+                    && d.timeZone.size() <= 64))
+            && (d.consentVersion <= 0 || ('timeZone' in d))
+            && d.invitations is bool
+            && d.expiring is bool
+            && d.starting is bool
+            && isLeadTime(d.expiringLeadMin)
+            && isLeadTime(d.startingLeadMin)
+            && d.consentVersion is int
+            && d.consentVersion >= 0
+            && d.updatedAt == request.time;
+      }
+
+      allow get: if isSelf() && isVerified();
+      allow list: if false;
+      allow create, update: if isSelf() && isVerified() && hasValidSettings();
+      // Open to unverified accounts: erasing your own preferences is always safe.
+      allow delete: if isSelf();
+    }
+
+    // HU-1014: one person's alert for one event, kept off the event document.
+    // Theirs alone, and only while they are a member of the event.
+    match /eventReminders/{reminderId} {
+
+      // The event id is what precedes `_{uid}`, so a missing reminder can be
+      // read too: there is no `resource` to take it from.
+      function eventId() {
+        return reminderId[0:reminderId.size() - request.auth.uid.size() - 1];
+      }
+
+      function isMyReminder() {
+        return request.auth != null
+            && reminderId == eventId() + '_' + request.auth.uid
+            && request.auth.uid in get(
+                 /databases/$(database)/documents/events/$(eventId())).data.memberIds;
+      }
+
+      function hasValidReminder() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['eventId', 'userId', 'notify', 'notifyLeadMin'])
+            && d.keys().hasAll(['eventId', 'userId', 'notify'])
+            && d.eventId == eventId()
+            && d.userId == request.auth.uid
+            && d.notify is bool
+            && (!('notifyLeadMin' in d) || isLeadTime(d.notifyLeadMin));
+      }
+
+      allow get: if isMyReminder() && isVerified();
+      allow list: if false;
+      allow create, update: if isMyReminder() && isVerified() && hasValidReminder();
+      // Open to unverified accounts: dropping your own alert is always safe.
+      allow delete: if isMyReminder();
+    }
+
+    // HU-1321: each member's answer to a plan, read by every member of it and
+    // written only by its author.
+    match /eventAttendance/{attendanceId} {
+
+      // As in eventReminders: a missing document has no `resource` to take the
+      // event id from, so it comes from what precedes `_{uid}`.
+      function ownEventId() {
+        return attendanceId[0:attendanceId.size() - request.auth.uid.size() - 1];
+      }
+
+      function isMemberOf(eventId) {
+        return request.auth != null
+            && request.auth.uid in get(
+                 /databases/$(database)/documents/events/$(eventId)).data.memberIds;
+      }
+
+      function isMyAnswer() {
+        return request.auth != null
+            && attendanceId == ownEventId() + '_' + request.auth.uid
+            && isMemberOf(ownEventId());
+      }
+
+      // Optional companions of a yes; absent means none.
+      function hasValidGuests(d) {
+        return !('guests' in d)
+            || (d.answer == 'yes' && d.guests is int
+                && d.guests >= 1 && d.guests <= 5);
+      }
+
+      function hasValidAnswer() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['eventId', 'userId', 'answer', 'updatedAt', 'guests'])
+            && d.keys().hasAll(['eventId', 'userId', 'answer', 'updatedAt'])
+            && attendanceId == request.resource.data.eventId + '_' + request.auth.uid
+            && d.userId == request.auth.uid
+            && d.answer in ['yes', 'no']
+            && hasValidGuests(d)
+            && d.updatedAt == request.time;
+      }
+
+      // A missing document can only be the caller's own: any other id would
+      // tell which documents exist. Others' answers are read with the query.
+      allow get: if isVerified()
+                 && (resource == null ? isMyAnswer() : isMemberOf(resource.data.eventId));
+      // A query must filter on one `eventId`: that is what lets the rule read
+      // the event and check membership.
+      allow list: if isVerified() && isMemberOf(resource.data.eventId);
+      allow create, update: if isMyAnswer() && isVerified() && hasValidAnswer();
+      // Open to unverified accounts: dropping your own answer is always safe.
+      allow delete: if isMyAnswer();
+    }
+
+    // Pending scheduled sends: server only, written with the admin SDK.
+    match /scheduledSends/{sendId} {
+      allow read, write: if false;
+    }
+
+    // HU-893: one document per device that accepted push notifications.
+    // Read and deleted only by the account it belongs to; never updated: a
+    // refreshed token is a new document.
+    match /pushTokens/{tokenId} {
+
+      function isOwner() {
+        return request.auth != null
+            && resource.data.userId == request.auth.uid;
+      }
+
+      function hasValidToken() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['userId', 'token', 'createdAt'])
+            && d.keys().hasAll(['userId', 'token', 'createdAt'])
+            && d.userId == request.auth.uid
+            && d.token is string
+            && d.token.size() > 0
+            && d.token.size() <= 4096
+            && d.createdAt == request.time;
+      }
+
+      allow get: if isOwner();
+      allow list: if isOwner();
+      allow create: if request.auth != null && isVerified() && hasValidToken();
+      allow update: if false;
+      // Open to unverified accounts: dropping your own device is always safe.
+      allow delete: if isOwner();
+    }
+
     // ADR 0021: one document per cloud AI generation, tokens only. Written by
     // the `generateWithCloudAi` function with the admin SDK, which bypasses
     // these rules; clients have no access at all. The sweep anonymises them
@@ -819,6 +1057,32 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Revocable share links (ADR 0038): server only, the token hash never
+    // reaches a client.
+    match /eventShareLinks/{linkId} {
+      allow read, write: if false;
+    }
+
+    // Secret calendar subscription links (ADR 0050): server only.
+    match /calendarLinks/{uid} {
+      allow read, write: if false;
+    }
+
+    // Which account sent each report (HU-1369): written only by the server,
+    // read only by its owner.
+    match /reports/{id} {
+      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow list: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Rate limit counters (ADR 0038): server only, keyed by hashes.
+    match /rateLimits/{limitId} {
+      allow read, write: if false;
+    }
+
     // Data migrations (ADR 0033): the ledger of applied migrations and the
     // copy of every document a migration changed. Written only by the
     // migration command with the admin SDK; clients have no access at all,
@@ -829,6 +1093,14 @@ service cloud.firestore {
 
     match /_migrationBackups/{document=**} {
       allow read, write: if false;
+    }
+
+    // Suggested information of public events (ADR 0035), shared by everyone:
+    // read by exact key with a verified email, never listed. Only the server
+    // writes it, with the admin SDK.
+    match /suggestedInfo/{infoUrlKey} {
+      allow get: if request.auth != null && isVerified();
+      allow list, write: if false;
     }
 
     match /userDirectory/{emailHash} {
@@ -900,10 +1172,21 @@ service cloud.firestore {
       // event cover is: the share dialog paints it, so a free-form URL is a
       // beacon aimed at everyone who opens the guest list.
       // Verified only, like the directory; delete stays open for unverified accounts.
+      //
+      // `username` belongs to the server (`reserveUsername`): a client write
+      // may carry it along, never add, change or remove it.
+      function usernameUntouched() {
+        return resource == null
+          ? !('username' in request.resource.data)
+          : !request.resource.data.diff(resource.data)
+              .affectedKeys().hasAny(['username']);
+      }
+
       allow create, update: if isSelf()
                             && isVerified()
+                            && usernameUntouched()
                             && request.resource.data.keys()
-                                 .hasOnly(['displayName', 'photoURL'])
+                                 .hasOnly(['displayName', 'photoURL', 'username'])
                             && request.resource.data.keys()
                                  .hasAll(['displayName', 'photoURL'])
                             && request.resource.data.displayName is string

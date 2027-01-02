@@ -1,4 +1,5 @@
 import type { PlanuEvent } from "../domain/event.js";
+import { isMultiDaySpan } from "../domain/event-plan.js";
 import type { AnalyticsPort } from "./ports/analytics.js";
 import type { EventRepositoryPort } from "./ports/event-repository.js";
 
@@ -36,6 +37,31 @@ function normalize(values: PlanuEvent): PlanuEvent {
 }
 
 /**
+ * ADR 0032: `kind` and the plan only make sense over a period of several days,
+ * and a `multiDay` event has no planned day: all of its days are the plan.
+ */
+function prunePlan(values: PlanuEvent): PlanuEvent {
+	const { kind, plannedAt, plannedDurationMin, ...rest } = values;
+	const hasPlan = Boolean(plannedAt) || plannedDurationMin !== undefined;
+	if (!isMultiDaySpan(values)) return kind || hasPlan ? rest : values;
+	return kind === "multiDay" && hasPlan ? { ...rest, kind } : values;
+}
+
+/** ADR 0041: a `multiDay` event has no opening hours. */
+function pruneHours(values: PlanuEvent): PlanuEvent {
+	if (values.kind !== "multiDay") return values;
+	const { shifts, closedDays, ...rest } = values;
+	return rest;
+}
+
+/** A focal point means nothing without a cover: the schema's default goes. */
+function pruneFocus(values: PlanuEvent): PlanuEvent {
+	if (values.imageUrl || !values.coverFocus) return values;
+	const { coverFocus, ...rest } = values;
+	return rest;
+}
+
+/**
  * Creates or updates an event. Resolves with the id of the event created,
  * or `undefined` after an update; rejects with whatever the repository threw.
  */
@@ -44,7 +70,7 @@ export async function saveEvent(
 	analytics: AnalyticsPort,
 	request: SaveEventRequest,
 ): Promise<string | undefined> {
-	const normalized = normalize(request.values);
+	const normalized = pruneHours(prunePlan(normalize(request.values)));
 
 	// Editing sends content only. Resending the editor's uid would cost an
 	// invited editor their permission, because to the rules that is
@@ -58,7 +84,10 @@ export async function saveEvent(
 	// An event is born with its creator as sole member and no guests: the
 	// rules reject any other way of starting.
 	const isFirst = request.isFirstEvent();
-	const created = await repository.create(normalized, request.ownerUid);
+	const created = await repository.create(
+		pruneFocus(normalized),
+		request.ownerUid,
+	);
 	if (isFirst) {
 		analytics.trackFirstEventCreated();
 	}

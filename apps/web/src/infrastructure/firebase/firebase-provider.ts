@@ -13,17 +13,20 @@ import type { FirebaseStorage } from "firebase/storage";
 import { css, html, LitElement, type ReactiveElement } from "lit";
 import { customElement } from "lit/decorators.js";
 import {
+	accountExportContext,
 	type EventsSnapshot,
+	eventReminderContext,
 	eventRepositoryContext,
 	eventsContext,
 	eventsInterestContext,
 	imageStoreContext,
 	installContext,
+	notificationPermissionContext,
+	notificationSettingsContext,
 	sessionContext,
 	userContext,
 } from "../../application/context.js";
 import { accountDataContext } from "../../application/ports/account-data.js";
-import { accountExportContext } from "../../application/ports/account-export.js";
 import { adminApiContext } from "../../application/ports/admin-api.js";
 import { aiModelContext } from "../../application/ports/ai-model.js";
 import {
@@ -32,7 +35,18 @@ import {
 } from "../../application/ports/analytics.js";
 import { cloudAiContext } from "../../application/ports/cloud-ai.js";
 import { errorReporterContext } from "../../application/ports/error-reporter.js";
+import { eventAttendanceContext } from "../../application/ports/event-attendance.js";
+import type { NotificationSettingsPort } from "../../application/ports/notification-settings.js";
+import { pageReaderContext } from "../../application/ports/page-reader.js";
+import {
+	type PushRegistrationPort,
+	pushRegistrationContext,
+} from "../../application/ports/push-registration.js";
+import { shareLinkPreviewContext } from "../../application/ports/share-link-preview.js";
 import { sharingContext } from "../../application/ports/sharing.js";
+import { suggestedInfoContext } from "../../application/ports/suggested-info.js";
+import { usernameContext } from "../../application/ports/username.js";
+import { syncPushRegistration } from "../../application/push-registration.js";
 import { appConsent } from "../../domain/consent.js";
 import {
 	DATABASE_ID,
@@ -49,7 +63,6 @@ import { createAdminApiAdapter } from "./admin-api-adapter.js";
 import { createAiModelAdapter } from "./ai-model-adapter.js";
 import { createAnalyticsAdapter } from "./analytics-adapter.js";
 import { startAppCheckAtStartup } from "./app-check.js";
-import { createCloudAiAdapter } from "./cloud-ai-adapter.js";
 import type { EventsController } from "./events-controller.js";
 import { FirebaseSessionAdapter, toSessionUser } from "./session-adapter.js";
 
@@ -155,6 +168,7 @@ async function clearLocalData(): Promise<void> {
 	if (services) dataOwner = null;
 	const { clearLocalCache } = await import("../local-cache.js");
 	await clearLocalCache({
+		errorReporter: createSentryErrorReporter(),
 		terminate:
 			services &&
 			(() =>
@@ -194,7 +208,9 @@ export function loadDataServices(
 		// it, and the copy is kept in IndexedDB for every tab so events can be read
 		// and edited without a connection.
 		const cache = await import("../local-cache.js");
-		const usable = await cache.prepareLocalCache(ownerUid);
+		const usable = await cache.prepareLocalCache(ownerUid, {
+			errorReporter: createSentryErrorReporter(),
+		});
 		const firestore = cache.openFirestore(
 			firestoreModule,
 			app,
@@ -256,11 +272,36 @@ export class PlanuFirebaseProvider extends LitElement {
 		context: accountExportContext,
 	});
 
+	readonly #notificationSettings = new ContextProvider(this, {
+		context: notificationSettingsContext,
+	});
+
+	readonly #eventReminder = new ContextProvider(this, {
+		context: eventReminderContext,
+	});
+
+	readonly #eventAttendance = new ContextProvider(this, {
+		context: eventAttendanceContext,
+	});
+
+	readonly #pushRegistration = new ContextProvider(this, {
+		context: pushRegistrationContext,
+	});
+	/** Kept for sign out; `undefined` until Firestore loads. */
+	#push: PushRegistrationPort | undefined;
+	/** Tail of the push syncs: they run one at a time, in the order asked. */
+	#pushSync: Promise<void> = Promise.resolve();
+	/** Sign-outs started, so an older sync can tell it must not run. */
+	#signOuts = 0;
+
 	// `SharingPort`, built once both Firestore is ready — see
 	// `#provideDataServices()`. This is the one place allowed to import
 	// `infrastructure/firebase/sharing-adapter.js`, so components like
 	// `share-dialog.ts` and `profile-view.ts` never construct it themselves.
 	readonly #sharing = new ContextProvider(this, { context: sharingContext });
+
+	// Built with the sharing adapter, one per session: it is bound to a uid.
+	readonly #username = new ContextProvider(this, { context: usernameContext });
 
 	// `noopAnalytics` up front: analytics doesn't depend on the session, so
 	// there's no "still checking" state to distinguish, unlike `#user`.
@@ -303,19 +344,58 @@ export class PlanuFirebaseProvider extends LitElement {
 		provide(this, aiModelContext, createAiModelAdapter(this.#core.app));
 		const errorReporter = createSentryErrorReporter();
 		provide(this, errorReporterContext, errorReporter);
-		provide(
-			this,
-			cloudAiContext,
-			createCloudAiAdapter(this.#core.app, undefined, errorReporter),
-		);
+		// Loaded on first use: neither port is needed to start the app.
+		const cloud = () => import("./cloud-ai-adapter.js");
+		provide(this, cloudAiContext, {
+			generate: async (input) =>
+				(await cloud())
+					.createCloudAiAdapter(this.#core.app, undefined, errorReporter)
+					.generate(input),
+		});
+		provide(this, pageReaderContext, {
+			read: async (url) =>
+				(await cloud()).createPageReaderAdapter(this.#core.app).read(url),
+		});
+		provide(this, shareLinkPreviewContext, {
+			preview: async (eventId, token) =>
+				(await cloud())
+					.createShareLinkPreviewAdapter(this.#core.app)
+					.preview(eventId, token),
+		});
+		const suggestedInfo = async () =>
+			(await cloud()).createSuggestedInfoAdapter(
+				this.#core.app,
+				undefined,
+				() => this.#openFirestore(),
+			);
+		provide(this, suggestedInfoContext, {
+			readCached: async (url) => (await suggestedInfo()).readCached(url),
+			requestGeneration: async (eventId) =>
+				(await suggestedInfo()).requestGeneration(eventId),
+		});
 		provide(this, adminApiContext, createAdminApiAdapter(this.#core.app));
 		// Install invitation (#781): the event is caught now, the code loads later.
 		catchInstallPrompt(window);
 		provide(this, installContext, loadInstallPort);
+		provide(this, notificationPermissionContext, () =>
+			import("../notifications/browser-permission.js").then((module) =>
+				module.createBrowserPermission(window),
+			),
+		);
 		provide(
 			this,
 			sessionContext,
-			new FirebaseSessionAdapter(this.#core.auth, { clearLocalData }),
+			new FirebaseSessionAdapter(this.#core.auth, {
+				clearLocalData,
+				beforeSignOut: async (uid) => {
+					this.#signOuts += 1;
+					const push = this.#push;
+					if (!push) return;
+					await this.#queuePushSync(() =>
+						syncPushRegistration(push, { session: "signed-out", uid }),
+					);
+				},
+			}),
 		);
 		// A stable function, not a DOM event: `events-view.ts` calls this from
 		// its own `disconnectedCallback()`, which runs *after* it has already
@@ -327,6 +407,13 @@ export class PlanuFirebaseProvider extends LitElement {
 			this.#eventsController?.setInterested(interested);
 			this.#publishEvents();
 		});
+	}
+
+	/** The same Firestore as the rest of the app, started for this session. */
+	async #openFirestore(): Promise<Firestore> {
+		const uid = this.#core.auth.currentUser?.uid;
+		if (!uid) throw new Error("Firestore needs a session");
+		return (await loadDataServices(this.#core.app, uid)).firestore;
 	}
 
 	override connectedCallback(): void {
@@ -430,8 +517,8 @@ export class PlanuFirebaseProvider extends LitElement {
 				{ FirebaseEventRepository },
 				{ FirebaseImageStore },
 				{ createAccountDataAdapter },
-				{ createAccountExportAdapter },
-				{ createSharingAdapter },
+				exportModule,
+				{ createSharingAdapter, createUsernameAdapter },
 				{ EventsController },
 			] = await Promise.all([
 				loadDataServices(this.#core.app, user.uid),
@@ -442,22 +529,62 @@ export class PlanuFirebaseProvider extends LitElement {
 				import("./sharing-adapter.js"),
 				import("./events-controller.js"),
 			]);
-			this.#eventRepository.setValue(new FirebaseEventRepository(firestore));
+			// Read at write time: it is the uid the rules will compare.
+			const writerUid = () => this.#core.auth.currentUser?.uid;
+			this.#eventRepository.setValue(
+				new FirebaseEventRepository(firestore, undefined, undefined, writerUid),
+			);
 			this.#imageStore.setValue(new FirebaseImageStore(storage));
 			this.#accountData.setValue(createAccountDataAdapter(firestore, storage));
+			const settings =
+				exportModule.createNotificationSettingsAdapter(firestore);
+			this.#notificationSettings.setValue(settings);
+			this.#eventReminder.setValue(
+				exportModule.createEventReminderAdapter(firestore),
+			);
+			this.#eventAttendance.setValue(
+				exportModule.createEventAttendanceAdapter(firestore),
+			);
+			const push = exportModule.createPushRegistrationAdapter(
+				this.#core.app,
+				firestore,
+			);
+			this.#push = push;
+			this.#pushRegistration.setValue(push);
+			// The rules refuse an unverified account. Not awaited: nothing needs it.
+			if (user.emailVerified) {
+				void this.#syncPushOnSignIn(push, settings, user.uid).catch(
+					reportError,
+				);
+			}
+			const sharing = createSharingAdapter(
+				this.#core.app,
+				firestore,
+				(...write) => {
+					// Lazy, like `main.ts`: a static import adds a chunk to sign-in.
+					void import("../sentry/index.js")
+						.then(({ recordBackgroundWrite }) =>
+							recordBackgroundWrite(...write),
+						)
+						.catch(() => {});
+				},
+				writerUid,
+			);
+			this.#sharing.setValue(sharing);
+			this.#username.setValue(
+				createUsernameAdapter(this.#core.app, firestore, user.uid),
+			);
 			this.#accountExport.setValue(
-				createAccountExportAdapter(
+				exportModule.createAccountExportAdapter(
 					firestore,
 					() => this.#core.auth.currentUser?.email ?? null,
+					// Read when exporting: the address may get verified meanwhile.
+					() =>
+						this.#core.auth.currentUser?.emailVerified
+							? sharing.getShareLinkStatus
+							: undefined,
 				),
 			);
-			const sharing = createSharingAdapter(firestore, (...write) => {
-				// Lazy, like `main.ts`: a static import adds a chunk to sign-in.
-				void import("../sentry/index.js")
-					.then(({ recordBackgroundWrite }) => recordBackgroundWrite(...write))
-					.catch(() => {});
-			});
-			this.#sharing.setValue(sharing);
 			// Created once, however many times the session changes; it replays
 			// what the provider already knows.
 			this.#eventsController ??= new EventsController(this);
@@ -481,6 +608,7 @@ export class PlanuFirebaseProvider extends LitElement {
 			// Offers made before this address had an account become invitations (GH-280).
 			await sharing.claimPendingOffers(sessionUser).catch(() => {});
 		} catch {
+			// The session survives without data services; announced by event only.
 			this.dispatchEvent(
 				new CustomEvent("planu-data-services-failed", {
 					bubbles: true,
@@ -488,6 +616,45 @@ export class PlanuFirebaseProvider extends LitElement {
 				}),
 			);
 		}
+	}
+
+	/** A failed sync reaches its caller and does not block the next one. */
+	#queuePushSync(sync: () => Promise<void>): Promise<void> {
+		const run = this.#pushSync.then(sync);
+		this.#pushSync = run.catch(() => {});
+		return run;
+	}
+
+	/** A token may have changed, or been unlinked by the last sign out. */
+	async #syncPushOnSignIn(
+		push: PushRegistrationPort,
+		settings: NotificationSettingsPort,
+		uid: string,
+	): Promise<void> {
+		const signOuts = this.#signOuts;
+		// Loaded outside the queue, so signing out never waits on it.
+		// Lazy: a static import of the domain module adds `zod` to sign-in.
+		const [loaded, { createBrowserPermission }, { wantsPushToken }] =
+			await Promise.all([
+				settings.load(uid),
+				import("../notifications/browser-permission.js"),
+				import("../../domain/notification-settings.js"),
+			]);
+		await this.#queuePushSync(async () => {
+			// The session may have ended or changed hands while waiting.
+			const stale =
+				!this.isConnected ||
+				signOuts !== this.#signOuts ||
+				this.#core.auth.currentUser?.uid !== uid;
+			if (stale) return;
+			await syncPushRegistration(push, {
+				session: "active",
+				uid,
+				keepToken: wantsPushToken(loaded),
+				permission: createBrowserPermission(window).state(),
+				vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
+			});
+		});
 	}
 
 	override disconnectedCallback(): void {

@@ -10,6 +10,21 @@
  *   "Add to Home Screen" are all that can be offered.
  * - `not-installable`: anything else (desktop Firefox, already offered…).
  */
+/** The parts of `window` that tell whether the app runs installed. */
+export interface StandaloneWindow {
+	matchMedia(query: string): { matches: boolean };
+	navigator: {
+		/** Also lets the real `window` type-check: `standalone` is not typed. */
+		userAgent: string;
+		/** iOS Safari only. */
+		standalone?: boolean;
+	};
+}
+
+export const isStandalone = (win: StandaloneWindow): boolean =>
+	win.matchMedia("(display-mode: standalone)").matches ||
+	win.navigator.standalone === true;
+
 export type InstallState =
 	"not-installable" | "installable" | "installed" | "ios-manual";
 
@@ -166,6 +181,7 @@ export function parseInstallMemory(raw: string | null): InstallMemory {
 	try {
 		data = JSON.parse(raw ?? "{}");
 	} catch {
+		// Corrupt memory is dropped: it only drives reminders.
 		return {};
 	}
 	if (typeof data !== "object" || data === null || Array.isArray(data))

@@ -21,14 +21,14 @@ test("events list, empty and with an event, passes on desktop and mobile", async
 	page,
 }) => {
 	await signUpVerified(page);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 	await atEachViewport(page, (name) =>
 		expectNoViolations(page, `empty ${name}`),
 	);
 
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Summer concert");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Summer concert" }),
 	).toBeVisible();
@@ -42,7 +42,7 @@ test("events list, empty and with an event, passes on desktop and mobile", async
 test("profile passes on desktop and mobile", async ({ page }) => {
 	await signUpVerified(page);
 	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 
 	await atEachViewport(page, (name) =>
 		expectNoViolations(page, `profile ${name}`),

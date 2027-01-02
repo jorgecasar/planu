@@ -28,6 +28,8 @@ export interface DirectoryEntry {
 export interface PublicProfile {
 	displayName: string;
 	photoURL: string;
+	/** Claimed username, written by the server only. */
+	username?: string;
 }
 
 /** One live, undecided invitation — the shape `share-dialog.ts` shows. */
@@ -59,7 +61,17 @@ export interface ReceivedInvite extends InviteEventDetails {
 	eventTitle: string;
 	inviteeUid: string;
 	invitedByName: string;
+	/** The inviter's uid, to read their public profile. */
+	invitedBy?: string;
 	role: EventRole;
+	/** `null` while the server timestamp is pending. */
+	createdAt?: Date | null;
+}
+
+/** An invitation the invitee already answered (HU-1331). */
+export interface DecidedInvite extends ReceivedInvite {
+	status: "accepted" | "declined";
+	decidedAt: Date | null;
 }
 
 /**
@@ -84,7 +96,48 @@ export interface InviteOffer extends InviteEventDetails {
 	role: EventRole;
 }
 
+/** A new link: `value` is its secret, given out this one time. */
+export interface CreatedShareLink {
+	value: string;
+	expiresAt: string;
+}
+
+export interface ShareLinkStatus {
+	active: boolean;
+	createdAt?: string;
+	expiresAt?: string;
+}
+
+/** How an invitation by username went; the refusals are not failures. */
+export interface UsernameInvite {
+	kind: "ok" | "not-found" | "has-access" | "daily-limit" | "invalid";
+}
+
 export interface SharingPort {
+	/**
+	 * Invites whoever holds `username` to the event. `invalid` covers a
+	 * malformed name and inviting yourself; any other failure rejects.
+	 */
+	inviteByUsername(
+		eventId: string,
+		username: string,
+		role: EventRole,
+	): Promise<UsernameInvite>;
+
+	/** Creates or regenerates the event's link. Owner with a verified email only. */
+	createShareLink(eventId: string): Promise<CreatedShareLink>;
+
+	getShareLinkStatus(eventId: string): Promise<ShareLinkStatus>;
+
+	/** Disables the link; whoever already joined keeps access. */
+	revokeShareLink(eventId: string): Promise<{ revoked: boolean }>;
+
+	/**
+	 * Joins the event of a live link and resolves with the caller's role.
+	 * Verified accounts only; rejects when the link can't be used.
+	 */
+	redeemShareLink(eventId: string, value: string): Promise<{ role: string }>;
+
 	/**
 	 * Finds who an email belongs to, or `null` if they have no account.
 	 *
@@ -140,6 +193,15 @@ export interface SharingPort {
 	): () => void;
 
 	/**
+	 * Watches the invitations `uid` accepted or declined, as above. Optional:
+	 * a port without it has no history, and the inbox shows none.
+	 */
+	watchDecidedInvites?(
+		uid: string,
+		onChange: (invites: DecidedInvite[]) => void,
+	): () => void;
+
+	/**
 	 * Joins the event and marks the invitation accepted, atomically. With the
 	 * invitee's `email`, also spends any email offer of the same event to it:
 	 * the rules refuse a join that leaves one behind (GH-147).
@@ -156,6 +218,9 @@ export interface SharingPort {
 
 	/** Declines invitation `id`. The record stays, so it can be reconsidered later. */
 	declineInvite(id: string): Promise<void>;
+
+	/** Puts an invitation the invitee declined back to pending. */
+	undoDeclineInvite(id: string): Promise<void>;
 
 	/**
 	 * Rewrites an event's membership — adding, removing or re-roling a guest.

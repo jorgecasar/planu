@@ -27,6 +27,7 @@ import {
 	inviteId,
 	inviteTombstone,
 } from "../firestore-schema/invitations.js";
+import { writtenBy } from "../firestore-schema/updated-by.js";
 import {
 	DIRECTORY_COLLECTION,
 	emailHash,
@@ -46,6 +47,16 @@ async function deleteInvitesWhere(
 		query(collection(firestore, path), where(field, "==", uid)),
 	);
 	await Promise.all(snapshot.docs.map((d) => deleteDoc(d.ref)));
+}
+
+// Must run while `uid` is still a member of the event: the rules deny the delete
+// afterwards. Deleting a reminder that was never saved is a no-op.
+async function deleteReminder(
+	firestore: Firestore,
+	eventId: string,
+	uid: string,
+): Promise<void> {
+	await deleteDoc(doc(firestore, "eventReminders", `${eventId}_${uid}`));
 }
 
 export function createAccountDataAdapter(
@@ -76,7 +87,13 @@ export function createAccountDataAdapter(
 		},
 
 		async deleteOwnEvent(eventId: string): Promise<void> {
-			await deleteDoc(doc(firestore, "events", eventId));
+			const eventRef = doc(firestore, "events", eventId);
+			// Only the owner deletes an event, so its `userId` is this account.
+			const ownerUid = (await getDoc(eventRef)).data()?.["userId"];
+			if (typeof ownerUid === "string") {
+				await deleteReminder(firestore, eventId, ownerUid);
+			}
+			await deleteDoc(eventRef);
 		},
 
 		async leaveEvent(eventId: string, uid: string): Promise<void> {
@@ -103,9 +120,15 @@ export function createAccountDataAdapter(
 			const roles = { ...(data["roles"] as Record<string, string>) };
 			delete roles[uid];
 
+			await deleteReminder(firestore, eventId, uid);
+
 			// Leaving writes the tombstone in the same batch (ADR 0015).
 			const batch = writeBatch(firestore);
-			batch.update(doc(firestore, "events", eventId), { memberIds, roles });
+			batch.update(doc(firestore, "events", eventId), {
+				memberIds,
+				roles,
+				...writtenBy(uid),
+			});
 			batch.set(
 				doc(firestore, INVITES_COLLECTION, inviteId(eventId, uid)),
 				inviteTombstone(
@@ -128,6 +151,7 @@ export function createAccountDataAdapter(
 			try {
 				target = ref(storage, imageUrl);
 			} catch {
+				// Not a Storage URL: nothing this account can delete.
 				return;
 			}
 			// Only names the app itself creates under `events/{uid}/`: `ref()`

@@ -12,6 +12,7 @@ const SOURCE: AccountExportSource = {
 	events: [{ id: "e1", isOwner: true, fields: { title: "Mine" } }],
 	sentInvites: [],
 	receivedInvites: [],
+	notificationSettings: null,
 };
 
 const NOW = new Date("2026-11-23T10:00:00.000Z");

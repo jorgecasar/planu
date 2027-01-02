@@ -273,8 +273,9 @@ async function buildLanding() {
 			if (locale === sourceLocale) {
 				return { templates: undefined };
 			}
+			// The full catalogue: the app's `es` module leaves these pages out.
 			const mod = await import(
-				resolve(ROOT, `apps/web/src/generated/locales/${locale}.js`)
+				resolve(ROOT, `apps/web/src/generated/landing-locales/${locale}.js`)
 			);
 			return mod;
 		},

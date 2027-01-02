@@ -9,6 +9,7 @@ import type {
 	SharingPort,
 } from "../../application/ports/sharing.js";
 import type { EventRole, StoredEvent } from "../../domain/event.js";
+import { withUsername } from "./with-username.js";
 
 /** One row of the access list: a member, or an offer nobody has taken yet. */
 export interface Person {
@@ -30,7 +31,13 @@ export function toPeople(
 	invited: readonly PendingInviteSummary[],
 	profiles: ReadonlyMap<string, PublicProfile>,
 ): Person[] {
-	const named = (uid: string) => profiles.get(uid)?.displayName || msg("Guest");
+	const named = (uid: string) => {
+		const profile = profiles.get(uid);
+		return withUsername(
+			profile?.displayName || msg("Guest"),
+			profile?.username,
+		);
+	};
 
 	return [
 		...memberUids.map((uid) => ({

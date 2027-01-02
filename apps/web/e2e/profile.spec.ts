@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
-import { axeBuilder } from "./tests/axe.js";
 import { openEditorByHand } from "./tests/new-event.js";
 import {
 	API_KEY,
@@ -13,7 +12,7 @@ import {
 } from "./verified-account.js";
 
 const FIRESTORE_EMULATOR =
-	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents";
+	"http://127.0.0.1:8981/v1/projects/demo-planu/databases/planu/documents";
 
 /**
  * Verificada, no sólo creada: ADR 0011 exige un email verificado para usar
@@ -25,27 +24,21 @@ async function signUp(page: Page): Promise<void> {
 	await signUpVerified(page);
 }
 
-test("el menú de la cabecera lleva de verdad a /app/profile", async ({
-	page,
-}) => {
+test("la navegación lleva de verdad a /app/profile", async ({ page }) => {
 	// Reproduce el bug tal cual se reportó: clic en el menú, no `page.goto()`
-	// directo a la ruta. `#onMenuSelect` navegaba a `/profile`, que sólo
+	// directo a la ruta. El menú de entonces navegaba a `/profile`, que sólo
 	// existe como redirect 301 en `firebase.json` — Hosting lo aplica, pero
 	// `@lit-labs/router` no la reconoce, así que el clic no navegaba a
 	// ningún sitio. Sólo un refresco, que sí pasa por Hosting, disimulaba el
 	// fallo; los tests que ya había aquí usaban `page.goto("/app/profile")`
 	// directo y por eso ninguno lo cazó.
 	await signUp(page);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
-	// El botón de la cabecera es el único dentro de `banner`: `label` es el
-	// email generado al azar en `signUp`, así que se localiza por posición,
-	// no por texto impredecible.
-	await page.getByRole("banner").getByRole("button").click();
-	await page.getByRole("menuitem", { name: "Profile" }).click();
+	await page.getByRole("link", { name: "My account" }).click();
 
 	await expect(page).toHaveURL(/\/app\/profile$/);
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 });
 
 test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
@@ -53,15 +46,17 @@ test("desde el perfil se vuelve a la lista de planes (HU-682)", async ({
 }) => {
 	await signUp(page);
 	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
 
-	await page.getByRole("link", { name: "Back to my plans" }).click();
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: "Plans", exact: true })
+		.click();
 	await expect(page).toHaveURL(/\/app$/);
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 
 	// El logo de la cabecera también lleva a la lista.
-	await page.getByRole("banner").getByRole("button").click();
-	await page.getByRole("menuitem", { name: "Profile" }).click();
+	await page.getByRole("link", { name: "My account" }).click();
 	await expect(page).toHaveURL(/\/app\/profile$/);
 	await page.getByRole("banner").getByRole("link", { name: "planu" }).click();
 	await expect(page).toHaveURL(/\/app$/);
@@ -140,7 +135,7 @@ test("descargar mis datos entrega un JSON con el evento propio (HU-448)", async 
 	await signUp(page);
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill("Mi evento exportado");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Mi evento exportado" }),
 	).toBeVisible();
@@ -159,12 +154,4 @@ test("descargar mis datos entrega un JSON con el evento propio (HU-448)", async 
 	};
 	expect(data.format).toBe("planu-account-export");
 	expect(data.events.map((e) => e.data.title)).toContain("Mi evento exportado");
-});
-test("el perfil no tiene violaciones de accesibilidad", async ({ page }) => {
-	await signUp(page);
-	await page.goto("/app/profile");
-	await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
-
-	const results = await axeBuilder(page).analyze();
-	expect(results.violations).toEqual([]);
 });

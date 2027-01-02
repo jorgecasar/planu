@@ -1,8 +1,10 @@
 import { test as base, expect } from "@playwright/test";
 
-const PROJECT = "planu-app";
-const AUTH_RESET = `http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`;
-const FIRESTORE_RESET = `http://127.0.0.1:8181/emulator/v1/projects/${PROJECT}/databases/planu/documents`;
+// The ports of firebase.e2e.json, never the ones `npm run emulators` uses.
+const AUTH_RESET =
+	"http://127.0.0.1:9909/emulator/v1/projects/demo-planu/accounts";
+const FIRESTORE_RESET =
+	"http://127.0.0.1:8981/emulator/v1/projects/demo-planu/databases/planu/documents";
 
 /**
  * Every test starts with no accounts and no documents: Auth and Firestore are

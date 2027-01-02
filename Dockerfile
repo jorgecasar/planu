@@ -25,7 +25,7 @@ RUN npm ci --ignore-scripts
 # Download the emulator binaries at build time so the first start needs no internet.
 COPY --chown=node:node .firebaserc firebase.json firestore.rules firestore.indexes.json storage.rules ./
 RUN npx firebase setup:emulators:firestore && npx firebase setup:emulators:ui \
- && npx firebase emulators:exec --only storage --project planu-app 'true'   # starting it once downloads the Storage rules runtime
+ && npx firebase emulators:exec --only storage --project demo-planu 'true'   # starting it once downloads the Storage rules runtime
 
 COPY --chown=node:node . .
 RUN mkdir -p /home/node/data

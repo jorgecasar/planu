@@ -1,3 +1,5 @@
+import type { ErrorReporterPort } from "../../application/ports/error-reporter.js";
+
 /**
  * Page side of the service worker (ADR 0030): registers it, notices when a new
  * version is waiting and lets the person apply it. No `navigator` in here:
@@ -34,6 +36,7 @@ export interface RegisterOptions {
 	 * looks on a navigation, and an installed app can stay open for days.
 	 */
 	watch?(check: () => void): void;
+	errorReporter?: ErrorReporterPort | undefined;
 }
 
 export async function registerServiceWorker(
@@ -42,6 +45,14 @@ export async function registerServiceWorker(
 ): Promise<void> {
 	if (!container) return;
 	let applying = false;
+
+	function reportUnexpected(cause: unknown, context: string): void {
+		// Blocked by the browser, or the script could not be fetched (a `TypeError`).
+		const expected =
+			cause instanceof TypeError ||
+			(cause instanceof DOMException && cause.name === "SecurityError");
+		if (!expected) options.errorReporter?.report(cause, context);
+	}
 
 	function announce(worker: WorkerLike): void {
 		options.onUpdateReady(() => {
@@ -66,8 +77,9 @@ export async function registerServiceWorker(
 			announce(registration.waiting);
 		}
 		options.watch?.(() => {
-			registration.update().catch(() => {
+			registration.update().catch((cause: unknown) => {
 				// Offline or the server is unreachable: the next check will do.
+				reportUnexpected(cause, "service-worker-update");
 			});
 		});
 		registration.addEventListener("updatefound", () => {
@@ -82,5 +94,6 @@ export async function registerServiceWorker(
 	} catch (cause) {
 		// The app works without it: no offline start, nothing else lost.
 		console.error("Could not register the service worker", cause);
+		reportUnexpected(cause, "service-worker-register");
 	}
 }

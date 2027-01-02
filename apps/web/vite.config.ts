@@ -6,6 +6,7 @@ import type { Plugin, PluginOption } from "vite";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 import { assertAppCheckKey } from "./app-check-key.js";
+import { assertOriginTrialToken, originTrialMeta } from "./origin-trial.js";
 import { serviceWorker } from "./sw-plugin.js";
 
 // Los .env viven en la raíz del monorepo, no en apps/web. Sin esto Vite los
@@ -55,7 +56,14 @@ export default defineConfig(({ mode, command }) => {
 		siteKey: env["VITE_APP_CHECK_SITE_KEY"],
 	});
 
-	const plugins: PluginOption[] = [appRoutes(), serviceWorker()];
+	const originTrialToken = env["VITE_WEBMCP_ORIGIN_TRIAL_TOKEN"];
+	assertOriginTrialToken(originTrialToken);
+
+	const plugins: PluginOption[] = [
+		appRoutes(),
+		serviceWorker(),
+		originTrialMeta(originTrialToken),
+	];
 
 	if (upload) {
 		// Fallar aquí y no más tarde. Subir source maps sin release es el fallo
@@ -123,8 +131,69 @@ export default defineConfig(({ mode, command }) => {
 		},
 		build: {
 			target: "es2022",
+			// `modulepreload` is Baseline widely available: no fallback (AGENTS.md,
+			// "Convenciones"), and the polyfill weighs on the entry chunk.
+			modulePreload: { polyfill: false },
 			rolldownOptions: {
 				input: fileURLToPath(new URL("./app.html", import.meta.url)),
+				output: {
+					// Small domain modules shared by lazy chunks (the listing and
+					// `<planu-webmcp>` among them): apart, each one is a chunk with
+					// its own entry in the shell's preload map. So are the small port
+					// contexts, the download helper and the share link reader, shared
+					// by the entry and its page.
+					codeSplitting: {
+						groups: [
+							{
+								name: "domain",
+								test: /\/(application\/context|domain\/(filter-events|format-dates|session-error|tags)|ui\/(auth\/deletion-guard|connectivity-controller|download-file|pending-share-link|share-link-fragment)|ports\/(account-data|ai-model|cloud-ai|error-reporter|push-registration|share-link-preview|sharing|username))\.ts$/,
+							},
+							// `@consume` and the event it fires, always loaded together:
+							// one entry less in the shell's preload map.
+							{
+								name: "lit-context",
+								// The stale chunk reload rides along: `domain` is full. So do
+								// the username validator (in the profile's or the share
+								// dialog's chunk, the other one would preload that whole page)
+								// and, one entry less each, the busy guard and the badge with
+								// `withUsername`.
+								test: /\/@lit\/context\/lib\/(context-request-event|decorators\/consume)\.js$|\/ui\/reload-on-stale-chunk\.ts$|\/domain\/(username|busy-guard)\.ts$|\/ui\/sharing\/with-username\.ts$/,
+							},
+							// Out of `profile-view`, which is at its budget: a static
+							// import of a chunk costs less there than an `import()`.
+							{
+								name: "profile-form",
+								test: /\/ui\/profile\/(username-(form|messages)|report-problem-link|reports-consent-row)\.ts$/,
+								// Its Web Awesome imports are shared: they stay where they are.
+								includeDependenciesRecursively: false,
+							},
+							// Out of `share-dialog`, which is at its budget. One chunk for
+							// all of them: each new one is an entry in the preload map.
+							{
+								// The name is repeated in that map: it reuses a prefix
+								// already there, so it gzips to less.
+								name: "share",
+								test: /\/(domain\/(invite-event-details|invitee)|ui\/sharing\/(email-invite|username-invite|person-actions-controller|share-dialog-sections))\.ts$/,
+								includeDependenciesRecursively: false,
+							},
+							// Out of `event-route`, which is at its budget. Only modules
+							// that import nothing from it, so the chunks form no cycle.
+							{
+								name: "event-editor",
+								test: /\/ui\/events\/(cover-field|leave-guard)\.ts$/,
+								includeDependenciesRecursively: false,
+							},
+							// Same reason, for the account's export. It shares the chunk of
+							// the exporter it wraps, so the preload map gains no entry.
+							{
+								// Short: the name is repeated in the shell's preload map.
+								name: "ics",
+								test: /\/(domain\/(build-ics|google-calendar-url)|ui\/(events\/calendar-export|profile\/account-calendar-export))\.ts$/,
+								includeDependenciesRecursively: false,
+							},
+						],
+					},
+				},
 			},
 			// "hidden": se generan pero el bundle no los referencia y no se
 			// publican. Sin ellos una traza de producción es ilegible; publicándolos

@@ -1,6 +1,34 @@
 import { type DocumentData, Timestamp } from "firebase/firestore";
 import { eventSchema, type StoredEvent } from "../../domain/event.js";
 
+const asDate = (value: unknown) =>
+	value instanceof Timestamp ? value.toDate() : null;
+
+/** Anything that is not a list goes through untouched, for the schema to reject. */
+const mapList = (value: unknown, map: (item: unknown) => unknown) =>
+	Array.isArray(value) ? value.map(map) : value;
+
+const asShift = (value: unknown) => {
+	if (typeof value !== "object" || value === null) return value;
+	const shift = value as DocumentData;
+	return {
+		...shift,
+		startDate: asDate(shift["startDate"]),
+		endDate: asDate(shift["endDate"]),
+	};
+};
+
+/** The share link functions write `reader`: the domain calls it `viewer`. */
+const asRoles = (value: unknown) =>
+	typeof value === "object" && value !== null && !Array.isArray(value)
+		? Object.fromEntries(
+				Object.entries(value).map(([uid, role]) => [
+					uid,
+					role === "reader" ? "viewer" : role,
+				]),
+			)
+		: value;
+
 /**
  * Converts a Firestore document into an event, validating it.
  *
@@ -16,18 +44,17 @@ import { eventSchema, type StoredEvent } from "../../domain/event.js";
 export function toStoredEvent(
 	document: DocumentData & { id: string },
 ): StoredEvent | null {
-	const asDate = (value: unknown) =>
-		value instanceof Timestamp ? value.toDate() : null;
-
 	const parsed = eventSchema().safeParse({
 		title: document["title"],
 		description: document["description"],
 		location: document["location"],
 		imageUrl: document["imageUrl"],
+		coverFocus: document["coverFocus"],
 		infoUrl: document["infoUrl"],
 		userId: document["userId"],
+		updatedBy: document["updatedBy"],
 		memberIds: document["memberIds"],
-		roles: document["roles"],
+		roles: asRoles(document["roles"]),
 		startDate: asDate(document["startDate"]),
 		endDate: asDate(document["endDate"]),
 		createdAt: asDate(document["createdAt"]),
@@ -39,6 +66,13 @@ export function toStoredEvent(
 		// field — keeps working the same way: `document["allDay"]` is
 		// `undefined` for them, and the same `default(true)` decides all-day.
 		allDay: document["allDay"],
+		isPublic: document["isPublic"],
+		kind: document["kind"],
+		plannedAt: asDate(document["plannedAt"]),
+		plannedDurationMin: document["plannedDurationMin"],
+		timeZone: document["timeZone"],
+		shifts: mapList(document["shifts"], asShift),
+		closedDays: mapList(document["closedDays"], asDate),
 	});
 
 	if (!parsed.success) {

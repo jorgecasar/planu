@@ -30,7 +30,7 @@ export function sampleEventDraft(now: Date = new Date()): Partial<PlanuEvent> {
 	return {
 		title: msg("Dinner with friends"),
 		description: msg(
-			"A sample event, so you can see how it looks. Change anything you like, then save it — or delete it once you are done.",
+			"A sample plan, so you can see how it looks. Change anything you like, then save it — or delete it once you are done.",
 		),
 		location: msg("At home"),
 		startDate,

@@ -1,4 +1,5 @@
 import { defaultEnd } from "./event-period.js";
+import { spansSeveralDays } from "./event-plan.js";
 import { toInputDate, toInputTime } from "./format-dates.js";
 
 /**
@@ -17,6 +18,13 @@ export interface EventPeriod {
 	startDate: Date | null;
 	endDate: Date | null;
 	allDay: boolean;
+}
+
+/** A `YYYY-MM-DD` naming a real day, as local midnight; else `undefined`. */
+export function parseInputDate(value: string | null): Date | undefined {
+	if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+	const date = new Date(`${value}T00:00:00`);
+	return toInputDate(date) === value ? date : undefined;
 }
 
 /**
@@ -70,6 +78,23 @@ export function fromDateFields(fields: DateFields): EventPeriod {
 	};
 }
 
+/** Whether a one-day end time falls on the day after. */
+export function isNextDayEnd({ startTime, endTime }: DateFields): boolean {
+	return startTime !== "" && endTime !== "" && endTime < startTime;
+}
+
+/**
+ * The end date of a one-day event, which the form doesn't ask for. Without a
+ * day there is nothing to derive from, so the end it already had is kept.
+ */
+export function oneDayEndDate(fields: DateFields): string {
+	if (fields.startDate === "") return fields.endDate;
+	if (!isNextDayEnd(fields)) return fields.startDate;
+	const day = new Date(`${fields.startDate}T00:00:00`);
+	day.setDate(day.getDate() + 1);
+	return toInputDate(day);
+}
+
 /**
  * The end the four inputs show once the start changes (HU-786: an event
  * never has only a start).
@@ -103,4 +128,93 @@ export function followStart(
 		endDate: toInputDate(end),
 		endTime: allDay ? "" : toInputTime(end),
 	};
+}
+
+/** The moment the period starts, only once it has both a day and a time. */
+export function startMoment(fields: DateFields): Date | undefined {
+	if (!fields.startDate || !fields.startTime) return undefined;
+	return fromDateFields(fields).startDate ?? undefined;
+}
+
+/** The fields with those ends of the period emptied. */
+export function clearEdges(
+	fields: DateFields,
+	edges: readonly ("start" | "end")[],
+): DateFields {
+	const next = { ...fields };
+	for (const edge of edges) {
+		next[`${edge}Date`] = "";
+		next[`${edge}Time`] = "";
+	}
+	return next;
+}
+
+/**
+ * A period of several days ended on the day it starts, for "One day";
+ * `undefined` when it already is one day.
+ */
+export function endOnStartDay(now: DateFields): DateFields | undefined {
+	if (!spansSeveralDays(fromDateFields(now))) return undefined;
+	const { startDate, startTime, endTime } = now;
+	const endsBeforeStart = endTime !== "" && endTime < startTime;
+	return {
+		...now,
+		endDate: startDate,
+		endTime: endsBeforeStart ? startTime : endTime,
+	};
+}
+
+/** A typed value past the other end of the period is pulled back to it. */
+function clampToPeriod(
+	name: keyof DateFields,
+	value: string,
+	now: DateFields,
+	endIsAuto: boolean,
+): string {
+	if (!value) return value;
+	const { startDate, startTime, endDate } = now;
+	if (name === "endDate" && startDate && value < startDate) return startDate;
+	// An automatic end moves with the start instead of holding it back.
+	if (name === "startDate" && !endIsAuto && endDate && value > endDate)
+		return endDate;
+	const sameDay = startDate !== "" && startDate === endDate;
+	if (name === "endTime" && startTime && sameDay && value < startTime)
+		return startTime;
+	return value;
+}
+
+/** A same-day end time left earlier than the start is pulled up to it. */
+function pullUpEndTime(fields: DateFields): DateFields {
+	const { startDate, startTime, endDate, endTime } = fields;
+	const sameDay = startDate !== "" && startDate === endDate;
+	if (!sameDay || !startTime || !endTime || endTime >= startTime) return fields;
+	return { ...fields, endTime: startTime };
+}
+
+/** Emptying the day takes the end date with it: it can't be seen. */
+function derivedEndDate(changed: keyof DateFields, next: DateFields): string {
+	if (changed === "startDate" && !next.startDate) return "";
+	return oneDayEndDate(next);
+}
+
+/**
+ * The fields after the person writes `typed` into `name`: the value that field
+ * keeps, the whole period, and whether the end still follows the start.
+ */
+export function changeDateField(
+	now: DateFields,
+	name: keyof DateFields,
+	typed: string,
+	{ endIsAuto, oneDay }: { endIsAuto: boolean; oneDay: boolean },
+): { value: string; next: DateFields; endIsAuto: boolean } {
+	const value = oneDay ? typed : clampToPeriod(name, typed, now, endIsAuto);
+	const startChanged = name.startsWith("start");
+	let next: DateFields = { ...now, [name]: value };
+	if (startChanged) next = followStart(next, endIsAuto);
+	if (oneDay) next.endDate = derivedEndDate(name, next);
+	const auto = startChanged ? endIsAuto : !next.endDate && !next.endTime;
+	// Moving the start, or making both dates the same day, can leave an end
+	// time that is now earlier than the start.
+	if (!oneDay && name !== "endTime") next = pullUpEndTime(next);
+	return { value, next, endIsAuto: auto };
 }

@@ -13,8 +13,8 @@ export interface ReferenceDeps {
 
 /**
  * Cleans what a deleted account left in the data of other people: its place in
- * their events, the invitations it received or sent, and the email offers it
- * made. Everything is read at the moment it runs and keyed by the verified
+ * their events, its attendance answers, the invitations it received or sent,
+ * and the email offers it made. Everything is read at the moment it runs and keyed by the verified
  * uid, so a second run on a clean account does nothing.
  *
  * Tombstones (ADR 0015) that name the account in other people's events are
@@ -31,6 +31,8 @@ export async function sweepReferences(
 	}
 
 	await leaveEventsOfOthers(firestore, uid);
+	await forgetLastEdits(firestore, uid);
+	await deleteAttendance(firestore, uid);
 	await deleteInvitations(firestore, uid);
 	await deleteEmailOffers(firestore, uid);
 	await deleteOffersToEmail(firestore, uid, email);
@@ -89,6 +91,35 @@ async function leaveEventsOfOthers(
 				),
 			),
 	);
+}
+
+/** Queried apart from membership: the account may have left the plan already. */
+async function forgetLastEdits(
+	firestore: Firestore,
+	uid: string,
+): Promise<void> {
+	const edited = await firestore
+		.collection("events")
+		.where("updatedBy", "==", uid)
+		.get();
+	await Promise.all(
+		edited.docs
+			// Its own events are the business of the sweep of owned data.
+			.filter((event) => event.get("userId") !== uid)
+			.map((event) => event.ref.update("updatedBy", FieldValue.delete())),
+	);
+}
+
+/** Queried by author: it also finds answers to plans already left. */
+async function deleteAttendance(
+	firestore: Firestore,
+	uid: string,
+): Promise<void> {
+	const answers = await firestore
+		.collection("eventAttendance")
+		.where("userId", "==", uid)
+		.get();
+	await Promise.all(answers.docs.map((answer) => answer.ref.delete()));
 }
 
 async function deleteInvitations(

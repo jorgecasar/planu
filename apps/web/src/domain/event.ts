@@ -2,6 +2,18 @@ import { msg } from "@lit/localize";
 import { z } from "zod";
 import { isHttpUrl, MAX_URL_LENGTH } from "../domain/linkify.js";
 import { normalizeTags } from "../domain/tags.js";
+import { coverFocusSchema } from "./cover-focus.js";
+import { MAX_CLOSED_DAYS, MAX_SHIFTS, shiftSchema } from "./opening-hours.js";
+import { utf8ByteLength } from "./utf8.js";
+
+/**
+ * The longest description an event stores, in UTF-8 bytes. Defined here so the
+ * event schema does not pull the extraction code into its chunk.
+ */
+export const MAX_DESCRIPTION_BYTES = 5000;
+
+/** The longest time zone name stored; the rules apply the same cap. */
+export const MAX_TIME_ZONE_LENGTH = 64;
 
 /**
  * Factory and not a constant: validation messages are interface and must be
@@ -15,7 +27,12 @@ export const eventSchema = () =>
 			title: z
 				.string()
 				.min(3, { message: msg("Title must be at least 3 characters.") }),
-			description: z.string().optional(),
+			description: z
+				.string()
+				.refine((text) => utf8ByteLength(text) <= MAX_DESCRIPTION_BYTES, {
+					message: msg("The description is too long."),
+				})
+				.optional(),
 			location: z.string().optional(),
 			startDate: z.coerce.date().nullable().optional(),
 			endDate: z.coerce.date().nullable().optional(),
@@ -24,6 +41,8 @@ export const eventSchema = () =>
 				.url({ message: msg("Must be a valid URL.") })
 				.optional()
 				.or(z.literal("")),
+			/** Where the listing crops the cover (HU-807). Centred by default. */
+			coverFocus: coverFocusSchema,
 			/**
 			 * «More information» link (GH-785). Every member opens it, so only
 			 * http(s): a `javascript:` or `data:` URL here would run in whoever
@@ -32,12 +51,16 @@ export const eventSchema = () =>
 			infoUrl: z
 				.string()
 				.trim()
-				.max(MAX_URL_LENGTH, { message: msg("The link is too long.") })
+				.refine((url) => utf8ByteLength(url) <= MAX_URL_LENGTH, {
+					message: msg("The link is too long."),
+				})
 				.refine((url) => url === "" || isHttpUrl(url), {
 					message: msg("The link must start with http:// or https://."),
 				})
 				.optional(),
 			userId: z.string().optional(),
+			/** Uid of the last writer. Absent on plans not written since HU-1356. */
+			updatedBy: z.string().optional(),
 			/**
 			 * Who can see the event, its owner included. This is what the
 			 * listing queries with `array-contains`, so an event without it is
@@ -58,6 +81,37 @@ export const eventSchema = () =>
 			 * would turn into a midnight appointment in the .ics.
 			 */
 			allDay: z.boolean().default(true),
+			/**
+			 * Tipo de evento (ADR 0032): `multiDay` dura todos los días del
+			 * periodo; `window` permite ir cualquier día de él. El esquema no
+			 * le pone un default: `window` se asume solo en la capa de
+			 * aplicación (`effectiveKind`) y al escribir (`writableEventSchema`).
+			 */
+			kind: z.enum(["multiDay", "window"]).optional(),
+			/**
+			 * Día concreto elegido dentro del periodo (opcional). Se lee como
+			 * fecha local; el esquema no le pone un default.
+			 */
+			plannedAt: z.coerce.date().nullable().optional(),
+			/**
+			 * Duración del plan en minutos (15..1440), sin default: los 120
+			 * minutos se aplican solo cuando hay `plannedAt` (`plannedEnd`).
+			 */
+			plannedDurationMin: z.number().int().min(15).max(1440).optional(),
+			/**
+			 * IANA zone the dates and hours were written in (ADR 0049). Absent
+			 * on plans stored before HU-1325.
+			 */
+			timeZone: z.string().min(1).max(MAX_TIME_ZONE_LENGTH).optional(),
+			/**
+			 * Allows suggested information (ADR 0035). Missing means private. */
+			isPublic: z.boolean().default(false),
+			/**
+			 * Opening hours (ADR 0041). The rules only bound the list sizes, so
+			 * each element is validated here; the caps are the rules' own.
+			 */
+			shifts: z.array(shiftSchema).max(MAX_SHIFTS).optional(),
+			closedDays: z.array(z.date()).max(MAX_CLOSED_DAYS).optional(),
 			/**
 			 * Free-form tags, normalized by `domain/tags.ts`.
 			 *

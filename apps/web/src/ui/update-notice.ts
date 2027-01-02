@@ -24,7 +24,7 @@ export class PlanuUpdateNotice extends LitElement {
 			   below a page that fills the screen and nobody ever saw it. */
 			position: fixed;
 			inset-inline: 0;
-			inset-block-end: 0;
+			inset-block-end: var(--planu-bottom-bar, 0px);
 			z-index: 20;
 		}
 		div[role="status"] {

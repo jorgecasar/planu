@@ -2,18 +2,15 @@ import { readFileSync } from "node:fs";
 import {
 	assertFails,
 	assertSucceeds,
-	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
+import { deleteDoc, doc, getDoc, serverTimestamp } from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
 import {
-	deleteDoc,
-	doc,
-	getDoc,
-	serverTimestamp,
+	initializeTestEnvironment,
 	setDoc,
 	writeBatch,
-} from "firebase/firestore";
-import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
+} from "./support/stamped-writes.js";
 
 // HU-543 / ADR 0020: a per-user cap on events, kept in `userQuotas/{uid}` and
 // moved in the same batch as the event it counts. 500 is the provisional cap.
@@ -37,7 +34,7 @@ let env: RulesTestEnvironment;
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-write-quota-test",
+		projectId: "demo-planu-write-quota-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

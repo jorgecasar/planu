@@ -13,7 +13,7 @@ import { cookiesNotice, copyrightNotice } from "./legal.js";
  *    no pinta nada, así que los `<wa-icon>` salían como huecos vacíos.
  * 2. **`<wa-icon>` descarga los SVG de `ka-p.fontawesome.com`**, un origen que
  *    la CSP de `firebase.json` no permite y que rompería la línea base de «cero
- *    orígenes ajenos al arrancar» de AGENTS.md.
+ *    orígenes ajenos al arrancar» de planu-rendimiento.
  *
  * Los trazados son de Font Awesome Free 6 (CC BY 4.0), la misma biblioteca que
  * usa Web Awesome por defecto, así que la aplicación y la landing dibujan el
@@ -36,7 +36,7 @@ const OG_IMAGE_HEIGHT = "630";
 
 /** Alt text of the social card image, shared by Open Graph and Twitter. */
 function ogImageAlt(): string {
-	return msg("planu, the private event planner");
+	return msg("planu, your private planner");
 }
 const ICON_PATHS: Record<string, { viewBox: string; path: string }> = {
 	lock: {
@@ -152,7 +152,7 @@ export function hero(): TemplateResult {
 	return html`
 		<section class="hero wa-stack wa-gap-l">
 			<div class="wa-stack wa-gap-m">
-				<h1 class="wa-heading-3xl">${msg("Plan your events. Share them only with the people you choose.")}</h1>
+				<h1 class="wa-heading-3xl">${msg("Your plans, organised. Share them only with the people you choose.")}</h1>
 				<p class="wa-font-size-l wa-color-text-quiet">${msg("Dinners, get-togethers, group plans: keep each one with its place, dates, tags and image. It's yours alone until you invite someone as a viewer or an editor.")}</p>
 				<div class="wa-cluster wa-gap-s wa-justify-content-center">
 					<a href="/app/login?mode=signup" class="wa-button wa-brand wa-size-l">${msg("Create your account")}</a>
@@ -169,7 +169,7 @@ export function hero(): TemplateResult {
 					     attribute yet; it is what makes the browser load the LCP image first. -->
 					<img
 						src="${msg("/assets/landing/hero-en.webp")}"
-						alt="${msg("The planu event list with sample events: cover image, date and place on each card")}"
+						alt="${msg("The planu plan list with sample plans: cover image, date and place on each card")}"
 						width="1200"
 						height="675"
 						fetchpriority="high"
@@ -192,7 +192,7 @@ function features(): TemplateResult {
 						"lock",
 						msg("Private until you say so"),
 						msg(
-							"Your events stay yours alone. Only the people you invite can see them.",
+							"Your plans stay yours alone. Only the people you invite can see them.",
 						),
 					)}
 					${featureCard(
@@ -204,7 +204,7 @@ function features(): TemplateResult {
 						{
 							src: msg("/assets/landing/share-en.webp"),
 							alt: msg(
-								"The planu share dialog for an event: the owner, and a guest invited as a viewer",
+								"The planu share dialog for a plan: the owner, and a guest invited as a viewer",
 							),
 							width: 544,
 							height: 600,
@@ -212,21 +212,21 @@ function features(): TemplateResult {
 					)}
 					${featureCard(
 						"image",
-						msg("From a poster or a text to an event"),
+						msg("From a poster or a text to a plan"),
 						msg(
-							"Upload a photo of a poster or paste an announcement and planu fills in the event for you. You review it before saving. It works in browsers with built-in AI, like desktop Chrome, and the reading happens on your device.",
+							"Upload a photo of a poster or paste an announcement and planu fills in the plan for you. You review it before saving. It works in browsers with built-in AI, like desktop Chrome, and the reading happens on your device.",
 						),
 					)}
 					${featureCard(
 						"calendar-days",
 						msg("To your calendar"),
 						msg(
-							"Download an event, or your filtered agenda, as an .ics file. A single event can also go to Google Calendar in one click.",
+							"Download a plan, or all your plans, as an .ics file. A single plan can also go to Google Calendar in one click.",
 						),
 						{
 							src: msg("/assets/landing/export-en.webp"),
 							alt: msg(
-								"The planu event list with the Export calendar menu open, offering to download an .ics file",
+								"The planu plan list with the Export calendar menu open, offering to download an .ics file",
 							),
 							width: 1200,
 							height: 420,
@@ -260,7 +260,7 @@ function steps(): TemplateResult {
 						),
 					)}
 					${step(
-						msg("Add your first event"),
+						msg("Add your first plan"),
 						msg(
 							"Write it yourself or, if your browser supports it, let the AI read a poster or a text for you. Give it a title, a place, dates with or without a time, up to 10 tags and an image.",
 						),
@@ -293,11 +293,11 @@ function rules(): TemplateResult {
 	return html`
 		<section class="rules">
 			<div class="wa-stack wa-gap-l">
-				<h2 class="wa-heading-2xl">${msg("Your events, your rules")}</h2>
+				<h2 class="wa-heading-2xl">${msg("Your plans, your rules")}</h2>
 				<dl class="wa-stack wa-gap-s">
 					${rule(
 						msg("You"),
-						msg("You read, edit, invite, remove access and delete the event."),
+						msg("You read, edit, invite, remove access and delete the plan."),
 					)}
 					${rule(
 						msg("Editor"),
@@ -305,7 +305,7 @@ function rules(): TemplateResult {
 					)}
 					${rule(msg("Viewer"), msg("Only reads."))}
 				</dl>
-				<p class="wa-color-text-quiet">${msg("Anyone can leave an event that was shared with them, and you can delete your account whenever you want.")}</p>
+				<p class="wa-color-text-quiet">${msg("Anyone can leave a plan that was shared with them, and you can delete your account whenever you want.")}</p>
 			</div>
 		</section>
 	`;
@@ -350,7 +350,7 @@ function featureCard(
 function closing(): TemplateResult {
 	return html`
 		<section class="closing wa-stack wa-gap-m">
-			<h2 class="wa-heading-2xl">${msg("Start with your first event")}</h2>
+			<h2 class="wa-heading-2xl">${msg("Start with your first plan")}</h2>
 			<div class="wa-cluster wa-justify-content-center">
 				<a href="/app/login?mode=signup" class="wa-button wa-brand wa-size-l">${msg("Create your account")}</a>
 			</div>
@@ -395,12 +395,12 @@ function footer(): TemplateResult {
  * era el único sitio de la landing donde eso pasaba desapercibido.
  */
 export function landingTitle(): string {
-	return msg("planu — Plan your events, privately");
+	return msg("planu — Your plans, privately");
 }
 
 export function landingDescription(): string {
 	return msg(
-		"Create, search and filter events with title, description, location, dates and cover image. Private by default — only you can see yours.",
+		"Create, search and filter plans with title, description, location, dates and cover image. Private by default — only you can see yours.",
 	);
 }
 

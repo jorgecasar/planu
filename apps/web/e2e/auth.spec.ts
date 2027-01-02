@@ -28,11 +28,10 @@ test("registrarse deja al usuario dentro de la aplicación, en el perfil hasta v
 	await page.getByRole("tab", { name: "Create account" }).click();
 	const panel = page
 		.getByRole("tabpanel")
-		.filter({ hasText: "Confirm password" });
+		.filter({ hasText: "Create account" });
 
 	await panel.getByLabel("Email").fill(newEmail());
 	await panel.getByLabel("Password", { exact: true }).fill("secret123");
-	await panel.getByLabel("Confirm password").fill("secret123");
 	await panel.getByRole("button", { name: "Create account" }).click();
 
 	// La guarda saca del login en cuanto hay sesión, y sin verificar la
@@ -60,34 +59,16 @@ test("registrarse funciona igual con la analítica bloqueada (T31)", async ({
 	await page.getByRole("tab", { name: "Create account" }).click();
 	const panel = page
 		.getByRole("tabpanel")
-		.filter({ hasText: "Confirm password" });
+		.filter({ hasText: "Create account" });
 
 	await panel.getByLabel("Email").fill(newEmail());
 	await panel.getByLabel("Password", { exact: true }).fill("secret123");
-	await panel.getByLabel("Confirm password").fill("secret123");
 	await panel.getByRole("button", { name: "Create account" }).click();
 
 	await expectLandsOnProfileUnverified(page);
 	await expect(
 		page.getByRole("banner").getByRole("heading", { name: "planu" }),
 	).toBeVisible();
-});
-
-test("las contraseñas que no coinciden no crean cuenta", async ({ page }) => {
-	await page.goto("/app/login");
-
-	await page.getByRole("tab", { name: "Create account" }).click();
-	const panel = page
-		.getByRole("tabpanel")
-		.filter({ hasText: "Confirm password" });
-
-	await panel.getByLabel("Email").fill(newEmail());
-	await panel.getByLabel("Password", { exact: true }).fill("secret123");
-	await panel.getByLabel("Confirm password").fill("otracosa");
-	await panel.getByRole("button", { name: "Create account" }).click();
-
-	await expect(page.getByRole("alert")).toHaveText("Passwords don't match.");
-	await expect(page).toHaveURL(/\/app\/login$/);
 });
 
 test("credenciales incorrectas no revelan si el correo existe", async ({
@@ -136,10 +117,9 @@ test("la aplicación autenticada no tiene violaciones de accesibilidad", async (
 	await page.getByRole("tab", { name: "Create account" }).click();
 	const panel = page
 		.getByRole("tabpanel")
-		.filter({ hasText: "Confirm password" });
+		.filter({ hasText: "Create account" });
 	await panel.getByLabel("Email").fill(newEmail());
 	await panel.getByLabel("Password", { exact: true }).fill("secret123");
-	await panel.getByLabel("Confirm password").fill("secret123");
 	await panel.getByRole("button", { name: "Create account" }).click();
 
 	// Where a new account really lands, so axe checks a settled page rather
@@ -160,10 +140,9 @@ test("confirmar el correo con el enlace y pulsar «I have verified it» abre los
 	await page.getByRole("tab", { name: "Create account" }).click();
 	const panel = page
 		.getByRole("tabpanel")
-		.filter({ hasText: "Confirm password" });
+		.filter({ hasText: "Create account" });
 	await panel.getByLabel("Email").fill(email);
 	await panel.getByLabel("Password", { exact: true }).fill("secret123");
-	await panel.getByLabel("Confirm password").fill("secret123");
 	await panel.getByRole("button", { name: "Create account" }).click();
 	await expectLandsOnProfileUnverified(page);
 	// Sin verificar, los eventos no son para esta cuenta.
@@ -172,7 +151,7 @@ test("confirmar el correo con el enlace y pulsar «I have verified it» abre los
 
 	// El emulador guarda el correo que enviaría: el enlace es este código.
 	const inbox = await page.request.get(
-		"http://127.0.0.1:9099/emulator/v1/projects/planu-app/oobCodes",
+		"http://127.0.0.1:9909/emulator/v1/projects/demo-planu/oobCodes",
 	);
 	const { oobCodes } = (await inbox.json()) as {
 		oobCodes: { email: string; oobCode: string; requestType: string }[];
@@ -192,5 +171,5 @@ test("confirmar el correo con el enlace y pulsar «I have verified it» abre los
 	await page.getByRole("button", { name: "I have verified it" }).click();
 	await expect(page.getByText(/Confirm your email/)).toHaveCount(0);
 	await page.goto("/app");
-	await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeVisible();
 });

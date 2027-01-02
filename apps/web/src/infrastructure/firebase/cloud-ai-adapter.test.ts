@@ -1,5 +1,21 @@
 import type { FirebaseApp } from "firebase/app";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { PageReadErrorReason } from "../../domain/page-read-error.js";
+import { infoUrlKey, type SuggestedInfo } from "../../domain/suggested-info.js";
+
+class FakeTimestamp {
+	constructor(private readonly d: Date) {}
+	toDate = () => this.d;
+}
+const snap = (data?: Record<string, unknown>) => ({
+	exists: (): boolean => !!data,
+	data: () => data,
+});
+const getFirestore = vi.fn((..._args: unknown[]) => ({ name: "planu-db" }));
+const doc = vi.fn((_db: unknown, ...segs: string[]) => ({
+	path: segs.join("/"),
+}));
+const getDoc = vi.fn(async (_ref: unknown) => snap());
 
 const initializeAppCheck = vi.fn();
 const ReCaptchaEnterpriseProvider = vi.fn(function (
@@ -26,13 +42,27 @@ vi.mock("firebase/app-check", () => ({
 	initializeAppCheck,
 	ReCaptchaEnterpriseProvider,
 }));
-vi.mock("firebase/functions", () => ({ getFunctions, httpsCallable }));
+let functionsFactoryCalls = 0;
+vi.mock("firebase/functions", () => {
+	functionsFactoryCalls++;
+	return { getFunctions, httpsCallable };
+});
+vi.mock("firebase/firestore", () => ({
+	getFirestore,
+	doc,
+	getDoc,
+	Timestamp: FakeTimestamp,
+}));
 vi.mock("../config.js", () => ({
 	APP_CHECK_SITE_KEY: "6Lfake-site-key",
+	DATABASE_ID: "planu",
 	localBackends: () => true,
+	functionsEmulatorPort: () => undefined,
 }));
 
-const { createCloudAiAdapter } = await import("./cloud-ai-adapter.js");
+const cloudAiModule = await import("./cloud-ai-adapter.js");
+const functionsLoadedOnModuleImport = functionsFactoryCalls;
+const { createCloudAiAdapter } = cloudAiModule;
 const { CloudAiError } = await import("../../application/ports/cloud-ai.js");
 
 const app = { name: "[DEFAULT]" } as FirebaseApp;
@@ -44,6 +74,10 @@ beforeEach(() => {
 	callable.mockClear();
 	getFunctions.mockClear();
 	httpsCallable.mockClear();
+	getFirestore.mockClear();
+	doc.mockClear();
+	getDoc.mockReset();
+	getDoc.mockResolvedValue(snap());
 });
 
 test("App Check is started before the call, with the project's public key", async () => {
@@ -187,4 +221,290 @@ test.each([
 	if (reported)
 		expect(reporter.report).toHaveBeenCalledWith(expect.any(Error), "cloud-ai");
 	else expect(reporter.report).not.toHaveBeenCalled();
+});
+
+type SuggestedInfoFactory = (
+	app: FirebaseApp,
+	siteKey?: string,
+) => {
+	readCached(infoUrl: string): Promise<SuggestedInfo | null>;
+	requestGeneration(eventId: string): Promise<void>;
+};
+const suggestedInfoFactory = (
+	cloudAiModule as { createSuggestedInfoAdapter?: SuggestedInfoFactory }
+).createSuggestedInfoAdapter;
+const fakeApp = (name: string) => ({ name }) as FirebaseApp;
+
+describe("createSuggestedInfoAdapter (HU-858)", () => {
+	const rawUrl = "  HTTPS://Example.COM:443/festival/2026/?utm_source=ig#top ";
+	const canonicalUrl = "https://example.com/festival/2026";
+	const updatedAt = new Date("2026-12-24T10:00:00.000Z");
+	const future = new Date(Date.now() + 86_400_000);
+	const expired = new Date(Date.now() - 60_000);
+	const base = {
+		infoUrl: canonicalUrl,
+		links: [{ label: "Tickets", url: "https://tickets.example/festival" }],
+		sources: [{ title: "Official", url: canonicalUrl }],
+		updatedAt,
+	};
+	const stored = (key: string, expiresAt: Date) => ({
+		...base,
+		infoUrlKey: key,
+		updatedAt: new FakeTimestamp(updatedAt),
+		expiresAt: new FakeTimestamp(expiresAt),
+	});
+
+	test("readCached reads suggestedInfo/{infoUrlKey} from planu and validates it", async () => {
+		expect(typeof suggestedInfoFactory).toBe("function");
+		if (!suggestedInfoFactory) return;
+		const key = (await infoUrlKey(rawUrl)) as string;
+		getDoc.mockResolvedValueOnce(snap(stored(key, future)));
+		const freshApp = fakeApp("suggested-hit");
+		const result = await suggestedInfoFactory(freshApp).readCached(rawUrl);
+		expect(getFirestore).toHaveBeenCalledWith(freshApp, "planu");
+		expect(getDoc).toHaveBeenCalledWith({ path: `suggestedInfo/${key}` });
+		expect(result).toEqual({ ...base, infoUrlKey: key, expiresAt: future });
+		expect(getFunctions).not.toHaveBeenCalled();
+	});
+
+	test("readCached returns null for invalid URL, absent, invalid schema, or expired entry", async () => {
+		expect(typeof suggestedInfoFactory).toBe("function");
+		if (!suggestedInfoFactory) return;
+		const key = (await infoUrlKey(canonicalUrl)) as string;
+		const adapter = suggestedInfoFactory(fakeApp("suggested-miss"));
+		await expect(adapter.readCached("javascript:alert(1)")).resolves.toBeNull();
+		expect(getFirestore).not.toHaveBeenCalled();
+		expect(getDoc).not.toHaveBeenCalled();
+		await expect(adapter.readCached(canonicalUrl)).resolves.toBeNull();
+		getDoc.mockResolvedValueOnce(
+			snap({ ...stored(key, future), userId: "MARKER_USER_HU858" }),
+		);
+		await expect(adapter.readCached(canonicalUrl)).resolves.toBeNull();
+		getDoc.mockResolvedValueOnce(snap(stored(key, expired)));
+		await expect(adapter.readCached(canonicalUrl)).resolves.toBeNull();
+	});
+
+	test("requestGeneration starts App Check and calls suggestEventInfo in europe-west1", async () => {
+		expect(typeof suggestedInfoFactory).toBe("function");
+		if (!suggestedInfoFactory) return;
+		const freshApp = fakeApp("suggested-gen");
+		await suggestedInfoFactory(freshApp).requestGeneration(
+			"MARKER_EVENT_HU858",
+		);
+		expect(initializeAppCheck.mock.invocationCallOrder[0]).toBeLessThan(
+			callable.mock.invocationCallOrder[0] ?? 0,
+		);
+		expect(getFunctions).toHaveBeenCalledWith(freshApp, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"suggestEventInfo",
+		);
+		expect(callable).toHaveBeenCalledWith({ eventId: "MARKER_EVENT_HU858" });
+		expect(getFirestore).not.toHaveBeenCalled();
+	});
+
+	test("requestGeneration fails closed without site key and propagates callable errors", async () => {
+		expect(typeof suggestedInfoFactory).toBe("function");
+		if (!suggestedInfoFactory) return;
+		await expect(
+			suggestedInfoFactory(fakeApp("suggested-nokey"), "").requestGeneration(
+				"MARKER_EVENT_HU858",
+			),
+		).rejects.toThrow(/App Check/);
+		expect(callable).not.toHaveBeenCalled();
+		const boom = Object.assign(new Error("MARKER_ERR_HU858"), {
+			code: "functions/permission-denied",
+		});
+		callable.mockRejectedValueOnce(boom);
+		await expect(
+			suggestedInfoFactory(fakeApp("suggested-err")).requestGeneration(
+				"MARKER_EVENT_HU858",
+			),
+		).rejects.toBe(boom);
+	});
+});
+
+type PageContent = { url: string; title: string; text: string };
+type PageReaderFactory = (
+	app: FirebaseApp,
+	siteKey?: string,
+) => {
+	read(url: string): Promise<PageContent>;
+};
+type PageReadErrorCtor = new (
+	reason: PageReadErrorReason,
+	options: { cause: unknown },
+) => Error & { readonly reason: PageReadErrorReason };
+
+const pageReaderFactory = (
+	cloudAiModule as { createPageReaderAdapter?: PageReaderFactory }
+).createPageReaderAdapter;
+const PAGE_READER_PORT = "../../application/ports/page-reader.ts";
+
+async function loadPageReaderPort(): Promise<{
+	PageReadError?: PageReadErrorCtor;
+	pageReaderContext?: unknown;
+}> {
+	try {
+		return (await import(/* @vite-ignore */ PAGE_READER_PORT)) as {
+			PageReadError?: PageReadErrorCtor;
+			pageReaderContext?: unknown;
+		};
+	} catch {
+		return {};
+	}
+}
+
+describe("createPageReaderAdapter (HU-931)", () => {
+	test("page-reader port exports PageReadError (preserving reason and cause) and pageReaderContext", async () => {
+		const { PageReadError, pageReaderContext } = await loadPageReaderPort();
+		expect(PageReadError).toBeDefined();
+		expect(pageReaderContext).toBeDefined();
+		if (!PageReadError) return;
+
+		const cause = new Error("MARKER_CAUSE_HU931");
+		const error = new PageReadError("timeout", { cause });
+
+		expect(error).toBeInstanceOf(Error);
+		expect(error).toBeInstanceOf(PageReadError);
+		expect(error.name).toBe("PageReadError");
+		expect(error.reason).toBe("timeout");
+		expect(error.cause).toBe(cause);
+		expect(error.message).toContain("timeout");
+	});
+
+	test("defers firebase/functions and does not start App Check before read() is called", () => {
+		expect(functionsLoadedOnModuleImport).toBe(0);
+		expect(typeof pageReaderFactory).toBe("function");
+		if (!pageReaderFactory) return;
+
+		pageReaderFactory(fakeApp("page-lazy"));
+
+		expect(initializeAppCheck).not.toHaveBeenCalled();
+		expect(getFunctions).not.toHaveBeenCalled();
+		expect(httpsCallable).not.toHaveBeenCalled();
+		expect(callable).not.toHaveBeenCalled();
+	});
+
+	test("read starts App Check first, calls readPageFromUrl in europe-west1, and returns the page content", async () => {
+		expect(typeof pageReaderFactory).toBe("function");
+		if (!pageReaderFactory) return;
+
+		const page: PageContent = {
+			url: "https://example.com/final",
+			title: "MARKER_TITLE_HU931",
+			text: "MARKER_TEXT_HU931",
+		};
+		callable.mockResolvedValueOnce({ data: page } as never);
+
+		const freshApp = fakeApp("page-ok");
+		const result = await pageReaderFactory(freshApp).read(
+			"https://example.com/short",
+		);
+
+		expect(ReCaptchaEnterpriseProvider).toHaveBeenCalledWith("6Lfake-site-key");
+		expect(initializeAppCheck).toHaveBeenCalledWith(
+			freshApp,
+			expect.objectContaining({ isTokenAutoRefreshEnabled: true }),
+		);
+		expect(initializeAppCheck.mock.invocationCallOrder[0]).toBeLessThan(
+			callable.mock.invocationCallOrder[0] ?? 0,
+		);
+		expect(getFunctions).toHaveBeenCalledWith(freshApp, "europe-west1");
+		expect(httpsCallable).toHaveBeenCalledWith(
+			expect.anything(),
+			"readPageFromUrl",
+		);
+		expect(callable).toHaveBeenCalledWith({
+			url: "https://example.com/short",
+		});
+		expect(result).toEqual(page);
+	});
+
+	test("read fails closed with PageReadError(app-check) without a site key and never calls Functions", async () => {
+		const { PageReadError } = await loadPageReaderPort();
+		expect(PageReadError).toBeDefined();
+		expect(typeof pageReaderFactory).toBe("function");
+		if (!PageReadError || !pageReaderFactory) return;
+
+		const error = await pageReaderFactory(fakeApp("page-nokey"), "")
+			.read("https://example.com/event")
+			.catch((e: unknown) => e);
+
+		expect(error).toBeInstanceOf(PageReadError);
+		expect(error).toMatchObject({
+			name: "PageReadError",
+			reason: "app-check",
+			cause: { message: expect.stringMatching(/App Check/) },
+		});
+		expect(getFunctions).not.toHaveBeenCalled();
+		expect(httpsCallable).not.toHaveBeenCalled();
+		expect(callable).not.toHaveBeenCalled();
+	});
+
+	test.each<[string, unknown, PageReadErrorReason]>([
+		["functions/invalid-argument", { reason: "invalid-url" }, "invalid-url"],
+		[
+			"functions/invalid-argument",
+			{ reason: "blocked-address" },
+			"blocked-address",
+		],
+		["functions/failed-precondition", { reason: "too-large" }, "too-large"],
+		["functions/failed-precondition", { reason: "unreadable" }, "unreadable"],
+		["functions/deadline-exceeded", { reason: "timeout" }, "timeout"],
+		["functions/unauthenticated", undefined, "signed-out"],
+		["functions/resource-exhausted", undefined, "rate-limited"],
+		["functions/internal", undefined, "service"],
+		["functions/unavailable", undefined, "service"],
+	])(
+		"read wraps %s (%j) in PageReadError with reason %s and preserves cause",
+		async (code, details, reason) => {
+			const { PageReadError } = await loadPageReaderPort();
+			expect(PageReadError).toBeDefined();
+			expect(typeof pageReaderFactory).toBe("function");
+			if (!PageReadError || !pageReaderFactory) return;
+
+			const original = Object.assign(new Error("MARKER_ERR_HU931"), {
+				code,
+				...(details !== undefined ? { details } : {}),
+			});
+			callable.mockRejectedValueOnce(original);
+
+			const error = await pageReaderFactory(fakeApp(`page-${code}-${reason}`))
+				.read("https://example.com/event")
+				.catch((e: unknown) => e);
+
+			expect(error).toBeInstanceOf(PageReadError);
+			expect(error).toMatchObject({
+				name: "PageReadError",
+				reason,
+				cause: original,
+			});
+		},
+	);
+
+	test("read wraps a failed fetch while offline in PageReadError(offline) keeping cause", async () => {
+		const { PageReadError } = await loadPageReaderPort();
+		expect(PageReadError).toBeDefined();
+		expect(typeof pageReaderFactory).toBe("function");
+		if (!PageReadError || !pageReaderFactory) return;
+
+		const original = new TypeError("Failed to fetch");
+		callable.mockRejectedValueOnce(original);
+		vi.stubGlobal("navigator", { onLine: false });
+		try {
+			const error = await pageReaderFactory(fakeApp("page-offline"))
+				.read("https://example.com/event")
+				.catch((e: unknown) => e);
+
+			expect(error).toBeInstanceOf(PageReadError);
+			expect(error).toMatchObject({
+				name: "PageReadError",
+				reason: "offline",
+				cause: original,
+			});
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });

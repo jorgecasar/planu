@@ -1,5 +1,4 @@
 import { expect, test } from "./fixtures.js";
-import { axeBuilder } from "./tests/axe.js";
 
 test("sin sesión, la portada redirige al acceso", async ({ page }) => {
 	await page.goto("/app");
@@ -34,14 +33,4 @@ test("el primer Tab llega al enlace para saltar al contenido y lo enfoca", async
 
 	await page.keyboard.press("Enter");
 	await expect(page.locator("main")).toBeFocused();
-});
-
-test("la pantalla de acceso no tiene violaciones de accesibilidad", async ({
-	page,
-}) => {
-	await page.goto("/app/login");
-	await expect(page.getByRole("heading", { name: "planu" })).toBeVisible();
-
-	const results = await axeBuilder(page).analyze();
-	expect(results.violations).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { handlePush, type PushScope } from "./push.js";
 import {
 	COVER_CACHE,
 	isSharedImage,
@@ -55,6 +56,8 @@ interface MessageEventLike {
 
 export function createWorker(scope: WorkerScope, config: WorkerConfig): void {
 	const precached: ReadonlySet<string> = new Set(config.precache);
+	// The real worker scope has both; only push events reach the extra members.
+	handlePush(scope as WorkerScope & PushScope);
 
 	scope.addEventListener("install", (event: LifecycleEvent) => {
 		// No `skipWaiting` here: a new version waits for the person to accept it

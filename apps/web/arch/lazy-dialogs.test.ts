@@ -104,19 +104,19 @@ describe("the events listing loads its heavy dialogs lazily", () => {
 });
 
 /**
- * The editor's own first paint (#798): the AI block only shows when creating
- * with AI available, so the generator and its generation machinery load with
- * `import()` when the editor opens for a new event, not in the editor's chunk.
+ * The editor's first paint (#798): the generator and its generation machinery
+ * only show in the "New event" AI modes, so the route that holds the editor
+ * and that page loads them with `import()`.
  */
-describe("the event editor loads the AI generator lazily", () => {
-	const graph = staticGraph(resolve(UI, "events/event-editor.ts"));
+describe("the event pages load the AI generator lazily", () => {
+	const graph = staticGraph(resolve(UI, "events/event-route.ts"));
 	// The generator and the extraction it runs; the tag suggestions only
 	// share `strip-code-fence.ts` with the latter.
 	const lazy = ["events/ai-event-generator.ts", "events/generate-event.ts"].map(
 		(f) => resolve(UI, f),
 	);
 
-	test("the walk reaches the editor's own imports, or it proves nothing", () => {
+	test("the walk reaches the route's imports, or it proves nothing", () => {
 		expect(graph.has(resolve(UI, "events/cover-field.ts"))).toBe(true);
 	});
 
@@ -126,9 +126,38 @@ describe("the event editor loads the AI generator lazily", () => {
 			.map((f) =>
 				(graph.get(f) as string[]).map((p) => relative(UI, p)).join(" → "),
 			);
-		expect(
-			offenders,
-			"load it with `import()` when the block may show",
-		).toEqual([]);
+		expect(offenders, "load it with `import()` in an AI mode").toEqual([]);
+	});
+});
+
+/**
+ * The inbox (GH-804) stays out of the always-loaded shell: `app-shell.ts`
+ * reaches `inbox/inbox.ts` only with `import()`, and the page and the link
+ * with it. A static import folds them, and the sharing code they bring, into
+ * the shell, which sits at its gzip cap.
+ */
+describe("the shell loads the inbox lazily", () => {
+	const graph = staticGraph(resolve(UI, "app-shell.ts"));
+	const INBOX = [
+		"inbox/inbox.ts",
+		"inbox/inbox-link.ts",
+		"inbox/inbox-page.ts",
+		"sharing/invitations-inbox.ts",
+		"sharing/received-invites-controller.ts",
+	].map((f) => resolve(UI, f));
+
+	test("the walk reaches the shell's own imports, or it proves nothing", () => {
+		expect(graph.has(resolve(UI, "auth/guard.ts"))).toBe(true);
+	});
+
+	test("no static import reaches the inbox's modules", () => {
+		const offenders = INBOX.filter((f) => graph.has(f)).map((f) =>
+			(graph.get(f) as string[]).map((p) => relative(UI, p)).join(" → "),
+		);
+		expect(offenders, "load the inbox with `import()`").toEqual([]);
+	});
+
+	test("the listing's chunk brings the inbox, which its route relies on", () => {
+		expect(staticGraph(ENTRY).has(resolve(UI, "inbox/inbox.ts"))).toBe(true);
 	});
 });

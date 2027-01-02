@@ -4,6 +4,7 @@ import {
 	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
+import type { FirebaseApp } from "firebase/app";
 import {
 	arrayUnion,
 	collection,
@@ -26,6 +27,17 @@ import { createSharingAdapter } from "../src/infrastructure/firebase/sharing-ada
 // invite or a removal is one the rules allow. With no offer to spend — the
 // usual case — a lookup they refuse makes both writes fail.
 
+/** No callable is used here, so the app is never dereferenced. */
+const adapterFor = (firestore: Firestore) =>
+	createSharingAdapter(
+		{} as FirebaseApp,
+		firestore,
+		undefined,
+		// The adapter's own writes to a plan are all the owner's here; accepting
+		// signs with the invitee named in the invite (HU-1356).
+		() => OWNER,
+	);
+
 const OWNER = "owner-uid";
 const GUEST = "guest-uid";
 const EVENT = "events/an-event";
@@ -44,7 +56,7 @@ let env: RulesTestEnvironment;
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-sharing-adapter-test",
+		projectId: "demo-planu-sharing-adapter-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,
@@ -75,7 +87,7 @@ beforeEach(async () => {
 });
 
 const ownersAdapter = () =>
-	createSharingAdapter(
+	adapterFor(
 		env
 			.authenticatedContext(OWNER, { email_verified: true })
 			.firestore() as unknown as Firestore,
@@ -168,16 +180,13 @@ test("an editor removed and re-invited comes back only by accepting, with the ro
 		.authenticatedContext(GUEST, { email_verified: true })
 		.firestore() as unknown as Firestore;
 	const [received] = await new Promise<ReceivedInvite[]>((resolve) => {
-		const stop = createSharingAdapter(asGuest).watchReceivedInvites(
-			GUEST,
-			(invites) => {
-				stop();
-				resolve(invites);
-			},
-		);
+		const stop = adapterFor(asGuest).watchReceivedInvites(GUEST, (invites) => {
+			stop();
+			resolve(invites);
+		});
 	});
 	if (!received) throw new Error("the guest received no invitation");
-	await createSharingAdapter(asGuest).acceptInvite(received);
+	await adapterFor(asGuest).acceptInvite(received);
 
 	expect(await stored(EVENT)).toMatchObject({
 		memberIds: [OWNER, GUEST],

@@ -1,31 +1,27 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/callout/callout.js";
-import "@awesome.me/webawesome/dist/components/option/option.js";
-import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
-import "@awesome.me/webawesome/dist/components/radio/radio.js";
-import "@awesome.me/webawesome/dist/components/select/select.js";
+// For the event page: in a chunk of its own it grows the shell's preload map.
+import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 
 import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
+import { customElement, state } from "lit/decorators.js";
 import { canOffer, checkAvailability } from "../../domain/ai-availability.js";
 import { type ListingState, listingState } from "../../domain/listing-state.js";
-import { sampleEventDraft } from "../../domain/sample-event.js";
 import { collectTags } from "../../domain/tags.js";
-import { buildAgenda } from "../calendar/agenda-days.js";
 import { cloudReachable } from "./ai-model-session.js";
-import "../calendar/agenda-view.js";
-import "../calendar/calendar-view.js";
+import "../calendar/month-menu.js";
 
 import {
 	type EventsSnapshot,
 	eventsContext,
 	eventsInterestContext,
+	pendingEventDeletionContext,
 	userContext,
 } from "../../application/context.js";
-import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import type { StoredEvent } from "../../domain/event.js";
 import {
 	type DateRange,
 	filterEvents,
@@ -33,32 +29,15 @@ import {
 	type OwnershipFilter,
 } from "../../domain/filter-events.js";
 import { homeSections } from "../../domain/home-sections.js";
-import {
-	parseSortPreference,
-	type SortPreference,
-	sameSortPreference,
-	serializeSortPreference,
-	sortOptions,
-} from "../../domain/sort-events.js";
-import {
-	parseViewMode,
-	type ViewMode,
-	viewOptions,
-} from "../../domain/view-mode.js";
 import { getLocale } from "../../i18n/localization.js";
 
-import {
-	readSortPreference,
-	readViewMode,
-	writeSortPreference,
-	writeViewMode,
-} from "../view-preferences.js";
-
-import "./calendar-export.js";
 import "./empty-state.js";
 import "./event-card.js";
 import "./event-filters.js";
 import "./event-groups.js";
+import "../inbox/inbox.js";
+import "../notifications/push-ask-card.js";
+// Not used here: the inbox page creates it, and its route loads this chunk.
 import "../sharing/invitations-inbox.js";
 
 import {
@@ -67,19 +46,24 @@ import {
 } from "../../application/ports/cloud-ai.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import {
-	appConnectivity,
-	type Connectivity,
-} from "../../domain/connectivity.js";
-import type { NavigateRequest } from "../app-shell.js";
-import { editEventPath, NEW_EVENT_PATH } from "../auth/guard.js";
-import { ConnectivityController } from "../connectivity-controller.js";
-import { loadDialog } from "../load-dialog.js";
-import { claimSharedImage } from "../shared-image-inbox.js";
+	type SharingPort,
+	sharingContext,
+} from "../../application/ports/sharing.js";
+import { INBOX_PATH } from "../../domain/inbox-path.js";
+import type { Neighbours } from "../../domain/neighbour-ids.js";
+import { editEventPath, isVerified, NEW_EVENT_PATH } from "../auth/guard.js";
+import type { NavigateRequest } from "../navigation.js";
+import { ReceivedInvitesController } from "../sharing/received-invites-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import type { PlanuEventCard } from "./event-card.js";
 import type { FiltersChange, PlanuEventFilters } from "./event-filters.js";
+import styles from "./events-view.css?inline";
 import {
 	captureNeighbours,
 	focusNeighbour,
+	type Opened,
+	rememberOpened,
+	takeOpened,
 	untilDialogsClosed,
 	untilRemoved,
 } from "./focus-after-removal.js";
@@ -93,65 +77,16 @@ export const loadEventRoute = () => import("./event-route.js");
 /** Listing of the user's events, with search and date filtering. */
 @customElement("planu-events-view")
 export class PlanuEventsView extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-    :host {
-      display: block;
-      padding: var(--wa-space-l);
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-      gap: var(--wa-space-l);
-      margin-block-start: var(--wa-space-l);
-    }
-
-    /* One row (#777): search and «Filters», whose drawer also holds the
-       view, the order and the export, then «New event». It wraps under the
-       search only where the three do not fit; it is never fixed over the
-       list, where it covered the privacy banner's buttons. */
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      gap: var(--wa-space-s) var(--wa-space-m);
-    }
-
-    planu-event-filters {
-      flex: 1 1 10rem;
-    }
-
-    .new {
-      flex: none;
-    }
-
-    [data-offline] {
-      flex-basis: 100%;
-      margin: 0;
-    }
-
-    .list-options {
-      display: grid;
-      gap: var(--wa-space-l);
-    }
-
-    /* A placeholder for a card, so it takes the card's corners, not the
-       pill the indicator defaults to. */
-    wa-skeleton::part(indicator) {
-      border-radius: var(--wa-panel-border-radius);
-    }
-
-    .empty {
-      margin-block-start: var(--wa-space-2xl);
-      text-align: center;
-      color: var(--wa-color-text-quiet);
-    }  `,
-	];
+	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
 	@consume({ context: eventsContext, subscribe: true })
+	@state()
 	private eventsSnapshot: EventsSnapshot | undefined;
+
+	/** Plans being deleted leave the list before the repository knows. */
+	@consume({ context: pendingEventDeletionContext, subscribe: true })
+	@state()
+	private hiddenPlans: { isHidden(id: string): boolean } | undefined;
 
 	/**
 	 * Tells `firebase-provider.ts` whether this view is around to look at
@@ -168,47 +103,16 @@ export class PlanuEventsView extends LitElement {
 	@consume({ context: cloudAiContext, subscribe: true })
 	private cloudAi: CloudAiPort | undefined;
 
+	@consume({ context: sharingContext, subscribe: true })
+	private sharing: SharingPort | undefined;
+
 	@state() private searchTerm = "";
 	@state() private range: DateRange = {};
 	@state() private ownership: OwnershipFilter = "all";
 	@state() private tags: string[] = [];
-	@state() private editorOpen = false;
-	/** The editor's chunk loads on first use, not with the listing. */
-	#loadEditor = loadDialog(() => import("./event-editor.js"));
-	@state() private draft: Partial<PlanuEvent> | undefined;
-
-	/**
-	 * Whether `draft` is T33's sample event, the one draft this view still
-	 * opens itself: creating and editing have their own pages (#761).
-	 */
-	@state() private draftIsSample = false;
-
-	/** An image shared to the app, for the editor opened because of it. */
-	@state() private sharedImage: File | undefined;
 	@state() private aiAvailable = false;
-	/** Invitations waiting above the list, as the inbox reports (GH-791). */
+	/** Invitations waiting in the inbox: the empty state points there. */
 	@state() private pendingInvites = 0;
-
-	/**
-	 * The chosen order, recovered from the previous session. It's read at
-	 * construction, not in `connectedCallback`, so the first render
-	 * already comes out sorted the way the user left it and doesn't jump
-	 * in front of their eyes.
-	 */
-	@state() private sort: SortPreference = readSortPreference();
-
-	/**
-	 * The chosen view, recovered from the previous session.
-	 *
-	 * It's read in the field initializer, just like the order, with the
-	 * intention that the first render already comes out the way the user
-	 * left it. **That intention has no oracle**: moving it to
-	 * `connectedCallback` doesn't break any test, and a one-frame jump
-	 * isn't something the suite knows how to check. It's left where it is
-	 * for consistency with `sort` and because it costs nothing, not
-	 * because it's been proven necessary.
-	 */
-	@state() private view: ViewMode = readViewMode();
 
 	/** Which removal the focus is waiting on; a newer one replaces it. */
 	#removalToken = 0;
@@ -220,36 +124,48 @@ export class PlanuEventsView extends LitElement {
 		if (!(await untilRemoved(this.renderRoot, id))) return;
 		if (!(await untilDialogsClosed(this.renderRoot))) return;
 		if (token !== this.#removalToken) return;
-		focusNeighbour(this.renderRoot, neighbours, () => {
-			this.renderRoot
-				.querySelector<PlanuEventFilters>("planu-event-filters")
-				?.focusSearch();
-		});
+		this.#focusBeside(neighbours);
 	};
+
+	/** The event whose page was opened from this list, until it is checked. */
+	#opened: Opened | undefined;
+
+	readonly #onNavigate = (e: Event): void => {
+		const origin = e.composedPath()[0] as Element;
+		if (origin.localName !== "planu-event-card") return;
+		rememberOpened(this.renderRoot, (origin as PlanuEventCard).event.id);
+	};
+
+	/** Back from a page where the event was deleted or left: nothing has focus. */
+	protected override updated(): void {
+		const opened = this.#opened;
+		const snapshot = this.eventsSnapshot;
+		if (!opened || snapshot?.status !== "ready") return;
+		this.#opened = undefined;
+		if (this.#listed.some((event) => event.id === opened.id)) return;
+		// After a frame: the cards are painted and the shell has focused `main`.
+		requestAnimationFrame(() => this.#focusBeside(opened.neighbours));
+	}
+
+	get #listed(): StoredEvent[] {
+		const events = this.eventsSnapshot?.events ?? [];
+		return events.filter((event) => !this.hiddenPlans?.isHidden(event.id));
+	}
+
+	#focusBeside(neighbours: Neighbours): void {
+		focusNeighbour(this.renderRoot, neighbours, () => this.#focusStart());
+	}
 
 	override connectedCallback(): void {
 		super.connectedCallback();
+		this.#opened = takeOpened();
+		this.addEventListener("planu-navigate", this.#onNavigate);
 		this.addEventListener("planu-event-removing", this.#onRemoving);
 		// Opens the live subscription behind `eventsContext` — see that
 		// context's doc comment in `context.ts` for why this view has to say
 		// so explicitly instead of the subscription just always being open.
 		this.setEventsInterest?.(true);
 		void this.refreshAiAvailability();
-		void this.#openWithSharedImage();
-	}
-
-	/**
-	 * The app was opened from the share sheet with an image (`main.ts` read it
-	 * from the worker's cache): "New event" opens with it, and the AI block
-	 * fills the form in. Offline too: the editor says the AI needs a connection.
-	 */
-	async #openWithSharedImage(): Promise<void> {
-		const image = await claimSharedImage();
-		if (!image || !this.isConnected) return;
-		this.draft = undefined;
-		this.draftIsSample = false;
-		this.sharedImage = image;
-		this.editorOpen = true;
 	}
 
 	/**
@@ -276,38 +192,34 @@ export class PlanuEventsView extends LitElement {
 	 */
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
+		this.removeEventListener("planu-navigate", this.#onNavigate);
 		this.removeEventListener("planu-event-removing", this.#onRemoving);
 		this.setEventsInterest?.(false);
 	}
 
 	constructor() {
 		super();
+		// An unverified account cannot read invitations (`firestore.rules`).
+		new ReceivedInvitesController(
+			this,
+			() => [
+				this.sharing,
+				this.user && isVerified(this.user) ? this.user : null,
+			],
+			(invites) => {
+				this.pendingInvites = invites?.length ?? 0;
+			},
+		);
 		// The card doesn't know where editing happens: it emits and this view
 		// sends it to the event's own page (`/app/events/:id/edit`).
-		// The monthly grid emits `planu-event-picked` when the user picks one
-		// of the undated events that don't fit any cell, and it deliberately
-		// doesn't decide what to do with it. Here it's decided: **edit it**,
-		// which is the same thing clicking the card does in the
-		// card grid. The alternative —taking the calendar to the event's
-		// month— doesn't exist: an undated event has no month to go to, and
-		// giving it one is exactly what the user would have to decide in the
-		// editor.
-		for (const type of ["planu-edit-event", "planu-event-picked"]) {
-			this.addEventListener(type, (domEvent) => {
-				const { id } = (domEvent as CustomEvent<StoredEvent>).detail;
-				this.#navigateTo(editEventPath(id));
-			});
-		}
+		this.addEventListener("planu-edit-event", (domEvent) => {
+			const { id } = (domEvent as CustomEvent<StoredEvent>).detail;
+			this.#navigateTo(editEventPath(id));
+		});
 	}
 
-	/** Injected so tests can use their own; the app-wide one by default. */
-	@property({ attribute: false })
-	connectivity: Connectivity = appConnectivity();
-
-	#network = new ConnectivityController(this, () => this.connectivity);
-
 	override render() {
-		const all = this.eventsSnapshot?.events ?? [];
+		const all = this.#listed;
 		const visible = filterEvents(
 			all,
 			this.searchTerm,
@@ -317,194 +229,102 @@ export class PlanuEventsView extends LitElement {
 			this.tags,
 		);
 
-		const knownTags = collectTags(all);
-		const sorts = sortOptions();
+		const state = this.#stateOf(visible, all);
+		// With nothing to search or filter, those controls stay out.
+		const firstTime = state === "no-events";
 
 		return html`
-      <planu-invitations-inbox
-        @planu-invites-change=${(e: CustomEvent<{ count: number }>) => {
-					this.pendingInvites = e.detail.count;
-				}}
-      ></planu-invitations-inbox>
+      <div class=${firstTime ? "layout first-time" : "layout"}>
+        ${firstTime ? nothing : this.#renderFilters(all, visible.length)}
 
-      <div class="toolbar">
-        <planu-event-filters
-          .ownerId=${this.user?.uid}
-          .availableTags=${knownTags}
-          @planu-filters-change=${this.#onFilters}
-        >
-          <div slot="list-options" class="list-options">
-            <wa-radio-group
-              class="views"
-              label=${msg("View")}
-              orientation="horizontal"
-              .value=${this.view}
-              @change=${this.#onView}
-            >
-              ${viewOptions().map(
-								(option) =>
-									html`<wa-radio appearance="button" value=${option.value}>
-                    ${option.label}
-                  </wa-radio>`,
-							)}
-            </wa-radio-group>
-
-            <wa-select
-              name="sort"
-              label=${msg("Sort by")}
-              .value=${serializeSortPreference(this.sort)}
-              @change=${this.#onSort}
-            >
-              ${sorts.map(
-								(option) =>
-									html`<wa-option value=${option.value}
-                    >${option.label}</wa-option
-                  >`,
-							)}
-            </wa-select>
-
-            <!-- The agenda that gets exported is the one being viewed: the
-                 same events that already went through the filters, **before**
-                 grouping. If someone passes \`groups\` here instead of
-                 \`visible\`, the .ics ends up with a single group and
-                 nothing catches it: the unit tests use their own data and the
-                 e2e only checks that a filter reduces things down to one
-                 VEVENT. -->
-            <planu-calendar-export
-              mode="agenda"
-              appearance="outlined"
-              .events=${visible}
-            ></planu-calendar-export>
-          </div>
-        </planu-event-filters>
-
-        <wa-button
-          class="new"
-          variant="brand"
-          ?disabled=${!this.#network.online}
-          @click=${this.#onNew}
-        >
-          ${msg("New event")}
-        </wa-button>
         ${
-					this.#network.online
-						? nothing
-						: html`<p data-offline>
-              ${msg("Creating an event needs a connection.")}
-            </p>`
+					all.length > 0
+						? html`<planu-month-menu
+								controls="filters listing"
+								.events=${visible}
+							></planu-month-menu>`
+						: nothing
 				}
+
+        <div id="listing" class="listing">
+          <planu-push-ask-card
+            .allNotices=${true}
+            @planu-push-ask-close=${this.#onPushAskClose}
+          ></planu-push-ask-card>
+          ${this.#renderList(state, visible)}
+        </div>
       </div>
-
-      ${this.#renderList(visible, all)}
-
-      <planu-event-editor
-        .knownTags=${knownTags}
-        .open=${this.editorOpen}
-        .draft=${this.draft}
-        .sharedImage=${this.sharedImage}
-        ?isSample=${this.draftIsSample}
-        ?isFirstEvent=${this.eventsSnapshot?.status === "ready" && all.length === 0}
-        @planu-editor-close=${this.#onEditorClose}
-      ></planu-event-editor>
     `;
 	}
 
-	protected override willUpdate(): void {
-		if (this.editorOpen) void this.#loadEditor();
+	/** The offer's buttons are gone: the focus must not fall to the page. */
+	#onPushAskClose(): void {
+		this.#focusStart();
 	}
 
-	#onEditorClose(): void {
-		this.editorOpen = false;
-		this.sharedImage = undefined;
+	/** The search, or the empty state's first action when there is no search. */
+	#focusStart(): void {
+		const root = this.renderRoot;
+		const filters = root.querySelector<PlanuEventFilters>(
+			"planu-event-filters",
+		);
+		if (filters) filters.focusSearch();
+		else
+			root.querySelector<HTMLElement>("planu-empty-state, .empty a")?.focus();
 	}
 
-	/**
-	 * "Try a sample event" (T33): the draft is pre-filled with sample data
-	 * and the same editor opens as for a manual entry or an AI one — the
-	 * user reviews it and decides whether to save it, it never writes
-	 * itself.
-	 */
-	#onEmptySample(): void {
-		this.sharedImage = undefined;
-		this.draft = sampleEventDraft();
-		this.draftIsSample = true;
-		this.editorOpen = true;
+	#renderFilters(all: StoredEvent[], matches: number) {
+		const ready = this.eventsSnapshot?.status === "ready";
+		return html`<planu-event-filters
+      id="filters"
+      .ownerId=${this.user?.uid}
+      .matchCount=${ready ? matches : undefined}
+      .availableTags=${collectTags(all)}
+      @planu-filters-change=${this.#onFilters}
+    ></planu-event-filters>`;
 	}
 
-	#renderList(visible: StoredEvent[], all: StoredEvent[]) {
-		const state = listingState({
+	#stateOf(visible: StoredEvent[], all: StoredEvent[]): ListingState {
+		return listingState({
 			status: this.eventsSnapshot?.status,
 			total: all.length,
 			visible: visible.length,
 			ownership: this.ownership,
 			narrowed: this.#narrowed,
 		});
+	}
+
+	#renderList(state: ListingState, visible: StoredEvent[]) {
 		if (state === "error") {
 			return html`<wa-callout variant="danger" role="alert">
         ${msg(
-					"Your events could not be loaded. Check your connection and reload.",
+					"Your plans could not be loaded. Check your connection and reload.",
 				)}
-        ${
-					this.eventsSnapshot?.errorCode
-						? html`<small>(${this.eventsSnapshot.errorCode})</small>`
-						: nothing
-				}
+        <wa-button @click=${() => window.location.reload()}>
+          ${msg("Reload")}
+        </wa-button>
       </wa-callout>`;
 		}
 		if (state === "loading") return this.#renderSkeletons();
 		if (state !== "list") return this.#renderEmpty(state);
 
-		// `visible`, not `all`: **the filter belongs to the screen, not to
-		// the card grid**. All three views hang off this same line and
-		// receive the same thing, which is what makes it impossible for one
-		// of them to end up unfiltered. And the "nothing matches" message
-		// comes out before the split, for all three too: an empty calendar
-		// doesn't explain why it's empty.
+		return this.#renderView(visible);
+	}
+
+	#renderView(visible: StoredEvent[]) {
+		// The clock is an input and this view is the boundary where it's read,
+		// so `homeSections` can be tested with a fixed instant. No timer: an
+		// event that ends while the page is open moves to "past" on the next
+		// render, rather than reordering the screen under the cursor.
 		//
-		// `new Date()` here and not inside the domain: the clock is an
-		// input, and this view is the boundary where it's read. `homeSections`
-		// and `buildAgenda` receive the instant, and that's how they can be
-		// tested without depending on when the tests happen to run.
-		//
-		// It's read on every repaint and there's no timer, so an event that
-		// ends while the page is open doesn't jump from "upcoming" to "past"
-		// until the next render —a filter, a sort change, a snapshot—.
-		// Deliberate: a `setInterval` to reorder the screen under the cursor
-		// is more annoying than it is correct.
-		const now = new Date();
-
-		// The **interface's** language, not the browser's.
-		//
-		// `src/i18n/localization.ts` warns about this danger by its very
-		// name, and `calendar-view` already obeys it: if the browser asks
-		// for German, the interface serves English, and without passing the
-		// locale, `Intl` would format the agenda's day headings in German
-		// inside an English screen. It also goes to `homeSections` because
-		// the same value governs the collation of alphabetical order, and
-		// having the two views sort differently would be the same kind of
-		// divergence this review came to close.
-		const locale = getLocale();
-
-		if (this.view === "calendar") {
-			// `heading-level="2"` because the page's tree is h1 planu → h2
-			// group → h3 card, and the month takes the group's place.
-			return html`<planu-calendar-view
-        heading-level="2"
-        .events=${visible}
-        .sort=${this.sort}
-        .locale=${locale}
-      ></planu-calendar-view>`;
-		}
-
-		if (this.view === "agenda") {
-			return html`<planu-agenda-view
-        .agenda=${buildAgenda(visible, { now, sort: this.sort, locale })}
-        ?narrowed=${this.#narrowed}
-      ></planu-agenda-view>`;
-		}
-
+		// The **interface's** language, not the browser's: it governs the
+		// collation of alphabetical order in `homeSections`.
+		const sections = homeSections(visible, {
+			now: new Date(),
+			locale: getLocale(),
+		});
 		return html`<planu-event-groups
-      .sections=${homeSections(visible, { now, sort: this.sort, locale })}
+      .sections=${sections}
       ?narrowed=${this.#narrowed}
     ></planu-event-groups>`;
 	}
@@ -547,26 +367,43 @@ export class PlanuEventsView extends LitElement {
 				state !== "no-events"
 					? html`<p>${this.#emptyFilteredMessage(state)}</p>`
 					: this.pendingInvites > 0
-						? html`<p>${msg("Accept the invitation to see its event here.")}</p>`
+						? this.#renderPendingInvites()
 						: html`<planu-empty-state
             ?aiAvailable=${this.aiAvailable}
             @planu-create-event=${() => this.#navigateTo(`${NEW_EVENT_PATH}?mode=manual`)}
             @planu-open-generator=${this.#onNew}
-            @planu-try-sample=${this.#onEmptySample}
+            @planu-try-sample=${() => this.#navigateTo(`${NEW_EVENT_PATH}?mode=sample`)}
           ></planu-empty-state>`
 			}
     </div>`;
 	}
 
+	#renderPendingInvites() {
+		return html`<p>${msg("Accept the invitation to see its plan here.")}</p>
+      <p>
+        <a href=${INBOX_PATH} @click=${this.#onInboxLink}>
+          ${msg("Go to your inbox")}
+        </a>
+      </p>`;
+	}
+
+	/** Client-side navigation unless the click asks for a new tab or window. */
+	#onInboxLink(event: MouseEvent): void {
+		const { button, metaKey, ctrlKey, shiftKey, altKey } = event;
+		if (button !== 0 || metaKey || ctrlKey || shiftKey || altKey) return;
+		event.preventDefault();
+		this.#navigateTo(INBOX_PATH);
+	}
+
 	/** "No results", explained by the filter that caused it: see `listingState`. */
 	#emptyFilteredMessage(state: ListingState): string {
 		if (state === "none-shared") {
-			return msg("Nobody has shared an event with you yet.");
+			return msg("Nobody has shared a plan with you yet.");
 		}
 		if (state === "none-mine") {
-			return msg("You have not created any events yet.");
+			return msg("You have not created any plans yet.");
 		}
-		return msg("No events match your search, tags or date filter.");
+		return msg("No plans match your search, tags or date filter.");
 	}
 
 	#onFilters(event: Event): void {
@@ -575,41 +412,6 @@ export class PlanuEventsView extends LitElement {
 		this.range = { from: detail.from, to: detail.to };
 		this.ownership = detail.ownership;
 		this.tags = detail.tags;
-	}
-
-	/**
-	 * Reassigning `.value` on every render makes `wa-select` respond with
-	 * `change`; without the guard, this would reassign the state, trigger
-	 * another render and start all over again. It's the same loop already
-	 * documented by the radio group in `event-filters.ts`.
-	 */
-	#onSort(domEvent: Event): void {
-		const select = domEvent.target as HTMLElement & { value?: string };
-		const chosen = parseSortPreference(select.value);
-		if (sameSortPreference(chosen, this.sort)) return;
-
-		this.sort = chosen;
-		writeSortPreference(chosen);
-	}
-
-	/**
-	 * Same as the order, and with the same guard: reassigning `.value` on
-	 * every render makes `wa-radio-group` respond with `change`, and
-	 * without comparing beforehand this would reassign the state, trigger
-	 * another render and start all over again.
-	 *
-	 * The value goes through `parseViewMode` even though it comes from our
-	 * own radios: it's the same sanitization applied to whatever arrives
-	 * from `localStorage`, so there aren't two paths by which the state
-	 * could end up with different values.
-	 */
-	#onView(domEvent: Event): void {
-		const group = domEvent.target as HTMLElement & { value?: string };
-		const chosen = parseViewMode(group.value);
-		if (chosen === this.view) return;
-
-		this.view = chosen;
-		writeViewMode(chosen);
 	}
 
 	/** "New event" is a page of its own (`/app/events/new`, #761). */

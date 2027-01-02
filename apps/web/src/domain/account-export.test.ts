@@ -7,8 +7,16 @@ import {
 
 const NOW = new Date("2026-11-23T10:00:00.000Z");
 
+type ReminderExportEntry = { id: string; data: Record<string, unknown> };
+type AccountExportSourceWithReminders = AccountExportSource & {
+	eventReminders?: ReminderExportEntry[];
+};
+type AccountExportWithReminders = ReturnType<typeof buildAccountExport> & {
+	eventReminders?: ReminderExportEntry[];
+};
+
 const source = (
-	over: Partial<AccountExportSource> = {},
+	over: Partial<AccountExportSourceWithReminders> = {},
 ): AccountExportSource => ({
 	uid: "me",
 	email: "me@example.com",
@@ -18,6 +26,8 @@ const source = (
 	events: [],
 	sentInvites: [],
 	receivedInvites: [],
+	notificationSettings: null,
+	eventReminders: [],
 	...over,
 });
 
@@ -38,6 +48,45 @@ test("it carries the profile and the directory entry of the person", () => {
 
 	expect(out.profile).toEqual({ displayName: "Me", photoURL: "" });
 	expect(out.directoryEntry).toEqual({ displayName: "Me", photoURL: "" });
+});
+
+test("it carries the notification settings of the person", () => {
+	const notificationSettings = { invitations: true, consentVersion: 1 };
+
+	const out = buildAccountExport(source({ notificationSettings }), NOW);
+
+	expect(out.notificationSettings).toEqual(notificationSettings);
+});
+
+test("it carries the person's event reminders", () => {
+	const eventReminders: ReminderExportEntry[] = [
+		{
+			id: "e1_me",
+			data: {
+				eventId: "e1",
+				userId: "me",
+				notify: true,
+				notifyLeadMin: 1440,
+			},
+		},
+		{
+			id: "shared_me",
+			data: { eventId: "shared", userId: "me", notify: false },
+		},
+	];
+
+	const out = buildAccountExport(
+		source({ eventReminders }),
+		NOW,
+	) as AccountExportWithReminders;
+
+	expect(out.eventReminders).toEqual(eventReminders);
+});
+
+test("a person with no event reminders gets an empty list", () => {
+	const out = buildAccountExport(source(), NOW) as AccountExportWithReminders;
+
+	expect(out.eventReminders).toEqual([]);
 });
 
 test("only the events the person owns are exported, not the ones shared with them", () => {

@@ -1,6 +1,8 @@
 /**
  * `SharingPort` adapter: the one file, along with its test, that knows
  * inviting, listing and managing an event's people touches Firestore.
+ * `UsernamePort` lives here too: it reads the same `userProfiles` copy. So does
+ * `CalendarLinkPort`, which shares the way of calling a function.
  *
  * Moved here from the user directory and invitations modules, which used to
  * call Firestore directly (they now live in `firestore-schema/`) — see
@@ -8,6 +10,7 @@
  * directory exists at all.
  */
 
+import type { FirebaseApp } from "firebase/app";
 import {
 	arrayUnion,
 	collection,
@@ -26,33 +29,222 @@ import {
 	where,
 	writeBatch,
 } from "firebase/firestore";
+import {
+	CalendarLinkDailyLimitError,
+	type CalendarLinkPort,
+	type CalendarLinkStatus,
+	type CreatedCalendarLink,
+} from "../../application/ports/calendar-link.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type {
+	CreatedShareLink,
+	DecidedInvite,
 	DirectoryEntry,
 	EmailOfferSummary,
 	InviteOffer,
 	PendingInviteSummary,
 	PublicProfile,
 	ReceivedInvite,
+	ShareLinkStatus,
 	SharingPort,
+	UsernameInvite,
 } from "../../application/ports/sharing.js";
+import type {
+	UsernameClaim,
+	UsernamePort,
+} from "../../application/ports/username.js";
 import {
 	isOfferExpired,
 	offerExpiresAt,
 } from "../../domain/email-offer-expiry.js";
 import type { EventRole } from "../../domain/event.js";
 import type { InviteEventDetails } from "../../domain/invite-event-details.js";
+import { buildShareUrl } from "../../domain/share-link-url.js";
+import { APP_CHECK_SITE_KEY } from "../config.js";
 import {
 	INVITES_COLLECTION,
 	inviteId,
 	inviteTombstone,
 } from "../firestore-schema/invitations.js";
+import { writtenBy } from "../firestore-schema/updated-by.js";
 import {
 	DIRECTORY_COLLECTION,
 	emailHash,
 	PENDING_INVITES_BY_EMAIL_COLLECTION,
 	PROFILES_COLLECTION,
 } from "../firestore-schema/user-directory.js";
+import { FUNCTIONS_REGION, loadFunctions, startAppCheck } from "./app-check.js";
+
+/**
+ * Calls a function that enforces App Check. Like the cloud AI adapter: the SDK
+ * loads on first use, and App Check is awaited first.
+ */
+async function callFunction<Result>(
+	app: FirebaseApp,
+	name: string,
+	data:
+		| { eventId: string; token?: string }
+		| { username: string }
+		| { eventId: string; username: string; role: EventRole }
+		| Record<string, never>,
+): Promise<Result> {
+	await startAppCheck(app, APP_CHECK_SITE_KEY);
+	const { functions, httpsCallable } = await loadFunctions(app);
+	const call = httpsCallable<typeof data, Result>(functions, name);
+	return (await call(data)).data;
+}
+
+/** The function names the secret `token`. */
+function toCreatedShareLink(
+	eventId: string,
+	data: { token?: string; value?: string; expiresAt: string },
+): CreatedShareLink {
+	const { token, expiresAt } = data;
+	// The callable returns the bare token; what gets shared is the address.
+	const value = token
+		? buildShareUrl(window.location.origin, eventId, token)
+		: data.value;
+	if (!value) throw new Error("createShareLink returned no link");
+	return { value, expiresAt };
+}
+
+function shareLinkMethods(
+	app: FirebaseApp,
+): Pick<
+	SharingPort,
+	| "createShareLink"
+	| "getShareLinkStatus"
+	| "revokeShareLink"
+	| "redeemShareLink"
+> {
+	return {
+		createShareLink: async (eventId) =>
+			toCreatedShareLink(
+				eventId,
+				await callFunction(app, "createShareLink", { eventId }),
+			),
+		getShareLinkStatus: (eventId) =>
+			callFunction<ShareLinkStatus>(app, "getShareLinkStatus", { eventId }),
+		revokeShareLink: (eventId) =>
+			callFunction<{ revoked: boolean }>(app, "revokeShareLink", { eventId }),
+		redeemShareLink: (eventId, token) =>
+			callFunction<{ role: string }>(app, "redeemShareLink", {
+				eventId,
+				token,
+			}),
+	};
+}
+
+/** The `calendarFeed` function's address for this project, secret included. */
+function toCreatedCalendarLink(
+	projectId: string | undefined,
+	{ token, expiresAt }: { token?: string; expiresAt: string },
+): CreatedCalendarLink {
+	if (!projectId) throw new Error("The Firebase app has no project id");
+	if (!token) throw new Error("createCalendarLink returned no link");
+	const host = `${FUNCTIONS_REGION}-${projectId}.cloudfunctions.net`;
+	const address = `${host}/calendarFeed?token=${encodeURIComponent(token)}`;
+	return {
+		url: `https://${address}`,
+		webcalUrl: `webcal://${address}`,
+		expiresAt,
+	};
+}
+
+async function createCalendarLink(
+	app: FirebaseApp,
+): Promise<CreatedCalendarLink> {
+	try {
+		return toCreatedCalendarLink(
+			app.options.projectId,
+			await callFunction(app, "createCalendarLink", {}),
+		);
+	} catch (error) {
+		const { code } = Object(error) as { code?: unknown };
+		if (code !== "functions/resource-exhausted") throw error;
+		throw new CalendarLinkDailyLimitError({ cause: error });
+	}
+}
+
+/** `CalendarLinkPort` for the signed-in account. */
+export function createCalendarLinkAdapter(app: FirebaseApp): CalendarLinkPort {
+	return {
+		create: () => createCalendarLink(app),
+		status: () =>
+			callFunction<CalendarLinkStatus>(app, "getCalendarLinkStatus", {}),
+		revoke: () =>
+			callFunction<{ revoked: boolean }>(app, "revokeCalendarLink", {}),
+	};
+}
+
+/** The refusals the person can do something about, by callable error code. */
+const CLAIM_REFUSALS: Partial<Record<string, UsernameClaim>> = {
+	"functions/already-exists": { kind: "taken" },
+	"functions/resource-exhausted": { kind: "daily-limit" },
+};
+
+/** The refusal for this callable error; anything else is rethrown. */
+function refusalOf<Refusal>(
+	refusals: Partial<Record<string, Refusal>>,
+	error: unknown,
+): Refusal {
+	const { code } = Object(error) as { code?: unknown };
+	const refusal = refusals[String(code)];
+	if (refusal) return refusal;
+	throw error;
+}
+
+async function claimUsername(
+	app: FirebaseApp,
+	username: string,
+): Promise<UsernameClaim> {
+	try {
+		const claimed = await callFunction<{ username: string }>(
+			app,
+			"reserveUsername",
+			{ username },
+		);
+		return { kind: "ok", username: claimed.username };
+	} catch (error) {
+		return refusalOf(CLAIM_REFUSALS, error);
+	}
+}
+
+/** `inviteByUsername` refusals by callable error code. */
+const INVITE_REFUSALS: Partial<Record<string, UsernameInvite>> = {
+	"functions/not-found": { kind: "not-found" },
+	"functions/already-exists": { kind: "has-access" },
+	"functions/resource-exhausted": { kind: "daily-limit" },
+	"functions/invalid-argument": { kind: "invalid" },
+};
+
+async function inviteByUsername(
+	app: FirebaseApp,
+	invite: { eventId: string; username: string; role: EventRole },
+): Promise<UsernameInvite> {
+	try {
+		await callFunction(app, "inviteByUsername", invite);
+		return { kind: "ok" };
+	} catch (error) {
+		return refusalOf(INVITE_REFUSALS, error);
+	}
+}
+
+/** `UsernamePort` for the account `uid`. */
+export function createUsernameAdapter(
+	app: FirebaseApp,
+	firestore: Firestore,
+	uid: string,
+): UsernamePort {
+	return {
+		readUsername: async () => {
+			const profile = await getDoc(doc(firestore, PROFILES_COLLECTION, uid));
+			const username: unknown = profile.data()?.["username"];
+			return typeof username === "string" ? username : "";
+		},
+		claimUsername: (username) => claimUsername(app, username),
+	};
+}
 
 /** Where `publishDirectoryEntry` reports how it went; wired by the provider. */
 export type WriteRecorder = (
@@ -111,17 +303,21 @@ function copyEventDetails(
 	);
 }
 
+/** A stored timestamp as a `Date`; `null` for anything else. */
+function readDate(value: unknown): Date | null {
+	const { toDate } = Object(value) as { toDate?: unknown };
+	return typeof toDate === "function" ? (toDate.call(value) as Date) : null;
+}
+
 /** The copy as the inbox shows it: absent on older invitations. */
 function readEventDetails(data: Record<string, unknown>): InviteEventDetails {
 	const details: InviteEventDetails = {};
-	const date = (value: unknown) => {
-		const { toDate } = Object(value) as { toDate?: unknown };
-		return typeof toDate === "function" ? (toDate.call(value) as Date) : null;
-	};
 	if ("eventStartDate" in data) {
-		details.eventStartDate = date(data["eventStartDate"]);
+		details.eventStartDate = readDate(data["eventStartDate"]);
 	}
-	if ("eventEndDate" in data) details.eventEndDate = date(data["eventEndDate"]);
+	if ("eventEndDate" in data) {
+		details.eventEndDate = readDate(data["eventEndDate"]);
+	}
 	if (typeof data["eventAllDay"] === "boolean") {
 		details.eventAllDay = data["eventAllDay"];
 	}
@@ -129,6 +325,36 @@ function readEventDetails(data: Record<string, unknown>): InviteEventDetails {
 		details.eventLocation = data["eventLocation"];
 	}
 	return details;
+}
+
+function toReceivedInvite(
+	id: string,
+	data: Record<string, unknown>,
+): ReceivedInvite {
+	return {
+		id,
+		eventId: String(data["eventId"] ?? ""),
+		eventTitle: String(data["eventTitle"] ?? ""),
+		inviteeUid: String(data["inviteeUid"] ?? ""),
+		invitedByName: String(data["invitedByName"] ?? ""),
+		...(typeof data["invitedBy"] === "string"
+			? { invitedBy: data["invitedBy"] }
+			: {}),
+		role: data["role"] === "editor" ? "editor" : "viewer",
+		...("createdAt" in data ? { createdAt: readDate(data["createdAt"]) } : {}),
+		...readEventDetails(data),
+	};
+}
+
+/** Empty for a pending one, or a tombstone (ADR 0015): neither is history. */
+function toDecidedInvite(
+	id: string,
+	data: Record<string, unknown>,
+): DecidedInvite[] {
+	const status = data["status"];
+	if (status !== "accepted" && status !== "declined") return [];
+	const decidedAt = readDate(data["decidedAt"]);
+	return [{ ...toReceivedInvite(id, data), status, decidedAt }];
 }
 
 /**
@@ -150,8 +376,10 @@ function eventDetailsOf(
 }
 
 export function createSharingAdapter(
+	app: FirebaseApp,
 	firestore: Firestore,
 	record: WriteRecorder = () => {},
+	writerUid: () => string | undefined = () => undefined,
 ): SharingPort {
 	/** The owner's email offers for one event: what the rules let them list. */
 	const offersQuery = (eventId: string, invitedBy: string) =>
@@ -181,6 +409,11 @@ export function createSharingAdapter(
 	}
 
 	return {
+		...shareLinkMethods(app),
+
+		inviteByUsername: (eventId, username, role) =>
+			inviteByUsername(app, { eventId, username, role }),
+
 		async findUserByEmail(email: string): Promise<DirectoryEntry | null> {
 			const snapshot = await getDoc(
 				doc(firestore, DIRECTORY_COLLECTION, await emailHash(email)),
@@ -359,18 +592,22 @@ export function createSharingAdapter(
 				),
 				(snapshot) => {
 					onChange(
-						snapshot.docs.map((row) => {
-							const data = row.data();
-							return {
-								id: row.id,
-								eventId: String(data["eventId"] ?? ""),
-								eventTitle: String(data["eventTitle"] ?? ""),
-								inviteeUid: String(data["inviteeUid"] ?? ""),
-								invitedByName: String(data["invitedByName"] ?? ""),
-								role: data["role"] === "editor" ? "editor" : "viewer",
-								...readEventDetails(data),
-							};
-						}),
+						snapshot.docs.map((row) => toReceivedInvite(row.id, row.data())),
+					);
+				},
+				() => {},
+			);
+		},
+
+		watchDecidedInvites(uid, onChange) {
+			return onSnapshot(
+				query(
+					collection(firestore, INVITES_COLLECTION),
+					where("inviteeUid", "==", uid),
+				),
+				(snapshot) => {
+					onChange(
+						snapshot.docs.flatMap((row) => toDecidedInvite(row.id, row.data())),
 					);
 				},
 				() => {},
@@ -403,6 +640,7 @@ export function createSharingAdapter(
 			batch.update(doc(firestore, "events", invite.eventId), {
 				memberIds: arrayUnion(invite.inviteeUid),
 				[`roles.${invite.inviteeUid}`]: invite.role,
+				...writtenBy(invite.inviteeUid),
 			});
 			batch.update(doc(firestore, INVITES_COLLECTION, invite.id), {
 				status: "accepted",
@@ -469,13 +707,23 @@ export function createSharingAdapter(
 			});
 		},
 
+		async undoDeclineInvite(id: string): Promise<void> {
+			await updateDoc(doc(firestore, INVITES_COLLECTION, id), {
+				status: "pending",
+				decidedAt: null,
+			});
+		},
+
 		async updateEventMembership(
 			eventId: string,
 			membership: { memberIds: string[]; roles: Record<string, EventRole> },
 			removedUid?: string,
 		): Promise<string | undefined> {
 			const batch = writeBatch(firestore);
-			batch.update(doc(firestore, "events", eventId), membership);
+			batch.update(doc(firestore, "events", eventId), {
+				...membership,
+				...writtenBy(writerUid()),
+			});
 			let knownEmail: string | undefined;
 
 			if (removedUid) {
@@ -582,10 +830,12 @@ export function createSharingAdapter(
 						doc(firestore, DIRECTORY_COLLECTION, await emailHash(user.email)),
 						entry,
 					),
-					setDoc(doc(firestore, PROFILES_COLLECTION, user.uid), {
-						displayName: entry.displayName,
-						photoURL: entry.photoURL,
-					}),
+					// Merge: the server's `username` lives on this document too.
+					setDoc(
+						doc(firestore, PROFILES_COLLECTION, user.uid),
+						{ displayName: entry.displayName, photoURL: entry.photoURL },
+						{ merge: true },
+					),
 				]);
 			} catch (error) {
 				// Both callers swallow this rejection; the record is all that's left.

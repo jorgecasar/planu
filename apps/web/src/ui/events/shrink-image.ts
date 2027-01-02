@@ -27,6 +27,7 @@ export async function shrinkImage(file: File): Promise<File> {
 	try {
 		bitmap = await createImageBitmap(file);
 	} catch {
+		// Cannot be decoded here: upload the original.
 		return file;
 	}
 
@@ -54,6 +55,7 @@ export async function shrinkImage(file: File): Promise<File> {
 		const name = file.name.replace(/\.[^.]+$/, "") || "image";
 		return new File([blob], `${name}.${extension}`, { type: blob.type });
 	} catch {
+		// Shrinking only saves cost: upload the original.
 		return file;
 	} finally {
 		bitmap.close();

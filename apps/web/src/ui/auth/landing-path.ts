@@ -1,5 +1,6 @@
 import type { SessionPort } from "../../application/ports/session.js";
 import { signOut } from "../../application/sign-out.js";
+import { dropShareLink } from "../share-link-fragment.js";
 
 /**
  * Where the public landing lives for a language: the source language at the
@@ -24,5 +25,6 @@ export async function signOutToLanding(
 	go: (url: string) => void = (url) => window.location.assign(url),
 ): Promise<void> {
 	await signOut(session);
+	dropShareLink();
 	go(landingPathFor(locale));
 }

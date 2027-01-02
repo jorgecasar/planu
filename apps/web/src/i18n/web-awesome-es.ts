@@ -32,4 +32,9 @@ export const translation = {
 	remove: "Eliminar",
 	scrollToEnd: "Desplazarse hasta el final",
 	scrollToStart: "Desplazarse al inicio",
+	tagAdded: (tag: string) => `Se añadió ${tag}`,
+	tagAlreadyAdded: (tag: string) => `${tag} ya existe`,
+	tagInputKeyboardHelp:
+		"Pulse Retroceso o Suprimir para eliminar esta etiqueta.",
+	tagRemoved: (tag: string) => `Se eliminó ${tag}`,
 } satisfies Partial<Translation>;

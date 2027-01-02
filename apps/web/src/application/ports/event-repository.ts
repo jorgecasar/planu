@@ -1,4 +1,5 @@
 import type { PlanuEvent } from "../../domain/event.js";
+import type { EventSearch } from "../../domain/event-query.js";
 
 /** What `create()` resolves with. */
 export interface CreatedEvent {
@@ -56,4 +57,11 @@ export interface EventRepositoryPort {
 	 * `firestore.rules`.
 	 */
 	leave(id: string, uid: string): Promise<void>;
+}
+
+/** Read side of the repository: the events the signed-in user can see. */
+export interface EventReaderPort {
+	searchEvents(criteria: EventSearch): Promise<readonly StoredEvent[]>;
+	/** `null` when there is no such event among the user's. */
+	getEvent(id: string): Promise<StoredEvent | null>;
 }

@@ -9,13 +9,14 @@ import {
 	type EventsSnapshot,
 	eventsContext,
 	eventsInterestContext,
+	pendingEventDeletionContext,
 	userContext,
 } from "../../application/context.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import type { StoredEvent } from "../../domain/event.js";
 import { collectTags } from "../../domain/tags.js";
-import type { NavigateRequest } from "../app-shell.js";
-import { EVENTS_PATH, HOME_PATH } from "../auth/guard.js";
+import { EVENTS_PATH, eventPath, HOME_PATH } from "../auth/guard.js";
+import type { NavigateRequest } from "../navigation.js";
 import { reloadOnceOnStaleChunk } from "../reload-on-stale-chunk.js";
 
 /**
@@ -86,7 +87,7 @@ export class PlanuEventRoute extends LitElement {
 	@state() private pageReady = false;
 
 	/**
-	 * The event the page is deleting or leaving: when it drops out of the
+	 * The event the page is leaving: when it drops out of the
 	 * list, the page has nothing left to show and the list comes back.
 	 */
 	#removing = "";
@@ -99,11 +100,27 @@ export class PlanuEventRoute extends LitElement {
 		this.rest = window.location.pathname.slice(EVENTS_PATH.length + 1);
 	};
 
+	/**
+	 * The shell keeps this element between two of its pages, and changes the
+	 * address once the request has bubbled past here.
+	 */
+	readonly #onNavigate = (): void => {
+		queueMicrotask(() => {
+			if (window.location.pathname.startsWith(`${EVENTS_PATH}/`)) {
+				this.#onPopState();
+			}
+		});
+	};
+
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
 
 	@consume({ context: eventsContext, subscribe: true })
 	private eventsSnapshot: EventsSnapshot | undefined;
+
+	@consume({ context: pendingEventDeletionContext, subscribe: true })
+	@state()
+	private hiddenPlans: { isHidden(id: string): boolean } | undefined;
 
 	/** See `events-view.ts`: the subscription opens only while someone looks. */
 	@consume({ context: eventsInterestContext, subscribe: true })
@@ -118,6 +135,7 @@ export class PlanuEventRoute extends LitElement {
 		this.#onPopState();
 		window.addEventListener("popstate", this.#onPopState);
 		this.addEventListener("planu-event-removing", this.#onRemoving);
+		this.addEventListener("planu-navigate", this.#onNavigate);
 		this.setEventsInterest?.(true);
 	}
 
@@ -125,6 +143,7 @@ export class PlanuEventRoute extends LitElement {
 		super.disconnectedCallback();
 		window.removeEventListener("popstate", this.#onPopState);
 		this.removeEventListener("planu-event-removing", this.#onRemoving);
+		this.removeEventListener("planu-navigate", this.#onNavigate);
 		this.setEventsInterest?.(false);
 	}
 
@@ -139,6 +158,7 @@ export class PlanuEventRoute extends LitElement {
 		const snapshot = this.eventsSnapshot;
 		if (snapshot?.status === "error") return null;
 		if (snapshot?.status !== "ready") return undefined;
+		if (this.hiddenPlans?.isHidden(route.id)) return null;
 		return snapshot.events.find((event) => event.id === route.id) ?? null;
 	}
 
@@ -174,17 +194,15 @@ export class PlanuEventRoute extends LitElement {
 			return html`<planu-new-event-page></planu-new-event-page>`;
 		}
 		const event = this.#found;
-		if (event === undefined) {
+		if (event === null) return this.#renderNotFound();
+		if (event === undefined || (route.kind === "show" && !this.pageReady)) {
 			return html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`;
 		}
-		if (event === null) return this.#renderNotFound();
 		if (route.kind === "show") {
-			return this.pageReady
-				? html`<planu-event-page
-						.event=${event}
-						.knownTags=${collectTags(this.eventsSnapshot?.events ?? [])}
-					></planu-event-page>`
-				: html`<wa-spinner aria-label=${msg("Loading")}></wa-spinner>`;
+			return html`<planu-event-page
+				.event=${event}
+				.knownTags=${collectTags(this.eventsSnapshot?.events ?? [])}
+			></planu-event-page>`;
 		}
 		if (route.kind !== "edit" || !mayEdit(event, this.user?.uid)) {
 			return nothing;
@@ -193,15 +211,17 @@ export class PlanuEventRoute extends LitElement {
 			.knownTags=${collectTags(this.eventsSnapshot?.events ?? [])}
 			.open=${true}
 			.event=${event}
-			@planu-editor-close=${() => this.#go(HOME_PATH)}
+			@planu-editor-close=${() => this.#go(eventPath(event.id))}
 		></planu-event-editor>`;
 	}
 
 	#renderNotFound() {
 		return html`<section style="padding: var(--wa-space-l)">
-			<h2>${msg("Event not found")}</h2>
+			<h2>${msg("Plan not found")}</h2>
 			<p>${msg("It may have been deleted, or it was never shared with you.")}</p>
-			<a href=${HOME_PATH} @click=${this.#onBack}>${msg("Back to my plans")}</a>
+			<a href=${HOME_PATH} @click=${this.#onBack}>
+				<span aria-hidden="true">‹</span> ${msg("Plans")}
+			</a>
 		</section>`;
 	}
 

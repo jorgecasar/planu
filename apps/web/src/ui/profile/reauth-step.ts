@@ -49,6 +49,7 @@ export class ReauthStep {
 			this.password = "";
 			await onConfirmed();
 		} catch {
+			// The caller shows the failure through `onFailed`.
 			onFailed();
 		} finally {
 			this.busy = false;

@@ -1,0 +1,34 @@
+name: Tengo una idea
+description: Propón algo nuevo o un cambio en Planu
+title: "Idea: "
+labels: ["enhancement", "por-revisar"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Escribe con tus palabras. Nosotros la convertimos en una historia de usuario.
+
+        **Esta página es pública.** No pongas datos de personas ni de eventos reales.
+  - type: textarea
+    id: goal
+    attributes:
+      label: ¿Qué te gustaría poder hacer?
+      placeholder: Quiero duplicar un evento del año pasado.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: ¿Para qué te serviría?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: ¿Cómo sabrías que está bien hecho?
+      description: Opcional.
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Dibujos o ejemplos
+      description: Opcional. Arrastra o pega aquí las imágenes, sin datos personales.

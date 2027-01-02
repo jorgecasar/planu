@@ -3,12 +3,12 @@ import { consume } from "@lit/context";
 import { msg } from "@lit/localize";
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { userContext } from "../../application/context.js";
-import { exportAccount } from "../../application/export-account.js";
 import {
-	type AccountExportPort,
 	accountExportContext,
-} from "../../application/ports/account-export.js";
+	userContext,
+} from "../../application/context.js";
+import { exportAccount } from "../../application/export-account.js";
+import type { AccountExportPort } from "../../application/ports/account-export.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
@@ -63,6 +63,7 @@ export class PlanuExportDataButton extends LitElement {
 			link.click();
 			URL.revokeObjectURL(url);
 		} catch {
+			// The user sees the failure and can try again.
 			this.failed = true;
 		} finally {
 			this.busy = false;

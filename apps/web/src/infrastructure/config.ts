@@ -1,3 +1,18 @@
+/** A usable TCP port, or `undefined`. */
+function parsePort(value: unknown): number | undefined {
+	const port = Number(value);
+	const valid = Number.isInteger(port) && port >= 1 && port <= 65_535;
+	return valid ? port : undefined;
+}
+
+/**
+ * Port of the Functions emulator. No default: only the end-to-end tests start
+ * one, so without a valid port the app keeps calling the deployed functions.
+ */
+export function functionsEmulatorPort(): number | undefined {
+	return parsePort(import.meta.env["VITE_EMULATOR_FUNCTIONS_PORT"]);
+}
+
 /**
  * The client configuration the Firebase SDK expects, declared here so this
  * file does not import the SDK and stays outside the Firebase boundary. It is
@@ -34,9 +49,8 @@ export const APP_CHECK_SITE_KEY: string =
 /**
  * Client configuration, read from .env.local (not versioned).
  *
- * The values are obtained with:
- *   firebase apps:sdkconfig WEB 1:854295039681:web:1181b841906dba24160e40 \
- *     --project planu-app
+ * Locally, `.env.example` already holds the values for the emulators (project
+ * `demo-planu`, ADR 0043). The production values are set by the CI deploy.
  *
  * They are not secrets —they travel in the client bundle— but they are not
  * versioned so that each environment points to its own project.
@@ -58,17 +72,30 @@ export const firebaseConfig: FirebaseClientConfig = {
 		: {}),
 };
 
+function emulatorPort(value: unknown, fallback: number): number {
+	if (value === undefined || value === "") return fallback;
+	const port = parsePort(value);
+	if (port === undefined) {
+		throw new Error(`Invalid emulator port: ${String(value)}`);
+	}
+	return port;
+}
+
 /**
- * Emulator ports. Must match firebase.json.
+ * Emulator ports. The defaults must match firebase.json; the end-to-end tests
+ * override them with the ones in firebase.e2e.json.
  *
  * Firestore does not use the default 8080, nor Hosting the default 5000: on
  * macOS 5000 is taken by the system's AirPlay receiver, and 8080 is usually
  * taken too.
  */
 export const EMULATORS = {
-	auth: 9099,
-	firestore: 8181,
-	storage: 9199,
+	auth: emulatorPort(import.meta.env["VITE_EMULATOR_AUTH_PORT"], 9099),
+	firestore: emulatorPort(
+		import.meta.env["VITE_EMULATOR_FIRESTORE_PORT"],
+		8181,
+	),
+	storage: emulatorPort(import.meta.env["VITE_EMULATOR_STORAGE_PORT"], 9199),
 } as const;
 
 /**

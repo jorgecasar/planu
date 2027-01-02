@@ -6,17 +6,21 @@ import "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
 import "@awesome.me/webawesome/dist/components/drawer/drawer.js";
 import "@awesome.me/webawesome/dist/components/radio/radio.js";
 import { msg, str } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { type DateRangePreset, rangeFor } from "../../domain/date-ranges.js";
 import {
 	countDrawerFilters,
 	type DateRange,
 	type OwnershipFilter,
 } from "../../domain/filter-events.js";
+import { MediaQueryController, RAIL_QUERY } from "../media-query.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import styles from "./event-filters.css?inline";
+import { renderResultsButton } from "./results-button.js";
 
 export interface FiltersChange extends DateRange {
 	searchTerm: string;
@@ -38,6 +42,9 @@ function readValue(event: globalThis.Event): string {
 	return source?.value ?? "";
 }
 
+/** A preset, or the dates typed by hand («Choose dates»). */
+type When = DateRangePreset | "custom";
+
 /** Text search, date range, and which inbox to show. */
 /**
  * What the person typed, kept while the page lives: creating or editing an
@@ -48,6 +55,7 @@ let remembered:
 	| {
 			ownerId: string;
 			searchTerm: string;
+			when: When | undefined;
 			from: string;
 			fromTime: string;
 			to: string;
@@ -59,61 +67,15 @@ let remembered:
 
 @customElement("planu-event-filters")
 export class PlanuEventFilters extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-		:host {
-			display: block;
-			flex: 1 1 100%;
-		}
+	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
-		/* Search stays in sight; everything else waits behind «Filters». */
-		form {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: end;
-			gap: var(--wa-space-s);
-		}
-
-		wa-input[type="search"] {
-			flex: 1 1 6rem;
-			min-inline-size: 0;
-		}
-
-		/* Heading face, like the other titles (typography.ts covers wa-dialog). */
-		wa-drawer::part(title) {
-			font-family: var(--wa-font-family-heading);
-		}
-
-		.drawer-body {
-			display: flex;
-			flex-direction: column;
-			gap: var(--wa-space-l);
-		}
-
-		/* A date and its time share a row while both fit, and stack when they
-		   do not (a 272 px group, en-US). The bases keep room for mm/dd/yyyy
-		   (9rem) and the 12 h AM/PM time (8.5rem, which never shrinks); a
-		   host's own max-content underestimates both, so neither is clipped. */
-		.date-time-group {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--wa-space-s);
-		}
-
-		.date-time-group wa-input[type="date"] {
-			flex: 3 1 9rem;
-		}
-
-		.date-time-group wa-input[type="time"] {
-			flex: 1 0 8.5rem;
-		}
-	`,
-	];
+	readonly #rail = new MediaQueryController(this, RAIL_QUERY);
 
 	@state() private drawerOpen = false;
 
 	@state() private searchTerm = "";
+	/** Unset until the person picks one: no date filter. */
+	@state() private when: When | undefined;
 	@state() private from = "";
 	@state() private fromTime = "";
 	@state() private to = "";
@@ -124,14 +86,20 @@ export class PlanuEventFilters extends LitElement {
 	/** Whose filters these are, so they are kept for that person only. */
 	@property({ attribute: false }) ownerId: string | undefined;
 
+	/** Plans the current filters leave; unset until the list has loaded. */
+	@property({ attribute: false }) matchCount: number | undefined;
+
 	#restored = false;
 
 	override willUpdate(): void {
+		// The rail has no drawer: going back below it must not reopen one.
+		if (this.#rail.matches) this.drawerOpen = false;
 		if (this.#restored || !this.ownerId) return;
 		this.#restored = true;
 		const back = remembered?.ownerId === this.ownerId ? remembered : undefined;
 		if (!back) return;
 		this.searchTerm = back.searchTerm;
+		this.when = back.when;
 		this.from = back.from;
 		this.fromTime = back.fromTime;
 		this.to = back.to;
@@ -153,109 +121,45 @@ export class PlanuEventFilters extends LitElement {
 	}
 
 	override render() {
-		const filtered =
-			this.searchTerm !== "" ||
-			this.from !== "" ||
-			this.to !== "" ||
-			this.ownership !== "all" ||
-			this.tags.length > 0;
+		return this.#rail.matches ? this.#renderRail() : this.#renderToolbar();
+	}
+
+	#renderRail() {
+		// The search sits apart, over the list (HU-1000); DOM order follows the
+		// columns: rail first.
+		return html`
+			<aside aria-label=${msg("Filters")}>
+				${this.#renderPanel("vertical")}
+				${this.#filtered ? this.#renderClear() : nothing}
+			</aside>
+			<form role="search" @submit=${this.#onSubmit}>
+				${this.#renderSearch()}
+			</form>
+		`;
+	}
+
+	#renderToolbar() {
 		const count = countDrawerFilters({
 			ownership: this.ownership,
+			preset: this.#preset,
 			from: this.from,
 			to: this.to,
 			tags: this.tags,
 		});
 
+		// Clear sits outside the drawer, so a lone search stays clearable, and
+		// outside the search field, so it never covers what is typed (HU-1399).
 		return html`
 			<form role="search" @submit=${this.#onSubmit}>
-				<wa-input
-					type="search"
-					name="search"
-					autocomplete="off"
-					label=${msg("Search")}
-					placeholder=${msg("Search events")}
-					enterkeyhint="search"
-					.value=${this.searchTerm}
-					@input=${this.#onSearch}
-				>
-					${
-						// End slot, outside the drawer: a lone search stays clearable.
-						filtered
-							? html`<wa-button
-									slot="end"
-									class="clear"
-									appearance="plain"
-									size="xs"
-									@click=${this.#clear}
-								>
-									${msg("Clear filters")}
-								</wa-button>`
-							: nothing
-					}
-				</wa-input>
+				${this.#renderSearch()}
 
 				<wa-drawer
 					label=${msg("Filters")}
 					.open=${this.drawerOpen}
 					@wa-after-hide=${this.#onDrawerHidden}
 				>
-				<div class="drawer-body">
-				<wa-radio-group
-					label=${msg("Show")}
-					orientation="horizontal"
-					.value=${this.ownership}
-					@change=${this.#onOwnership}
-				>
-					<wa-radio appearance="button" value="all">${msg("All")}</wa-radio>
-					<wa-radio appearance="button" value="mine">${msg("Mine")}</wa-radio>
-					<wa-radio appearance="button" value="shared">
-						${msg("Shared with me")}
-					</wa-radio>
-				</wa-radio-group>
-
-				<div class="date-time-group">
-					<wa-input
-						type="date"
-						name="from"
-						autocomplete="off"
-						label=${msg("From")}
-						max=${ifDefined(this.to || undefined)}
-						.value=${this.from}
-						@change=${this.#onFrom}></wa-input>
-
-					<wa-input
-						type="time"
-						name="fromTime"
-						autocomplete="off"
-						label=${msg("From time")}
-						.value=${this.fromTime}
-						@change=${this.#onFromTime}></wa-input>
-				</div>
-
-				<div class="date-time-group">
-					<wa-input
-						type="date"
-						name="to"
-						autocomplete="off"
-						label=${msg("To")}
-						min=${ifDefined(this.from || undefined)}
-						.value=${this.to}
-						@change=${this.#onTo}></wa-input>
-
-					<wa-input
-						type="time"
-						name="toTime"
-						autocomplete="off"
-						label=${msg("To time")}
-						.value=${this.toTime}
-						@change=${this.#onToTime}></wa-input>
-				</div>
-
-				${this.#renderTags()}
-				<!-- How the list is shown (view, order, export): whoever holds the
-				     list puts it here, so the toolbar stays one row (#777). -->
-				<slot name="list-options"></slot>
-				</div>
+					${this.#renderPanel("horizontal")}
+					${this.#renderResults()}
 				</wa-drawer>
 
 				<wa-button
@@ -265,13 +169,146 @@ export class PlanuEventFilters extends LitElement {
 				>
 					${count > 0 ? msg(str`Filters (${count})`) : msg("Filters")}
 				</wa-button>
+				${this.#filtered ? this.#renderClear() : nothing}
 			</form>
 		`;
+	}
+
+	get #filtered(): boolean {
+		return (
+			this.searchTerm !== "" ||
+			this.#preset !== undefined ||
+			this.from !== "" ||
+			this.to !== "" ||
+			this.ownership !== "all" ||
+			this.tags.length > 0
+		);
+	}
+
+	get #preset(): DateRangePreset | undefined {
+		return this.when === "custom" ? undefined : this.when;
+	}
+
+	#renderSearch() {
+		return html`<wa-input
+			type="search"
+			name="search"
+			autocomplete="off"
+			label=${msg("Search")}
+			placeholder=${msg("Search plans")}
+			enterkeyhint="search"
+			.value=${this.searchTerm}
+			@input=${this.#onSearch}
+		></wa-input>`;
+	}
+
+	#renderClear() {
+		return html`<wa-button
+			class="clear"
+			appearance="plain"
+			@click=${this.#clear}
+		>
+			${msg("Clear filters")}
+		</wa-button>`;
+	}
+
+	/**
+	 * Ownership, dates and tags: the drawer or rail body.
+	 */
+	#renderPanel(orientation: "horizontal" | "vertical") {
+		return html`<div class="drawer-body">
+			<wa-radio-group
+				label=${msg("Show")}
+				orientation=${orientation}
+				.value=${this.ownership}
+				@change=${this.#onOwnership}
+			>
+				<wa-radio appearance="button" value="all">${msg("All")}</wa-radio>
+				<wa-radio appearance="button" value="mine">${msg("Mine")}</wa-radio>
+				<wa-radio appearance="button" value="shared">
+					${msg("Shared with me")}
+				</wa-radio>
+			</wa-radio-group>
+
+			${this.#renderWhen()}
+			${this.when === "custom" ? this.#renderDates() : nothing}
+			${this.#renderTags()}		</div>`;
+	}
+
+	/** Toggle buttons: a second radio group would pose as another «Show». */
+	#renderWhen() {
+		const options: [When, string][] = [
+			["weekend", msg("This weekend")],
+			["month", msg("This month")],
+			["custom", msg("Choose dates")],
+		];
+		return html`<div class="wa-stack wa-gap-2xs" role="group" aria-label=${msg("When")}>
+			${options.map(
+				([value, label]) => html`<button
+					type="button"
+					class=${this.when === value ? "wa-brand" : "wa-outlined"}
+					aria-pressed=${this.when === value}
+					@click=${() => this.#pickWhen(value)}
+				>${label}</button>`,
+			)}
+		</div>`;
+	}
+
+	#renderDates() {
+		return html`<div class="date-time-group">
+				<wa-input
+					type="date"
+					name="from"
+					autocomplete="off"
+					label=${msg("From")}
+					max=${ifDefined(this.to || undefined)}
+					.value=${this.from}
+					@change=${this.#onFrom}></wa-input>
+
+				<wa-input
+					type="time"
+					name="fromTime"
+					autocomplete="off"
+					label=${msg("From time")}
+					.value=${this.fromTime}
+					@change=${this.#onFromTime}></wa-input>
+			</div>
+
+			<div class="date-time-group">
+				<wa-input
+					type="date"
+					name="to"
+					autocomplete="off"
+					label=${msg("To")}
+					min=${ifDefined(this.from || undefined)}
+					.value=${this.to}
+					@change=${this.#onTo}></wa-input>
+
+				<wa-input
+					type="time"
+					name="toTime"
+					autocomplete="off"
+					label=${msg("To time")}
+					.value=${this.toTime}
+					@change=${this.#onToTime}></wa-input>
+			</div>`;
 	}
 
 	#openDrawer(): void {
 		this.drawerOpen = true;
 	}
+
+	#renderResults() {
+		if (this.matchCount === undefined) return nothing;
+		return renderResultsButton(this.matchCount, {
+			show: this.#closeDrawer,
+			clear: this.#reset,
+		});
+	}
+
+	readonly #closeDrawer = (): void => {
+		this.drawerOpen = false;
+	};
 
 	/** Escape, the close button and the backdrop close it from inside; the
 	 * state follows, or the next «Filters» click would set `open` to the value
@@ -327,7 +364,7 @@ export class PlanuEventFilters extends LitElement {
 
 		return html`<wa-checkbox-group
 			label=${msg("Tags")}
-			hint=${msg("An event must have all the tags you pick.")}
+			hint=${msg("A plan must have all the tags you pick.")}
 			orientation="horizontal"
 		>
 			${repeat(
@@ -400,15 +437,23 @@ export class PlanuEventFilters extends LitElement {
 		this.#emit();
 	}
 
-	#clear(): void {
-		this.searchTerm = "";
+	/** Pressing the pressed option again removes the date filter. */
+	#pickWhen(chosen: When): void {
+		if (this.when === chosen) this.#clearWhen();
+		else this.when = chosen;
+		this.#emit();
+	}
+
+	#clearWhen(): void {
+		this.when = undefined;
 		this.from = "";
 		this.fromTime = "";
 		this.to = "";
 		this.toTime = "";
-		this.ownership = "all";
-		this.tags = [];
-		this.#emit();
+	}
+
+	#clear(): void {
+		this.#reset();
 		// The button leaves the DOM now: without this, focus falls to the body
 		// and a keyboard user is thrown back to the top of the page.
 		this.shadowRoot
@@ -416,11 +461,45 @@ export class PlanuEventFilters extends LitElement {
 			?.focus();
 	}
 
+	readonly #reset = (): void => {
+		this.searchTerm = "";
+		this.#clearWhen();
+		this.ownership = "all";
+		this.tags = [];
+		this.#emit();
+	};
+
+	/**
+	 * An empty time means the whole day. A single date without a time also
+	 * supplies the other end, so that day is covered in full; with a time, the
+	 * range stays open. A time without its date is ignored.
+	 *
+	 * "to" rounds to the end of its minute: a "to" of 20:00 still catches
+	 * something that happened at 20:00:30.
+	 */
+	#dateRange(): DateRange {
+		// Worked out on every emit, so a restored preset follows today.
+		const preset = this.#preset;
+		if (preset) return rangeFor(preset, new Date());
+
+		const { from, fromTime, to, toTime } = this;
+		const start = from || (!toTime && to);
+		const end = to || (!fromTime && from);
+		return {
+			// An empty date input is "", which as a Date would be invalid.
+			from: start
+				? new Date(`${start}T${(from && fromTime) || "00:00"}`)
+				: null,
+			to: end ? new Date(`${end}T${(to && toTime) || "23:59"}:59`) : null,
+		};
+	}
+
 	#emit(): void {
 		if (this.ownerId) {
 			remembered = {
 				ownerId: this.ownerId,
 				searchTerm: this.searchTerm,
+				when: this.when,
 				from: this.from,
 				fromTime: this.fromTime,
 				to: this.to,
@@ -434,20 +513,7 @@ export class PlanuEventFilters extends LitElement {
 				detail: {
 					searchTerm: this.searchTerm,
 					ownership: this.ownership,
-					// An empty date input is "", which as a Date would be invalid.
-					// An empty time means the whole day, same as before this field
-					// existed: "00:00:00" for the start of the range and "23:59:59"
-					// for its end — exactly today's default, so no regression for
-					// anyone who never touches these two fields. A time that is
-					// present rounds to the start of that minute for "from" and the
-					// end of it for "to": a "to" of 20:00 still catches something
-					// that happened at 20:00:30.
-					from: this.from
-						? new Date(`${this.from}T${this.fromTime || "00:00"}:00`)
-						: null,
-					to: this.to
-						? new Date(`${this.to}T${this.toTime || "23:59"}:59`)
-						: null,
+					...this.#dateRange(),
 					tags: [...this.tags],
 				},
 				bubbles: true,

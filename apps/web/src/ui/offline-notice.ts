@@ -14,10 +14,7 @@ export class PlanuOfflineNotice extends LitElement {
 	static override styles = [
 		webAwesomeStyles,
 		css`
-		:host {
-			display: block;
-		}
-		[role="status"]:not(:empty) {
+		div:not(:empty) {
 			padding: var(--wa-space-s) var(--wa-space-l);
 			background: var(--wa-color-surface-raised);
 			border-block-end: var(--wa-border-width-s) solid
@@ -55,7 +52,7 @@ export class PlanuOfflineNotice extends LitElement {
 			this.online
 				? ""
 				: msg(
-						"You are offline. You can still see and edit your events; the changes are sent when the connection returns.",
+						"You are offline. You cannot create plans; changes are sent later.",
 					)
 		}</div>`;
 	}

@@ -10,11 +10,11 @@ on:
 permissions:
   contents: read
 
-# Una ejecución por rama: si llegan varios push seguidos, sólo importa el último.
-# El despliegue tiene su propio grupo más abajo, porque ahí cancelar sí duele.
+# One run per branch: on a PR only the latest push matters. On main nothing is
+# cancelled, because this group cancels the whole run, `deploy` job included.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
@@ -28,11 +28,11 @@ jobs:
 
     env:
       # Los tests hablan sólo con los emuladores, así que estos valores no
-      # necesitan ser reales; el projectId sí debe coincidir con firebase.json.
+      # necesitan ser reales; el projectId sí debe coincidir con el de los emuladores.
       VITE_FIREBASE_API_KEY: demo-api-key
-      VITE_FIREBASE_AUTH_DOMAIN: planu-app.firebaseapp.com
-      VITE_FIREBASE_PROJECT_ID: planu-app
-      VITE_FIREBASE_STORAGE_BUCKET: planu-app.firebasestorage.app
+      VITE_FIREBASE_AUTH_DOMAIN: demo-planu.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-planu
+      VITE_FIREBASE_STORAGE_BUCKET: demo-planu.firebasestorage.app
       VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
       VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
       VITE_AI_CLOUD_FALLBACK: "false"
@@ -45,13 +45,13 @@ jobs:
           node-version: 24
           cache: npm
 
-      # Los emuladores de Firestore y Storage corren sobre la JVM. 21 como
-      # mínimo: firebase-tools 15 rechaza cualquier versión anterior y aborta
-      # con «no longer supports Java version before 21».
+      # Los emuladores de Firestore y Storage corren sobre la JVM. 25 como
+      # mínimo: firebase-tools 16 rechaza cualquier versión anterior y aborta
+      # con «no longer supports Java version before 25».
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       # `npm ci` y no `npm run setup`: las skills del agente no hacen falta aquí
       # y traerlas metería red y tiempo sin aportar nada a la verificación.
@@ -90,7 +90,7 @@ jobs:
           nproc
           vmstat 1 > vmstat.log &
           VMSTAT_PID=$!
-          npx firebase emulators:exec --project planu-app \
+          npx firebase emulators:exec --project demo-planu \
             --only auth,firestore,storage \
             "npm run test:coverage && npm run test:rules"
           kill "$VMSTAT_PID" 2>/dev/null || true
@@ -109,22 +109,23 @@ jobs:
           path: vmstat.log
           retention-days: 7
 
-  # Informativo, no es una puerta: `continue-on-error` hace que su fallo no
-  # marque el workflow en rojo, y `deploy` no depende de él (sólo de `verify`).
-  # Vuelve para medir el cuelgue intermitente en `/app/login` con trazas en la
-  # mano en vez de a ciegas; ver docs/spec-ci-e2e-reliability.md. Cuando la
-  # suite sea fiable, se quita `continue-on-error` y se añade a `needs` de
-  # `deploy`.
+  # A required gate: a failure in any shard turns the workflow red and `deploy`
+  # does not run. Traces are kept on failure to diagnose it; see
+  # docs/spec-ci-e2e-reliability.md.
   e2e:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 30
+    # Repartido en particiones, cada runner con sus emuladores, para acortar el job.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
 
     env:
       VITE_FIREBASE_API_KEY: demo-api-key
-      VITE_FIREBASE_AUTH_DOMAIN: planu-app.firebaseapp.com
-      VITE_FIREBASE_PROJECT_ID: planu-app
-      VITE_FIREBASE_STORAGE_BUCKET: planu-app.firebasestorage.app
+      VITE_FIREBASE_AUTH_DOMAIN: demo-planu.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-planu
+      VITE_FIREBASE_STORAGE_BUCKET: demo-planu.firebasestorage.app
       VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
       VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
       VITE_AI_CLOUD_FALLBACK: "false"
@@ -138,7 +139,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - run: npm ci
       - run: npx playwright install --with-deps chromium
 
@@ -146,15 +147,15 @@ jobs:
       # config (`on-first-retry`) no graba nunca nada.
       - name: Tests e2e con emuladores
         run: |
-          npx firebase emulators:exec --project planu-app \
+          npx firebase emulators:exec --project demo-planu \
             --only auth,firestore,storage \
-            "npm run test:e2e --workspace @planu/web -- --trace retain-on-failure"
+            "npm run test:e2e --workspace @planu/web -- --trace retain-on-failure --shard=${{ matrix.shard }}/3"
 
       - name: Trazas de Playwright si algo falla
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: apps/web/test-results/
           retention-days: 7
 
@@ -164,9 +165,9 @@ jobs:
 
     env:
       VITE_FIREBASE_API_KEY: demo-api-key
-      VITE_FIREBASE_AUTH_DOMAIN: planu-app.firebaseapp.com
-      VITE_FIREBASE_PROJECT_ID: planu-app
-      VITE_FIREBASE_STORAGE_BUCKET: planu-app.firebasestorage.app
+      VITE_FIREBASE_AUTH_DOMAIN: demo-planu.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-planu
+      VITE_FIREBASE_STORAGE_BUCKET: demo-planu.firebasestorage.app
       VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
       VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
       VITE_AI_CLOUD_FALLBACK: "false"
@@ -196,10 +197,19 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
       - run: npm ci
       - run: npm run build --workspace @planu/functions
       - run: npm run typecheck --workspace @planu/functions
-      - run: npm test --workspace @planu/functions
+      - run: npm run test --workspace @planu/functions
+      - name: Tests de functions con emuladores
+        run: |
+          npx firebase emulators:exec --config firebase.e2e.json --project demo-planu \
+            --only firestore,storage \
+            "npm run test:emulators --workspace @planu/functions"
 
   # HU-436: dependency audit. Production dependencies only, and only high and
   # critical advisories, so a moderate one in a dev tool cannot block a PR.
@@ -216,7 +226,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, e2e, functions]
     runs-on: ubuntu-latest
 
     permissions:
@@ -237,9 +247,11 @@ jobs:
       VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
       VITE_FIREBASE_APP_ID: 1:854295039681:web:1181b841906dba24160e40
       VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
+      VITE_FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY }}
       VITE_AI_CLOUD_FALLBACK: "false"
       VITE_APP_CHECK_SITE_KEY: ${{ vars.VITE_APP_CHECK_SITE_KEY }}
       VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      VITE_WEBMCP_ORIGIN_TRIAL_TOKEN: ${{ vars.VITE_WEBMCP_ORIGIN_TRIAL_TOKEN }}
       VITE_RELEASE: ${{ github.sha }}
       SENTRY_UPLOAD: "true"
       SENTRY_ORG: jorge-del-casar
@@ -258,7 +270,7 @@ jobs:
       # devuelve credenciales que caducan con el job. No hay ninguna clave en
       # los secretos del repositorio. El proveedor sólo acepta tokens cuyo
       # `repository` sea jorgecasar/planu, así que no vale el de otro repo.
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           project_id: planu-app
           workload_identity_provider: projects/854295039681/locations/global/workloadIdentityPools/github/providers/planu
@@ -273,7 +285,8 @@ jobs:
           npx firebase deploy \
             --only hosting,functions,firestore,storage \
             --project planu-app \
-            --message "${{ github.sha }}"
+            --message "${{ github.sha }}" \
+            --force
 
       # Con `-L`, porque desde T25 la raíz redirige a /app y un 302 es la
       # respuesta correcta, no un fallo. Lo que se comprueba es lo que ve un

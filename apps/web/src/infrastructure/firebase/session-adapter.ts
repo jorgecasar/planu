@@ -75,6 +75,8 @@ const CODIGOS: Record<string, SessionErrorCode> = {
 	"auth/email-already-in-use": "email-already-in-use",
 	"auth/weak-password": "weak-password",
 	"auth/popup-closed-by-user": "popup-closed",
+	// Declining on Google's consent screen is the same choice.
+	"auth/user-cancelled": "popup-closed",
 	"auth/popup-blocked": "popup-blocked",
 	"auth/network-request-failed": "network-error",
 	"auth/too-many-requests": "too-many-requests",
@@ -106,15 +108,30 @@ export function toSessionError(cause: unknown): SessionError {
 export interface SessionAdapterOptions {
 	/** Closes Firestore and removes the local copy of the person's data. */
 	clearLocalData?: () => Promise<void>;
+	/** Runs on an explicit sign out, while the session still has its rights. */
+	beforeSignOut?: (uid: string) => Promise<void>;
 }
 
 export class FirebaseSessionAdapter implements SessionPort {
 	readonly #auth: Auth;
 	readonly #clearLocalData: SessionAdapterOptions["clearLocalData"];
 
+	readonly #beforeSignOut: SessionAdapterOptions["beforeSignOut"];
+
 	constructor(auth: Auth, options: SessionAdapterOptions = {}) {
 		this.#auth = auth;
 		this.#clearLocalData = options.clearLocalData;
+		this.#beforeSignOut = options.beforeSignOut;
+	}
+
+	/** Never rejects, and bounded: signing out must not hang on it. */
+	async #leave(): Promise<void> {
+		const uid = this.#auth.currentUser?.uid;
+		if (!uid) return;
+		await Promise.race([
+			this.#beforeSignOut?.(uid).catch(reportError),
+			new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+		]);
 	}
 
 	/** Never rejects: ending a session must not depend on the browser's storage. */
@@ -271,6 +288,7 @@ export class FirebaseSessionAdapter implements SessionPort {
 	}
 
 	async signOut(): Promise<void> {
+		await this.#leave();
 		// Before the session ends: the local copy is the signed-in person's, and
 		// the page leaves for the landing with a full load right after.
 		await this.#clearLocal();

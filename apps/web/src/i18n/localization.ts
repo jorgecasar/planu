@@ -1,6 +1,7 @@
 import { configureLocalization } from "@lit/localize";
 import { browserLocales, pickLocale } from "../domain/pick-locale.js";
 import {
+	allLocales,
 	sourceLocale,
 	targetLocales,
 } from "../generated/locales/locale-codes.js";
@@ -21,7 +22,7 @@ const { getLocale, setLocale } = configureLocalization({
 export { getLocale };
 
 /** Every language the interface knows how to serve. */
-export const availableLocales = [sourceLocale, ...targetLocales] as const;
+export const availableLocales = allLocales;
 
 /**
  * Sets the interface language based on the browser.
@@ -41,6 +42,7 @@ export async function initLocale(): Promise<string> {
 		await setLocale(locale);
 		return locale;
 	} catch {
+		// The source language is bundled: stay in English, not blank.
 		return sourceLocale;
 	}
 }

@@ -26,6 +26,7 @@ import {
 	authErrorField,
 	authErrorMessage,
 } from "../../domain/auth-errors.js";
+import { SessionError } from "../../domain/session-error.js";
 import { getLocale } from "../../i18n/localization.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 import { landingPathFor } from "./landing-path.js";
@@ -137,6 +138,7 @@ export class PlanuLoginView extends LitElement {
 	/** Field the error belongs to; none leaves it a notice above the form. */
 	@state() private errorAt: { form: FormName; field: AuthField } | null = null;
 
+	// The landing is outside the application: its link is plain, a full load.
 	override render() {
 		return html`
 			<wa-card>
@@ -217,19 +219,11 @@ export class PlanuLoginView extends LitElement {
 								label=${msg("Password")}
 								hint=${msg("At least 6 characters.")}
 								autocomplete="new-password"
+								.passwordToggle=${true}
 								required
 								minlength="6"
 								class=${this.#invalid("signup", "password")}
 							>${this.#errorHint("signup", "password")}</wa-input>
-							<wa-input
-								name="confirmPassword"
-								type="password"
-								label=${msg("Confirm password")}
-								autocomplete="new-password"
-								required
-								minlength="6"
-								class=${this.#invalid("signup", "confirmPassword")}
-							>${this.#errorHint("signup", "confirmPassword")}</wa-input>
 							<wa-button type="submit" variant="brand" ?disabled=${this.busy}>
 								${this.busy ? msg("Creating account…") : msg("Create account")}
 							</wa-button>
@@ -247,7 +241,6 @@ export class PlanuLoginView extends LitElement {
 						${msg("Continue with Google")}
 					</wa-button>
 				</div>
-				<!-- The landing is outside the application: a plain link, a full load. -->
 				<a slot="footer" data-test="back-to-landing" href=${landingPathFor(getLocale())}>${msg("Back to the home page")}</a>
 			</wa-card>
 		`;
@@ -399,6 +392,10 @@ export class PlanuLoginView extends LitElement {
 
 		signInWithGoogle(session)
 			.catch((cause: unknown) => {
+				// Closing the window is the person's choice, not a failure.
+				if (cause instanceof SessionError && cause.code === "popup-closed") {
+					return;
+				}
 				this.error = authErrorMessage(cause);
 			})
 			.finally(() => {

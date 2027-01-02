@@ -20,19 +20,14 @@
  *    cooperate.
  */
 
+import { stripCodeFence } from "../../domain/strip-code-fence.js";
 import { normalizeTag } from "../../domain/tags.js";
 import type { GenerateContent } from "./generate-event.js";
-import { stripCodeFence } from "./strip-code-fence.js";
 
 /** At most three, so as not to turn saving into a whole new form. */
 export const MAX_SUGGESTIONS = 3;
 
-/** Flat JSON schema for `responseConstraint`: a single key, an array of text. */
-export const TAG_SUGGESTION_SCHEMA = {
-	type: "object",
-	properties: { tags: { type: "array", items: { type: "string" } } },
-	required: ["tags"],
-} as const;
+export { TAG_SUGGESTION_SCHEMA } from "./tag-suggestion-schema.js";
 
 export interface SuggestTagsInput {
 	title: string;
@@ -96,6 +91,7 @@ export function parseSuggestedTags(
 	try {
 		raw = JSON.parse(stripCodeFence(text));
 	} catch {
+		// Invalid JSON means no suggestions: nobody is waiting on them.
 		return [];
 	}
 
@@ -146,6 +142,7 @@ export async function suggestTagsWithAi(
 		const text = await generate([{ text: suggestTagsPrompt(input) }]);
 		return parseSuggestedTags(text, input.knownTags, input.chosenTags);
 	} catch {
+		// Suggestions are optional: a failed request offers none.
 		return [];
 	}
 }

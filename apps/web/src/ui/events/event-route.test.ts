@@ -97,12 +97,28 @@ test("quien tiene rol de editor también llega a editar el evento", async () => 
 	expect(edit.el.querySelector("planu-event-editor")).not.toBeNull();
 });
 
-test("guardar o cancelar la edición vuelve a la lista sin apilar historial", async () => {
+test("guardar o cancelar la edición vuelve a la página del evento sin apilar historial", async () => {
 	const { el, navigations } = await mount("mine/edit");
 	el.querySelector("planu-event-editor")?.dispatchEvent(
 		new CustomEvent("planu-editor-close"),
 	);
-	expect(navigations).toEqual([{ path: "/app", replace: true }]);
+	expect(navigations).toEqual([{ path: "/app/events/mine", replace: true }]);
+});
+
+test("al navegar entre dos de estas páginas relee la dirección", async () => {
+	const { el } = await mount("mine/edit");
+	// The shell changes the address after the event has bubbled past the route.
+	el.addEventListener("planu-navigate", (e) =>
+		window.history.replaceState(null, "", (e as CustomEvent).detail.path),
+	);
+	el.querySelector("planu-event-editor")?.dispatchEvent(
+		new CustomEvent("planu-editor-close"),
+	);
+	await vi.waitFor(
+		() => expect(el.querySelector("planu-event-page")).not.toBeNull(),
+		{ timeout: 5000 },
+	);
+	expect(el.querySelector("planu-event-editor")).toBeNull();
 });
 
 /** The page arrives in its own chunk: wait for it to be on screen. */
@@ -167,17 +183,20 @@ test("si el evento desaparece sin que lo borre esta página, lo dice", async () 
 	el.eventsSnapshot = { status: "ready", events: [] };
 	el.requestUpdate();
 	await el.updateComplete;
-	expect(el.querySelector("h2")?.textContent).toMatch(/Event not found/);
+	expect(el.querySelector("h2")?.textContent).toMatch(/Plan not found/);
 	expect(navigations).toEqual([]);
 });
 
-test("un id que no existe enseña «Evento no encontrado» con un enlace a la lista", async () => {
+test("un id que no existe enseña «Plan no encontrado» con el enlace ‹ Planes a la lista", async () => {
 	for (const rest of ["nope/edit", "nope", "nope/other"]) {
 		const { el, navigations } = await mount(rest);
 		expect(el.querySelector("h2")?.textContent).toMatch(
-			/Event not found|Evento no encontrado/,
+			/Plan not found|Plan no encontrado/,
 		);
-		expect(el.querySelector("a[href='/app']")).not.toBeNull();
+		const back = el.querySelector("a[href='/app']");
+		expect(back).not.toBeNull();
+		expect(back?.textContent?.replace(/\s+/g, " ").trim()).toBe("‹ Plans");
+		expect(back?.querySelector('[aria-hidden="true"]')?.textContent).toBe("‹");
 		expect(navigations).toEqual([]);
 		el.remove();
 	}

@@ -1,6 +1,32 @@
 import type { FirebaseApp } from "firebase/app";
 import type { AppCheck } from "firebase/app-check";
-import { APP_CHECK_SITE_KEY, localBackends } from "../config.js";
+import type { Functions } from "firebase/functions";
+import {
+	APP_CHECK_SITE_KEY,
+	functionsEmulatorPort,
+	localBackends,
+} from "../config.js";
+
+/** Same region as the functions (`apps/functions/src/region.ts`). */
+export const FUNCTIONS_REGION = "europe-west1";
+
+/** `connectFunctionsEmulator` must run once per instance, before any call. */
+const connected = new WeakSet<Functions>();
+
+/**
+ * The app's Functions, for the callables that enforce App Check. The SDK loads
+ * on demand; with local backends it points at the emulator, if one has a port.
+ */
+export async function loadFunctions(app: FirebaseApp) {
+	const sdk = await import("firebase/functions");
+	const functions = sdk.getFunctions(app, FUNCTIONS_REGION);
+	const port = localBackends() ? functionsEmulatorPort() : undefined;
+	if (port !== undefined && !connected.has(functions)) {
+		sdk.connectFunctionsEmulator(functions, "localhost", port);
+		connected.add(functions);
+	}
+	return { functions, httpsCallable: sdk.httpsCallable };
+}
 
 /**
  * One start per app, shared by the app startup and the cloud AI adapter:

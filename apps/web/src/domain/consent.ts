@@ -35,6 +35,7 @@ function parse(raw: string | null, now: number): ConsentState {
 		if (at > now || now - at >= CONSENT_TTL_MS) return "unset";
 		return decision;
 	} catch {
+		// A corrupt record counts as no decision: ask again.
 		return "unset";
 	}
 }
@@ -113,6 +114,7 @@ export function appConsent(): ConsentStore {
 			// Merely reading `localStorage` can throw when storage is blocked.
 			storage = localStorage;
 		} catch {
+			// Blocked storage: the decision lives in memory for this page.
 			storage = undefined;
 		}
 		shared = createConsentStore(storage);

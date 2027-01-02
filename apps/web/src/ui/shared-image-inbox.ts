@@ -35,12 +35,6 @@ export function claimShared(): Promise<Shared | null> | undefined {
 	return taken?.catch(() => null);
 }
 
-/** The shared image, once; `null` when none was shared or it was already taken. */
-export async function claimSharedImage(): Promise<File | null> {
-	const item = await claimShared();
-	return item instanceof File ? item : null;
-}
-
 /**
  * Whether the address says something was shared, and removes the flag from it
  * (`replaceState`, so Back does not return to it and a reload does not look

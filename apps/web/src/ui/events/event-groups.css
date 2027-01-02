@@ -1,0 +1,117 @@
+:host {
+	display: block;
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+	gap: var(--wa-space-l);
+	margin-block-start: var(--wa-space-l);
+}
+
+.group-title {
+	margin-block: var(--wa-space-xl) 0;
+	font-size: var(--wa-font-size-l);
+}
+
+/* The first one doesn't separate from the filter any more than the grid already does. */
+section:first-child .group-title {
+	margin-block-start: var(--wa-space-l);
+}
+
+/* `Intl` writes some languages' month names in lower case. */
+.by-month .group-title::first-letter {
+	text-transform: uppercase;
+}
+
+/* One line on a phone (#801): the title keeps the whole text. */
+.group-help {
+	margin: var(--wa-space-2xs) 0 0;
+	color: var(--wa-color-text-quiet);
+	font-size: var(--wa-font-size-s);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* A day: its date on the left, its cards beside it (#806). */
+.day-group {
+	display: grid;
+	grid-template-columns: 2.75rem minmax(0, 1fr);
+	gap: var(--wa-space-s);
+	align-items: start;
+}
+
+/* Not stretched to the row's height, so it has room to stick. */
+.day-date {
+	position: sticky;
+	inset-block-start: var(--wa-space-s);
+	display: grid;
+	justify-items: center;
+	line-height: var(--wa-line-height-condensed);
+}
+
+.day {
+	font-size: var(--wa-font-size-xl);
+	font-weight: var(--wa-font-weight-bold);
+	font-variant-numeric: tabular-nums;
+}
+
+.month {
+	font-size: var(--wa-font-size-xs);
+	text-transform: uppercase;
+}
+
+.day-events {
+	display: grid;
+	gap: var(--wa-space-l);
+	min-inline-size: 0;
+}
+
+/* No date beside them (ideas), no column kept for one (#1345). */
+.day-events:only-child {
+	grid-column: 1 / -1;
+}
+
+wa-details {
+	margin-block-start: var(--wa-space-m);
+}
+
+/* Tablet and small desktop (HU-979): one column, no wider than a card reads. */
+@media (768px <= width < 1280px) {
+	:host {
+		max-inline-size: 600px;
+		margin-inline: auto;
+	}
+
+	.grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Wide (HU-979): every section spans both columns and shares them. */
+@media (width >= 1280px) {
+	:host {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 600px));
+		justify-content: center;
+		align-items: start;
+		column-gap: var(--wa-space-l);
+	}
+
+	section {
+		grid-column: 1 / -1;
+		min-inline-size: 0;
+	}
+
+	.grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+	}
+
+	/* «Next up» is one card: its grid is just the first column. */
+	.next .grid {
+		grid-template-columns: minmax(0, 1fr);
+		max-inline-size: calc((100% - var(--wa-space-l)) / 2);
+	}
+}

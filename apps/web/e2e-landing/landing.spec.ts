@@ -13,20 +13,22 @@ const LOCALES = [
 	{
 		path: "/",
 		lang: "en",
-		heading: "Plan your events. Share them only with the people you choose.",
-		title: "planu — Plan your events, privately",
+		heading:
+			"Your plans, organised. Share them only with the people you choose.",
+		title: "planu — Your plans, privately",
 	},
 	{
 		path: "/en/",
 		lang: "en",
-		heading: "Plan your events. Share them only with the people you choose.",
-		title: "planu — Plan your events, privately",
+		heading:
+			"Your plans, organised. Share them only with the people you choose.",
+		title: "planu — Your plans, privately",
 	},
 	{
 		path: "/es/",
 		lang: "es",
-		heading: "Planifica tus eventos. Compártelos solo con quien tú elijas.",
-		title: "planu — Planifica tus eventos, en privado",
+		heading: "Tus planes, en orden. Compártelos solo con quien tú elijas.",
+		title: "planu — Tus planes, en privado",
 	},
 ];
 
@@ -398,9 +400,9 @@ for (const [path, locale, other] of [
 }
 
 for (const [path, description] of [
-	["/", /^Create, search and filter events/],
-	["/en/", /^Create, search and filter events/],
-	["/es/", /^Crea, busca y filtra eventos/],
+	["/", /^Create, search and filter plans/],
+	["/en/", /^Create, search and filter plans/],
+	["/es/", /^Crea, busca y filtra planes/],
 ] as const) {
 	test(`el JSON-LD de ${path} describe planu en el idioma de la página`, async ({
 		page,
@@ -629,7 +631,7 @@ test("privacy.html no afirma lo que el código ya no hace (HU-431)", async ({
 		body.getByText("off entirely unless", { exact: false }),
 	).toHaveCount(0);
 	// La fecha es la de esta revisión, no la del prototipo.
-	await expect(page.getByText("Last updated: 23 November 2026")).toBeVisible();
+	await expect(page.getByText("Last updated: 31 December 2026")).toBeVisible();
 	await expect(page.getByText("22 August 2026", { exact: false })).toHaveCount(
 		0,
 	);
@@ -938,8 +940,8 @@ for (const { path, cta, signIn } of [
 		await page.goto(path);
 		await expect(page.locator(".closing h2")).toHaveText(
 			path === "/es/"
-				? "Empieza con tu primer evento"
-				: "Start with your first event",
+				? "Empieza con tu primer plan"
+				: "Start with your first plan",
 		);
 		const links = page.locator("footer a");
 		expect(await links.count()).toBeGreaterThanOrEqual(3);
@@ -982,7 +984,7 @@ const BENEFITS = [
 		h3s: [
 			"Private until you say so",
 			"Viewer or editor, you choose",
-			"From a poster or a text to an event",
+			"From a poster or a text to a plan",
 			"To your calendar",
 		],
 	},
@@ -992,7 +994,7 @@ const BENEFITS = [
 		h3s: [
 			"Privado hasta que tú digas",
 			"Lector o editor, tú eliges",
-			"De un cartel o un texto al evento",
+			"De un cartel o un texto al plan",
 			"A tu calendario",
 		],
 	},
@@ -1035,7 +1037,7 @@ const STEPS = [
 		stepsH2: "How to start",
 		steps: [
 			"Create your account",
-			"Add your first event",
+			"Add your first plan",
 			"Share it or take it with you",
 		],
 	},
@@ -1044,7 +1046,7 @@ const STEPS = [
 		stepsH2: "Cómo empezar",
 		steps: [
 			"Crea tu cuenta",
-			"Añade tu primer evento",
+			"Añade tu primer plan",
 			"Compártelo o llévatelo contigo",
 		],
 	},
@@ -1094,19 +1096,19 @@ for (const { path, stepsH2, steps } of STEPS) {
 const RULES = [
 	{
 		path: "/",
-		h2: "Your events, your rules",
+		h2: "Your plans, your rules",
 		roles: ["You", "Editor", "Viewer"],
 		editor: "Reads and edits the content. Can't invite or delete.",
 		viewer: "Only reads.",
-		note: "Anyone can leave an event that was shared with them, and you can delete your account whenever you want.",
+		note: "Anyone can leave a plan that was shared with them, and you can delete your account whenever you want.",
 	},
 	{
 		path: "/es/",
-		h2: "Tus eventos, tus reglas",
+		h2: "Tus planes, tus reglas",
 		roles: ["Tú", "Editor", "Lector"],
 		editor: "Lee y edita el contenido. No puede invitar ni borrar.",
 		viewer: "Solo lee.",
-		note: "Cualquiera puede salir de un evento que le hayan compartido, y tú puedes borrar tu cuenta cuando quieras.",
+		note: "Cualquiera puede salir de un plan que le hayan compartido, y tú puedes borrar tu cuenta cuando quieras.",
 	},
 ];
 
@@ -1275,7 +1277,7 @@ test("el hero en español usa la captura en español, de 1200×675 y bajo 60 KB"
 	await page.goto("/es/");
 	const img = page.locator("figure.hero-figure img");
 	await expect(img).toHaveAttribute("src", "/assets/landing/hero-es.webp");
-	await expect(img).toHaveAttribute("alt", /lista de eventos de planu/);
+	await expect(img).toHaveAttribute("alt", /lista de planes de planu/);
 	const response = await request.get("/assets/landing/hero-es.webp");
 	expect(response.status()).toBe(200);
 	expect((await response.body()).length).toBeLessThan(60 * 1024);

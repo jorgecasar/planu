@@ -24,6 +24,7 @@ const anEvent = (): StoredEvent => ({
 	userId: OWNER,
 	memberIds: [OWNER, EDITOR, VIEWER],
 	allDay: true,
+	isPublic: false,
 	tags: [],
 	roles: { [EDITOR]: "editor", [VIEWER]: "viewer" },
 });

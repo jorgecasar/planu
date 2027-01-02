@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import type { ErrorReporterPort } from "../application/ports/error-reporter.js";
 import {
 	CACHE_OWNER_KEY,
 	clearLocalCache,
@@ -7,6 +8,14 @@ import {
 	wipeFirestoreDatabases,
 } from "./local-cache.js";
 import { COVER_CACHE, SHARE_CACHE } from "./service-worker/sw-core.js";
+
+const CONTEXT_TAG = /^[a-z][a-z0-9-]+$/;
+
+function fakeErrorReporter() {
+	const report = vi.fn<ErrorReporterPort["report"]>();
+	const errorReporter: ErrorReporterPort = { report };
+	return { errorReporter, report };
+}
 
 /** An IndexedDB factory that remembers which databases it was asked to drop. */
 function fakeIdb(names: string[], outcome: "success" | "blocked" = "success") {
@@ -373,4 +382,266 @@ test("the same person signing in keeps the image they just shared", async () => 
 	await prepareLocalCache("me", { idb: undefined, storage });
 	expect(await caches.keys()).toContain(SHARE_CACHE);
 	await caches.delete(SHARE_CACHE);
+});
+
+test("prepareLocalCache reports unexpected storage read errors and still wipes safely", async () => {
+	const cause = new Error("unexpected storage read");
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const storage = {
+		getItem: () => {
+			throw cause;
+		},
+		setItem: vi.fn(),
+		removeItem: vi.fn(),
+	} as unknown as Storage;
+	const { errorReporter, report } = fakeErrorReporter();
+
+	const usable = await prepareLocalCache("MARKER_UID_READ", {
+		idb,
+		storage,
+		covers: undefined,
+		errorReporter,
+	});
+
+	expect(usable).toBe(true);
+	expect(deleted).toHaveLength(1);
+	expect(report).toHaveBeenCalledWith(
+		cause,
+		expect.stringMatching(CONTEXT_TAG),
+	);
+	expect(report.mock.calls[0]?.[1]).not.toContain("MARKER_UID_READ");
+});
+
+test("prepareLocalCache reports unexpected storage write errors while degrading cleanly", async () => {
+	const cause = new Error("unexpected storage write");
+	const { idb } = fakeIdb([]);
+	const storage = {
+		getItem: () => "MARKER_UID_WRITE",
+		setItem: () => {
+			throw cause;
+		},
+		removeItem: vi.fn(),
+	} as unknown as Storage;
+	const { errorReporter, report } = fakeErrorReporter();
+
+	const usable = await prepareLocalCache("MARKER_UID_WRITE", {
+		idb,
+		storage,
+		covers: undefined,
+		errorReporter,
+	});
+
+	expect(usable).toBe(true);
+	expect(report).toHaveBeenCalledWith(
+		cause,
+		expect.stringMatching(CONTEXT_TAG),
+	);
+	expect(report.mock.calls[0]?.[1]).not.toContain("MARKER_UID_WRITE");
+});
+
+test("prepareLocalCache reports unexpected IndexedDB listing errors", async () => {
+	const cause = new Error("unexpected idb failure");
+	const idb = {
+		databases: () => Promise.reject(cause),
+		deleteDatabase: vi.fn(),
+	} as unknown as IDBFactory;
+	const { storage } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+	const { errorReporter, report } = fakeErrorReporter();
+	const error = vi.spyOn(console, "error").mockImplementation(() => {});
+	try {
+		const usable = await prepareLocalCache("uid-b", {
+			idb,
+			storage,
+			covers: undefined,
+			errorReporter,
+		});
+
+		expect(usable).toBe(false);
+		expect(report).toHaveBeenCalledWith(
+			cause,
+			expect.stringMatching(CONTEXT_TAG),
+		);
+	} finally {
+		error.mockRestore();
+	}
+});
+
+test("clearLocalCache reports unexpected storage removal errors", async () => {
+	const cause = new Error("unexpected storage remove");
+	const storage = {
+		getItem: vi.fn(() => null),
+		setItem: vi.fn(),
+		removeItem: () => {
+			throw cause;
+		},
+	} as unknown as Storage;
+	const { errorReporter, report } = fakeErrorReporter();
+
+	await clearLocalCache({
+		idb: undefined,
+		storage,
+		covers: undefined,
+		errorReporter,
+	});
+
+	expect(report).toHaveBeenCalledWith(
+		cause,
+		expect.stringMatching(CONTEXT_TAG),
+	);
+});
+
+test("clearLocalCache reports unexpected cover cache deletion errors", async () => {
+	const cause = new Error("unexpected cache delete");
+	const covers = {
+		delete: async () => {
+			throw cause;
+		},
+	} as unknown as CacheStorage;
+	const { errorReporter, report } = fakeErrorReporter();
+
+	await clearLocalCache({
+		idb: undefined,
+		storage: fakeStorage().storage,
+		covers,
+		errorReporter,
+	});
+
+	expect(report).toHaveBeenCalledWith(
+		cause,
+		expect.stringMatching(CONTEXT_TAG),
+	);
+});
+
+test("clearLocalCache reports unexpected terminate failures and still clears local data", async () => {
+	const cause = new Error("unexpected terminate failure");
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const { storage, map } = fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" });
+	const { errorReporter, report } = fakeErrorReporter();
+	const error = vi.spyOn(console, "error").mockImplementation(() => {});
+	try {
+		await clearLocalCache({
+			terminate: async () => {
+				throw cause;
+			},
+			idb,
+			storage,
+			covers: undefined,
+			errorReporter,
+		});
+
+		expect(deleted).toEqual(["firestore/[DEFAULT]/planu-app/main"]);
+		expect(map.has(CACHE_OWNER_KEY)).toBe(false);
+		expect(report).toHaveBeenCalledWith(
+			cause,
+			expect.stringMatching(CONTEXT_TAG),
+		);
+	} finally {
+		error.mockRestore();
+	}
+});
+
+test("prepareLocalCache degrades without reporting when storage is full (QuotaExceededError)", async () => {
+	const { idb } = fakeIdb([]);
+	const storage = {
+		getItem: () => "uid-a",
+		setItem: () => {
+			throw new DOMException("quota exceeded", "QuotaExceededError");
+		},
+		removeItem: vi.fn(),
+	} as unknown as Storage;
+	const { errorReporter, report } = fakeErrorReporter();
+
+	const usable = await prepareLocalCache("uid-a", {
+		idb,
+		storage,
+		covers: undefined,
+		errorReporter,
+	});
+
+	expect(usable).toBe(true);
+	expect(report).not.toHaveBeenCalled();
+});
+
+test("prepareLocalCache degrades without reporting when storage is blocked (SecurityError)", async () => {
+	const { idb, deleted } = fakeIdb(["firestore/[DEFAULT]/planu-app/main"]);
+	const blocked = new DOMException("storage blocked", "SecurityError");
+	const storage = {
+		getItem: () => {
+			throw blocked;
+		},
+		setItem: () => {
+			throw blocked;
+		},
+		removeItem: vi.fn(),
+	} as unknown as Storage;
+	const { errorReporter, report } = fakeErrorReporter();
+
+	const usable = await prepareLocalCache("uid-a", {
+		idb,
+		storage,
+		covers: undefined,
+		errorReporter,
+	});
+
+	expect(usable).toBe(true);
+	expect(deleted).toHaveLength(1);
+	expect(report).not.toHaveBeenCalled();
+});
+
+test("clearLocalCache degrades without reporting when storage or Cache API is blocked (SecurityError)", async () => {
+	const blocked = new DOMException("storage blocked", "SecurityError");
+	const storage = {
+		getItem: vi.fn(() => null),
+		setItem: vi.fn(),
+		removeItem: () => {
+			throw blocked;
+		},
+	} as unknown as Storage;
+	const covers = {
+		delete: async () => {
+			throw blocked;
+		},
+	} as unknown as CacheStorage;
+	const { errorReporter, report } = fakeErrorReporter();
+
+	await clearLocalCache({
+		idb: undefined,
+		storage,
+		covers,
+		errorReporter,
+	});
+
+	expect(report).not.toHaveBeenCalled();
+});
+
+test("prepareLocalCache degrades without reporting when IndexedDB is unavailable or blocked", async () => {
+	const { errorReporter, report } = fakeErrorReporter();
+
+	const withoutApis = await prepareLocalCache("uid-a", {
+		idb: undefined,
+		storage: undefined,
+		covers: undefined,
+		errorReporter,
+	});
+	const withoutList = await prepareLocalCache("uid-b", {
+		idb: { deleteDatabase: vi.fn() } as unknown as IDBFactory,
+		storage: fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" }).storage,
+		covers: undefined,
+		errorReporter,
+	});
+	const blockedIdb = await prepareLocalCache("uid-b", {
+		idb: {
+			databases: () =>
+				Promise.reject(new DOMException("idb blocked", "SecurityError")),
+			deleteDatabase: vi.fn(),
+		} as unknown as IDBFactory,
+		storage: fakeStorage({ [CACHE_OWNER_KEY]: "uid-a" }).storage,
+		covers: undefined,
+		errorReporter,
+	});
+
+	expect(withoutApis).toBe(true);
+	expect(withoutList).toBe(false);
+	expect(blockedIdb).toBe(false);
+	expect(report).not.toHaveBeenCalled();
 });

@@ -3,7 +3,7 @@ import type { AdminAiUsageDeps, UsageRow } from "./admin-ai-usage.js";
 import type { AdminSetPremiumDeps } from "./admin-set-premium.js";
 
 /** Most rows one admin read pulls: bounds cost and memory. */
-export const MAX_USAGE_ROWS = 20_000;
+const MAX_USAGE_ROWS = 20_000;
 
 /** `adminAudit`: append-only, written only here; clients have no access. */
 export function createFirestoreAuditStore(

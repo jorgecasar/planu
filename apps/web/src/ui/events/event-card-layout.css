@@ -1,0 +1,179 @@
+/* One card everywhere: its layout follows its own width (HU-970).
+   A file of its own because lit-analyzer does not know container queries. */
+:host {
+	container: card / inline-size;
+}
+
+/* The whole card opens the event's page without nesting controls: the
+   title is the one link, and its ::after stretches over the card. The
+   info link sits above that layer and keeps its clicks. */
+wa-card {
+	position: relative;
+	flex: 1;
+}
+
+.open {
+	color: inherit;
+	text-decoration: none;
+}
+
+.open:focus-visible {
+	outline: none;
+}
+
+.open::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: var(--wa-panel-border-radius);
+}
+
+.open:focus-visible::after {
+	outline: var(--wa-focus-ring);
+	outline-offset: var(--wa-focus-ring-offset);
+}
+
+/* Lifts the one other link above the title's stretched link. */
+[data-info-url] {
+	position: relative;
+	z-index: 1;
+}
+
+.extras {
+	justify-content: flex-end;
+	margin-block-start: var(--wa-space-s);
+}
+
+.extras:not(:has(*)) {
+	display: none;
+}
+
+/* Two lines are a preview; the editor holds the rest. */
+.description {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	line-height: var(--wa-line-height-normal);
+	margin-block-start: var(--wa-space-s);
+	/* No gaps between blocks: they would take room from the two lines. */
+	--wa-content-spacing: 0;
+}
+
+/* Not a definition list: it's two lines of metadata. A <dl> with
+   <div> that don't contain dt/dd is invalid and axe flags it. */
+.meta {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	overflow-wrap: anywhere;
+	gap: var(--wa-space-2xs);
+	margin-block-start: var(--wa-space-s);
+	color: var(--wa-color-text-quiet);
+	font-size: var(--wa-font-size-s);
+}
+
+.location {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: break-word;
+}
+
+/* An actual list, not a handful of <span>: a screen reader announces
+   how many there are. */
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--wa-space-2xs);
+	margin: var(--wa-space-s) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* «Next up»: the same card, told apart by emphasis alone (HU-960). */
+:host(:not([compact])) wa-card {
+	border-color: color-mix(
+		in oklab,
+		var(--wa-color-brand-border-normal) 42%,
+		var(--wa-color-surface-border)
+	);
+	box-shadow:
+		0 0 0 1px
+		color-mix(in oklab, var(--wa-color-brand-border-normal) 14%, transparent),
+		var(--wa-shadow-m);
+	background: linear-gradient(
+		180deg,
+		color-mix(
+			in oklab,
+			var(--wa-color-brand-fill-quiet) 22%,
+			var(--wa-color-surface-raised)
+		),
+		var(--wa-color-surface-raised) 48%
+	);
+}
+
+.featured-mark {
+	display: block;
+	inline-size: fit-content;
+	margin-block-end: var(--wa-space-2xs);
+	padding: 0.14rem 0.5rem;
+	border-radius: var(--wa-border-radius-pill);
+	background: var(--wa-color-brand-fill-loud);
+	color: var(--wa-color-brand-on-loud);
+	font-size: 0.6875rem;
+	font-weight: var(--wa-font-weight-bold);
+	letter-spacing: 0.02em;
+	line-height: 1.3;
+}
+
+/* Narrow: less padding, so whole words fit beside the date. */
+@container card (inline-size < 460px) {
+	wa-card {
+		--spacing: var(--wa-space-m);
+	}
+}
+
+/* Wide enough: the cover moves beside the content. */
+@container card (inline-size >= 460px) {
+	wa-card.has-cover {
+		display: grid;
+		/* The cover gives way first: the text keeps 15rem plus its padding. */
+		grid-template-columns:
+			min(var(--cover-inline-size, 11.25rem), 100cqi - 19rem)
+			minmax(0, 1fr);
+	}
+
+	:host(:not([compact])) wa-card.has-cover {
+		--cover-inline-size: 13.75rem;
+	}
+
+	wa-card.has-cover::part(media) {
+		position: relative;
+		min-block-size: 9rem;
+		border-radius: 0;
+		border-start-start-radius: var(--wa-panel-border-radius);
+		border-end-start-radius: var(--wa-panel-border-radius);
+	}
+
+	wa-card.has-cover :is(img, .cover-placeholder) {
+		position: absolute;
+		inset: 0;
+		block-size: 100%;
+		aspect-ratio: auto;
+	}
+}
+
+@container card (inline-size >= 720px) {
+	wa-card.has-cover {
+		--cover-inline-size: 16rem;
+	}
+
+	:host(:not([compact])) wa-card.has-cover {
+		--cover-inline-size: 20.5rem;
+	}
+
+	.description {
+		max-inline-size: 58ch;
+	}
+}

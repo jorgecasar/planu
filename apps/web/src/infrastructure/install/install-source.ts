@@ -6,6 +6,7 @@ import {
 	type InstallPort,
 	type InstallState,
 	installState,
+	isStandalone,
 	MANIFEST_VERSION,
 	parseInstallMemory,
 	platformOf,
@@ -15,7 +16,7 @@ import {
 } from "../../domain/install-state.js";
 
 /** Chromium's event: not in the DOM typings. Single-use. */
-export interface BeforeInstallPromptEvent extends Event {
+interface BeforeInstallPromptEvent extends Event {
 	prompt(): Promise<unknown>;
 	readonly userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
@@ -68,6 +69,7 @@ export function createInstallSource(
 		try {
 			return parseInstallMemory(win.localStorage.getItem(KEY));
 		} catch {
+			// Blocked storage: behave as if nothing was remembered.
 			return {};
 		}
 	};
@@ -92,9 +94,7 @@ export function createInstallSource(
 
 	const state = () =>
 		installState({
-			standalone:
-				win.matchMedia("(display-mode: standalone)").matches ||
-				win.navigator.standalone === true,
+			standalone: isStandalone(win),
 			ios: platform === "ios",
 			promptReady: deferred !== undefined,
 		});

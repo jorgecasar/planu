@@ -17,6 +17,7 @@ const event = (title: string): StoredEvent => ({
 	memberIds: ["u1"],
 	roles: {},
 	allDay: true,
+	isPublic: false,
 	tags: [],
 	createdAt: null,
 });
@@ -24,12 +25,16 @@ const event = (title: string): StoredEvent => ({
 const groups = (
 	overrides: Partial<HomeSections<StoredEvent>> = {},
 ): HomeSections<StoredEvent> => ({
-	endingSoon: [],
-	upcoming: [],
+	byMonth: [],
+	anytime: [],
 	undated: [],
 	past: [],
 	...overrides,
 });
+
+const december = (...events: StoredEvent[]) => [
+	{ month: new Date(2026, 11), events },
+];
 
 async function mount(
 	setup: (el: PlanuEventGroups) => void,
@@ -66,18 +71,20 @@ test("cada sección con contenido trae su encabezado, en el orden del inicio", a
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
 			next: event("Concierto"),
-			endingSoon: [{ event: event("Expo"), daysLeft: 3 }],
-			upcoming: [event("Futuro")],
+			byMonth: december(event("Futuro")),
+			anytime: [{ event: event("Expo"), daysLeft: 3 }],
 			undated: [event("Ramen"), event("Belenes")],
 			past: [event("Pasado")],
 		});
+		// Narrowed, so the folded ideas are on screen too.
+		groupsEl.narrowed = true;
 	});
 
 	expect(headings(el)).toEqual([
 		"Next up",
-		"Ending soon",
-		"Upcoming",
-		"Not planned yet (2)",
+		"December 2026",
+		"Go whenever you like",
+		"Ideas with no date",
 		"Past",
 	]);
 	el.remove();
@@ -87,7 +94,7 @@ test("lo próximo va en grande y el resto en tarjetas compactas", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
 			next: event("Concierto"),
-			upcoming: [event("Futuro")],
+			byMonth: december(event("Futuro")),
 			undated: [event("Ramen")],
 		});
 	});
@@ -108,7 +115,7 @@ test("lo próximo va en grande y el resto en tarjetas compactas", async () => {
 test("lo que se acaba dice cuántos días le quedan", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			endingSoon: [
+			anytime: [
 				{ event: event("Hoy"), daysLeft: 0 },
 				{ event: event("Uno"), daysLeft: 1 },
 				{ event: event("Tres"), daysLeft: 3 },
@@ -126,10 +133,10 @@ test("lo que se acaba dice cuántos días le quedan", async () => {
 
 test("un grupo vacío no deja un encabezado suelto", async () => {
 	const el = await mount((groupsEl) => {
-		groupsEl.sections = groups({ upcoming: [event("Futuro")] });
+		groupsEl.sections = groups({ byMonth: december(event("Futuro")) });
 	});
 
-	expect(headings(el)).toEqual(["Upcoming"]);
+	expect(headings(el)).toEqual(["December 2026"]);
 	expect(details(el)).toBeNull();
 	el.remove();
 });
@@ -137,7 +144,7 @@ test("un grupo vacío no deja un encabezado suelto", async () => {
 test("el pasado sale plegado cuando hay algo más que mirar", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [event("Futuro")],
+			byMonth: december(event("Futuro")),
 			past: [event("Pasado")],
 		});
 	});
@@ -160,7 +167,7 @@ test("el pasado sale abierto si es lo único que hay", async () => {
 test("el pasado sale abierto cuando el usuario ha acotado el listado", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [event("Futuro")],
+			byMonth: december(event("Futuro")),
 			past: [event("Feria de abril")],
 		});
 		groupsEl.narrowed = true;
@@ -173,7 +180,7 @@ test("el pasado sale abierto cuando el usuario ha acotado el listado", async () 
 test("todos los eventos se pintan, también los del pliegue", async () => {
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [event("A")],
+			byMonth: december(event("A")),
 			undated: [event("B")],
 			past: [event("C"), event("D")],
 		});
@@ -203,7 +210,7 @@ test("la tarjeta cuelga del grupo y no es su hermana", async () => {
 	// event ended up at the same level as the group and heading navigation
 	// gave no structure at all.
 	const el = await mount((groupsEl) => {
-		groupsEl.sections = groups({ upcoming: [event("Concierto")] });
+		groupsEl.sections = groups({ byMonth: december(event("Concierto")) });
 	});
 
 	const card = el.shadowRoot?.querySelector("planu-event-card");
@@ -223,8 +230,8 @@ test("las tarjetas se pintan, no sólo existen en el DOM", async () => {
 	// "all events get painted".
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
-			upcoming: [event("Futuro")],
-			undated: [event("Sin fecha")],
+			byMonth: december(event("Futuro")),
+			anytime: [{ event: event("Abierto"), daysLeft: 2 }],
 		});
 	});
 
@@ -244,7 +251,7 @@ test("el pliegue se abre por el atributo, que es como lo usa la vista", async ()
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
 			past: [event("Pasado")],
-			upcoming: [event("Futuro")],
+			byMonth: december(event("Futuro")),
 		});
 	});
 	expect(details(el)?.open).toBe(false);
@@ -262,7 +269,7 @@ test("el rótulo del pliegue tiene singular de verdad", async () => {
 	const uno = await mount((groupsEl) => {
 		groupsEl.sections = groups({ past: [event("Pasado")] });
 	});
-	expect(details(uno)?.getAttribute("summary")).toBe("Show 1 past event");
+	expect(details(uno)?.getAttribute("summary")).toBe("Show 1 past plan");
 	uno.remove();
 
 	const dos = await mount((groupsEl) => {
@@ -270,7 +277,7 @@ test("el rótulo del pliegue tiene singular de verdad", async () => {
 	});
 	expect(
 		dos.shadowRoot?.querySelector("wa-details")?.getAttribute("summary"),
-	).toBe("Show 2 past events");
+	).toBe("Show 2 past plans");
 	dos.remove();
 });
 
@@ -279,8 +286,8 @@ test("cada grupo explica qué contiene con una línea visible ligada por aria-de
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
 			next: event("Concierto"),
-			endingSoon: [{ event: event("Expo"), daysLeft: 3 }],
-			upcoming: [event("Futuro")],
+			byMonth: december(event("Futuro")),
+			anytime: [{ event: event("Expo"), daysLeft: 3 }],
 			undated: [event("Ramen")],
 			past: [event("Pasado")],
 		});
@@ -300,8 +307,8 @@ test("cada grupo explica qué contiene con una línea visible ligada por aria-de
 
 	expect(helps).toEqual([
 		"The soonest plan from today on.",
-		"Multi-day plans that end within 10 days.",
-		"Everything else that is coming or under way.",
+		"Plans with a date this month.",
+		"Open for several days, with no day chosen yet.",
 		"Plans that have no date yet.",
 		"Plans whose date has already gone by.",
 	]);
@@ -310,7 +317,7 @@ test("cada grupo explica qué contiene con una línea visible ligada por aria-de
 
 test("la línea de ayuda ocupa una sola línea con elipsis", async () => {
 	const el = await mount((groupsEl) => {
-		groupsEl.sections = groups({ upcoming: [event("Futuro")] });
+		groupsEl.sections = groups({ byMonth: december(event("Futuro")) });
 	});
 
 	const help = el.shadowRoot?.querySelector(".group-help") as HTMLElement;

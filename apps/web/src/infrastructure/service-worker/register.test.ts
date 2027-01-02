@@ -1,10 +1,13 @@
 import { expect, test, vi } from "vitest";
+import type { ErrorReporterPort } from "../../application/ports/error-reporter.js";
 import {
 	type RegistrationLike,
 	registerServiceWorker,
 	type WorkerContainer,
 	type WorkerLike,
 } from "./register.js";
+
+const CONTEXT_TAG = /^[a-z][a-z0-9-]+$/;
 
 /** A tiny event source standing in for the browser's service worker objects. */
 class Source {
@@ -163,4 +166,114 @@ test("a browser without service workers does nothing", async () => {
 			reload: vi.fn(),
 		}),
 	).resolves.toBeUndefined();
+});
+
+test("reports unexpected service worker registration failures to errorReporter", async () => {
+	const container = new FakeContainer();
+	const cause = new Error("unexpected sw registration failure");
+	container.register.mockRejectedValueOnce(cause);
+	const report = vi.fn<ErrorReporterPort["report"]>();
+	const error = vi.spyOn(console, "error").mockImplementation(() => {});
+	try {
+		await registerServiceWorker(container, {
+			onUpdateReady: vi.fn(),
+			reload: vi.fn(),
+			errorReporter: { report },
+		});
+
+		expect(report).toHaveBeenCalledOnce();
+		expect(report).toHaveBeenCalledWith(
+			cause,
+			expect.stringMatching(CONTEXT_TAG),
+		);
+	} finally {
+		error.mockRestore();
+	}
+});
+
+test("reports unexpected service worker update check failures to errorReporter", async () => {
+	const container = new FakeContainer();
+	const cause = new DOMException("invalid registration", "InvalidStateError");
+	container.registration.update.mockRejectedValueOnce(cause);
+	const report = vi.fn<ErrorReporterPort["report"]>();
+	let check: (() => void) | undefined;
+
+	await registerServiceWorker(container, {
+		onUpdateReady: vi.fn(),
+		reload: vi.fn(),
+		watch(next) {
+			check = next;
+		},
+		errorReporter: { report },
+	});
+
+	check?.();
+	await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
+	expect(report).toHaveBeenCalledWith(
+		cause,
+		expect.stringMatching(CONTEXT_TAG),
+	);
+});
+
+test("does not report when service workers are unsupported (container undefined)", async () => {
+	const report = vi.fn<ErrorReporterPort["report"]>();
+
+	await registerServiceWorker(undefined, {
+		onUpdateReady: vi.fn(),
+		reload: vi.fn(),
+		errorReporter: { report },
+	});
+
+	expect(report).not.toHaveBeenCalled();
+});
+
+test("does not report when service worker registration is blocked (SecurityError)", async () => {
+	const container = new FakeContainer();
+	container.register.mockRejectedValueOnce(
+		new DOMException("service worker blocked", "SecurityError"),
+	);
+	const report = vi.fn<ErrorReporterPort["report"]>();
+	const error = vi.spyOn(console, "error").mockImplementation(() => {});
+	try {
+		await registerServiceWorker(container, {
+			onUpdateReady: vi.fn(),
+			reload: vi.fn(),
+			errorReporter: { report },
+		});
+
+		expect(report).not.toHaveBeenCalled();
+	} finally {
+		error.mockRestore();
+	}
+});
+
+test("does not report expected update check failures while offline or blocked", async () => {
+	const container = new FakeContainer();
+	container.registration.update
+		.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+		.mockRejectedValueOnce(new DOMException("blocked", "SecurityError"));
+	const report = vi.fn<ErrorReporterPort["report"]>();
+	let check: (() => void) | undefined;
+
+	await registerServiceWorker(container, {
+		onUpdateReady: vi.fn(),
+		reload: vi.fn(),
+		watch(next) {
+			check = next;
+		},
+		errorReporter: { report },
+	});
+
+	vi.stubGlobal("navigator", { onLine: false });
+	try {
+		check?.();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+	} finally {
+		vi.unstubAllGlobals();
+	}
+
+	check?.();
+	await new Promise((resolve) => setTimeout(resolve, 10));
+
+	expect(report).not.toHaveBeenCalled();
 });

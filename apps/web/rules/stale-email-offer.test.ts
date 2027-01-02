@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import {
 	assertFails,
 	assertSucceeds,
-	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
@@ -13,12 +12,15 @@ import {
 	deleteField,
 	doc,
 	serverTimestamp,
-	setDoc,
 	Timestamp,
-	updateDoc,
-	writeBatch,
 } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
+import {
+	initializeTestEnvironment,
+	setDoc,
+	updateDoc,
+	writeBatch,
+} from "./support/stamped-writes.js";
 
 // GH-147: an email offer that outlives a join lets the guest back in once
 // removed: they erase their own record (ADR 0013) and claim it.
@@ -55,7 +57,7 @@ let env: RulesTestEnvironment;
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-stale-offer-test",
+		projectId: "demo-planu-stale-offer-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

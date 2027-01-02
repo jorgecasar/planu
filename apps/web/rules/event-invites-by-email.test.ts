@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import {
 	assertFails,
 	assertSucceeds,
-	initializeTestEnvironment,
 	type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
@@ -14,11 +13,8 @@ import {
 	getDocs,
 	query,
 	serverTimestamp,
-	setDoc,
 	Timestamp,
-	updateDoc,
 	where,
-	writeBatch,
 } from "firebase/firestore";
 import {
 	afterAll,
@@ -28,6 +24,12 @@ import {
 	expect,
 	test,
 } from "vitest";
+import {
+	initializeTestEnvironment,
+	setDoc,
+	updateDoc,
+	writeBatch,
+} from "./support/stamped-writes.js";
 
 const OWNER = "owner";
 const STRANGER = "stranger";
@@ -65,7 +67,7 @@ let env: RulesTestEnvironment;
 
 beforeAll(async () => {
 	env = await initializeTestEnvironment({
-		projectId: "planu-invites-by-email-test",
+		projectId: "demo-planu-invites-by-email-test",
 		firestore: {
 			host: "localhost",
 			port: 8181,

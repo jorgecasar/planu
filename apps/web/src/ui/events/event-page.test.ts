@@ -16,6 +16,7 @@ const event = (overrides: Partial<StoredEvent> = {}): StoredEvent => ({
 	memberIds: ["u1"],
 	roles: {},
 	allDay: true,
+	isPublic: false,
 	tags: [],
 	createdAt: null,
 	...overrides,
@@ -98,21 +99,69 @@ test("si la portada falla y luego llega otra imagen, la nueva se intenta", async
 test("la descripción entera, con sus enlaces, y el enlace de más información", async () => {
 	const el = await mount(
 		event({
-			description: "Entradas en https://example.com/entradas ya.",
+			description: "Entradas en https://example.com/entradas <b>ya</b>.",
 			infoUrl: "https://example.com/info",
 		}),
 	);
 	const link = $(el, ".description a");
 	expect(link?.getAttribute("href")).toBe("https://example.com/entradas");
 	expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
-	expect($(el, "[data-info-url]")?.getAttribute("href")).toBe(
-		"https://example.com/info",
-	);
+	expect(link?.getAttribute("target")).toBe("_blank");
+	// What someone wrote is text, never markup.
+	expect($(el, ".description b")).toBeNull();
+	expect($(el, ".description")?.textContent).toContain("<b>ya</b>");
+	const info = $(el, "[data-info-url]");
+	expect(info?.getAttribute("href")).toBe("https://example.com/info");
+	expect(info?.getAttribute("rel")).toBe("noopener noreferrer");
+	expect(info?.getAttribute("target")).toBe("_blank");
 });
 
-test("el dueño puede editar, compartir y borrar", async () => {
+test("las etiquetas del evento se ven en su página", async () => {
+	const el = await mount(event({ tags: ["música", "verano"] }));
+	const list = $(el, "ul.tags");
+	expect(list?.getAttribute("aria-label")).toBe("Tags");
+	expect(
+		[...(list?.querySelectorAll("li") ?? [])].map((li) =>
+			li.textContent?.trim(),
+		),
+	).toEqual(["música", "verano"]);
+	const plain = await mount(event());
+	expect($(plain, "ul.tags")).toBeNull();
+});
+
+/** A plan: a day and a time, which is what goes to a calendar. */
+const planned = () =>
+	event({ startDate: new Date(2026, 5, 12, 21, 30), allDay: false });
+
+test("«Añadir al calendario» baja el .ics de ese evento", async () => {
+	const el = await mount(planned());
+	const downloads: string[] = [];
+	const onClick = (e: Event) => {
+		const a = e.target as HTMLAnchorElement;
+		if (!a.download) return;
+		e.preventDefault();
+		downloads.push(a.download);
+	};
+	document.addEventListener("click", onClick, true);
+	$(el, '[data-action="ics"]')?.click();
+	document.removeEventListener("click", onClick, true);
+	expect(downloads).toEqual(["concierto-de-verano.ics"]);
+});
+
+test("«Google Calendar» abre la plantilla en otra pestaña sin opener", async () => {
+	const el = await mount(planned());
+	const open = vi.spyOn(window, "open").mockReturnValue(null);
+	$(el, '[data-action="google"]')?.click();
+	const [url, target, features] = open.mock.calls[0] ?? [];
+	open.mockRestore();
+	expect(String(url)).toContain("calendar.google.com");
+	expect(String(url)).toContain("Concierto");
+	expect([target, features]).toEqual(["_blank", "noopener"]);
+});
+
+test("el dueño puede editar, compartir, repetir y borrar", async () => {
 	const el = await mount(event());
-	expect(actions(el)).toEqual(["edit", "share", "delete"]);
+	expect(actions(el).sort()).toEqual(["delete", "edit", "repeat", "share"]);
 	expect($(el, "wa-badge")).toBeNull();
 });
 
@@ -120,24 +169,31 @@ test("sólo un plan, con día y hora, se añade al calendario", async () => {
 	const el = await mount(
 		event({ startDate: new Date(2026, 5, 12, 20), allDay: false }),
 	);
-	expect(actions(el)).toEqual(["edit", "share", "ics", "google", "delete"]);
+	expect(actions(el).sort()).toEqual([
+		"delete",
+		"edit",
+		"google",
+		"ics",
+		"repeat",
+		"share",
+	]);
 });
 
-test("un invitado editor puede editar y salir, y lo dice la etiqueta", async () => {
+test("un invitado editor puede editar, repetir y salir, y lo dice la etiqueta", async () => {
 	const el = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "editor" } }),
 		"u2",
 	);
-	expect(actions(el)).toEqual(["edit", "leave"]);
+	expect(actions(el).sort()).toEqual(["edit", "leave", "repeat"]);
 	expect($(el, "wa-badge")?.textContent?.trim()).toBe("Shared: you can edit");
 });
 
-test("un invitado lector sólo puede salir", async () => {
+test("un invitado lector puede repetir y salir", async () => {
 	const el = await mount(
 		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
 		"u2",
 	);
-	expect(actions(el)).toEqual(["leave"]);
+	expect(actions(el).sort()).toEqual(["leave", "repeat"]);
 	expect($(el, "planu-event-editor")).toBeNull();
 	expect($(el, "wa-badge")?.textContent?.trim()).toBe("Shared: view only");
 });
@@ -162,20 +218,15 @@ test("sin conexión, lo que la necesita se desactiva y se avisa", async () => {
 	expect($(el, "[data-offline]")).not.toBeNull();
 });
 
-test("«Editar» abre el editor de siempre con este evento, y cerrarlo se queda aquí", async () => {
+test("«Editar» lleva a la página de edición del evento", async () => {
 	const el = await mount(event());
-	const editor = () =>
-		el.shadowRoot?.querySelector("planu-event-editor") as
-			| (HTMLElement & { open: boolean; event?: { id: string } })
-			| null;
-	expect(editor()?.open).toBe(false);
+	const seen: unknown[] = [];
+	el.addEventListener("planu-navigate", (e) =>
+		seen.push((e as CustomEvent).detail),
+	);
 	$(el, '[data-action="edit"]')?.click();
-	await el.updateComplete;
-	expect(editor()?.open).toBe(true);
-	expect(editor()?.event?.id).toBe("e1");
-	editor()?.dispatchEvent(new CustomEvent("planu-editor-close"));
-	await el.updateComplete;
-	expect(editor()?.open).toBe(false);
+	expect(seen).toEqual([{ path: "/app/events/e1/edit" }]);
+	expect($(el, "planu-event-editor")).toBeNull();
 });
 
 test("«Compartir» abre el diálogo de compartir", async () => {
@@ -219,35 +270,36 @@ async function confirm(el: PlanuEventPage, action: string, label: string) {
 	button?.click();
 }
 
-test("borrar pide confirmación, escribe y vuelve a la lista", async () => {
+test("borrar no abre diálogo de confirmación, difiere la escritura y vuelve a la lista", async () => {
 	const el = await mount(event());
 	const calls = withRepository(el);
 	const seen: unknown[] = [];
-	el.addEventListener("planu-event-removing", (e) =>
-		seen.push((e as CustomEvent).detail),
-	);
 	el.addEventListener("planu-navigate", (e) =>
 		seen.push((e as CustomEvent).detail),
 	);
-	await confirm(el, "delete", "Delete event");
+	$(el, '[data-action="delete"]')?.click();
+	await el.updateComplete;
+	expect(dialogOf(el, "Delete event")?.open ?? false).toBe(false);
+	expect(calls).toEqual([]);
 	await vi.waitFor(() =>
-		expect(seen).toEqual([{ id: "e1" }, { path: "/app", replace: true }]),
+		expect(seen).toEqual([{ path: "/app", replace: true }]),
 	);
-	expect(calls).toEqual([["delete", "e1", "u1"]]);
 });
 
-test("si borrar falla, el diálogo sigue abierto con el motivo", async () => {
-	const el = await mount(event());
+test("si salir falla, el diálogo sigue abierto con el motivo", async () => {
+	const el = await mount(
+		event({ memberIds: ["u1", "u2"], roles: { u2: "viewer" } }),
+		"u2",
+	);
 	withRepository(el, new Error("denied"));
-	await confirm(el, "delete", "Delete event");
+	await confirm(el, "leave", "Leave plan");
 	await vi.waitFor(() =>
 		expect(
-			dialogOf(el, "Delete event")
+			dialogOf(el, "Leave plan")
 				?.querySelector("wa-callout")
 				?.textContent?.trim(),
-		).toBe("The event could not be deleted. Please try again."),
+		).toBe("You could not be removed from this plan."),
 	);
-	expect(dialogOf(el, "Delete event")?.open).toBe(true);
 });
 
 test("salir de un evento compartido escribe la salida de quien mira", async () => {
@@ -256,6 +308,6 @@ test("salir de un evento compartido escribe la salida de quien mira", async () =
 		"u2",
 	);
 	const calls = withRepository(el);
-	await confirm(el, "leave", "Leave event");
+	await confirm(el, "leave", "Leave plan");
 	await vi.waitFor(() => expect(calls).toEqual([["leave", "e1", "u2"]]));
 });

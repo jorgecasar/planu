@@ -1,0 +1,106 @@
+:host {
+	display: block;
+	flex: 1 1 100%;
+}
+
+/* Search stays in sight; everything else waits behind «Filters». */
+form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: var(--wa-space-s);
+}
+
+/* Under 15rem (narrower than any phone) search always takes its own row:
+   the basis turns huge there, so «Clear filters» adds no height. */
+wa-input[type="search"] {
+	flex: 1 1 max(6rem, (15rem - 100%) * 999);
+	min-inline-size: 0;
+}
+
+/* Phones, only while filtered: search takes its own row, so «Clear filters»
+   sits beside «Filters» without narrowing it. Unfiltered, both share a row. */
+@media (max-width: 40rem) {
+	wa-input[type="search"]:has(~ wa-button.clear) {
+		flex-basis: 100%;
+	}
+
+	form > wa-button.clear {
+		align-self: center;
+	}
+
+	/* A finger needs 44px, and the two buttons of the row match. */
+	form > wa-button::part(base) {
+		min-block-size: 44px;
+	}
+}
+
+/* Heading face, like the other titles (typography.ts covers wa-dialog). */
+wa-drawer::part(title) {
+	font-family: var(--wa-font-family-heading);
+}
+
+wa-button.results {
+	inline-size: 100%;
+}
+
+/* Desktop rail (HU-978): everything inline, with its own scroll when
+   taller than the window. */
+aside {
+	grid-area: rail;
+	align-self: start;
+	display: flex;
+	flex-direction: column;
+	gap: var(--wa-space-l);
+	position: sticky;
+	inset-block-start: var(--wa-space-l);
+	max-block-size: calc(100dvh - 2 * var(--wa-space-l));
+	overflow-y: auto;
+	padding: var(--wa-space-m);
+	background: var(--wa-color-surface-raised);
+	border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+	border-radius: var(--wa-panel-border-radius);
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+/* The groups are fieldsets and grids, which default to their content width. */
+aside :is(wa-input, wa-radio-group, wa-checkbox-group, wa-radio, wa-checkbox) {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+/* The time basis yields to the column, or a wide font pushes it out. */
+aside .date-time-group wa-input {
+	flex-shrink: 1;
+}
+
+/* Only placed when the listing lays this host out as `contents`. */
+aside + form {
+	grid-area: search;
+	min-inline-size: 0;
+}
+
+.drawer-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wa-space-l);
+}
+
+/* A date and its time share a row while both fit, and stack when they
+   do not (a 272 px group, en-US). The bases keep room for mm/dd/yyyy
+   (9rem) and the 12 h AM/PM time (8.5rem, which never shrinks); a
+   host's own max-content underestimates both, so neither is clipped. */
+.date-time-group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--wa-space-s);
+}
+
+.date-time-group wa-input[type="date"] {
+	flex: 3 1 9rem;
+}
+
+.date-time-group wa-input[type="time"] {
+	flex: 1 0 8.5rem;
+}

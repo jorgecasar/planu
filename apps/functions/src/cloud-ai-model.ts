@@ -14,12 +14,12 @@ export const FALLBACK_PARAMETER = "cloud_ai_fallback_model";
 /** Remote Config parameter: JSON map of model id -> {"in", "out"}. */
 export const CATALOG_PARAMETER = "cloud_ai_models";
 
-export const MODEL_ID_PATTERN = /^gemini-[a-z0-9][a-z0-9.-]{0,60}$/;
+const MODEL_ID_PATTERN = /^gemini-[a-z0-9][a-z0-9.-]{0,60}$/;
 export const MAX_CATALOG_ENTRIES = 10;
 /** Sanity ceiling, USD per 1M tokens: catches a typo, not a pricing policy. */
-export const MAX_PRICE_PER_MILLION = 100;
+const MAX_PRICE_PER_MILLION = 100;
 
-export interface CatalogEntry {
+interface CatalogEntry {
 	/** USD per 1M input tokens. */
 	in: number;
 	/** USD per 1M output tokens. */

@@ -7,6 +7,8 @@ import type {
 import type { StoredEvent } from "../../domain/event.js";
 import { AccessList, toPeople } from "./access-list.js";
 
+type ProfileWithUsername = PublicProfile & { username?: string };
+
 const EVENT = {
 	id: "event-1",
 	userId: "owner-uid",
@@ -43,6 +45,34 @@ test("members come first, by name, without their address", () => {
 	expect(people.map(row)).toEqual([
 		["bea-uid", "bea-uid", "editor", "Bea", "", "bea.png", false],
 		["carl-uid", "carl-uid", "viewer", "Guest", "", "", false],
+	]);
+});
+
+test("shows the username next to the name as «Name · @username», and keeps the name alone when there is no username (HU-1249)", () => {
+	const profiles = new Map<string, ProfileWithUsername>([
+		["bea-uid", { displayName: "Bea", photoURL: "bea.png", username: "bea" }],
+		["dan-uid", { displayName: "Dan", photoURL: "dan.png", username: "dan" }],
+		["empty-uid", { displayName: "Ana", photoURL: "", username: "" }],
+	]);
+	const event = {
+		...EVENT,
+		roles: {
+			"bea-uid": "editor",
+			"dan-uid": "viewer",
+			"empty-uid": "viewer",
+		},
+	} as unknown as StoredEvent;
+	const people = toPeople(
+		event,
+		["bea-uid", "dan-uid", "empty-uid"],
+		[],
+		profiles,
+	);
+
+	expect(people.map((person) => person.name)).toEqual([
+		"Bea · @bea",
+		"Dan · @dan",
+		"Ana",
 	]);
 });
 

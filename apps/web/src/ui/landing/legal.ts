@@ -29,7 +29,19 @@ export function copyrightNotice(): string {
 	);
 }
 
-function legalHeader(title: string): TemplateResult {
+/** Minimum age (LOPDGDD art. 7), stated in privacy and terms (ADR 0036). */
+function minimumAgeNotice(): string {
+	return msg(
+		"You must be 14 or older to use planu. We do not ask your birth date.",
+	);
+}
+
+/** Date of the pages that the latest privacy revision did not touch. */
+function unrevisedDate(): string {
+	return msg("Last updated: 26 December 2026");
+}
+
+function legalHeader(title: string, lastUpdated: string): TemplateResult {
 	// Built outside the template, not `href="${LOCALE_PREFIX}/"`: lit-analyzer's
 	// `no-unintended-mixed-binding` flags a binding directly followed by a
 	// literal `/` as a likely accidental double slash, even though the build
@@ -42,7 +54,7 @@ function legalHeader(title: string): TemplateResult {
 			<a class="legal-back" href="${backHref}">${msg("← Back to planu")}</a>
 			<h1 class="wa-heading-3xl">${title}</h1>
 			<p class="wa-color-text-quiet wa-font-size-s">
-				${msg("Last updated: 23 November 2026")}
+				${lastUpdated}
 			</p>
 		</header>
 	`;
@@ -69,7 +81,11 @@ function legalFooter(): TemplateResult {
 	`;
 }
 
-function legalPageShell(title: string, body: TemplateResult): TemplateResult {
+function legalPageShell(
+	title: string,
+	lastUpdated: string,
+	body: TemplateResult,
+): TemplateResult {
 	return html`
 		<!doctype html>
 		<html lang="en" class="wa-theme-planu wa-palette-default wa-light">
@@ -85,7 +101,7 @@ function legalPageShell(title: string, body: TemplateResult): TemplateResult {
 			</head>
 			<body>
 				<main class="legal-page">
-					${legalHeader(title)}
+					${legalHeader(title, lastUpdated)}
 					<div class="wa-prose">${body}</div>
 				</main>
 				${legalFooter()}
@@ -110,6 +126,7 @@ function legalPageShell(title: string, body: TemplateResult): TemplateResult {
 export function privacyPage(): TemplateResult {
 	return legalPageShell(
 		msg("Privacy Policy"),
+		msg("Last updated: 31 December 2026"),
 		html`
 			<p>
 				${msg(
@@ -123,6 +140,7 @@ export function privacyPage(): TemplateResult {
 					"Signing up with email and password, or with Google, is handled by Firebase Authentication. We store your email, and — if you sign in with Google — the name and photo your Google account already shares with sites you sign into. We never see or store your password: Firebase does that.",
 				)}
 			</p>
+			<p>${minimumAgeNotice()}</p>
 
 			<h2>${msg("Your events")}</h2>
 			<p>
@@ -143,6 +161,12 @@ export function privacyPage(): TemplateResult {
 				)}
 			</p>
 
+			<p>
+				${msg(
+					"On a shared plan you can answer whether you are going and how many companions you bring, without their names. The other members of the plan see your name, your answer and the number of companions.",
+				)}
+			</p>
+
 			<h2>${msg("Event cover images")}</h2>
 			<p>
 				${msg(
@@ -154,6 +178,13 @@ export function privacyPage(): TemplateResult {
 			<p>
 				${msg(
 					"Creating an event from a photo or pasted text uses AI on your own device by default (Chrome's built-in model), and then the photo or text never leaves it. Cloud AI is only used when your device cannot do it, and only for accounts that have cloud access enabled. In that case, and only then, the photo or text is sent to Google Vertex AI, in Google's European Union multi-region, to generate the event; planu does not store it. For each cloud generation planu keeps a usage record tied to your account — the model, the token counts, the duration and the date — and never the photo or the text. When you delete your account, these records are anonymised, as explained below.",
+				)}
+			</p>
+
+			<h2>${msg("Push notifications")}</h2>
+			<p>
+				${msg(
+					"Choose your notifications (invitations, plans about to end or start) and how early; all start off. We keep these settings, per-event alerts, your time zone and a token per device, all removed with your account; your data download includes the settings. Google (FCM) delivers them. We send invitations, plans about to end or start, and shared plans that change or are cancelled. Legal basis: your consent (GDPR art. 6.1.a), by explicit button or by turning one on. We store the text version and the last save date; turning them off withdraws it. Browser permission is per device: planu only asks when you press its button, your browser stores it, and you can withdraw it in its settings.",
 				)}
 			</p>
 
@@ -215,6 +246,7 @@ export function privacyPage(): TemplateResult {
 export function termsPage(): TemplateResult {
 	return legalPageShell(
 		msg("Terms of Service"),
+		unrevisedDate(),
 		html`
 			<p>
 				${msg(
@@ -235,6 +267,7 @@ export function termsPage(): TemplateResult {
 					"You are responsible for the accuracy of what you enter and for keeping your account credentials to yourself. Sharing an event hands the person you invite the role you chose — viewer or editor — and nothing more; you can change or remove that access at any time from the event's share dialog.",
 				)}
 			</p>
+			<p>${minimumAgeNotice()}</p>
 
 			<h2>${msg("Acceptable use")}</h2>
 			<p>
@@ -286,6 +319,7 @@ export function termsPage(): TemplateResult {
 export function accessibilityPage(): TemplateResult {
 	return legalPageShell(
 		msg("Accessibility Statement"),
+		unrevisedDate(),
 		html`
 			<p>
 				${msg(

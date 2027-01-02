@@ -23,6 +23,7 @@ import type {
 import type { SharingPort } from "../../application/ports/sharing.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { authErrorMessage } from "../../domain/auth-errors.js";
+import { appConsent, type ConsentStore } from "../../domain/consent.js";
 import { SessionError } from "../../domain/session-error.js";
 import { sourceLocale } from "../../generated/locales/locale-codes.js";
 import { getLocale } from "../../i18n/localization.js";
@@ -30,17 +31,22 @@ import {
 	type DeletionGuard,
 	deletionGuardContext,
 } from "../auth/deletion-guard.js";
+import { ADMIN_PATH, NOTIFICATIONS_PATH } from "../auth/guard.js";
 import { signOutToLanding } from "../auth/landing-path.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
+import "./account-calendar-export.js";
 import "./change-email-form.js";
 import "./display-name-form.js";
 import "./export-data-button.js";
+import "./username-form.js";
 import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { ReauthStep } from "./reauth-step.js";
+import { reportProblemLink } from "./report-problem-link.js";
+import { ReportsConsentRow } from "./reports-consent-row.js";
 
 /** Client-side wait between verification emails (spec 189, Q2b). */
 const RESEND_COOLDOWN_MS = 60_000;
@@ -89,6 +95,17 @@ export class PlanuProfileView extends LitElement {
 			display: block;
 		}
 
+		.pages {
+			margin-block-start: var(--wa-space-m);
+		}
+
+		.pages a {
+			display: inline-flex;
+			align-items: center;
+			min-inline-size: 44px;
+			min-block-size: 44px;
+		}
+
 		.change-email {
 			margin-block-start: var(--wa-space-s);
 		}
@@ -104,6 +121,9 @@ export class PlanuProfileView extends LitElement {
 
 	@consume({ context: sessionContext, subscribe: true })
 	private session: SessionPort | undefined;
+
+	/** Told by the shell, which already reads the `admin` claim. */
+	@property({ attribute: false }) isAdmin = false;
 
 	@state() private sending = false;
 	/** Whole seconds left before the verification email can be resent. */
@@ -149,15 +169,28 @@ export class PlanuProfileView extends LitElement {
 
 	#network = new ConnectivityController(this, () => this.connectivity);
 
+	/** The same store the consent banner answers to. */
+	@property({ attribute: false })
+	consent: ConsentStore = appConsent();
+
+	readonly #reports = new ReportsConsentRow(this, () => this.consent);
+
 	override render() {
 		const user = this.user ?? this.#deletingUser;
 		if (!user) return null;
 
 		return html`
 			<wa-card>
-				<h2 slot="header">${msg("Profile")}</h2>
+				<h2 slot="header">${msg("My account")}</h2>
 
 				${this.#renderVerificationNotice(user)}
+
+				<div aria-hidden="true">
+					<wa-avatar
+						initials=${(user.email?.[0] ?? "?").toUpperCase()}
+						image=${user.photoURL ?? ""}
+					></wa-avatar>
+				</div>
 
 				<dl>
 					<dt>${msg("Name")}</dt>
@@ -173,48 +206,75 @@ export class PlanuProfileView extends LitElement {
 					@display-name-updated=${this.#onNameUpdated}
 				></planu-display-name-form>
 
+				${this.#renderUsername(user)}
+
+				${this.#renderPages(user)}
+
+				<div class="pages">${this.#reports.render()}</div>
+
+				<planu-account-calendar-export class="wa-stack pages"></planu-account-calendar-export>
+
 				<planu-export-data-button></planu-export-data-button>
 
-				<div
-					slot="footer"
-					class="wa-stack wa-gap-s wa-align-items-start"
-				>
-					<div class="wa-cluster wa-gap-s">
-						<wa-button
-							variant="neutral"
-							appearance="outlined"
-							@click=${this.#onSignOut}
-						>
-							${msg("Sign out")}
-						</wa-button>
+				${reportProblemLink()}
 
-						<wa-button
-							variant="danger"
-							appearance="plain"
-							?disabled=${!this.#network.online}
-							@click=${this.#askDelete}
-						>
-							${msg("Delete account")}
-						</wa-button>
-						${
-							this.#network.online
-								? nothing
-								: html`<p data-offline>
-										${msg("Deleting your account needs a connection. Try again when you are back online.")}
-									</p>`
-						}
-					</div>
 
-					<div class="wa-cluster wa-gap-s wa-font-size-s">
-						<a href="${this.#legalHref("privacy")}" target="_blank" rel="noopener">${msg("Privacy")}</a>
-						<span aria-hidden="true">·</span>
-						<a href="${this.#legalHref("terms")}" target="_blank" rel="noopener">${msg("Terms")}</a>
-					</div>
+				<div class="pages wa-cluster wa-gap-s wa-font-size-s">
+					${this.#renderLegalLink("privacy", msg("Privacy"))}
+					<span aria-hidden="true">·</span>
+					${this.#renderLegalLink("terms", msg("Terms"))}
+				</div>
+
+				<div slot="footer" class="wa-cluster wa-gap-s">
+					<wa-button
+						variant="neutral"
+						appearance="outlined"
+						@click=${this.#onSignOut}
+					>
+						${msg("Sign out")}
+					</wa-button>
+
+					<wa-button
+						variant="danger"
+						appearance="plain"
+						?disabled=${!this.#network.online}
+						@click=${this.#askDelete}
+					>
+						${msg("Delete account")}
+					</wa-button>
+					${
+						this.#network.online
+							? nothing
+							: html`<p data-offline>
+									${msg("Deleting your account needs a connection. Try again when you are back online.")}
+								</p>`
+					}
 				</div>
 			</wa-card>
 
 			${this.#renderDeleteDialog(user)}
 		`;
+	}
+
+	/** `reserveUsername` refuses an unverified account. */
+	#renderUsername(user: SessionUser) {
+		if (!user.emailVerified) return nothing;
+		return html`<planu-username-form class="wa-stack pages"></planu-username-form>`;
+	}
+
+	/** Pages reached only from here; the server still guards the admin one. */
+	#renderPages(user: SessionUser) {
+		if (!user.emailVerified && !this.isAdmin) return nothing;
+		return html`<div class="pages wa-cluster wa-gap-s">
+			${
+				user.emailVerified
+					? html`<a href=${NOTIFICATIONS_PATH}>${msg("Notifications", { id: "sn" })}</a>`
+					: nothing
+			}
+			${
+				this.isAdmin ? html`<a href=${ADMIN_PATH}>${msg("Admin")}</a>` : nothing
+			}
+		</div>`;
 	}
 
 	/**
@@ -249,7 +309,7 @@ export class PlanuProfileView extends LitElement {
 								<div class="wa-stack">
 								<p>
 									${msg(
-										"This permanently deletes your account: every event you own, their cover images, and your entry in the directory. Any event you shared will disappear for the people you invited — they will no longer see it.",
+										"This permanently deletes your account: every plan you own, their cover images, and your entry in the directory. Any plan you shared will disappear for the people you invited — they will no longer see it.",
 									)}
 								</p>
 								<p>
@@ -325,7 +385,7 @@ export class PlanuProfileView extends LitElement {
 			case "listing":
 				return msg("Finding what belongs to your account…");
 			case "deleting-events":
-				return msg(str`Deleting events: ${step.done} of ${step.total}…`);
+				return msg(str`Deleting plans: ${step.done} of ${step.total}…`);
 			case "deleting-directory":
 				return msg("Removing your files and directory entry…");
 			case "deleting-account":
@@ -340,10 +400,10 @@ export class PlanuProfileView extends LitElement {
 	 * hay que calcularlo a partir del idioma que la interfaz sirve ahora
 	 * mismo, no del de la landing en la pestaña que lo abrió.
 	 */
-	#legalHref(page: "privacy" | "terms"): string {
+	#renderLegalLink(page: "privacy" | "terms", label: string) {
 		const locale = getLocale();
 		const prefix = locale === sourceLocale ? "" : `/${locale}`;
-		return `${prefix}/${page}.html`;
+		return html`<a href="${prefix}/${page}.html" target="_blank" rel="noopener">${label}</a>`;
 	}
 
 	/**
@@ -419,6 +479,14 @@ export class PlanuProfileView extends LitElement {
 			// is the only way to retry. `@consume` doesn't see this assignment.
 			this.user = refreshed;
 			this.requestUpdate();
+			// Nor does the shell: it redeems a pending share link on this.
+			this.dispatchEvent(
+				new CustomEvent("email-verified", {
+					detail: refreshed,
+					bubbles: true,
+					composed: true,
+				}),
+			);
 		} catch {
 			// The notice stays put and the button can be pressed again.
 			this.checkError = msg("Could not check right now. Try again.");

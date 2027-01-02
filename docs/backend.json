@@ -42,11 +42,69 @@
           "default": true,
           "description": "Whether the event spans whole days rather than a specific time. Optional: an event written before this field existed has none, and the client's Zod schema reads that as true (default(true)). NOT required by the rule's hasAll, precisely so those older events stay editable; when present, the rule only checks it is a bool."
         },
+        "kind": {
+          "type": "string",
+          "enum": ["multiDay", "window"],
+          "description": "ADR 0032: `multiDay` lasts every day of the period; `window` allows going on any of them. Optional; a missing value reads as window."
+        },
+        "plannedAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Stored as a Firestore Timestamp: when the person plans to go. Optional and nullable. The rule denies it on a multiDay event and without both startDate and endDate. It must fall between them: exactly when allDay is false, otherwise from startDate minus 1 day to endDate plus 2 days (a missing allDay counts as true)."
+        },
+        "plannedDurationMin": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 1440,
+          "description": "Planned duration in minutes. Optional; the client applies 120 when there is a plannedAt and no duration."
+        },
+        "shifts": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["startDate", "endDate", "weekdays", "opens", "closes"],
+            "properties": {
+              "startDate": { "type": "string", "format": "date-time" },
+              "endDate": { "type": "string", "format": "date-time" },
+              "weekdays": {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 0, "maximum": 6 },
+                "minItems": 1
+              },
+              "opens": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+              "closes": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }
+            }
+          },
+          "description": "ADR 0041: opening shifts, as in domain/opening-hours.ts; dates are Firestore Timestamps and weekday 0 is Sunday. Optional; denied on a multiDay event. The rule only bounds the list size, not the shape of each shift."
+        },
+        "closedDays": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "format": "date-time" },
+          "description": "ADR 0041: days closed regardless of any shift, stored as Firestore Timestamps and compared by local day. Optional; denied on a multiDay event. The rule only bounds the list size, not the type of each element."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the event is public and may get suggested information (ADR 0035). It does not change who can read the event. Optional: missing means false, and the client only writes it when true. firestore.rules does not admit it yet."
+        },
         "imageUrl": {
           "type": "string",
           "maxLength": 2048,
           "pattern": "^https://firebasestorage\\.googleapis\\.com/.*",
           "description": "Cover image URL. Optional; may be an empty string. Pinned to Storage's own host by the rule, so an editor cannot point every member's browser at a server of their choosing."
+        },
+        "coverFocus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y"],
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "description": "Focal point of the cover, as fractions of the image; the listing crops around it. Optional: missing means centred (0.5, 0.5), and the client only writes it off-centre."
         },
         "tags": {
           "type": "array",
@@ -58,6 +116,16 @@
         "userId": {
           "type": "string",
           "description": "The event's owner. Required, immutable, pinned to the creator's uid on create. Always a member of memberIds, and never has an entry in roles."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "uid of whoever wrote the event last (HU-1356). firestore.rules requires it to equal the writer's uid on every client create and update. Optional on read: events stored before have none until their next write. Not shown in the interface."
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "IANA time zone the dates and hours were written in (HU-1325, ADR 0049). A new plan takes the device's; an edit keeps it unless date or time change. Optional: events stored before have none. Not shown in the interface."
         },
         "memberIds": {
           "type": "array",
@@ -196,9 +264,16 @@
           "type": "string",
           "maxLength": 2048,
           "pattern": "^https://(firebasestorage\\.googleapis\\.com|lh3\\.googleusercontent\\.com)/.*"
+        },
+        "username": {
+          "type": "string",
+          "description": "Optional. Written only by the server (reserveUsername), in the transaction that claims the name; a client can neither add, change nor remove it."
         }
       },
-      "required": ["displayName", "photoURL"],
+      "anyOf": [
+        { "required": ["displayName", "photoURL"] },
+        { "required": ["username"] }
+      ],
       "$comment": "Document id is the user's own uid. Also cannot be listed; a member of a shared event resolves the other guests' uids one get() at a time."
     },
     "UserQuota": {
@@ -221,6 +296,141 @@
       },
       "required": ["events", "lastEventId"],
       "$comment": "Document id is the user's own uid. Source: apps/web/src/infrastructure/firestore-schema/user-quota.ts."
+    },
+    "NotificationSettings": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "NotificationSettings",
+      "description": "What a user wants to be notified about, and how long in advance.",
+      "type": "object",
+      "properties": {
+        "invitations": { "type": "boolean" },
+        "expiring": { "type": "boolean" },
+        "starting": { "type": "boolean" },
+        "expiringLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
+        "startingLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080] },
+        "consentVersion": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server time." },
+        "timeZone": { "type": "string", "minLength": 1, "maxLength": 64, "description": "IANA time zone name. Required when consentVersion > 0 (accepted settings); rules check the length only, apps/web/src/domain/notification-settings.ts checks the name." }
+      },
+      "additionalProperties": false,
+      "required": ["invitations", "expiring", "starting", "expiringLeadMin", "startingLeadMin", "consentVersion", "updatedAt"],
+      "if": { "properties": { "consentVersion": { "minimum": 1 } }, "required": ["consentVersion"] },
+      "then": { "required": ["timeZone"] },
+      "$comment": "Document id is the user's own uid. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
+    },
+    "EventReminder": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "EventReminder",
+      "description": "One person's alert for one event. Kept off the event document. Without it the event alerts with the account lead times; notify false silences it (ADR 0037).",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "userId": { "type": "string", "description": "uid of the person the alert belongs to." },
+        "notify": { "type": "boolean" },
+        "notifyLeadMin": { "type": "integer", "enum": [60, 180, 1440, 2880, 4320, 10080], "description": "Optional lead time in minutes." }
+      },
+      "additionalProperties": false,
+      "required": ["eventId", "userId", "notify"],
+      "$comment": "Document id is {eventId}_{uid}. Source: firestore.rules and apps/web/src/domain/event-reminder.ts."
+    },
+    "EventAttendance": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "EventAttendance",
+      "description": "One member's answer to a plan: whether they are going (docs/adr/0047-respuesta-de-asistencia-por-persona.md). Kept off the event document.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "userId": { "type": "string", "description": "uid of the person who answers." },
+        "answer": { "type": "string", "enum": ["yes", "no"] },
+        "guests": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Companions, only with answer yes; absent when there are none." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Firestore timestamp set by the server." }
+      },
+      "additionalProperties": false,
+      "required": ["eventId", "userId", "answer", "updatedAt"],
+      "$comment": "Document id is {eventId}_{uid}. Source: firestore.rules."
+    },
+    "ScheduledSend": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "ScheduledSend",
+      "description": "Next alert to send to one person about one event, plus what was already sent.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "userId": { "type": "string", "description": "uid of the person to alert." },
+        "kind": { "type": ["string", "null"], "enum": ["starting", "expiring", null], "description": "Next milestone; null when nothing is pending." },
+        "nextSendAt": { "type": ["string", "null"], "format": "date-time", "description": "Firestore timestamp of the next send; null together with kind." },
+        "sent": {
+          "type": "array",
+          "description": "Milestones already sent. Only the sender appends; recalculation preserves them and never schedules the same kind and instant again.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": { "type": "string", "enum": ["starting", "expiring"] },
+              "at": { "type": "string", "format": "date-time" }
+            },
+            "additionalProperties": false,
+            "required": ["kind", "at"]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["eventId", "userId", "kind", "nextSendAt", "sent"],
+      "$comment": "Document id is {eventId}_{uid}. No document while there is nothing pending nor sent. The sender must update it in a transaction, as recalculation does. Sent on the quarter hours (:00, :15, :30, :45) by sendDueAlerts (apps/functions/src/send-alerts.ts). Source: apps/functions/src/schedule-sends.ts."
+    },
+    "PushToken": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "PushToken",
+      "description": "A device's push notification token, one document per device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "uid of the account the device belongs to." },
+        "token": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server time." }
+      },
+      "additionalProperties": false,
+      "required": ["userId", "token", "createdAt"],
+      "$comment": "Never updated: a refreshed token is a new document. Source: firestore.rules; erased with the account (apps/functions/src/sweep-owned-data.ts)."
+    },
+    "SuggestedInfo": {
+      "$schema": "http://json-schema.org/draft-07/schema",
+      "title": "SuggestedInfo",
+      "description": "Suggested information of a public event, cached for everyone. Holds no personal data.",
+      "type": "object",
+      "properties": {
+        "infoUrlKey": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "infoUrl": { "type": "string", "maxLength": 2048, "description": "Normalized http(s) URL." },
+        "links": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "url": { "type": "string", "maxLength": 2048 }
+            },
+            "additionalProperties": false,
+            "required": ["label", "url"]
+          }
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "url": { "type": "string", "maxLength": 2048 }
+            },
+            "additionalProperties": false,
+            "required": ["title", "url"]
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false,
+      "required": ["infoUrlKey", "infoUrl", "links", "sources", "updatedAt", "expiresAt"],
+      "$comment": "Source: apps/web/src/domain/suggested-info.ts."
     }
   },
   "auth": {
@@ -265,7 +475,7 @@
       {
         "path": "/userProfiles/{uid}",
         "definition": {
-          "description": "Lets a guest list show a name and photo instead of a bare uid. Written only by that uid; readable by any signed-in user with a verified email by exact id, never listable; writes also need a verified email.",
+          "description": "Lets a guest list show a name and photo instead of a bare uid. Written by that uid, except `username`, which only the server writes; readable by any signed-in user with a verified email by exact id, never listable; client writes also need a verified email.",
           "entityName": "PublicProfile",
           "schema": { "$ref": "#/entities/PublicProfile" }
         }
@@ -273,9 +483,87 @@
       {
         "path": "/userQuotas/{uid}",
         "definition": {
-          "description": "How many events an account holds, capped at 500 (MAX_EVENTS_PER_USER). Rules cannot count a collection, so the count only moves together with an event: up by one when the event named in lastEventId is created in the same batch, down by one when it is deleted in the same batch. Read only by its own uid, never listable, written only by its own verified uid, and deletable only at zero (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
+          "description": "How many events an account holds, capped at 500 (maxEvents() in firestore.rules). Rules cannot count a collection, so the count only moves together with an event: up by one when the event named in lastEventId is created in the same batch, down by one when it is deleted in the same batch. Read only by its own uid, never listable, written only by its own verified uid, and deletable only at zero (docs/adr/0020-cuota-de-escritura-por-usuario.md).",
           "entityName": "UserQuota",
           "schema": { "$ref": "#/entities/UserQuota" }
+        }
+      },
+      {
+        "path": "/notificationSettings/{uid}",
+        "definition": {
+          "description": "Notification preferences. Read, created and updated only by its own verified uid, deletable by its own uid, never listable.",
+          "entityName": "NotificationSettings",
+          "schema": { "$ref": "#/entities/NotificationSettings" }
+        }
+      },
+      {
+        "path": "/eventReminders/{eventId}_{uid}",
+        "definition": {
+          "description": "One person's alert for one event. Read, created and updated only by that verified person while a member of the event, deletable by them while a member, never listable.",
+          "entityName": "EventReminder",
+          "schema": { "$ref": "#/entities/EventReminder" }
+        }
+      },
+      {
+        "path": "/eventAttendance/{eventId}_{uid}",
+        "definition": {
+          "description": "One member's answer to a plan. Read and queried by eventId by every verified member of the event (get on a missing document only for one's own id, so others' answers are read with the query); created and updated only by its verified author while a member; deletable by the author while a member; no one else has access.",
+          "entityName": "EventAttendance",
+          "schema": { "$ref": "#/entities/EventAttendance" }
+        }
+      },
+      {
+        "path": "/scheduledSends/{eventId}_{uid}",
+        "definition": {
+          "description": "Next pending alert of one person for one event. Server only, through the admin SDK: closed to every client. Written by onEventReminderWritten, onEventWritten and onNotificationSettingsWritten (apps/functions/src/schedule-sends.ts).",
+          "entityName": "ScheduledSend",
+          "schema": { "$ref": "#/entities/ScheduledSend" }
+        }
+      },
+      {
+        "path": "/eventChangeNotices/{eventId}_{uid}",
+        "definition": {
+          "description": "When one person was last told that one plan changed, to send at most one alert per hour. Server only, through the admin SDK: closed to every client. Written by onEventWritten (apps/functions/src/firestore-change-notice-store.ts)."
+        }
+      },
+      {
+        "path": "/pushTokens/{tokenId}",
+        "definition": {
+          "description": "Push notification tokens. Created only by a verified account for itself, read (get and list) and deleted only by the account it belongs to, verified or not; never updated.",
+          "entityName": "PushToken",
+          "schema": { "$ref": "#/entities/PushToken" }
+        }
+      },
+      {
+        "path": "/suggestedInfo/{infoUrlKey}",
+        "definition": {
+          "description": "Suggested information of public events, shared by everyone and keyed by the SHA-256 of the normalized infoUrl (docs/adr/0035-informacion-sugerida-de-eventos-publicos.md). Readable by any signed-in user with a verified email by exact key, never listable; no client writes it, only the server with the admin SDK.",
+          "entityName": "SuggestedInfo",
+          "schema": { "$ref": "#/entities/SuggestedInfo" }
+        }
+      },
+      {
+        "path": "/eventShareLinks/{linkId}",
+        "definition": {
+          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038). Guarda el hash del token, la caducidad y la copia que enseña la vista previa: título, fechas y nombre público del dueño."
+        }
+      },
+      {
+        "path": "/calendarLinks/{uid}",
+        "definition": {
+          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0050). Un documento por cuenta con el uid del dueño, el hash del secreto, la creación y la caducidad."
+        }
+      },
+      {
+        "path": "/reports/{issueNumber}",
+        "definition": {
+          "description": "Qué cuenta envió cada reporte: uid, type (problem o idea), date, status (open, resolved o discarded) y closedAt (sólo al cerrarse). Sólo lo escribe el servidor y sólo lo lee su dueño; se borra con la cuenta o doce meses después de closedAt, junto con el comentario que lleva su uid en la issue privada."
+        }
+      },
+      {
+        "path": "/rateLimits/{limitId}",
+        "definition": {
+          "description": "Solo servidor, ningún cliente lee ni escribe (ADR 0038)."
         }
       }
     ],

@@ -13,9 +13,9 @@ import {
 } from "./verified-account.js";
 
 const FIRESTORE_EMULATOR =
-	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents";
-const STORAGE_EMULATOR = "http://127.0.0.1:9199/v0/b";
-const STORAGE_BUCKET = "planu-app.firebasestorage.app";
+	"http://127.0.0.1:8981/v1/projects/demo-planu/databases/planu/documents";
+const STORAGE_EMULATOR = "http://127.0.0.1:9919/v0/b";
+const STORAGE_BUCKET = "demo-planu.firebasestorage.app";
 const ADMIN = { Authorization: "Bearer owner" };
 
 /** PNG de 1x1 píxel, suficiente para ejercitar la subida a Storage. */
@@ -31,7 +31,7 @@ async function createEvent(page: Page, title: string): Promise<void> {
 	await page.getByLabel("Title").fill(title);
 	await page.getByLabel("Description").fill(`About ${title}`);
 	await page.getByLabel("Location").fill("Madrid");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	await expectBackOnList(page);
 }
@@ -84,7 +84,7 @@ function memberIdsOf(doc: EmulatorDocument): string[] {
  * Sube una imagen a Storage con la cabecera `Authorization` dada —el idToken
  * real de su dueño respeta las reglas de verdad—, y devuelve la URL de
  * descarga con la misma forma que produce el SDK contra el emulador:
- * `http://127.0.0.1:9199/...`, no `https://firebasestorage.googleapis.com/...`.
+ * `http://127.0.0.1:9919/...`, no `https://firebasestorage.googleapis.com/...`.
  */
 async function uploadEventImage(
 	page: Page,
@@ -111,7 +111,7 @@ async function uploadEventImage(
 	// url)` rechaza con `storage/invalid-url` cualquier URL cuyo host no sea
 	// una coincidencia textual — comprobado a mano, ambos resuelven a la misma
 	// máquina pero el SDK no los trata como equivalentes.
-	return `http://localhost:9199/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=${downloadTokens}`;
+	return `http://localhost:9919/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=${downloadTokens}`;
 }
 
 /**
@@ -248,7 +248,7 @@ test("borrar la cuenta no deja nada suyo: eventos propios, imágenes, directorio
 	await page.keyboard.press("Escape");
 
 	// B acepta la invitación.
-	await guestPage.reload();
+	await guestPage.goto("/app/inbox");
 	await guestPage.getByRole("button", { name: "Accept" }).click();
 
 	// El evento de A ya tiene a B como miembro: de ahí se leen ambos uids, sin
@@ -374,7 +374,7 @@ test("borrar la cuenta no deja nada suyo: eventos propios, imágenes, directorio
 	await panel.getByRole("button", { name: "Sign in" }).click();
 	await expect(guestPage.getByRole("alert")).toBeVisible();
 	await expect(
-		guestPage.getByRole("button", { name: "New event" }),
+		guestPage.getByRole("link", { name: "New plan" }),
 	).not.toBeVisible();
 
 	await context.close();

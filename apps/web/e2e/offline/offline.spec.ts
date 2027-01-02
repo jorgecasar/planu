@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.js";
 import {
+	backToListFromEvent,
 	expectBackOnList,
 	openEditorByHand,
 	openEditorOfEvent,
@@ -15,12 +16,12 @@ import { signUpVerified } from "../verified-account.js";
  */
 
 const FIRESTORE_EVENTS =
-	"http://127.0.0.1:8181/v1/projects/planu-app/databases/planu/documents/events";
+	"http://127.0.0.1:8981/v1/projects/demo-planu/databases/planu/documents/events";
 
 async function createEvent(page: Page, title: string): Promise<void> {
 	await openEditorByHand(page);
 	await page.getByLabel("Title").fill(title);
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
 	await expectBackOnList(page);
 }
@@ -74,18 +75,19 @@ test("sin red la app abre, enseña los eventos y deja editarlos; al volver se en
 	// The fixed notice shows the state; it is not a live region (the toast
 	// announces changes, and there is none when the page opens offline).
 	await expect(page.getByText(/You are offline\./)).toBeVisible();
-	await expect(page.getByRole("button", { name: "New event" })).toBeDisabled();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeDisabled();
 
 	await openEditorOfEvent(page);
 	await page.getByLabel("Title").fill("Cena de empresa");
-	await page.getByRole("button", { name: "Save event" }).click();
+	await page.getByRole("button", { name: "Save plan" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Cena de empresa" }),
 	).toBeVisible();
 	expect(await savedTitles(page)).not.toContain("Cena de empresa");
+	await backToListFromEvent(page);
 
 	await context.setOffline(false);
-	await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
+	await expect(page.getByRole("link", { name: "New plan" })).toBeEnabled();
 	await expect
 		.poll(() => savedTitles(page), { timeout: 30_000 })
 		.toContain("Cena de empresa");

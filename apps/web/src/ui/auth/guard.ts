@@ -1,4 +1,6 @@
 import type { SessionUser } from "../../application/ports/session.js";
+import { INBOX_PATH } from "../../domain/inbox-path.js";
+import { SHARE_PATH } from "../../domain/share-link-url.js";
 
 /**
  * The application lives under /app, leaving the root for the public landing.
@@ -13,6 +15,10 @@ export const LOGIN_PATH = `${APP_BASE}/login`;
 export const HOME_PATH = APP_BASE;
 export const PROFILE_PATH = `${APP_BASE}/profile`;
 export const ADMIN_PATH = `${APP_BASE}/admin`;
+/** Pending invitations, answered from their own page (GH-804). */
+export { INBOX_PATH, SHARE_PATH };
+/** Linked from the header menu (ADR 0034). */
+export const NOTIFICATIONS_PATH = `${APP_BASE}/settings/notifications`;
 /** Not a page of its own: the events are listed at `HOME_PATH`. */
 export const EVENTS_PATH = `${APP_BASE}/events`;
 /** Creating an event; `?mode=image|text|manual` picks the way. */
@@ -22,6 +28,13 @@ export const eventPath = (id: string): string =>
 	`${EVENTS_PATH}/${encodeURIComponent(id)}`;
 /** An event's own edit page (`/app/events/:id/edit`). */
 export const editEventPath = (id: string): string => `${eventPath(id)}/edit`;
+
+/**
+ * Accounts without an email (none exist today; every adapter requires one)
+ * have nothing to verify.
+ */
+export const isVerified = (user: SessionUser): boolean =>
+	user.email === null || user.emailVerified;
 
 /**
  * Decides where to redirect to based on the session and the current route.
@@ -44,13 +57,13 @@ export function guardRedirect(
 	if (user === undefined) return null;
 
 	if (user === null) {
-		return pathname === LOGIN_PATH ? null : LOGIN_PATH;
+		const open = pathname === LOGIN_PATH || pathname === SHARE_PATH;
+		return open ? null : LOGIN_PATH;
 	}
 
-	// Accounts without an email (none exist today; every adapter requires
-	// one) have nothing to verify, so they're left alone rather than sent
-	// into a redirect loop against a notice that would never resolve.
-	const unverified = user.email !== null && !user.emailVerified;
+	// Without an email they're left alone rather than sent into a redirect
+	// loop against a notice that would never resolve.
+	const unverified = !isVerified(user);
 
 	// Straight to the profile from the login, not via home: a detour through
 	// `/app` would push two history entries — Back bounces off the profile

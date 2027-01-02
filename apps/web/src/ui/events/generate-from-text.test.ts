@@ -278,3 +278,161 @@ test("un enlace que el texto no trae se descarta: la IA no inventa URLs", async 
 test("el prompt de texto pide el enlace sólo si viene en el texto", () => {
 	expect(textExtractionPrompt(HOY)).toContain(INFO_URL_RULE);
 });
+
+// ── Event kind (HU-923) ─────────────────────────────────────────────────────
+
+const MULTI_DAY_EXAMPLE =
+	/festival|conference|congress|congreso|camp|trip|viaje|retreat|tour|workshop|taller|course|curso|hackathon|summit|jornadas|championship|tournament|torneo|seminar|seminario|bootcamp|convention|convención/i;
+
+const WINDOW_EXAMPLE =
+	/circus|circo|exhibition|exhibit|exposición|expo|fair|feria|market|mercado|museum|museo|theatre|theater|teatro|show|espectáculo|season|temporada|play|obra|cinema|cine|pop-?up|gallery|galería|park|parque|musical|opera|ópera|ballet|installation|instalación/i;
+
+function kindLinesOf(prompt: string): string {
+	return prompt
+		.split("\n")
+		.filter((line) => /\bkind\b|multiDay|window/i.test(line))
+		.join("\n");
+}
+
+function parseAnswerExamples(prompt: string): Record<string, unknown>[] {
+	const answers: Record<string, unknown>[] = [];
+	for (const line of prompt.split("\n")) {
+		const match = /^Answer:\s*(\{.*\})\s*$/.exec(line.trim());
+		if (match?.[1]) {
+			answers.push(JSON.parse(match[1]) as Record<string, unknown>);
+		}
+	}
+	return answers;
+}
+
+function isMultiDayExample(example: Record<string, unknown>): boolean {
+	const start =
+		typeof example["startDate"] === "string" ? example["startDate"] : "";
+	const end = typeof example["endDate"] === "string" ? example["endDate"] : "";
+	const isoPrefix = /^\d{4}-\d{2}-\d{2}/;
+	if (!isoPrefix.test(start) || !isoPrefix.test(end)) return false;
+	return start.slice(0, 10) < end.slice(0, 10);
+}
+
+test("el prompt de texto explica kind con ejemplos para multiDay y window", () => {
+	const lines = kindLinesOf(textExtractionPrompt(HOY));
+
+	expect(lines).toMatch(/\bkind\b/);
+	expect(lines).toContain("multiDay");
+	expect(lines).toContain("window");
+	expect(lines).toMatch(MULTI_DAY_EXAMPLE);
+	expect(lines).toMatch(WINDOW_EXAMPLE);
+});
+
+test("los ejemplos del prompt de texto incluyen kind multiDay y window solo en eventos de varios días", () => {
+	const examples = parseAnswerExamples(textExtractionPrompt(HOY));
+	const multiDayExamples = examples.filter(isMultiDayExample);
+	const nonMultiDayExamples = examples.filter((ex) => !isMultiDayExample(ex));
+
+	expect(examples.length).toBeGreaterThanOrEqual(5);
+	expect(
+		multiDayExamples.some((example) => example["kind"] === "multiDay"),
+	).toBe(true);
+	expect(multiDayExamples.some((example) => example["kind"] === "window")).toBe(
+		true,
+	);
+	for (const example of nonMultiDayExamples) {
+		expect([undefined, ""]).toContain(example["kind"]);
+	}
+});
+
+test("generateEventFromText conserva kind válido en varios días y lo omite si no aplica", async () => {
+	const multiDay = await generateEventFromText(
+		answering(
+			JSON.stringify({
+				title: "Festival de verano",
+				startDate: "2026-07-07",
+				endDate: "2026-07-10",
+				kind: "multiDay",
+			}),
+		),
+		"Festival de verano del 7 al 10 de julio.",
+	);
+	const singleDay = await generateEventFromText(
+		answering(
+			JSON.stringify({
+				title: "Cena",
+				startDate: "2026-07-07T21:00",
+				endDate: "2026-07-07T23:00",
+				kind: "window",
+			}),
+		),
+		"Cena el 7 de julio a las 21:00.",
+	);
+	const invalidKind = await generateEventFromText(
+		answering(
+			JSON.stringify({
+				title: "Feria",
+				startDate: "2026-07-07",
+				endDate: "2026-07-10",
+				kind: "festival",
+			}),
+		),
+		"Feria del 7 al 10 de julio.",
+	);
+
+	expect((multiDay as { kind?: unknown }).kind).toBe("multiDay");
+	expect(singleDay).not.toHaveProperty("kind");
+	expect(invalidKind).not.toHaveProperty("kind");
+});
+
+// ── Opening hours: shifts and closedDays (HU-1046) ──────────────────────────
+
+test("el prompt de texto instruye al modelo a proponer shifts y closedDays", () => {
+	const prompt = textExtractionPrompt(HOY);
+
+	expect(prompt).toContain("shifts");
+	expect(prompt).toContain("closedDays");
+	expect(prompt).toContain("weekdays");
+	expect(prompt).toContain("opens");
+	expect(prompt).toContain("closes");
+});
+
+test("generateEventFromText conserva shifts y closedDays válidos y descarta los inválidos", async () => {
+	const result = await generateEventFromText(
+		answering(
+			JSON.stringify({
+				title: "Exposición de fotografía",
+				startDate: "2026-06-01",
+				endDate: "2026-06-30",
+				kind: "window",
+				shifts: [
+					{
+						startDate: "2026-06-01",
+						endDate: "2026-06-30",
+						weekdays: [2, 3, 4, 5],
+						opens: "10:00",
+						closes: "14:00",
+					},
+					{
+						startDate: "2026-06-01",
+						endDate: "2026-06-30",
+						weekdays: [6],
+						opens: "20:00",
+						closes: "10:00",
+					},
+				],
+				closedDays: ["2026-06-08", "todos los lunes"],
+			}),
+		),
+		"Exposición de fotografía en junio, de martes a viernes de 10:00 a 14:00. Cerrado el 8 de junio.",
+	);
+
+	expect((result as { shifts?: unknown }).shifts).toEqual([
+		{
+			startDate: new Date(2026, 5, 1),
+			endDate: new Date(2026, 5, 30),
+			weekdays: [2, 3, 4, 5],
+			opens: "10:00",
+			closes: "14:00",
+		},
+	]);
+	expect((result as { closedDays?: unknown }).closedDays).toEqual([
+		new Date(2026, 5, 8),
+	]);
+});
