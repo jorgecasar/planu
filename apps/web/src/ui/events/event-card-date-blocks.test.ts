@@ -39,6 +39,7 @@ const nextFrame = (): Promise<void> =>
 async function mountInContainer(
 	stored: StoredEvent,
 	widthPx = 340,
+	compact = true,
 ): Promise<{
 	container: HTMLDivElement;
 	card: PlanuEventCard;
@@ -52,6 +53,7 @@ async function mountInContainer(
 	document.body.append(container);
 
 	const card = document.createElement("planu-event-card") as PlanuEventCard;
+	card.compact = compact;
 	card.event = stored;
 	(card as unknown as { user: unknown }).user = { uid: "u1" };
 	container.append(card);
@@ -379,4 +381,15 @@ test("a 320 px de ancho, ninguna variante del bloque de fecha se recorta ni desb
 
 		container.remove();
 	}
+});
+
+test("la tarjeta no compacta (Lo próximo) usa .display-date en lugar de .date-block", async () => {
+	const { card, block } = await mountInContainer(
+		makeEvent({ startDate: new Date(2026, 5, 12) }),
+		340,
+		false,
+	);
+
+	expect(block).toBeNull();
+	expect(card.shadowRoot?.querySelector(".display-date")).not.toBeNull();
 });

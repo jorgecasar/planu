@@ -182,7 +182,9 @@ test.each([
 		const img = card.shadowRoot?.querySelector<HTMLImageElement>("img");
 		const imgBox = img?.getBoundingClientRect();
 		expect(img).not.toBeNull();
-		expect(img?.getAttribute("slot")).toBe("media");
+		if (compact) {
+			expect(img?.getAttribute("slot")).toBe("media");
+		}
 		expect(img && getComputedStyle(img).objectFit).toBe("cover");
 		expect(imgBox?.width ?? 0).toBeGreaterThanOrEqual(200);
 		expect(imgBox?.height ?? 0).toBeGreaterThanOrEqual(100);
@@ -192,8 +194,10 @@ test.each([
 		expect(normalizedText(titleLink)).toBe("Concierto de verano");
 		expect(titleLink?.getAttribute("href")).toBe("/app/events/e1");
 
-		const metaText = normalizedText(card.shadowRoot?.querySelector(".meta"));
-		expect(metaText).toMatch(/9:30\s*PM|21:30/);
+		const timeSource = compact
+			? normalizedText(card.shadowRoot?.querySelector(".meta"))
+			: normalizedText(card.shadowRoot?.querySelector(".relative"));
+		expect(timeSource).toMatch(/9:30\s*PM|21:30/);
 
 		const badge = card.shadowRoot?.querySelector("wa-badge");
 		expect(normalizedText(badge)).toBe("Shared: you can edit");
@@ -363,7 +367,12 @@ test.each([
 		const targets = [
 			["cover", card.shadowRoot?.querySelector("img")],
 			["title", card.shadowRoot?.querySelector("h3")],
-			["meta", card.shadowRoot?.querySelector(".meta")],
+			[
+				"meta",
+				compact
+					? card.shadowRoot?.querySelector(".meta")
+					: card.shadowRoot?.querySelector(".where"),
+			],
 			["role badge", card.shadowRoot?.querySelector("wa-badge")],
 		] as const;
 
@@ -374,8 +383,8 @@ test.each([
 		}
 
 		// Where the old «⋯» actions button used to sit (top-right inside the card).
-		const waCard = card.shadowRoot?.querySelector("wa-card");
-		const cardBox = waCard?.getBoundingClientRect();
+		const boxHost = compact ? card.shadowRoot?.querySelector("wa-card") : card;
+		const cardBox = boxHost?.getBoundingClientRect();
 		expect(cardBox).toBeDefined();
 		const cornerHit = cardBox
 			? hitAtPoint(card, cardBox.right - 16, cardBox.top + 16)
@@ -393,17 +402,14 @@ test.each([
 	},
 );
 
-test("con enlace «Más información» en tarjeta completa, ese enlace sigue activo y no hay botones de acción", async () => {
+test("en tarjeta destacada (no compacta) tampoco hay botón «Más información» ni botones de acción", async () => {
 	const { card } = await mountCard(
 		makeEvent({ infoUrl: "https://feria.example/info" }),
 		{ uid: "u1", compact: false, widthPx: 560 },
 	);
 
-	const infoLink =
-		card.shadowRoot?.querySelector<HTMLElement>("[data-info-url]");
-	expect(infoLink).not.toBeNull();
-	expect(infoLink?.getAttribute("href")).toBe("https://feria.example/info");
-	expect(hitCenterOf(card, infoLink)?.closest("wa-button")).toBe(infoLink);
+	expect(card.shadowRoot?.querySelector("wa-card")).toBeNull();
+	expect(card.shadowRoot?.querySelector("[data-info-url]")).toBeNull();
 
 	expect(findActionControl(card, /\b(edit|editar)\b/i)).toBeNull();
 	expect(findActionControl(card, /\b(delete|borrar)\b/i)).toBeNull();
