@@ -85,7 +85,7 @@ test("la búsqueda acota el listado", async ({ page }) => {
 	await createEvent(page, "Concierto de verano");
 	await createEvent(page, "Cena de empresa");
 
-	await page.getByLabel("Search").fill("concierto");
+	await page.getByRole("searchbox", { name: "Search" }).fill("concierto");
 
 	await expect(
 		page.getByRole("heading", { name: "Concierto de verano" }),
@@ -101,7 +101,7 @@ test("una búsqueda sin resultados se distingue de no tener eventos", async ({
 	await signUp(page);
 	await createEvent(page, "Concierto de verano");
 
-	await page.getByLabel("Search").fill("zzzz");
+	await page.getByRole("searchbox", { name: "Search" }).fill("zzzz");
 
 	await expect(
 		page.getByText("No plans match your search, tags or date filter."),
@@ -503,7 +503,7 @@ test("buscar abre el pliegue aunque haya resultados futuros también", async ({
 		page.getByRole("heading", { name: "Feria de abril" }),
 	).toBeHidden();
 
-	await page.getByLabel("Search").fill("feria");
+	await page.getByRole("searchbox", { name: "Search" }).fill("feria");
 
 	// Las dos ferias casan, así que próximos **y** pasados tienen contenido: lo
 	// único que puede abrir el pliegue es que el usuario haya pedido algo.

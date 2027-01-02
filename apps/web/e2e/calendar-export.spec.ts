@@ -116,7 +116,7 @@ test("el .ics de la agenda lleva todos los planes, aunque haya filtros", async (
 	await createEvent(page, "Concierto de verano", { start: "2026-06-12" });
 	await createEvent(page, "Cena de empresa", { start: "2026-07-01" });
 
-	await page.getByLabel("Search").fill("concierto");
+	await page.getByRole("searchbox", { name: "Search" }).fill("concierto");
 	await expect(
 		page.getByRole("heading", { name: "Cena de empresa" }),
 	).toBeHidden();

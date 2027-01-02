@@ -152,7 +152,7 @@ test("los filtros se aplican en el calendario", async ({ page }) => {
 	const plans = page.locator("planu-month-menu li a");
 	await expect(plans).toHaveCount(2);
 
-	await page.getByLabel("Search").fill("Concierto");
+	await page.getByRole("searchbox", { name: "Search" }).fill("Concierto");
 
 	await expect(plans).toHaveText(["Concierto de verano"]);
 });
