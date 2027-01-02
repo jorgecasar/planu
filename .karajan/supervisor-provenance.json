@@ -1,6 +1,6 @@
 {
   "kj_version": "5.62.1",
-  "generated_at": "2027-01-02T09:19:34.128Z",
+  "generated_at": "2027-01-02T10:41:15.464Z",
   "generation": {
     "profile": "standard",
     "cmds": {
@@ -33,7 +33,7 @@
     },
     {
       "file": ".github/workflows/ci.yml",
-      "sha256": "d30e0d66148f92f44599725a92b6743b8264f3c9a31f83b792f8912d7c578350"
+      "sha256": "17d3548cb9476817d953d9f25aa6bfe745fd465207f4d4b39b4256c5da616fee"
     },
     {
       "file": ".github/workflows/kj-no-ai-attribution.yml",
@@ -73,18 +73,18 @@
     }
   ],
   "signature": {
-    "cid": "00fb6b93a7e590a87ed40d0d62d03016",
-    "nonce": "7eb228992890fa8ae51768f3372b83fc",
+    "cid": "e2a73cca4ecff33598bee366f937559c",
+    "nonce": "3adc073023648103e22c0ed45aa82a90",
     "project": "jorgecasar/planu",
-    "filesHash": "97fb321f41defa774f9c2de936b1a850b31defec66c20ad5db2d8e9d4c6c309d",
+    "filesHash": "95858e54af98751775665d99a5697feeab4ad00fbeae0f6558f904caf14672e9",
     "v": 2,
     "kjVersion": "5.62.1",
-    "issuedMs": 1798881543511,
-    "expiresMs": 1798881693511,
+    "issuedMs": 1798886460665,
+    "expiresMs": 1798886610665,
     "type": "webauthn",
     "credentialId": "7DAqkaLoc1yKn4yjU7vD7w",
     "authenticatorData": "rXNnteqvZsxVFoAzmjFmd-OrJ0TSokRWHcqrVw7x-rQdAAAAAA",
-    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiWjNBUG5ydE1jcTJEeXJLbl9Ob1o5T0ZnSG9KR21qV01mYXQwVk5HUk5ZSSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
-    "signature": "MEYCIQCOkUWdZKSpM9g85Ybnggc-qmKL-sZFWNE5q3G-HGcfQgIhAMeyXcvNuQ9sBR1VU3ESCGpNqK6Z5C55bTc8xrQIGJ0s"
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiUGoxZFJvOXdsbjJ3ck1nZWRIY1Zfa25WWlplb2NCQnV5eUNqRGlsMk00QSIsIm9yaWdpbiI6Imh0dHBzOi8va2FyYWphbmNvZGUuY29tIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+    "signature": "MEYCIQCcmu2AyGCM4DD91eDNcdqdopHj9OiGB8-MgVWsc_S_AwIhAJ__MsHlZAQZvoFl4mRn3s-NBUA8oeW8uRZNGFnUu6wW"
   }
 }
