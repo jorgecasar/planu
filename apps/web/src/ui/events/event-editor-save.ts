@@ -9,10 +9,18 @@ import type { SessionUser } from "../../application/ports/session.js";
 import { saveEvent } from "../../application/save-event.js";
 import type { Connectivity } from "../../domain/connectivity.js";
 import type { DateFields } from "../../domain/date-fields.js";
-import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import {
+	type PlanuEvent,
+	type StoredEvent,
+	titleTooShortMessage,
+} from "../../domain/event.js";
 import { writableEventSchema } from "../../domain/event-period.js";
 import { spansSeveralDays } from "../../domain/event-plan.js";
-import { timeZoneToSave } from "../../domain/event-time-zone.js";
+import {
+	fromPlanZone,
+	inPlanZone,
+	timeZoneToSave,
+} from "../../domain/event-time-zone.js";
 import type { CoverField } from "./cover-field.js";
 import { readEditorPeriod } from "./event-editor-dates.js";
 import {
@@ -93,8 +101,10 @@ function formValues(options: EditorSubmission) {
 
 /** The event the form holds, validated, or why it can't be saved. */
 function readSubmission(options: EditorSubmission) {
-	const { how, chosenHow, event, draft } = options;
-	const { data, values } = formValues(options);
+	const { how, chosenHow, draft } = options;
+	// The form holds the hours of the plan's zone: read against those.
+	const event = options.event && inPlanZone(options.event);
+	const { data, values } = formValues({ ...options, event });
 	const plan = readPlanFromForm(how, data, {
 		chosenHow,
 		typedDateCount: Object.keys(options.typedDates).length,
@@ -137,9 +147,10 @@ export async function submitEventEditor(
 		);
 	}
 	options.onSaving?.();
+	const values = fromPlanZone(read.values, event);
 	try {
 		await saveEvent(options.eventRepository, options.analytics, {
-			values: { ...read.values, ...timeZoneToSave(event, read.values) },
+			values: { ...values, ...timeZoneToSave(event, values) },
 			ownerUid: options.user.uid,
 			editingId: event?.id,
 			isFirstEvent: () => options.isFirstEvent,
@@ -179,9 +190,65 @@ export function renderEditorActions(options: {
 		</div>`;
 }
 
+const TITLE_ERROR_ID = "title-error";
+
 /**
- * Writes a field's error right below its control and focuses it. Returns the
- * message when there is no control on screen: it goes by the buttons.
+ * On the host and on the `<input>` inside it, which is the one a screen reader
+ * is on. An id can't be referenced from that shadow root, so the inner one
+ * carries the text itself. No message removes the marks.
+ */
+function describeTitle(root: ParentNode, message: string): void {
+	const title = root.querySelector<HTMLElement>('[name="title"]');
+	const input = title?.shadowRoot?.querySelector("input");
+	const marks = [
+		[title, "aria-describedby", TITLE_ERROR_ID],
+		[title, "aria-invalid", "true"],
+		[input, "aria-description", message],
+		[input, "aria-invalid", "true"],
+	] as const;
+	for (const [node, name, value] of marks) {
+		if (message) node?.setAttribute(name, value);
+		else node?.removeAttribute(name);
+	}
+}
+
+/** Removes the title's error once what is typed would be accepted. */
+export function clearFixedTitleError(domEvent: Event): void {
+	const input = domEvent.target as HTMLInputElement;
+	const root = input.getRootNode() as ShadowRoot;
+	const note = root.querySelector('[data-field-error="title"]');
+	const { title } = writableEventSchema().shape;
+	if (!note || !title.safeParse((input.value ?? "").trim()).success) return;
+	note.remove();
+	describeTitle(root, "");
+}
+
+/**
+ * The browser blocks the submit on its own, and says nothing about a field it
+ * cannot focus.
+ */
+export function handleInvalidControl(
+	domEvent: Event,
+	root: ParentNode,
+	fail: (message: string, field: PropertyKey) => void,
+): void {
+	const control = domEvent.target as Element;
+	if (control.getAttribute("name") === "title") {
+		// No native bubble: the app says it next to the field.
+		domEvent.preventDefault();
+		fail(titleTooShortMessage(), "title");
+	} else if (root.querySelector('[name="title"]:invalid')) {
+		// An invalid title comes first: it keeps the focus and the screen.
+		domEvent.preventDefault();
+	} else {
+		revealSection(root, control.closest("details")?.dataset["field"]);
+	}
+}
+
+/**
+ * Writes a field's error right below its control, focuses it and brings the
+ * message into view. Returns the message when there is no control on screen:
+ * it goes by the buttons.
  */
 export function showFieldError(
 	root: ParentNode,
@@ -189,6 +256,7 @@ export function showFieldError(
 	field?: PropertyKey,
 ): string {
 	root.querySelector("[data-field-error]")?.remove();
+	describeTitle(root, "");
 	revealSection(root, field);
 	const name = field === "plannedAt" ? "plannedDate" : String(field);
 	const control = root.querySelector<HTMLElement>(
@@ -203,6 +271,12 @@ export function showFieldError(
 	note.style.color = "var(--wa-color-danger-on-quiet)";
 	note.textContent = message;
 	control.after(note);
+	if (name === "title") {
+		note.id = TITLE_ERROR_ID;
+		describeTitle(root, message);
+	}
 	control.focus();
+	// Pinned actions reserve their height, so this clears them too.
+	note.scrollIntoView({ block: "nearest" });
 	return "";
 }

@@ -134,3 +134,60 @@ test("el enlace sólo cambia para un window con plan", () => {
 		"20260601/20260701",
 	]);
 });
+
+// ── Plan time zone (HU-1327) ──────────────────────────────────────────────────
+
+const withTimeZone = (value: CalendarEvent, timeZone: string): CalendarEvent =>
+	({ ...value, timeZone }) as CalendarEvent;
+
+test("un día completo de otra zona conserva sus días de calendario en Google Calendar", () => {
+	// 2026-06-12 00:00 and 2026-06-14 00:00 in Asia/Tokyo (UTC+9).
+	// In America/Santiago and UTC both instants fall on the previous day.
+	const url =
+		googleCalendarUrl(
+			withTimeZone(
+				event({
+					startDate: new Date(Date.UTC(2026, 5, 11, 15, 0, 0)),
+					endDate: new Date(Date.UTC(2026, 5, 13, 15, 0, 0)),
+					allDay: true,
+				}),
+				"Asia/Tokyo",
+			),
+		) ?? "";
+
+	expect(params(url).get("dates")).toBe("20260612/20260615");
+});
+
+test("un plan con hora y zona marca el mismo instante UTC en Google Calendar", () => {
+	const url =
+		googleCalendarUrl(
+			withTimeZone(
+				event({
+					startDate: new Date(Date.UTC(2026, 5, 11, 15, 30, 0)),
+					endDate: new Date(Date.UTC(2026, 5, 11, 17, 30, 0)),
+					allDay: false,
+				}),
+				"Asia/Tokyo",
+			),
+		) ?? "";
+
+	expect(params(url).get("dates")).toBe("20260611T153000Z/20260611T173000Z");
+});
+
+test("una zona inválida en un día completo no rompe el enlace de Google Calendar", () => {
+	let url: string | null = null;
+	let error: unknown;
+	try {
+		url = googleCalendarUrl(
+			withTimeZone(
+				event({ startDate: day(2026, 6, 12), allDay: true }),
+				"Not/A_Zone",
+			),
+		);
+	} catch (caught) {
+		error = caught;
+	}
+
+	expect(error).toBeUndefined();
+	expect(params(url ?? "").get("dates")).toBe("20260612/20260613");
+});

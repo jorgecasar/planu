@@ -27,7 +27,8 @@ export const editorStyles = css`
 		margin: 0;
 	}
 
-	[data-failed-urls] {
+	[data-failed-urls],
+	[data-time-zone] {
 		overflow-wrap: anywhere;
 	}
 `;

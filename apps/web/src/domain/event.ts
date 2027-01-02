@@ -15,6 +15,10 @@ export const MAX_DESCRIPTION_BYTES = 5000;
 /** The longest time zone name stored; the rules apply the same cap. */
 export const MAX_TIME_ZONE_LENGTH = 64;
 
+/** Also shown by the editor when the browser itself rejects the title. */
+export const titleTooShortMessage = () =>
+	msg("Title must be at least 3 characters.");
+
 /**
  * Factory and not a constant: validation messages are interface and must be
  * translated, so they are built when the schema is used, not when it is
@@ -24,9 +28,7 @@ export const eventSchema = () =>
 	z
 		.object({
 			id: z.string().optional(),
-			title: z
-				.string()
-				.min(3, { message: msg("Title must be at least 3 characters.") }),
+			title: z.string().min(3, { message: titleTooShortMessage() }),
 			description: z
 				.string()
 				.refine((text) => utf8ByteLength(text) <= MAX_DESCRIPTION_BYTES, {

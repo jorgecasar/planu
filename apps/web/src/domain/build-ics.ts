@@ -12,6 +12,7 @@ import {
 	effectiveKind,
 	plannedEnd,
 } from "./event-plan.js";
+import { dayKey, planTimeZone } from "./shown-time-zone.js";
 
 /**
  * The minimum needed to export an event.
@@ -40,6 +41,8 @@ export interface CalendarEvent
 	 * export carries it with no change here.
 	 */
 	infoUrl?: string | undefined;
+	/** The IANA zone the plan was written in (ADR 0049). */
+	timeZone?: string | undefined;
 }
 
 /**
@@ -223,6 +226,12 @@ function planWindow(event: CalendarEvent): CalendarWindow | null {
 	return { start: event.plannedAt, end, allDay: false };
 }
 
+/** The plan zone's day of `date`, as the local midnight `toIcsDate` reads. */
+function planDay(date: Date, event: CalendarEvent): Date {
+	const zone = planTimeZone(event);
+	return zone ? new Date(`${dayKey(date, zone)}T00:00:00`) : date;
+}
+
 /**
  * When the event happens, or `null` if there is no way to know.
  *
@@ -245,7 +254,10 @@ export function calendarWindow(event: CalendarEvent): CalendarWindow | null {
 	const declaredEnd = event.startDate ? (event.endDate ?? null) : null;
 	const allDay = event.allDay ?? true;
 
-	if (allDay) return { start, end: nextDay(declaredEnd ?? start), allDay };
+	if (allDay) {
+		const end = nextDay(planDay(declaredEnd ?? start, event));
+		return { start: planDay(start, event), end, allDay };
+	}
 
 	// With a time, an end that is not later than the start is omitted:
 	// RFC 5545 §3.8.2.2 requires `DTEND` to be strictly later, and the schema

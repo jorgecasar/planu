@@ -205,6 +205,8 @@ export async function readSendState(
 			startDate: toDate(event["startDate"]),
 			endDate: toDate(event["endDate"]),
 			allDay: event["allDay"] !== false,
+			timeZone:
+				typeof event["timeZone"] === "string" ? event["timeZone"] : undefined,
 		},
 		settings,
 		sent: readSent(stored?.["sent"]),

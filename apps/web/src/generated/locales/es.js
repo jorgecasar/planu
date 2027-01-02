@@ -17,6 +17,7 @@ export const templates = {
 	s0026d747dfdeab16: `Todavía no se ha pedido permiso en este dispositivo.`,
 	s004778dcbf7dbc60: `Activar enlace`,
 	s0055bc5123d2fd10: str`Retirar premium a ${0}`,
+	s006cfaab51257b9a: str`Zona horaria: ${0}`,
 	s008b9f50e4983291: `Planes que aún no tienen fecha.`,
 	s00ea7d567d4d4e97: `El servidor no ha aceptado esa petición.`,
 	s02253dffcabdc0e2: `Cena con amigos`,

@@ -1,7 +1,7 @@
 import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/input/input.js";
 
-import { msg } from "@lit/localize";
+import { msg, str } from "@lit/localize";
 import { css, html, nothing, type ReactiveControllerHost } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
@@ -164,11 +164,18 @@ export class EditorDates {
 	}
 
 	/** One day asks for no end date, so its groups need no legend. */
-	render(oneDay: boolean) {
+	/** `zone` is the plan's, named where its hours are edited. */
+	render(oneDay: boolean, zone?: string) {
 		const dates = this.shown();
 		const live = this.current();
-		return html`<fieldset class="wa-stack" @change=${this.#onChange}>
+		return html`<fieldset class="wa-stack" @change=${this.#onChange}
+			aria-describedby=${ifDefined(zone && "plan-time-zone")}>
 			<legend>${msg("When")}</legend>
+			${
+				zone
+					? html`<small id="plan-time-zone" data-time-zone class="wa-font-size-s wa-color-text-quiet">${msg(str`Time zone: ${zone}`)}</small>`
+					: nothing
+			}
 			<fieldset class="dates">
 				${oneDay ? nothing : html`<legend>${msg("Starts (optional)")}</legend>`}
 				<wa-input

@@ -219,6 +219,16 @@ describe("milestones match apps/web/src/domain/event-reminder.ts", () => {
 			"Europe/Madrid",
 		],
 		["start only", { startDate: START, allDay: false }, "Asia/Tokyo"],
+		[
+			"all-day in another plan zone",
+			{
+				startDate: at("2026-07-04T15:00:00.000Z"),
+				endDate: at("2026-07-09T15:00:00.000Z"),
+				allDay: true,
+				timeZone: "Asia/Tokyo",
+			},
+			"Europe/Madrid",
+		],
 	])("%s", async (_name, event, timeZone) => {
 		await expect(import(MODULE_PATH)).resolves.toHaveProperty("nextSend");
 		const { nextSend } = await load();
@@ -417,6 +427,31 @@ describe("handleReminderWritten", () => {
 			[SEND_ID]: send({
 				kind: "starting",
 				at: new Date("2026-07-09T07:00:00.000Z"),
+			}),
+		});
+	});
+
+	it("schedules an all-day event from another plan zone using the plan's calendar day at 09:00 in the recipient's zone", async () => {
+		const { handleReminderWritten } = await load();
+		// 2026-07-05 00:00 and 2026-07-10 00:00 in Asia/Tokyo (UTC+9).
+		// In Europe/Madrid (UTC+2) those instants fall on July 4 and July 9.
+		const deps = fakeDeps({
+			event: {
+				startDate: Timestamp.fromDate(new Date("2026-07-04T15:00:00.000Z")),
+				endDate: Timestamp.fromDate(new Date("2026-07-09T15:00:00.000Z")),
+				allDay: true,
+				timeZone: "Asia/Tokyo",
+				memberIds: [UID, OTHER_UID],
+			} as ReturnType<typeof storedEvent>,
+		});
+
+		await handleReminderWritten(EVENT_ID, UID, deps);
+
+		// Day before 2026-07-05 at 09:00 CEST (UTC+2) = 2026-07-04T07:00:00.000Z.
+		expect(saved(deps)).toEqual({
+			[SEND_ID]: send({
+				kind: "starting",
+				at: new Date("2026-07-04T07:00:00.000Z"),
 			}),
 		});
 	});

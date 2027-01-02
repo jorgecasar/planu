@@ -802,7 +802,9 @@ test("drops a pending share link after 1 hour so reloading does not redeem it", 
 	clearInMemoryShareSlots();
 	sessionStorage.clear();
 	window.history.replaceState({}, "", HOME_PATH);
-	vi.setSystemTime(new Date(start.getTime() + ONE_HOUR_MS + 1));
+	// Counted from now, not from `start`: the first tab saves the link a moment
+	// after it, and the hour runs from that save.
+	vi.setSystemTime(new Date(Date.now() + ONE_HOUR_MS + 1));
 
 	const redeemShareLink = vi.fn<RedeemFn>(async () => ({ role: "reader" }));
 	mountApp({

@@ -101,11 +101,86 @@ test("editar un plan no cambia su zona si no cambian fecha ni hora", async () =>
 	expect(savedTimeZone(calls[0])).toBe("Pacific/Auckland");
 });
 
-test("editar cambiando fecha u hora toma la zona del dispositivo", async () => {
-	const event = withTimeZone(base, "Pacific/Auckland");
+test("editar cambiando fecha u hora en un plan con zona conserva su zona y guarda el instante en esa zona", async () => {
+	// 2026-07-04T20:00Z = 2026-07-05 01:30 in Asia/Kolkata (+05:30).
+	// 2026-07-04T22:00Z = 2026-07-05 03:30 in Asia/Kolkata (+05:30).
+	const event = withTimeZone(
+		{
+			...base,
+			startDate: new Date(Date.UTC(2026, 6, 4, 20, 0, 0)),
+			endDate: new Date(Date.UTC(2026, 6, 4, 22, 0, 0)),
+			allDay: false,
+		},
+		"Asia/Kolkata",
+	);
 	const { el, calls } = await mount(event);
-	await fill(el, "startDate", "2026-07-05");
+	await fill(el, "startTime", "02:00");
 
+	await save(el);
+
+	expect(savedTimeZone(calls[0])).toBe("Asia/Kolkata");
+	expect(calls[0]?.startDate?.getTime()).toBe(Date.UTC(2026, 6, 4, 20, 30, 0));
+	expect(calls[0]?.endDate?.getTime()).toBe(Date.UTC(2026, 6, 4, 22, 0, 0));
+});
+
+test("el editor muestra las fechas y horas en la zona del plan y dice cuál es", async () => {
+	// 2026-07-04T20:00Z = 2026-07-05 01:30 in Asia/Kolkata (+05:30).
+	// 2026-07-04T22:00Z = 2026-07-05 03:30 in Asia/Kolkata (+05:30).
+	const event = withTimeZone(
+		{
+			...base,
+			startDate: new Date(Date.UTC(2026, 6, 4, 20, 0, 0)),
+			endDate: new Date(Date.UTC(2026, 6, 4, 22, 0, 0)),
+			allDay: false,
+		},
+		"Asia/Kolkata",
+	);
+	const { el } = await mount(event);
+
+	expect(field(el, "startDate").value).toBe("2026-07-05");
+	expect(field(el, "startTime").value).toBe("01:30");
+	expect(field(el, "endTime").value).toBe("03:30");
+	expect(el.shadowRoot?.textContent).toContain("Asia/Kolkata");
+});
+
+test("guardar sin tocar fechas desde otra zona no cambia inicio, fin ni día elegido", async () => {
+	// All-day window plan in Asia/Kolkata (+05:30):
+	// 2026-07-05 00:00 IST = 2026-07-04T18:30Z
+	// 2026-07-10 00:00 IST = 2026-07-09T18:30Z
+	// Chosen day 2026-07-06 19:30 IST = 2026-07-06T14:00Z
+	const startDate = new Date(Date.UTC(2026, 6, 4, 18, 30, 0));
+	const endDate = new Date(Date.UTC(2026, 6, 9, 18, 30, 0));
+	const plannedAt = new Date(Date.UTC(2026, 6, 6, 14, 0, 0));
+	const event = withTimeZone(
+		{
+			...base,
+			kind: "window",
+			allDay: true,
+			startDate,
+			endDate,
+			plannedAt,
+			plannedDurationMin: 90,
+		},
+		"Asia/Kolkata",
+	);
+	const { el, calls } = await mount(event);
+	await fill(el, "title", "Renamed window plan");
+
+	await save(el);
+
+	expect(calls[0]?.startDate?.getTime()).toBe(startDate.getTime());
+	expect(calls[0]?.endDate?.getTime()).toBe(endDate.getTime());
+	expect(calls[0]?.plannedAt?.getTime()).toBe(plannedAt.getTime());
+	expect(savedTimeZone(calls[0])).toBe("Asia/Kolkata");
+});
+
+test("un plan con zona inválida se comporta como uno sin zona", async () => {
+	const event = withTimeZone(base, "Not/A_Zone");
+	const { el, calls } = await mount(event);
+
+	expect(el.shadowRoot?.textContent).not.toContain("Not/A_Zone");
+
+	await fill(el, "startDate", "2026-07-05");
 	await save(el);
 
 	expect(savedTimeZone(calls[0])).toBe(deviceTimeZone());

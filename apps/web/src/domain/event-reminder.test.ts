@@ -20,6 +20,7 @@ type EventDatesForReminder = {
 	startDate?: Date | null | undefined;
 	endDate?: Date | null | undefined;
 	allDay: boolean;
+	timeZone?: string | undefined;
 };
 
 type ReminderLeads = {
@@ -518,6 +519,88 @@ describe("reminderMilestones", () => {
 			{ kind: "starting", at: new Date("2020-07-04T07:00:00.000Z") },
 			{ kind: "expiring", at: new Date("2020-07-08T07:00:00.000Z") },
 			{ kind: "expiring", at: new Date("2020-07-09T07:00:00.000Z") },
+		]);
+	});
+
+	it("reads all-day calendar days in the plan zone and reminds at 09:00 in the recipient zone", async () => {
+		const { reminderMilestones } = await loadEventReminder();
+		expect(reminderMilestones).toBeDefined();
+		if (!reminderMilestones) return;
+
+		// 2026-07-05 00:00 and 2026-07-10 00:00 in Asia/Tokyo (UTC+9).
+		// In Europe/Madrid (UTC+2) those instants are 2026-07-04 17:00 and 2026-07-09 17:00.
+		const result = reminderMilestones(
+			{
+				startDate: new Date("2026-07-04T15:00:00.000Z"),
+				endDate: new Date("2026-07-09T15:00:00.000Z"),
+				allDay: true,
+				timeZone: "Asia/Tokyo",
+			},
+			{ startingLeadMin: 1440, expiringLeadMin: 2880 },
+			MADRID,
+		);
+
+		expect(result).toEqual([
+			// 2026-07-04 09:00 CEST (start 2026-07-05 09:00 CEST minus 1 day)
+			{ kind: "starting", at: new Date("2026-07-04T07:00:00.000Z") },
+			// 2026-07-08 09:00 CEST (end 2026-07-10 09:00 CEST minus 2 days)
+			{ kind: "expiring", at: new Date("2026-07-08T07:00:00.000Z") },
+			// Final reminder: 2026-07-09 09:00 CEST
+			{ kind: "expiring", at: new Date("2026-07-09T07:00:00.000Z") },
+		]);
+	});
+
+	it("keeps timed plans instant-based even when the plan has another zone", async () => {
+		const { reminderMilestones } = await loadEventReminder();
+		expect(reminderMilestones).toBeDefined();
+		if (!reminderMilestones) return;
+
+		const start = new Date("2026-07-10T16:00:00.000Z");
+		const end = new Date("2026-07-12T18:00:00.000Z");
+
+		expect(
+			reminderMilestones(
+				{
+					startDate: start,
+					endDate: end,
+					allDay: false,
+					timeZone: "Asia/Tokyo",
+				},
+				{ startingLeadMin: 1440, expiringLeadMin: 4320 },
+				MADRID,
+			),
+		).toEqual([
+			{ kind: "starting", at: new Date(start.getTime() - 1440 * MIN_MS) },
+			{ kind: "expiring", at: new Date(end.getTime() - 4320 * MIN_MS) },
+			{ kind: "expiring", at: new Date("2026-07-11T07:00:00.000Z") },
+		]);
+	});
+
+	it("treats an invalid plan timeZone as none for all-day reminders", async () => {
+		const { reminderMilestones } = await loadEventReminder();
+		expect(reminderMilestones).toBeDefined();
+		if (!reminderMilestones) return;
+
+		let result: ReminderMilestone[] | undefined;
+		let error: unknown;
+		try {
+			result = reminderMilestones(
+				{
+					startDate: new Date("2026-07-04T22:00:00.000Z"),
+					endDate: null,
+					allDay: true,
+					timeZone: "Not/A_Zone",
+				},
+				{ startingLeadMin: 1440, expiringLeadMin: 2880 },
+				MADRID,
+			);
+		} catch (caught) {
+			error = caught;
+		}
+
+		expect(error).toBeUndefined();
+		expect(result).toEqual([
+			{ kind: "starting", at: new Date("2026-07-04T07:00:00.000Z") },
 		]);
 	});
 });

@@ -2754,6 +2754,10 @@
   <source><x id="0" equiv-text="${count}"/> ideas</source>
   <target><x id="0" equiv-text="${count}"/> ideas</target>
 </trans-unit>
+<trans-unit id="s006cfaab51257b9a">
+  <source>Time zone: <x id="0" equiv-text="${zone}"/></source>
+  <target>Zona horaria: <x id="0" equiv-text="${zone}"/></target>
+</trans-unit>
 </body>
 </file>
 </xliff>
