@@ -35,7 +35,8 @@ test("light: brand fill and heading font come from the planu theme", () => {
 	expect(token("--wa-font-family-body")).toMatch(/^"?Nunito"?,/);
 	expect(token("--wa-font-weight-heading")).toBe("600");
 	expect(token("--wa-color-surface-default")).toBe("#fff9f2");
-	expect(token("--wa-focus-ring-color")).toBe("#5b3e96");
+	expect(token("--wa-color-focus")).toBe("#5b3e96");
+	expect(token("--wa-focus-ring-color")).toBe("");
 	probe.style.color = "var(--wa-color-brand-fill-loud)";
 	expect(getComputedStyle(probe).color).toBe("rgb(200, 64, 43)");
 });
@@ -47,6 +48,8 @@ test("dark: the AA-checked brand values win over the light ones", () => {
 	expect(token("--wa-color-brand-on-quiet")).toBe("#ffd9d0");
 	expect(token("--wa-color-brand-on-loud")).toBe("#2a0d07");
 	expect(token("--wa-color-surface-default")).toBe("#1a1220");
+	expect(token("--wa-color-focus")).toBe("#bba5f4");
+	expect(token("--wa-focus-ring-color")).toBe("");
 });
 
 test("the scales are the planu ones", () => {
