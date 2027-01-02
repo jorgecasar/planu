@@ -12,6 +12,9 @@ const WEB = "apps/web/";
 const FUNCTIONS = "apps/functions/";
 const UNCOUNTED = [/(^|\/)package-lock\.json$/, /^apps\/web\/src\/generated\//];
 
+// Test lines count for the warning, not for the limit.
+const TESTS = [/\.test\.[jt]s$/, /^apps\/web\/e2e\//];
+
 // Files that can change the result of tests no import leads to.
 const SHARED = [
 	/(^|\/)package(-lock)?\.json$/,
@@ -34,6 +37,21 @@ export function changedLines(numstat) {
 			0,
 		);
 }
+
+// numstat writes a rename as "old => new" or "dir/{old => new}/file".
+const newPath = (path) =>
+	path.replace(/\{[^{}]* => ([^{}]*)\}/, "$1").replace(/^.* => /, "");
+
+function isTestLine(line) {
+	const [, , path = ""] = line.split("\t");
+	return TESTS.some((re) => re.test(newPath(path)));
+}
+
+const nonTestNumstat = (numstat) =>
+	numstat
+		.split("\n")
+		.filter((line) => !isTestLine(line))
+		.join("\n");
 
 /** Whether a change to this file can break tests in any workspace. */
 export function needsEverything(file) {
@@ -117,10 +135,13 @@ async function failedSteps(run, steps) {
 export async function verify({ run, changedFiles, numstat, log }) {
 	const failed = await failedSteps(run, planChecks(changedFiles));
 	const lines = changedLines(numstat);
-	const oversized = lines > MAX_CHANGED_LINES;
+	const limited = changedLines(nonTestNumstat(numstat));
+	const oversized = limited > MAX_CHANGED_LINES;
 
 	if (oversized) {
-		log(`Diff too large: ${lines} lines, limit ${MAX_CHANGED_LINES}.`);
+		log(
+			`Diff too large: ${limited} non test lines, limit ${MAX_CHANGED_LINES}.`,
+		);
 	} else if (lines > WARN_CHANGED_LINES) {
 		log(
 			`Warning: ${lines} changed lines, above ${WARN_CHANGED_LINES}. Consider splitting.`,
