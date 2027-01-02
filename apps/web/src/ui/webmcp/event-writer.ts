@@ -69,21 +69,24 @@ interface WriterOptions {
 	analytics: AnalyticsPort;
 	ownerUid: string;
 	isFirstEvent: () => boolean;
+	/** Holds the answer until the read tools can see the new event. */
+	whenListed?: (id: string) => Promise<void>;
 }
 
 function createEventTool(options: WriterOptions): WebMcpTool {
-	const { eventRepository, analytics, ownerUid, isFirstEvent } = options;
+	const { eventRepository, analytics, ownerUid, isFirstEvent, whenListed } =
+		options;
 	const execute = async (input: unknown) => {
 		const event = toEvent(input, ownerUid);
 		if (!event.success) return inputError(event.error);
-		return {
-			id: await saveEvent(eventRepository, analytics, {
-				values: event.data,
-				ownerUid,
-				editingId: undefined,
-				isFirstEvent,
-			}),
-		};
+		const id = await saveEvent(eventRepository, analytics, {
+			values: event.data,
+			ownerUid,
+			editingId: undefined,
+			isFirstEvent,
+		});
+		if (id) await whenListed?.(id);
+		return { id };
 	};
 	return {
 		name: "create_event",
