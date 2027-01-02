@@ -165,11 +165,21 @@ describe("toStoredEvent", () => {
 		expect(event?.plannedDurationMin).toBeUndefined();
 	});
 
-	test("un kind o plannedDurationMin inválido descarta el documento devolviendo null", () => {
-		expect(toStoredEvent({ ...BASE_DOCUMENT, kind: "single" })).toBeNull();
-		expect(
-			toStoredEvent({ ...BASE_DOCUMENT, plannedDurationMin: 5 }),
-		).toBeNull();
+	test("un kind o plannedDurationMin inválido se descarta sin descartar el documento", () => {
+		const withInvalidKind = toStoredEvent({ ...BASE_DOCUMENT, kind: "single" });
+		const withInvalidDuration = toStoredEvent({
+			...BASE_DOCUMENT,
+			plannedDurationMin: 5,
+		});
+
+		expect(withInvalidKind).toMatchObject({ id: "event-1", title: "Cena" });
+		expect(withInvalidKind?.kind).toBeUndefined();
+
+		expect(withInvalidDuration).toMatchObject({
+			id: "event-1",
+			title: "Cena",
+		});
+		expect(withInvalidDuration?.plannedDurationMin).toBeUndefined();
 	});
 
 	// ── shifts and closedDays (HU-1042, ADR 0041) ────────────────────────────
@@ -248,10 +258,26 @@ describe("toStoredEvent", () => {
 	});
 
 	test.each([
-		["shifts no es una lista", { shifts: "10:00-14:00" }],
-		["shifts es null", { shifts: null }],
-		["un turno es null", { shifts: [null] }],
-		["un turno es una cadena", { shifts: ["corrupto"] }],
+		[
+			"shifts no es una lista",
+			{ shifts: "10:00-14:00" },
+			{ shifts: undefined, closedDays: undefined },
+		],
+		[
+			"shifts es null",
+			{ shifts: null },
+			{ shifts: undefined, closedDays: undefined },
+		],
+		[
+			"un turno es null",
+			{ shifts: [null] },
+			{ shifts: [], closedDays: undefined },
+		],
+		[
+			"un turno es una cadena",
+			{ shifts: ["corrupto"] },
+			{ shifts: [], closedDays: undefined },
+		],
 		[
 			"startDate de un turno no es Timestamp",
 			{
@@ -265,6 +291,7 @@ describe("toStoredEvent", () => {
 					},
 				],
 			},
+			{ shifts: [], closedDays: undefined },
 		],
 		[
 			"endDate de un turno no es Timestamp",
@@ -279,6 +306,7 @@ describe("toStoredEvent", () => {
 					},
 				],
 			},
+			{ shifts: [], closedDays: undefined },
 		],
 		[
 			"un turno con endDate anterior a startDate",
@@ -293,6 +321,7 @@ describe("toStoredEvent", () => {
 					},
 				],
 			},
+			{ shifts: [], closedDays: undefined },
 		],
 		[
 			"un turno sin días de la semana",
@@ -307,6 +336,7 @@ describe("toStoredEvent", () => {
 					},
 				],
 			},
+			{ shifts: [], closedDays: undefined },
 		],
 		[
 			"un turno con closes anterior a opens",
@@ -321,6 +351,7 @@ describe("toStoredEvent", () => {
 					},
 				],
 			},
+			{ shifts: [], closedDays: undefined },
 		],
 		[
 			"un turno válido junto a uno inválido",
@@ -342,6 +373,18 @@ describe("toStoredEvent", () => {
 					},
 				],
 			},
+			{
+				shifts: [
+					{
+						startDate: new Date(2027, 0, 4),
+						endDate: new Date(2027, 0, 15),
+						weekdays: [1],
+						opens: "10:00",
+						closes: "14:00",
+					},
+				],
+				closedDays: undefined,
+			},
 		],
 		[
 			"más de 10 turnos",
@@ -354,15 +397,46 @@ describe("toStoredEvent", () => {
 					closes: "14:00",
 				})),
 			},
+			{
+				shifts: Array.from({ length: 10 }, () => ({
+					startDate: new Date(2027, 0, 4),
+					endDate: new Date(2027, 0, 15),
+					weekdays: [1],
+					opens: "10:00",
+					closes: "14:00",
+				})),
+				closedDays: undefined,
+			},
 		],
-		["closedDays no es una lista", { closedDays: "2027-01-06" }],
-		["closedDays es null", { closedDays: null }],
-		["closedDays con una cadena", { closedDays: ["2027-01-06"] }],
-		["closedDays con un número", { closedDays: [42] }],
-		["closedDays con null", { closedDays: [null] }],
+		[
+			"closedDays no es una lista",
+			{ closedDays: "2027-01-06" },
+			{ shifts: undefined, closedDays: undefined },
+		],
+		[
+			"closedDays es null",
+			{ closedDays: null },
+			{ shifts: undefined, closedDays: undefined },
+		],
+		[
+			"closedDays con una cadena",
+			{ closedDays: ["2027-01-06"] },
+			{ shifts: undefined, closedDays: [] },
+		],
+		[
+			"closedDays con un número",
+			{ closedDays: [42] },
+			{ shifts: undefined, closedDays: [] },
+		],
+		[
+			"closedDays con null",
+			{ closedDays: [null] },
+			{ shifts: undefined, closedDays: [] },
+		],
 		[
 			"closedDays con un Timestamp válido y un elemento corrupto",
 			{ closedDays: [fakeTimestamp(new Date(2027, 0, 6)), "2027-01-07"] },
+			{ shifts: undefined, closedDays: [new Date(2027, 0, 6)] },
 		],
 		[
 			"más de 100 días cerrados",
@@ -371,10 +445,27 @@ describe("toStoredEvent", () => {
 					fakeTimestamp(new Date(2027, 0, 1 + index)),
 				),
 			},
+			{
+				shifts: undefined,
+				closedDays: Array.from(
+					{ length: 100 },
+					(_, index) => new Date(2027, 0, 1 + index),
+				),
+			},
 		],
-	])("descarta el documento sin lanzar cuando %s", (_label, extra) => {
-		expect(toStoredEvent({ ...BASE_DOCUMENT, ...extra })).toBeNull();
-	});
+	])(
+		"mantiene el documento y descarta lo inválido cuando %s",
+		(_label, extra, expected) => {
+			const event = toStoredEvent({ ...BASE_DOCUMENT, ...extra });
+
+			expect(event).not.toBeNull();
+			expect(event?.id).toBe("event-1");
+			expect(event?.title).toBe("Cena");
+			expect(event?.userId).toBe("owner-1");
+			expect(event?.shifts).toEqual(expected.shifts);
+			expect(event?.closedDays).toEqual(expected.closedDays);
+		},
+	);
 
 	test("reads a legacy document without updatedBy and preserves updatedBy when present (HU-1356)", () => {
 		const legacy = toStoredEvent(BASE_DOCUMENT) as {
@@ -389,5 +480,248 @@ describe("toStoredEvent", () => {
 		expect(legacy?.updatedBy).toBeUndefined();
 		expect(withWriter).not.toBeNull();
 		expect(withWriter?.updatedBy).toBe("MARKER_MAPPER_WRITER_HU1356");
+	});
+});
+
+const RESILIENCE_DOCUMENT = {
+	...BASE_DOCUMENT,
+	title: "Summer concert",
+	description: "Outdoor music",
+	location: "Central Park",
+	tags: ["music"],
+};
+
+const VALID_SHIFT_START = new Date(2027, 0, 4);
+const VALID_SHIFT_END = new Date(2027, 0, 15);
+const VALID_SHIFT_RAW = {
+	startDate: fakeTimestamp(VALID_SHIFT_START),
+	endDate: fakeTimestamp(VALID_SHIFT_END),
+	weekdays: [1, 3, 5],
+	opens: "10:00",
+	closes: "14:00",
+};
+const VALID_SHIFT_EXPECTED = {
+	startDate: VALID_SHIFT_START,
+	endDate: VALID_SHIFT_END,
+	weekdays: [1, 3, 5],
+	opens: "10:00",
+	closes: "14:00",
+};
+
+describe("toStoredEvent resilience for optional fields", () => {
+	test("keeps the plan when a shift is unreadable", () => {
+		const closedDay = new Date(2027, 0, 6);
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			shifts: [1],
+			closedDays: [fakeTimestamp(closedDay)],
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.userId).toBe("owner-1");
+		expect(event?.location).toBe("Central Park");
+		expect(event?.shifts ?? []).toEqual([]);
+		expect(event?.closedDays).toEqual([closedDay]);
+	});
+
+	test("keeps valid shifts and drops unreadable entries from shifts", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			shifts: [
+				VALID_SHIFT_RAW,
+				1,
+				{
+					startDate: fakeTimestamp(new Date(2027, 0, 15)),
+					endDate: fakeTimestamp(new Date(2027, 0, 4)),
+					weekdays: [1],
+					opens: "10:00",
+					closes: "14:00",
+				},
+			],
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.shifts).toEqual([VALID_SHIFT_EXPECTED]);
+	});
+
+	test("keeps the plan when shifts is not a list", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			shifts: "10:00-14:00",
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.shifts ?? []).toEqual([]);
+	});
+
+	test("keeps the plan when a closed day is unreadable", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			shifts: [VALID_SHIFT_RAW],
+			closedDays: ["x"],
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.userId).toBe("owner-1");
+		expect(event?.closedDays ?? []).toEqual([]);
+		expect(event?.shifts).toEqual([VALID_SHIFT_EXPECTED]);
+	});
+
+	test("keeps valid dates and drops unreadable entries from closedDays", () => {
+		const closedOne = new Date(2027, 0, 6);
+		const closedTwo = new Date(2027, 0, 11);
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			closedDays: [
+				fakeTimestamp(closedOne),
+				"x",
+				null,
+				fakeTimestamp(closedTwo),
+			],
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.closedDays).toEqual([closedOne, closedTwo]);
+	});
+
+	test("keeps the plan when closedDays is not a list", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			closedDays: "2027-01-06",
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.closedDays ?? []).toEqual([]);
+	});
+
+	test("keeps the plan and drops endDate when endDate is earlier than startDate", () => {
+		const start = new Date(2027, 0, 15);
+		const earlierEnd = new Date(2027, 0, 4);
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			startDate: fakeTimestamp(start),
+			endDate: fakeTimestamp(earlierEnd),
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.userId).toBe("owner-1");
+		expect(event?.startDate).toEqual(start);
+		expect(event?.endDate ?? null).toBeNull();
+	});
+
+	test("keeps the plan when kind is unrecognized", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			kind: "single",
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.kind).toBeUndefined();
+	});
+
+	test("keeps the plan when plannedDurationMin is out of range", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			plannedDurationMin: 5,
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.plannedDurationMin).toBeUndefined();
+	});
+
+	test("keeps the plan when infoUrl is not an http(s) URL", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			infoUrl: "not-a-valid-url",
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.infoUrl ?? "").toBe("");
+	});
+
+	test("keeps the plan when imageUrl is not a valid URL", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			imageUrl: "not-a-url",
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.imageUrl ?? "").toBe("");
+	});
+
+	test("keeps the plan when timeZone is unreadable", () => {
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			timeZone: "",
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.timeZone).toBeUndefined();
+	});
+
+	test("keeps the plan when description or location has the wrong type", () => {
+		const withBadDescription = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			description: 42,
+		});
+		const withBadLocation = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			location: 42,
+		});
+
+		expect(withBadDescription).not.toBeNull();
+		expect(withBadDescription?.description ?? "").toBe("");
+		expect(withBadDescription?.location).toBe("Central Park");
+
+		expect(withBadLocation).not.toBeNull();
+		expect(withBadLocation?.location ?? "").toBe("");
+		expect(withBadLocation?.description).toBe("Outdoor music");
+	});
+
+	test("keeps the plan when several optional fields are invalid at once", () => {
+		const start = new Date(2027, 0, 15);
+		const earlierEnd = new Date(2027, 0, 4);
+		const event = toStoredEvent({
+			...RESILIENCE_DOCUMENT,
+			startDate: fakeTimestamp(start),
+			endDate: fakeTimestamp(earlierEnd),
+			shifts: [1],
+			closedDays: ["x"],
+			kind: "unknown",
+			plannedDurationMin: 5,
+		});
+
+		expect(event).not.toBeNull();
+		expect(event?.id).toBe("event-1");
+		expect(event?.title).toBe("Summer concert");
+		expect(event?.userId).toBe("owner-1");
+		expect(event?.location).toBe("Central Park");
+		expect(event?.startDate).toEqual(start);
+		expect(event?.endDate ?? null).toBeNull();
+		expect(event?.shifts ?? []).toEqual([]);
+		expect(event?.closedDays ?? []).toEqual([]);
+		expect(event?.kind).toBeUndefined();
+		expect(event?.plannedDurationMin).toBeUndefined();
 	});
 });
