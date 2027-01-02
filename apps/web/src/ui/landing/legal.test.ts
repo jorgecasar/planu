@@ -38,10 +38,10 @@ function mainText(host: HTMLElement): string {
 }
 
 describe("privacy policy (HU-1034)", () => {
-	it("shows the 31 December 2026 last-updated date", () => {
+	it("shows the 2 January 2027 last-updated date", () => {
 		const text = mainText(mount(privacyPage()));
 
-		expect(text).toContain("Last updated: 31 December 2026");
+		expect(text).toContain("Last updated: 2 January 2027");
 	});
 
 	it("declares the device push token in the Notifications section", () => {
