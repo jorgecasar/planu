@@ -1,0 +1,60 @@
+name: Production smoke
+
+# HU-1481: after each successful deploy of main, and on demand, open production
+# in a browser. A failure is retried, then creates or reopens one `incidente`
+# card; the next pass closes it. Its own workflow, so ci.yml stays untouched.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    # Any finished push to main from this repository: CI can fail after `deploy`
+    # published, so the script asks the API whether that job succeeded.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion != 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Environment limited to main in the repository settings: its secrets (the
+    # test account) are not readable from any other branch.
+    environment: production-check
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      SMOKE_BASE_URL: ${{ vars.SITE_URL }}
+      SMOKE_HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SMOKE_CI_RUN_ID: ${{ github.event.workflow_run.id }}
+      SMOKE_PLAN_TITLE: ${{ vars.SMOKE_PLAN_TITLE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SMOKE_HEAD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # No traces, screenshots or artifacts: nothing that could hold a credential.
+      - name: Comprobar producción
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          E2E_PROD_EMAIL: ${{ secrets.E2E_PROD_EMAIL }}
+          E2E_PROD_PASSWORD: ${{ secrets.E2E_PROD_PASSWORD }}
+        run: node scripts/production-smoke-run.js
