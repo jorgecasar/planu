@@ -13,8 +13,7 @@ import {
  *
  * With no `Z` and no offset, the parser interprets it in the environment's
  * timezone, which is exactly what we want: the calendar speaks in local days.
- * The timezone is fixed by the `test` script in `package.json` —not
- * `vite.config.ts`, where Playwright's pin turned out to be inert— so that
+ * The timezone is fixed by `vite.config.ts` (`suite-time-zone.ts`), so that
  * CI exercises the same thing as here.
  */
 function local(text: string): Date {
@@ -199,12 +198,9 @@ test("un mes de 31 días arrastra días del anterior y del siguiente", () => {
 /**
  * The months in 2026 in which the **active zone** changes its time offset.
  *
- * Neither a zone nor a month is hardcoded: `vite.config.ts`'s pin turned out
- * to be inert —`contextOptions.timezoneId` doesn't reach the browser, the
- * process's environment variable wins— so a test tied to Madrid started
- * testing something else as soon as somebody exported `TZ`. By looking for
- * the transition wherever it actually is, the test holds in Madrid, in
- * Santiago, or in Auckland.
+ * Neither a zone nor a month is hardcoded: by looking for the transition
+ * wherever it actually is, the test holds in Madrid, in Santiago, or in
+ * Auckland.
  */
 function transitionMonths(year: number): number[] {
 	const months: number[] = [];
@@ -217,9 +213,8 @@ function transitionMonths(year: number): number[] {
 }
 
 test("la suite corre en una zona que tiene cambio de horario", () => {
-	// Without this, in UTC —which is what GitHub's runners use, because
-	// `ci.yml` doesn't fix `TZ`— the test below would find no month to test
-	// and would pass without exercising anything. A test that can't fail is
+	// Without this, in a zone with no time change, such as UTC, the test
+	// below would find no month to test and would pass without exercising anything. A test that can't fail is
 	// worse than none, so this says so out loud instead of staying quiet.
 	expect(transitionMonths(2026).length).toBeGreaterThan(0);
 });

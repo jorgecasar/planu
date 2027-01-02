@@ -8,6 +8,7 @@ import { defineConfig } from "vitest/config";
 import { assertAppCheckKey } from "./app-check-key.js";
 import { assertOriginTrialToken, originTrialMeta } from "./origin-trial.js";
 import { reportSentryUploadError } from "./sentry-upload.js";
+import { SUITE_TIME_ZONE } from "./suite-time-zone.js";
 import { serviceWorker } from "./sw-plugin.js";
 
 // Los .env viven en la raíz del monorepo, no en apps/web. Sin esto Vite los
@@ -236,15 +237,12 @@ export default defineConfig(({ mode, command }) => {
 			browser: {
 				enabled: true,
 				headless: true,
-				// La zona horaria **no** se fija aquí, aunque lo parezca natural.
-				// `playwright({ contextOptions: { timezoneId } })` es inerte: con
-				// `TZ=UTC` en el entorno el navegador reporta offset 0 pese a pedir
-				// otra zona. Manda la variable del proceso, así que vive en el script
-				// `test` de `package.json`, que es lo único que —comprobado— llega
-				// hasta aquí. `build-ics.test.ts` lo verifica antes de fiarse, y los
-				// tests del calendario no dependen de una zona concreta: buscan la
-				// transición de horario que tenga la zona activa, sea cual sea.
-				provider: playwright(),
+				// The zone is the browser process's `TZ`: Playwright's
+				// `contextOptions.timezoneId` never reaches Vitest's browser. `env`
+				// replaces the inherited environment, hence the spread.
+				provider: playwright({
+					launchOptions: { env: { ...process.env, TZ: SUITE_TIME_ZONE } },
+				}),
 				instances: [{ browser: "chromium" }],
 			},
 			coverage: {
