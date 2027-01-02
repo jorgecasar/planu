@@ -49,6 +49,7 @@ import { createFirestoreUsageStore } from "./firestore-usage-store.js";
 import { createFirestoreUsernameStore } from "./firestore-username-store.js";
 import { createVertexGemini } from "./gemini-vertex.js";
 import { handleCloudAiRequest } from "./generate-with-cloud-ai.js";
+import { handleGetReport } from "./get-report.js";
 import { handleInviteByUsername } from "./invite-by-username.js";
 import { logDeletedUser } from "./log-deleted-user.js";
 import { handleEventChanged } from "./notify-event-changed.js";
@@ -628,6 +629,19 @@ export const adminAiUsage = onCall(
 	(request) =>
 		handleAdminAiUsage(request, {
 			usage: createFirestoreUsageReader(getFirestore(app, "planu")),
+			getClaims: currentClaims,
+		}),
+);
+
+/**
+ * Reads one report, comment included (HU-1506). App Check enforced; only its
+ * sender or an admin gets it, which `handleGetReport` checks.
+ */
+export const getReport = onCall(
+	{ region: FUNCTIONS_REGION, enforceAppCheck: true },
+	(request) =>
+		handleGetReport(request, {
+			firestore: getFirestore(app, "planu"),
 			getClaims: currentClaims,
 		}),
 );

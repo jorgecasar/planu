@@ -49,14 +49,19 @@ const EMAIL =
 
 type DateWriter = (date: Date) => string;
 
-/**
- * All-day dates are local days: in UTC they could read as the day before.
- * Times are written in the plan's zone when it has one (ADR 0049).
- */
-function dateWriter(event: StoredEvent): DateWriter {
-	if (event.allDay) return toInputDate;
+/** Instants are written in the plan's zone when it has one (ADR 0049). */
+function timedWriter(event: StoredEvent): DateWriter {
 	const zone = planTimeZone(event);
 	return zone ? (date) => toZonedIso(date, zone) : (date) => date.toISOString();
+}
+
+/**
+ * All-day dates are local days: in UTC they could read as the day before.
+ * A planned visit time is an instant even on an all-day plan.
+ */
+function fieldWriter(event: StoredEvent, field: PublicField): DateWriter {
+	if (event.allDay && field !== "plannedAt") return toInputDate;
+	return timedWriter(event);
 }
 
 /** Free text is written by people, so addresses are masked there too. */
@@ -84,11 +89,7 @@ const publicShift = ({
 });
 
 /** Opening hours are whole days (ADR 0041), even on a timed plan. */
-function publicField(
-	event: StoredEvent,
-	field: PublicField,
-	writeDate: DateWriter,
-): unknown {
+function publicField(event: StoredEvent, field: PublicField): unknown {
 	if (field === "shifts") {
 		return event.shifts?.length ? event.shifts.map(publicShift) : undefined;
 	}
@@ -97,14 +98,13 @@ function publicField(
 			? event.closedDays.map(toInputDate)
 			: undefined;
 	}
-	return publicValue(event[field], writeDate);
+	return publicValue(event[field], fieldWriter(event, field));
 }
 
 export function toPublicEvent(event: StoredEvent): Record<string, unknown> {
-	const writeDate = dateWriter(event);
 	return Object.fromEntries(
 		PUBLIC_EVENT_FIELDS.map(
-			(field) => [field, publicField(event, field, writeDate)] as const,
+			(field) => [field, publicField(event, field)] as const,
 		).filter(([, value]) => value !== undefined),
 	);
 }
