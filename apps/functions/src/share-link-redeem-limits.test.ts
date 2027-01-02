@@ -351,7 +351,7 @@ describe("HU-1107 redeems per user and day are capped", () => {
 				auth: redeemerAuth,
 				data: { eventId: MARKER_EVENT_ID, token },
 			})) as Doc;
-			expect(result["role"]).toBe("reader");
+			expect(result["role"]).toBe("viewer");
 		}
 
 		expect(
@@ -401,7 +401,7 @@ describe("HU-1107 redeems per user and day are capped", () => {
 				auth: otherAuth,
 				data: { eventId: MARKER_EVENT_ID, token },
 			})) as Doc;
-			expect(result["role"]).toBe("reader");
+			expect(result["role"]).toBe("viewer");
 		}
 
 		expect(fakeDb.entriesIn("rateLimits/")).toHaveLength(2);
@@ -431,7 +431,7 @@ describe("HU-1107 redeems per user and day are capped", () => {
 			auth: redeemerAuth,
 			data: { eventId: MARKER_EVENT_ID, token },
 		})) as Doc;
-		expect(result["role"]).toBe("reader");
+		expect(result["role"]).toBe("viewer");
 
 		const newDayDocs = fakeDb.entriesIn("rateLimits/");
 		expect(newDayDocs).toHaveLength(2);

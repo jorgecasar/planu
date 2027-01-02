@@ -16,6 +16,7 @@ import {
 	bufferStartupReport,
 	flushStartupErrors,
 } from "../../domain/startup-buffer.js";
+import { cleanReport } from "./clean-report.js";
 
 /** Waits for the browser to be idle, or for a fixed delay if it isn't supported. */
 function whenIdle(task: () => void): void {
@@ -95,6 +96,8 @@ export async function startErrorTracking(): Promise<void> {
 		// the IP address (and from it the location) of whoever sends an event or
 		// a session. The events come from a private planner: never infer it.
 		dataCollection: { userInfo: false },
+		// Nothing that can quote a plan leaves the browser.
+		beforeSend: cleanReport,
 		release: import.meta.env.VITE_RELEASE,
 		// Errors only. Performance traces come from Firebase Performance, and
 		// enabling them here would duplicate cost and weight.

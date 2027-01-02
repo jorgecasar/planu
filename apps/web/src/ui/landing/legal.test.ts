@@ -1,6 +1,51 @@
 import { render, type TemplateResult } from "lit";
 import { describe, expect, it } from "vitest";
-import { privacyPage, termsPage } from "./legal.js";
+import { accessibilityPage, privacyPage, termsPage } from "./legal.js";
+
+function serializeValue(value: unknown): string {
+	if (
+		value === null ||
+		value === undefined ||
+		typeof value === "symbol" ||
+		typeof value === "boolean"
+	) {
+		return "";
+	}
+	if (typeof value === "string" || typeof value === "number") {
+		return String(value);
+	}
+	if (Array.isArray(value)) {
+		return value.map(serializeValue).join("");
+	}
+	if (
+		typeof value === "object" &&
+		"strings" in value &&
+		"values" in value &&
+		Array.isArray((value as TemplateResult).strings) &&
+		Array.isArray((value as TemplateResult).values)
+	) {
+		return serializeTemplate(value as TemplateResult);
+	}
+	return "";
+}
+
+function serializeTemplate(template: TemplateResult): string {
+	let out = "";
+	for (let i = 0; i < template.strings.length; i++) {
+		out += template.strings[i] ?? "";
+		if (i < template.values.length) {
+			out += serializeValue(template.values[i]);
+		}
+	}
+	return out;
+}
+
+function parseDocument(template: TemplateResult): Document {
+	return new DOMParser().parseFromString(
+		serializeTemplate(template),
+		"text/html",
+	);
+}
 
 function mount(template: TemplateResult): HTMLElement {
 	const host = document.createElement("div");
@@ -121,4 +166,67 @@ describe("terms of service (HU-1034)", () => {
 			/\b(?:at least|minimum(?:\s+age)?(?:\s*(?:is|of|:))?|aged?|from|under|over)\s+14\b|\b14\s*(?:years?(?:\s+old|\s+of\s+age)?|or older)\b/i,
 		);
 	});
+});
+
+describe("legal pages document theme and metadata (HU-1451)", () => {
+	const pages: Array<[string, () => TemplateResult]> = [
+		["privacy", privacyPage],
+		["terms", termsPage],
+		["accessibility", accessibilityPage],
+	];
+
+	it.each(pages)(
+		"%s page uses wa-auto instead of wa-light on <html>",
+		(_name, renderPage) => {
+			const doc = parseDocument(renderPage());
+			const classes = doc.documentElement.classList;
+
+			expect(classes.contains("wa-auto")).toBe(true);
+			expect(classes.contains("wa-light")).toBe(false);
+			expect(classes.contains("wa-dark")).toBe(false);
+			expect(classes.contains("wa-theme-planu")).toBe(true);
+			expect(classes.contains("wa-palette-default")).toBe(true);
+		},
+	);
+
+	it.each(pages)(
+		"%s page declares color-scheme light dark in <head>",
+		(_name, renderPage) => {
+			const doc = parseDocument(renderPage());
+			const meta = doc.head.querySelector('meta[name="color-scheme"]');
+
+			expect(meta).not.toBeNull();
+			expect(meta?.getAttribute("content")?.trim()).toBe("light dark");
+		},
+	);
+
+	it.each(pages)(
+		"%s page adds no JavaScript <script> elements",
+		(_name, renderPage) => {
+			const doc = parseDocument(renderPage());
+
+			expect(doc.querySelectorAll("script")).toHaveLength(0);
+		},
+	);
+
+	it.each(pages)(
+		"%s page places dark theme-color before default if theme-color is declared",
+		(_name, renderPage) => {
+			const doc = parseDocument(renderPage());
+			const metas = Array.from(
+				doc.head.querySelectorAll('meta[name="theme-color"]'),
+			);
+
+			if (metas.length > 0) {
+				const darkIndex = metas.findIndex(
+					(meta) =>
+						meta.getAttribute("media") === "(prefers-color-scheme: dark)",
+				);
+				expect(darkIndex).toBe(0);
+				expect(metas[darkIndex]?.getAttribute("content")?.trim()).toBeTruthy();
+			} else {
+				expect(metas).toHaveLength(0);
+			}
+		},
+	);
 });
