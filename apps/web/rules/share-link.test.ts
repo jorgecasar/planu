@@ -72,6 +72,18 @@ test("positive control: the owner reads the event the link belongs to", async ()
 	await assertSucceeds(getDoc(doc(db, "events/e1")));
 });
 
+// The role value the share link function writes for who joins through it.
+test("the owner removes a member with the link's role value", async () => {
+	const db = verified(OWNER).firestore();
+	await assertSucceeds(
+		updateDoc(doc(db, "events/e1"), {
+			memberIds: [OWNER, EDITOR],
+			roles: { [EDITOR]: "editor" },
+			updatedBy: OWNER,
+		}),
+	);
+});
+
 describe.each([
 	["eventShareLinks", "l1"],
 	["rateLimits", "r1"],
