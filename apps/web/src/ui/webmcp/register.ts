@@ -4,7 +4,7 @@ import {
 	eventLookupSchema,
 	eventSearchSchema,
 } from "../../domain/event-query.js";
-import { toPublicEvent } from "./public-event.js";
+import { toPublicEvent } from "../../domain/public-event.js";
 
 export interface WebMcpTool {
 	name: string;
@@ -88,7 +88,7 @@ function eventTools(events: EventReaderPort): WebMcpTool[] {
 	return [
 		readTool(
 			"search_events",
-			"Search the signed-in user's events by text, date range (YYYY-MM-DD) and tags.",
+			"Search the signed-in user's events by text, date range (YYYY-MM-DD) and tags. A plan may have no date: the date filter does not exclude it, so it is included in every date range when it matches the text and tags.",
 			eventSearchSchema,
 			["query", "from", "to", "tags"],
 			async (criteria) =>
@@ -96,7 +96,7 @@ function eventTools(events: EventReaderPort): WebMcpTool[] {
 		),
 		readTool(
 			"get_event",
-			"Read one of the signed-in user's events by its id.",
+			"Read one of the signed-in user's events by its id. A plan may have no date; the date filter of search_events does not exclude it.",
 			eventLookupSchema,
 			// A blank id gets the same answer as a missing one.
 			["id"],
