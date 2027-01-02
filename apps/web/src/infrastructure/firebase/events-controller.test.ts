@@ -1,4 +1,4 @@
-import type { DocumentData } from "firebase/firestore";
+import type { DocumentData, Timestamp } from "firebase/firestore";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -26,13 +26,19 @@ const queryMock = vi.fn((source: unknown, ...clauses: unknown[]) => ({
 	clauses,
 }));
 
-/** `event-mapper.ts`'s `toStoredEvent()` needs a real class for `instanceof`;
- * these tests never construct one, so it's only here to satisfy the import. */
+/** `event-mapper.ts`'s `toStoredEvent()` needs a real class for `instanceof`. */
 class FakeTimestamp {
+	readonly #date: Date;
+	constructor(date: Date = new Date(0)) {
+		this.#date = date;
+	}
 	toDate(): Date {
-		return new Date(0);
+		return this.#date;
 	}
 }
+
+const fakeTimestamp = (date: Date): Timestamp =>
+	new FakeTimestamp(date) as unknown as Timestamp;
 
 vi.mock("firebase/firestore", () => ({
 	collection: collectionMock,
@@ -452,5 +458,64 @@ describe("orden de llegada", () => {
 
 		controller.setUid("owner-1");
 		expect(spy.subscriptions).toBe(1);
+	});
+});
+
+describe("EventsController listing resilience", () => {
+	test("lists plans with unreadable optional fields while still discarding plans with invalid required fields", () => {
+		const controller = readyController();
+		const start = new Date(2027, 0, 15);
+		const earlierEnd = new Date(2027, 0, 4);
+		const { title: _omitted, ...withoutTitle } = EVENT_DOCUMENT;
+
+		spy.emit?.([
+			{
+				id: "plan-bad-shift",
+				data: { ...EVENT_DOCUMENT, title: "Plan A", shifts: [1] },
+			},
+			{
+				id: "plan-bad-closed-day",
+				data: { ...EVENT_DOCUMENT, title: "Plan B", closedDays: ["x"] },
+			},
+			{
+				id: "plan-inverted-dates",
+				data: {
+					...EVENT_DOCUMENT,
+					title: "Plan C",
+					startDate: fakeTimestamp(start),
+					endDate: fakeTimestamp(earlierEnd),
+				},
+			},
+			{
+				id: "plan-missing-title",
+				data: withoutTitle,
+			},
+			{
+				id: "plan-short-title",
+				data: { ...EVENT_DOCUMENT, title: "ab" },
+			},
+			{
+				id: "plan-numeric-title",
+				data: { ...EVENT_DOCUMENT, title: 42 },
+			},
+		]);
+
+		const { status, events } = controller.snapshot;
+
+		expect(status).toBe("ready");
+		expect(events.map((event) => event.id)).toEqual([
+			"plan-bad-shift",
+			"plan-bad-closed-day",
+			"plan-inverted-dates",
+		]);
+		expect(events.map((event) => event.userId)).toEqual([
+			"owner-1",
+			"owner-1",
+			"owner-1",
+		]);
+		expect(events[0]?.shifts ?? []).toEqual([]);
+		expect(events[1]?.closedDays ?? []).toEqual([]);
+		expect(events[2]?.startDate).toEqual(start);
+		expect(events[2]?.endDate ?? null).toBeNull();
 	});
 });
