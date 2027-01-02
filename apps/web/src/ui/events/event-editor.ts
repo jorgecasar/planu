@@ -58,6 +58,8 @@ import {
 import { EditorDates, editorDatesStyles } from "./event-editor-dates.js";
 import { EditorPlan } from "./event-editor-plan.js";
 import {
+	clearFixedTitleError,
+	handleInvalidControl,
 	renderEditorActions,
 	showFieldError,
 	submitEventEditor,
@@ -335,6 +337,7 @@ export class PlanuEventEditor extends DraftEditorElement {
 						minlength="3"
 						enterkeyhint="next"
 						.value=${initial.title ?? ""}
+						@input=${clearFixedTitleError}
 					></wa-input>
 
 					${renderHowQuestion(how, this.dates.endMatched, this.#onHowChange, this.event && inPlanZone(this.event))}
@@ -398,16 +401,13 @@ export class PlanuEventEditor extends DraftEditorElement {
 		this.requestUpdate();
 	};
 
-	/**
-	 * The browser blocks the submit on its own, and says nothing about a field
-	 * it cannot focus. `invalid` doesn't bubble, hence the capture.
-	 */
+	/** `invalid` doesn't bubble, hence the capture. */
 	readonly #onInvalid = {
 		capture: true,
-		handleEvent: (domEvent: Event) => {
-			const section = (domEvent.target as Element).closest("details");
-			revealSection(this.renderRoot, section?.dataset["field"]);
-		},
+		handleEvent: (domEvent: Event) =>
+			handleInvalidControl(domEvent, this.renderRoot, (message, field) =>
+				this.#fail(message, field),
+			),
 	};
 
 	/** A `wa-input` can only take the focus once it has rendered its own input. */
