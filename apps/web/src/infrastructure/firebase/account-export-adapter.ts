@@ -32,6 +32,7 @@ import type {
 	AccountExportSource,
 	ExportInviteSource,
 	ExportOwnDocument,
+	ExportReportSource,
 	PublicCard,
 	ShareLinkDates,
 } from "../../domain/account-export.js";
@@ -208,6 +209,15 @@ const invite = (id: string, data: Data): ExportInviteSource => ({
 	role: String(data?.["role"] ?? ""),
 });
 
+/** A sent report as stored; old ones have no `comment`. */
+const report = (data: DocumentData): ExportReportSource => ({
+	issueNumber: Number(data["issueNumber"]),
+	date: data["date"].toDate(),
+	type: String(data["type"] ?? ""),
+	status: String(data["status"] ?? ""),
+	comment: String(data["comment"] ?? ""),
+});
+
 type LinkStatus = SharingPort["getShareLinkStatus"];
 
 /** One status call per owned event: clients cannot read the links themselves. */
@@ -276,6 +286,7 @@ export function createAccountExportAdapter(
 				received,
 				offered,
 				settings,
+				reports,
 			] = await Promise.all([
 				getDoc(doc(firestore, PROFILES_COLLECTION, uid)),
 				hash ? getDoc(doc(firestore, DIRECTORY_COLLECTION, hash)) : null,
@@ -290,6 +301,8 @@ export function createAccountExportAdapter(
 				listWhere("eventInvites", "inviteeUid", uid),
 				hash ? listWhere(offers, "emailHash", hash) : [],
 				getDoc(settingsRef(firestore, uid)),
+				// The rules only let an account list its own reports (HU-1572).
+				listWhere("reports", "uid", uid),
 			]);
 			const profileCard = card(profile.data());
 			const eventIds = events.docs.map((d) => d.id);
@@ -329,6 +342,7 @@ export function createAccountExportAdapter(
 					uid,
 				),
 				...(await tryReadShareLinks(ownedIds, linkStatus())),
+				reports: reports.map((d) => report(d.data())),
 			};
 		},
 	};
