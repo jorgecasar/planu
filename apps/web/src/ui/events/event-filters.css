@@ -72,7 +72,7 @@ form.toolbar {
 	}
 
 	.toolbar > wa-button.filters-toggle {
-		margin-inline-start: var(--wa-space-2xs);
+		margin-inline-start: var(--wa-space-3xs);
 	}
 
 	.toolbar > wa-button.filters-toggle::part(base) {
