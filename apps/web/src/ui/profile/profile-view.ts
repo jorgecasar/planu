@@ -7,13 +7,10 @@ import "@awesome.me/webawesome/dist/components/input/input.js";
 import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
 import { consume } from "@lit/context";
 import { msg, str } from "@lit/localize";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { sessionContext, userContext } from "../../application/context.js";
-import {
-	type DeleteAccountStep,
-	deleteAccount,
-} from "../../application/delete-account.js";
+import type { DeleteAccountStep } from "../../application/delete-account.js";
 import type { AccountDataPort } from "../../application/ports/account-data.js";
 import { accountDataContext } from "../../application/ports/account-data.js";
 import type {
@@ -45,6 +42,7 @@ import {
 } from "../../domain/connectivity.js";
 import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
+import styles from "./profile-view.css?inline";
 import { ReauthStep } from "./reauth-step.js";
 import { reportProblemLink } from "./report-problem-link.js";
 import { ReportsConsentRow } from "./reports-consent-row.js";
@@ -58,64 +56,7 @@ const RECHECK_MIN_INTERVAL_MS = 10_000;
 /** Account details and sign out. */
 @customElement("planu-profile-view")
 export class PlanuProfileView extends LitElement {
-	static override styles = [
-		webAwesomeStyles,
-		css`
-		:host {
-			display: block;
-			padding: var(--wa-space-l);
-		}
-
-		wa-card {
-			inline-size: min(32rem, 100%);
-			margin-inline: auto;
-		}
-
-		h2 {
-			margin: 0;
-		}
-
-		dl {
-			display: grid;
-			grid-template-columns: auto 1fr;
-			gap: var(--wa-space-xs) var(--wa-space-m);
-			margin: 0;
-		}
-
-		dt {
-			font-weight: var(--wa-font-weight-semibold);
-		}
-
-		dd {
-			margin: 0;
-			min-inline-size: 0;
-			overflow-wrap: anywhere;
-		}
-
-		planu-change-email-form {
-			display: block;
-		}
-
-		.pages {
-			margin-block-start: var(--wa-space-m);
-		}
-
-		.pages a {
-			display: inline-flex;
-			align-items: center;
-			min-inline-size: 44px;
-			min-block-size: 44px;
-		}
-
-		.change-email {
-			margin-block-start: var(--wa-space-s);
-		}
-
-		.change-email-status {
-			margin: 0;
-		}
-	`,
-	];
+	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
 	@consume({ context: userContext, subscribe: true })
 	private user: SessionUser | null | undefined;
@@ -193,45 +134,11 @@ export class PlanuProfileView extends LitElement {
 
 				${this.#renderVerificationNotice(user)}
 
-				<div aria-hidden="true">
-					<wa-avatar
-						initials=${(user.email?.[0] ?? "?").toUpperCase()}
-						image=${user.photoURL ?? ""}
-					></wa-avatar>
-				</div>
+				${this.#renderSignedInAs(user)}
 
-				<dl>
-					<dt>${msg("Name")}</dt>
-					<dd>${user.displayName ?? msg("Not set")}</dd>
-					<dt>${msg("Email")}</dt>
-					<dd>${user.email ?? msg("Not set")}</dd>
-				</dl>
+				${this.#renderIdentity(user)}
 
-				<planu-display-name-form
-					.user=${user}
-					.session=${this.session}
-					.sharing=${this.sharing}
-					@display-name-updated=${this.#onNameUpdated}
-				></planu-display-name-form>
-
-				${this.#renderUsername(user)}
-
-				${this.#renderPages(user)}
-
-				<div class="pages">${this.#reports.render()}</div>
-
-				<planu-account-calendar-export class="wa-stack pages"></planu-account-calendar-export>
-
-				<planu-export-data-button></planu-export-data-button>
-
-				${reportProblemLink()}
-
-
-				<div class="pages wa-cluster wa-gap-s wa-font-size-s">
-					${this.#renderLegalLink("privacy", msg("Privacy"))}
-					<span aria-hidden="true">·</span>
-					${this.#renderLegalLink("terms", msg("Terms"))}
-				</div>
+				${this.#renderSettings(user)}
 
 				<div slot="footer" class="wa-cluster wa-gap-s">
 					<wa-button
@@ -264,25 +171,61 @@ export class PlanuProfileView extends LitElement {
 		`;
 	}
 
-	/** `reserveUsername` refuses an unverified account. */
-	#renderUsername(user: SessionUser) {
-		if (!user.emailVerified) return nothing;
-		return html`<planu-username-form class="wa-stack pages"></planu-username-form>`;
+	#renderSignedInAs(user: SessionUser) {
+		const email = user.email ?? msg("Not set");
+		return html`<div data-signed-in class="wa-flank wa-gap-s">
+			<wa-avatar
+				aria-hidden="true"
+				initials=${(user.email?.[0] ?? "?").toUpperCase()}
+				image=${user.photoURL ?? ""}
+			></wa-avatar>
+			<p data-signed-in-as>${msg(str`Signed in as ${email}`)}</p>
+		</div>`;
 	}
 
-	/** Pages reached only from here; the server still guards the admin one. */
-	#renderPages(user: SessionUser) {
-		if (!user.emailVerified && !this.isAdmin) return nothing;
-		return html`<div class="pages wa-cluster wa-gap-s">
+	/** What other people see. `reserveUsername` refuses an unverified account. */
+	#renderIdentity(user: SessionUser) {
+		return html`<section data-identity class="wa-stack wa-gap-m">
+			<h3 class="wa-heading-m">${msg("How others will see you")}</h3>
+			<planu-display-name-form
+				.user=${user}
+				.session=${this.session}
+				.sharing=${this.sharing}
+				@display-name-updated=${this.#onNameUpdated}
+			></planu-display-name-form>
 			${
 				user.emailVerified
-					? html`<a href=${NOTIFICATIONS_PATH}>${msg("Notifications", { id: "sn" })}</a>`
+					? html`<planu-username-form class="wa-stack"></planu-username-form>`
+					: nothing
+			}
+		</section>`;
+	}
+
+	/** One row each; the server still guards the admin page. */
+	#renderSettings(user: SessionUser) {
+		return html`<ul data-settings>
+			${
+				user.emailVerified
+					? html`<li><a href=${NOTIFICATIONS_PATH}>${msg("Notifications", { id: "sn" })}</a></li>`
 					: nothing
 			}
 			${
-				this.isAdmin ? html`<a href=${ADMIN_PATH}>${msg("Admin")}</a>` : nothing
+				this.isAdmin
+					? html`<li><a href=${ADMIN_PATH}>${msg("Admin")}</a></li>`
+					: nothing
 			}
-		</div>`;
+			<li>${this.#reports.render()}</li>
+			<li><planu-account-calendar-export class="wa-stack"></planu-account-calendar-export></li>
+			<li><planu-export-data-button></planu-export-data-button></li>
+			<li>${reportProblemLink()}</li>
+			<li>
+				<div class="wa-cluster wa-gap-s">
+					${this.#renderLegalLink("privacy", msg("Privacy"))}
+					<span aria-hidden="true">·</span>
+					${this.#renderLegalLink("terms", msg("Terms"))}
+				</div>
+			</li>
+		</ul>`;
 	}
 
 	/**
@@ -636,6 +579,12 @@ export class PlanuProfileView extends LitElement {
 		user: SessionUser,
 	): Promise<void> {
 		try {
+			// Busy from the click on: the guards read `deleteStep`.
+			this.deleteStep = { phase: "listing" };
+			// Loaded on demand: most visits never delete the account.
+			const { deleteAccount } = await import(
+				"../../application/delete-account.js"
+			);
 			await deleteAccount(session, account, user, (step) => {
 				this.deleteStep = step;
 			});

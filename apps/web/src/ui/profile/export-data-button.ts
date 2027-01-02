@@ -7,7 +7,6 @@ import {
 	accountExportContext,
 	userContext,
 } from "../../application/context.js";
-import { exportAccount } from "../../application/export-account.js";
 import type { AccountExportPort } from "../../application/ports/account-export.js";
 import type { SessionUser } from "../../application/ports/session.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
@@ -53,6 +52,10 @@ export class PlanuExportDataButton extends LitElement {
 		this.busy = true;
 		this.failed = false;
 		try {
+			// Loaded on demand: most visits to the account screen never export.
+			const { exportAccount } = await import(
+				"../../application/export-account.js"
+			);
 			const file = await exportAccount(port, user.uid);
 			const url = URL.createObjectURL(
 				new Blob([file.content], { type: file.mimeType }),

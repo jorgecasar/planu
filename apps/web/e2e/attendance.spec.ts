@@ -12,8 +12,8 @@ const attendance = (page: Page) => page.locator("planu-event-attendance");
 async function nameGuest(page: Page): Promise<void> {
 	await page.goto("/app/profile");
 	await page.getByLabel("Display name").fill(GUEST_NAME);
-	await page.getByRole("button", { name: "Save name" }).click();
-	await expect(page.getByText("Name saved.")).toBeVisible();
+	await page.getByLabel("Display name").press("Enter");
+	await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 }
 
 test("a guest says who is coming and the owner sees it", async ({

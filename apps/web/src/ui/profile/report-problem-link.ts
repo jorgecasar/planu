@@ -23,6 +23,4 @@ const reportHref = (): string => {
 
 /** A factory: `msg()` must run at render time, in the current locale. */
 export const reportProblemLink = () =>
-	html`<div class="pages">
-		<a href=${reportHref()}>${msg("Report a problem")}</a>
-	</div>`;
+	html`<a href=${reportHref()}>${msg("Report a problem")}</a>`;
