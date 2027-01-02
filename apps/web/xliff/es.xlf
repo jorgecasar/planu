@@ -2750,6 +2750,22 @@
   <source>How others will see you</source>
   <target>Cómo te verán los demás</target>
 </trans-unit>
+<trans-unit id="saab875d8cfcfe712">
+  <source>Theme</source>
+  <target>Tema</target>
+</trans-unit>
+<trans-unit id="sd200028b9f6015e4">
+  <source>Automatic</source>
+  <target>Automático</target>
+</trans-unit>
+<trans-unit id="s3b0ab4b52326316f">
+  <source>Light</source>
+  <target>Claro</target>
+</trans-unit>
+<trans-unit id="sac895c732f350ac5">
+  <source>Dark</source>
+  <target>Oscuro</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

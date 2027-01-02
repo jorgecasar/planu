@@ -148,6 +148,11 @@ const KiB = 1024;
  *   event-route 22.4 -> 22.5 (same effect: main is 1 B under the cap, and the
  *                             same 72923 B gzip to 22941 B here)
  *
+ * Raised on 2027-01-02 (HU-1452, the theme row in the account screen):
+ *   profile-view 5.9 -> 6.3 (measured 6413 B). Loading it with `import()` was
+ *                             measured: still 146 B over, and it splits a 25 KB
+ *                             Web Awesome chunk that breaks the default budget.
+ *
  * Raising a budget is a decision: say why in the PR that does it.
  */
 export const BUDGET: BudgetConfig = {
@@ -155,7 +160,7 @@ export const BUDGET: BudgetConfig = {
 	chunks: {
 		app: Math.round(2.6 * KiB),
 		select: Math.round(9.8 * KiB),
-		"profile-view": Math.round(5.9 * KiB),
+		"profile-view": Math.round(6.3 * KiB),
 		"share-dialog": Math.round(6.4 * KiB),
 		decorate: Math.round(6.7 * KiB),
 		permissions: Math.round(10.7 * KiB),
