@@ -169,7 +169,11 @@ const READERS: [string, (stored: Data | undefined) => Promise<void>][] = [
 			const { onInvitationCreated } = await import("./index.js");
 			await onInvitationCreated.run({
 				params: { inviteId: "MARKER_INVITE" },
-				data: snapshot({ status: "pending", inviteeUid: UID }),
+				data: snapshot({
+					status: "pending",
+					invitedBy: "MARKER_INVITER",
+					inviteeUid: UID,
+				}),
 			} as never);
 		},
 	],

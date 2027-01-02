@@ -52,6 +52,7 @@ interface BatchSendResult {
 interface NotifyInvitationDeps {
 	getSettings(uid: string): Promise<Record<string, unknown> | undefined>;
 	listPushTokens(uid: string): Promise<readonly string[]>;
+	reserveNotice(invitedBy: string, inviteeUid: string): Promise<boolean>;
 	messaging: {
 		sendEachForMulticast(message: MulticastPayload): Promise<BatchSendResult>;
 	};
@@ -137,12 +138,17 @@ function createDeps(
 	over: {
 		settings?: Record<string, unknown> | undefined;
 		devices?: readonly string[];
+		allowNotice?: boolean;
 	} = {},
 ) {
 	const settings = "settings" in over ? over.settings : consentedSettings();
 	const devices = over.devices ?? [MARKER_DEVICE_ALPHA];
+	const allowNotice = over.allowNotice ?? true;
 	const getSettings = vi.fn(async (_uid: string) => settings);
 	const listPushTokens = vi.fn(async (_uid: string) => devices);
+	const reserveNotice = vi.fn(
+		async (_invitedBy: string, _inviteeUid: string) => allowNotice,
+	);
 	const sendEachForMulticast = vi.fn(
 		async (message: MulticastPayload): Promise<BatchSendResult> => ({
 			responses: message.tokens.map(() => ({ success: true })),
@@ -153,6 +159,7 @@ function createDeps(
 	return {
 		getSettings,
 		listPushTokens,
+		reserveNotice,
 		messaging: { sendEachForMulticast },
 	};
 }
@@ -414,6 +421,7 @@ describe("handleInvitationCreated — invalid token cleanup (HU-1019)", () => {
 				deviceBadArg,
 				deviceTempErr,
 			]),
+			reserveNotice: vi.fn(async () => true),
 			messaging: {
 				sendEachForMulticast: vi.fn(
 					async (): Promise<BatchSendResult> => ({
@@ -468,6 +476,7 @@ describe("handleInvitationCreated — invalid token cleanup (HU-1019)", () => {
 		const deps: NotifyInvitationDeps = {
 			getSettings: vi.fn(async () => consentedSettings()),
 			listPushTokens: vi.fn(async () => [deviceBadArg, deviceUnreg]),
+			reserveNotice: vi.fn(async () => true),
 			messaging: {
 				sendEachForMulticast: vi.fn(
 					async (): Promise<BatchSendResult> => ({
@@ -514,6 +523,7 @@ describe("handleInvitationCreated — invalid token cleanup (HU-1019)", () => {
 		const deps: NotifyInvitationDeps = {
 			getSettings: vi.fn(async () => consentedSettings()),
 			listPushTokens: vi.fn(async () => [deviceUnreg, deviceInvalid]),
+			reserveNotice: vi.fn(async () => true),
 			messaging: {
 				sendEachForMulticast: vi.fn(
 					async (): Promise<BatchSendResult> => ({
@@ -585,6 +595,7 @@ describe("handleInvitationCreated — invalid token cleanup (HU-1019)", () => {
 		const deps: NotifyInvitationDeps = {
 			getSettings: vi.fn(async () => consentedSettings()),
 			listPushTokens: vi.fn(async () => devices),
+			reserveNotice: vi.fn(async () => true),
 			messaging: { sendEachForMulticast },
 			deletePushToken,
 		};
@@ -634,6 +645,337 @@ describe("handleInvitationCreated — invalid token cleanup (HU-1019)", () => {
 		} finally {
 			vi.doUnmock("./send-push.js");
 			vi.resetModules();
+		}
+	});
+});
+
+describe("handleInvitationCreated — notice limit (HU-1498)", () => {
+	it("reserves a notice for the (invitedBy, inviteeUid) pair and sends when allowed", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deps = createDeps({ allowNotice: true });
+
+		const outcome = await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+
+		expect(outcome).toBe("sent");
+		expect(deps.reserveNotice).toHaveBeenCalledTimes(1);
+		expect(deps.reserveNotice).toHaveBeenCalledWith(
+			MARKER_INVITER_UID,
+			MARKER_INVITEE_UID,
+		);
+		expect(deps.messaging.sendEachForMulticast).toHaveBeenCalledTimes(1);
+	});
+
+	it("returns limited and sends nothing when reserveNotice returns false", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deps = createDeps({ allowNotice: false });
+
+		const outcome = await handleInvitationCreated(
+			pendingInvite(),
+			deps,
+			MARKER_INVITE_ID_ALPHA,
+		);
+
+		expect(outcome).toBe("limited");
+		expect(deps.reserveNotice).toHaveBeenCalledTimes(1);
+		expect(deps.reserveNotice).toHaveBeenCalledWith(
+			MARKER_INVITER_UID,
+			MARKER_INVITEE_UID,
+		);
+		expect(deps.messaging.sendEachForMulticast).not.toHaveBeenCalled();
+	});
+
+	it("does not call reserveNotice when the invitation is not pending, lacks consent or has no tokens", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const notPendingDeps = createDeps();
+		const noConsentDeps = createDeps({
+			settings: consentedSettings({ invitations: false }),
+		});
+		const noTokensDeps = createDeps({ devices: [] });
+
+		const notPendingOutcome = await handleInvitationCreated(
+			pendingInvite({ status: "accepted" }),
+			notPendingDeps,
+		);
+		const noConsentOutcome = await handleInvitationCreated(
+			pendingInvite(),
+			noConsentDeps,
+		);
+		const noTokensOutcome = await handleInvitationCreated(
+			pendingInvite(),
+			noTokensDeps,
+		);
+
+		expect(notPendingOutcome).toBe("not-pending");
+		expect(noConsentOutcome).toBe("no-consent");
+		expect(noTokensOutcome).toBe("no-tokens");
+		expect(notPendingDeps.reserveNotice).not.toHaveBeenCalled();
+		expect(noConsentDeps.reserveNotice).not.toHaveBeenCalled();
+		expect(noTokensDeps.reserveNotice).not.toHaveBeenCalled();
+	});
+
+	it("returns not-pending and sends nothing when invitedBy is missing, blank or not a string", async () => {
+		const { handleInvitationCreated } = await loadNotifyInvitation();
+		const deps = createDeps();
+
+		const missing = await handleInvitationCreated(
+			pendingInvite({ invitedBy: undefined }),
+			deps,
+		);
+		const empty = await handleInvitationCreated(
+			pendingInvite({ invitedBy: "" }),
+			deps,
+		);
+		const blank = await handleInvitationCreated(
+			pendingInvite({ invitedBy: "   " }),
+			deps,
+		);
+		const nonString = await handleInvitationCreated(
+			pendingInvite({ invitedBy: 42 }),
+			deps,
+		);
+
+		expect(missing).toBe("not-pending");
+		expect(empty).toBe("not-pending");
+		expect(blank).toBe("not-pending");
+		expect(nonString).toBe("not-pending");
+		expect(deps.getSettings).not.toHaveBeenCalled();
+		expect(deps.reserveNotice).not.toHaveBeenCalled();
+		expect(deps.messaging.sendEachForMulticast).not.toHaveBeenCalled();
+	});
+});
+
+interface RunnableCreatedTrigger {
+	run(event: unknown): Promise<void>;
+}
+
+describe("onInvitationCreated notice limit wiring (HU-1498)", () => {
+	it("allows at most 3 push notices per (invitedBy, inviteeUid) pair in 24 h and resets after 24 h", async () => {
+		const start = new Date("2026-06-15T12:00:00.000Z");
+		vi.useFakeTimers({ now: start });
+		const rateLimits = new Map<
+			string,
+			{ count: number; expiresAt?: { toDate?: () => Date } }
+		>();
+		const sendEachForMulticast = vi.fn(
+			async (message: MulticastPayload): Promise<BatchSendResult> => ({
+				responses: message.tokens.map(() => ({ success: true })),
+				successCount: message.tokens.length,
+				failureCount: 0,
+			}),
+		);
+		vi.resetModules();
+		const actualFirestore = await vi.importActual<
+			typeof import("firebase-admin/firestore")
+		>("firebase-admin/firestore");
+		vi.doMock("firebase-admin/firestore", () => ({
+			...actualFirestore,
+			getFirestore: () => ({
+				collection: (name: string) => ({
+					doc: (id: string) => ({
+						id,
+						_collection: name,
+						get: async () => {
+							if (name === "notificationSettings") {
+								const data = consentedSettings({ timeZone: "Europe/Madrid" });
+								return { exists: true, data: () => data };
+							}
+							return { exists: false, data: () => undefined };
+						},
+					}),
+					where: (field: string, _op: string, _value: string) => ({
+						get: async () => {
+							if (name === "pushTokens" && field === "userId") {
+								return {
+									docs: [
+										{
+											get: (key: string) =>
+												key === "token" ? MARKER_DEVICE_ALPHA : undefined,
+											ref: { delete: vi.fn(async () => {}) },
+										},
+									],
+								};
+							}
+							return { docs: [] };
+						},
+					}),
+				}),
+				runTransaction: async <T>(
+					work: (tx: {
+						get: (ref: { id: string }) => Promise<{
+							exists: boolean;
+							data: () => Record<string, unknown> | undefined;
+						}>;
+						set: (ref: { id: string }, data: Record<string, unknown>) => void;
+					}) => Promise<T>,
+				): Promise<T> =>
+					work({
+						get: async (ref) => {
+							// Expired documents are still read until TTL deletion runs.
+							const stored = rateLimits.get(ref.id);
+							return { exists: stored !== undefined, data: () => stored };
+						},
+						set: (ref, data) => {
+							rateLimits.set(
+								ref.id,
+								data as {
+									count: number;
+									expiresAt?: { toDate?: () => Date };
+								},
+							);
+						},
+					}),
+			}),
+		}));
+		vi.doMock("firebase-admin/messaging", () => ({
+			getMessaging: () => ({ sendEachForMulticast }),
+		}));
+		try {
+			const indexModule = (await import(INDEX_MODULE_PATH)) as Record<
+				string,
+				RunnableCreatedTrigger | undefined
+			>;
+			const trigger = indexModule["onInvitationCreated"];
+			expect(trigger).toBeDefined();
+
+			const event = {
+				params: { inviteId: MARKER_INVITE_ID_ALPHA },
+				data: { data: () => pendingInvite() },
+			};
+			await trigger?.run(event);
+			await trigger?.run(event);
+			await trigger?.run(event);
+			await trigger?.run(event);
+
+			expect(sendEachForMulticast).toHaveBeenCalledTimes(3);
+
+			vi.setSystemTime(new Date(start.getTime() + 24 * 60 * 60 * 1000));
+			await trigger?.run(event);
+
+			expect(sendEachForMulticast).toHaveBeenCalledTimes(4);
+		} finally {
+			vi.doUnmock("firebase-admin/firestore");
+			vi.doUnmock("firebase-admin/messaging");
+			vi.resetModules();
+			vi.useRealTimers();
+		}
+	});
+
+	it("uses non-colliding rateLimits keys for distinct (invitedBy, inviteeUid) pairs", async () => {
+		const start = new Date("2026-06-15T12:00:00.000Z");
+		vi.useFakeTimers({ now: start });
+		const rateLimits = new Map<string, Record<string, unknown>>();
+		const sendEachForMulticast = vi.fn(
+			async (message: MulticastPayload): Promise<BatchSendResult> => ({
+				responses: message.tokens.map(() => ({ success: true })),
+				successCount: message.tokens.length,
+				failureCount: 0,
+			}),
+		);
+		vi.resetModules();
+		const actualFirestore = await vi.importActual<
+			typeof import("firebase-admin/firestore")
+		>("firebase-admin/firestore");
+		vi.doMock("firebase-admin/firestore", () => ({
+			...actualFirestore,
+			getFirestore: () => ({
+				collection: (name: string) => ({
+					doc: (id: string) => ({
+						id,
+						_collection: name,
+						get: async () => {
+							if (name === "notificationSettings") {
+								const data = consentedSettings({ timeZone: "Europe/Madrid" });
+								return { exists: true, data: () => data };
+							}
+							return { exists: false, data: () => undefined };
+						},
+					}),
+					where: (field: string, _op: string, _value: string) => ({
+						get: async () => {
+							if (name === "pushTokens" && field === "userId") {
+								return {
+									docs: [
+										{
+											get: (key: string) =>
+												key === "token" ? MARKER_DEVICE_ALPHA : undefined,
+											ref: { delete: vi.fn(async () => {}) },
+										},
+									],
+								};
+							}
+							return { docs: [] };
+						},
+					}),
+				}),
+				runTransaction: async <T>(
+					work: (tx: {
+						get: (ref: { id: string }) => Promise<{
+							exists: boolean;
+							data: () => Record<string, unknown> | undefined;
+						}>;
+						set: (ref: { id: string }, data: Record<string, unknown>) => void;
+					}) => Promise<T>,
+				): Promise<T> =>
+					work({
+						get: async (ref) => {
+							const stored = rateLimits.get(ref.id);
+							return { exists: stored !== undefined, data: () => stored };
+						},
+						set: (ref, data) => {
+							rateLimits.set(ref.id, data);
+						},
+					}),
+			}),
+		}));
+		vi.doMock("firebase-admin/messaging", () => ({
+			getMessaging: () => ({ sendEachForMulticast }),
+		}));
+		try {
+			const indexModule = (await import(INDEX_MODULE_PATH)) as Record<
+				string,
+				RunnableCreatedTrigger | undefined
+			>;
+			const trigger = indexModule["onInvitationCreated"];
+			expect(trigger).toBeDefined();
+
+			const pairOneEvent = {
+				params: { inviteId: MARKER_INVITE_ID_ALPHA },
+				data: {
+					data: () =>
+						pendingInvite({
+							invitedBy: "MARKER_A_B",
+							inviteeUid: "MARKER_C",
+						}),
+				},
+			};
+			const pairTwoEvent = {
+				params: { inviteId: MARKER_INVITE_ID_BETA },
+				data: {
+					data: () =>
+						pendingInvite({
+							invitedBy: "MARKER_A",
+							inviteeUid: "MARKER_B_C",
+						}),
+				},
+			};
+
+			await trigger?.run(pairOneEvent);
+			await trigger?.run(pairOneEvent);
+			await trigger?.run(pairOneEvent);
+			await trigger?.run(pairOneEvent);
+			await trigger?.run(pairTwoEvent);
+
+			expect(sendEachForMulticast).toHaveBeenCalledTimes(4);
+			expect(rateLimits.size).toBe(2);
+		} finally {
+			vi.doUnmock("firebase-admin/firestore");
+			vi.doUnmock("firebase-admin/messaging");
+			vi.resetModules();
+			vi.useRealTimers();
 		}
 	});
 });
