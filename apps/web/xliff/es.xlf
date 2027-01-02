@@ -2814,6 +2814,34 @@
   <source>In <x id="0" equiv-text="${days}"/> days</source>
   <target>En <x id="0" equiv-text="${days}"/> días</target>
 </trans-unit>
+<trans-unit id="s00824c100c61c90a">
+  <source>It still could not be saved.</source>
+  <target>Sigue sin poder guardarse.</target>
+</trans-unit>
+<trans-unit id="sc9cdbe694d83979b">
+  <source>Copied to the clipboard.</source>
+  <target>Copiado al portapapeles.</target>
+</trans-unit>
+<trans-unit id="s8db978dd49ded9df">
+  <source>It could not be copied.</source>
+  <target>No se ha podido copiar.</target>
+</trans-unit>
+<trans-unit id="s3687049d1af562c4">
+  <source>Copy</source>
+  <target>Copiar</target>
+</trans-unit>
+<trans-unit id="sc00a88b90cd60661">
+  <source>Discard</source>
+  <target>Descartar</target>
+</trans-unit>
+<trans-unit id="s4a7da974fd18eefb">
+  <source>Untitled plan</source>
+  <target>Plan sin título</target>
+</trans-unit>
+<trans-unit id="s9767a975746f6867">
+  <source>"<x id="0" equiv-text="${title}"/>" was not saved: the server rejected it. What you wrote is kept here.</source>
+  <target>«<x id="0" equiv-text="${title}"/>» no se ha guardado: el servidor lo ha rechazado. Lo que escribiste se conserva aquí.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

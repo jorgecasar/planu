@@ -18,6 +18,10 @@ import type {
 	CreatedEvent,
 	EventRepositoryPort,
 } from "../../application/ports/event-repository.js";
+import type {
+	PendingWrite,
+	RejectedWritesController,
+} from "../../application/rejected-writes.js";
 import { appConnectivity } from "../../domain/connectivity.js";
 import { isCentered } from "../../domain/cover-focus.js";
 import type { PlanuEvent } from "../../domain/event.js";
@@ -120,6 +124,12 @@ function eventsHeld(snapshot: { data(): Record<string, unknown> | undefined }) {
 	return typeof events === "number" ? events : 0;
 }
 
+/** Who is told what became of a save the caller stopped waiting for. */
+type WriteWatcher = Pick<
+	RejectedWritesController,
+	"trackPending" | "confirmPending" | "recordRejected"
+>;
+
 export class FirebaseEventRepository implements EventRepositoryPort {
 	readonly #firestore: Firestore;
 
@@ -129,16 +139,51 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 
 	readonly #writerUid: () => string | undefined;
 
+	readonly #writes: WriteWatcher | undefined;
+
 	constructor(
 		firestore: Firestore,
 		online: () => boolean = () => appConnectivity().online(),
 		graceMs = 4000,
 		writerUid: () => string | undefined = () => undefined,
+		writes?: WriteWatcher,
 	) {
 		this.#firestore = firestore;
 		this.#online = online;
 		this.#graceMs = graceMs;
 		this.#writerUid = writerUid;
+		this.#writes = writes;
+	}
+
+	/**
+	 * A save the caller may stop waiting for (HU-1550): what the server says
+	 * later goes to `#writes`, so a refusal is not lost. One it answers in time
+	 * is settled here: a refusal then reaches the caller as before.
+	 */
+	async #watchedWrite(write: Promise<void>, pending: PendingWrite) {
+		const writes = this.#writes;
+		if (!writes || !pending.ownerUid) {
+			return boundedWrite(write, this.#online, this.#graceMs);
+		}
+		const id = writes.trackPending(pending);
+		let settled = false;
+		write.then(
+			() => {
+				settled = true;
+			},
+			() => {},
+		);
+		try {
+			await boundedWrite(write, this.#online, this.#graceMs, {
+				onLateSuccess: () => writes.confirmPending(id),
+				onLateRejection: (error) => writes.recordRejected(id, error),
+			});
+		} catch (error) {
+			// Refused in time: the caller shows it, so nothing is left pending.
+			writes.confirmPending(id);
+			throw error;
+		}
+		if (settled) writes.confirmPending(id);
 	}
 
 	async create(values: PlanuEvent, ownerUid: string): Promise<CreatedEvent> {
@@ -169,7 +214,11 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 			const batch = writeBatch(this.#firestore);
 			batch.set(ref, content);
 			batch.set(quota, { events: held + 1, lastEventId: ref.id });
-			await this.#commitLocally(batch.commit());
+			await this.#watchedWrite(batch.commit(), {
+				ownerUid,
+				operation: "create",
+				values,
+			});
 			return { id: ref.id };
 		}
 		await runTransaction(this.#firestore, async (tx) => {
@@ -197,14 +246,20 @@ export class FirebaseEventRepository implements EventRepositoryPort {
 		// invited editor their permission, because to the rules that is
 		// transferring ownership; and membership is not touched from here, which
 		// is what the share dialog is for.
+		const writer = this.#writerUid();
 		const write = setDoc(
 			doc(this.#firestore, "events", id),
-			{ ...updateContent(values), ...writtenBy(this.#writerUid()) },
+			{ ...updateContent(values), ...writtenBy(writer) },
 			{
 				merge: true,
 			},
 		);
-		await boundedWrite(write, this.#online, this.#graceMs);
+		await this.#watchedWrite(write, {
+			ownerUid: writer ?? "",
+			operation: "update",
+			editingId: id,
+			values,
+		});
 	}
 
 	async delete(id: string, ownerUid: string): Promise<void> {

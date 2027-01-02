@@ -6,6 +6,7 @@
  */
 
 import type { ErrorReporterPort } from "../application/ports/error-reporter.js";
+import { REJECTED_WRITES_STORAGE_KEY } from "../application/ports/rejected-writes.js";
 import { COVER_CACHE, SHARE_CACHE } from "./service-worker/sw-core.js";
 
 /** Firestore names its databases `firestore/<key>/<project>/main`. */
@@ -233,6 +234,7 @@ export async function clearLocalCache(
 	try {
 		const storage = "storage" in deps ? deps.storage : defaultStorage();
 		storage?.removeItem(CACHE_OWNER_KEY);
+		storage?.removeItem(REJECTED_WRITES_STORAGE_KEY);
 	} catch (cause) {
 		// The next start sees another owner, or none, and wipes.
 		reportUnexpected(reporter, cause, "local-cache-owner-remove");

@@ -25,8 +25,9 @@ import {
  * - The share link page: here, as an `import()` of its own did not fit in the
  *   shell's budget.
  * - What a session needs (`onSession`): whether it is an admin's, as the
- *   header menu and the admin route both wait on a token read anyway, and the
- *   inbox (#804), which someone signed out never downloads.
+ *   header menu and the admin route both wait on a token read anyway, the
+ *   inbox (#804), which someone signed out never downloads, and
+ *   `<planu-rejected-writes>` (HU-1550), saves the server refused later.
  * - `<planu-webmcp>` (ADR 0039), only with `document.modelContext`.
  * - The Web Awesome terms in the page's language: the Spanish ones stay a
  *   chunk of their own, so an English reader downloads nothing more.
@@ -59,7 +60,11 @@ function offerWebMcpTools(): void {
 export function onSession(
 	user: SessionUser | null | undefined,
 ): Promise<boolean> {
-	if (user) import("./inbox/inbox.js").catch(() => {});
+	if (user) {
+		import("./inbox/inbox.js").catch(() => {});
+		// Lost to a deploy: the refused saves stay stored and show after a reload.
+		import("./rejected-writes-banner.js").catch(reportError);
+	}
 	return hasAdminClaim(user);
 }
 

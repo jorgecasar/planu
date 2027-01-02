@@ -75,6 +75,9 @@ export class EventsController implements ReactiveController {
 
 	/** Whether this query has shown a list: a retry then must not blank it. */
 	#delivered = false;
+
+	/** Whether the last list is the server's, with no local write pending. */
+	#fromServer = false;
 	#retryTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(host: ReactiveControllerHost) {
@@ -120,9 +123,12 @@ export class EventsController implements ReactiveController {
 		// what made the page flicker between the skeleton and the list.
 		this.#loading = !this.#delivered;
 		this.#error = null;
+		this.#fromServer = false;
 		this.#host.requestUpdate();
 		this.#unsubscribe = onSnapshot(
 			watched,
+			// Without it, no snapshot says the server confirmed an unchanged list.
+			{ includeMetadataChanges: true },
 			(snapshot) => {
 				this.#data = snapshot.docs.map((document) => ({
 					...document.data(),
@@ -135,6 +141,9 @@ export class EventsController implements ReactiveController {
 				// cache followed by a refusal would otherwise restart the retries
 				// for ever.
 				if (!snapshot.metadata?.fromCache) this.#retries = 0;
+				this.#fromServer =
+					snapshot.metadata?.fromCache === false &&
+					!snapshot.metadata.hasPendingWrites;
 				this.#host.requestUpdate();
 			},
 			(error) => {
@@ -216,6 +225,14 @@ export class EventsController implements ReactiveController {
 	 * before republishing. */
 	#lastRawData: (DocumentData & { id: string })[] | undefined;
 	#lastEvents: StoredEvent[] = NO_EVENTS;
+
+	/**
+	 * Whether `snapshot` is what the server holds: no cache, no write of this
+	 * device still pending. Only then can a queued save be judged (HU-1550).
+	 */
+	get confirmedByServer(): boolean {
+		return this.#fromServer && this.snapshot.status === "ready";
+	}
 
 	get snapshot(): EventsSnapshot {
 		if (this.#error) {
