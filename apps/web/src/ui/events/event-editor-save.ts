@@ -12,7 +12,11 @@ import type { DateFields } from "../../domain/date-fields.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
 import { writableEventSchema } from "../../domain/event-period.js";
 import { spansSeveralDays } from "../../domain/event-plan.js";
-import { timeZoneToSave } from "../../domain/event-time-zone.js";
+import {
+	fromPlanZone,
+	inPlanZone,
+	timeZoneToSave,
+} from "../../domain/event-time-zone.js";
 import type { CoverField } from "./cover-field.js";
 import { readEditorPeriod } from "./event-editor-dates.js";
 import {
@@ -93,8 +97,10 @@ function formValues(options: EditorSubmission) {
 
 /** The event the form holds, validated, or why it can't be saved. */
 function readSubmission(options: EditorSubmission) {
-	const { how, chosenHow, event, draft } = options;
-	const { data, values } = formValues(options);
+	const { how, chosenHow, draft } = options;
+	// The form holds the hours of the plan's zone: read against those.
+	const event = options.event && inPlanZone(options.event);
+	const { data, values } = formValues({ ...options, event });
 	const plan = readPlanFromForm(how, data, {
 		chosenHow,
 		typedDateCount: Object.keys(options.typedDates).length,
@@ -137,9 +143,10 @@ export async function submitEventEditor(
 		);
 	}
 	options.onSaving?.();
+	const values = fromPlanZone(read.values, event);
 	try {
 		await saveEvent(options.eventRepository, options.analytics, {
-			values: { ...read.values, ...timeZoneToSave(event, read.values) },
+			values: { ...values, ...timeZoneToSave(event, values) },
 			ownerUid: options.user.uid,
 			editingId: event?.id,
 			isFirstEvent: () => options.isFirstEvent,

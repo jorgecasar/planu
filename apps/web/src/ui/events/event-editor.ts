@@ -40,7 +40,9 @@ import {
 	type Connectivity,
 } from "../../domain/connectivity.js";
 import type { PlanuEvent, StoredEvent } from "../../domain/event.js";
+import { inPlanZone } from "../../domain/event-time-zone.js";
 import type { OpeningHours } from "../../domain/opening-hours.js";
+import { planTimeZone } from "../../domain/shown-time-zone.js";
 import { normalizeTags } from "../../domain/tags.js";
 import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
@@ -126,9 +128,8 @@ export class PlanuEventEditor extends DraftEditorElement {
 	private analytics: AnalyticsPort = noopAnalytics;
 
 	private readonly dates = new EditorDates(this, {
-		getSource: () => ({ day: this.day, ...this.event, ...this.draft }),
-		isOneDay: (now) =>
-			this.plan.selected({ ...this.event, ...this.draft }, now) === "single",
+		getSource: () => ({ day: this.day, ...this.#initial() }),
+		isOneDay: (now) => this.plan.selected(this.#initial(), now) === "single",
 		onEdit: () => this.#onEdit(),
 	});
 
@@ -204,7 +205,7 @@ export class PlanuEventEditor extends DraftEditorElement {
 		// A new form (reopened, other event, new draft) starts from its own
 		// dates, not from what was typed into the previous one.
 		if (changed.has("open") || changed.has("event") || changed.has("draft")) {
-			this.dates.restart({ ...this.event, ...this.draft });
+			this.dates.restart(this.#initial());
 		}
 		// A sync of the same event from another device keeps what was typed.
 		const before = changed.get("event") as StoredEvent | undefined;
@@ -273,7 +274,7 @@ export class PlanuEventEditor extends DraftEditorElement {
 
 	override render() {
 		if (!this.open) return nothing;
-		const initial = { ...this.event, ...this.draft };
+		const initial = this.#initial();
 		const editing = this.event !== undefined;
 
 		return html`
@@ -288,6 +289,11 @@ export class PlanuEventEditor extends DraftEditorElement {
 				${this.leaveGuard.render()}
 			</section>
 		`;
+	}
+
+	/** What the form opens with: the hours are the ones of the plan's zone. */
+	#initial(): Partial<PlanuEvent> {
+		return { ...(this.event && inPlanZone(this.event)), ...this.draft };
 	}
 
 	#onEdit(): void {
@@ -331,8 +337,8 @@ export class PlanuEventEditor extends DraftEditorElement {
 						.value=${initial.title ?? ""}
 					></wa-input>
 
-					${renderHowQuestion(how, this.dates.endMatched, this.#onHowChange, this.event)}
-					${this.dates.render(how === "single")}
+					${renderHowQuestion(how, this.dates.endMatched, this.#onHowChange, this.event && inPlanZone(this.event))}
+					${this.dates.render(how === "single", this.event && planTimeZone(this.event))}
 					${this.plan.render(initial, live, how)}
 					${this.plan.renderStartWarning(initial, live, how)}
 

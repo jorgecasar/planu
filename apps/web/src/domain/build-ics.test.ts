@@ -559,3 +559,65 @@ test("sólo cambia el window con plan: sin plan y multiDay siguen con su periodo
 		"DTEND;VALUE=DATE:20260701",
 	]);
 });
+
+// ── Plan time zone (HU-1327) ──────────────────────────────────────────────────
+
+const withTimeZone = (value: CalendarEvent, timeZone: string): CalendarEvent =>
+	({ ...value, timeZone }) as CalendarEvent;
+
+test("un día completo de otra zona conserva sus días de calendario en el .ics", () => {
+	// 2026-06-12 00:00 and 2026-06-14 00:00 in Asia/Tokyo (UTC+9).
+	// In America/Santiago and UTC both instants fall on the previous day.
+	const salida = lines(
+		ics([
+			withTimeZone(
+				event({
+					startDate: new Date(Date.UTC(2026, 5, 11, 15, 0, 0)),
+					endDate: new Date(Date.UTC(2026, 5, 13, 15, 0, 0)),
+					allDay: true,
+				}),
+				"Asia/Tokyo",
+			),
+		]),
+	);
+
+	expect(salida).toContain("DTSTART;VALUE=DATE:20260612");
+	expect(salida).toContain("DTEND;VALUE=DATE:20260615");
+});
+
+test("un plan con hora y zona marca el mismo instante UTC en el .ics", () => {
+	const salida = lines(
+		ics([
+			withTimeZone(
+				event({
+					startDate: new Date(Date.UTC(2026, 5, 11, 15, 30, 0)),
+					endDate: new Date(Date.UTC(2026, 5, 11, 17, 30, 0)),
+					allDay: false,
+				}),
+				"Asia/Tokyo",
+			),
+		]),
+	);
+
+	expect(salida).toContain("DTSTART:20260611T153000Z");
+	expect(salida).toContain("DTEND:20260611T173000Z");
+});
+
+test("una zona inválida en un día completo no rompe el .ics y cae a la zona local", () => {
+	let salida = "";
+	let error: unknown;
+	try {
+		salida = ics([
+			withTimeZone(
+				event({ startDate: day(2026, 6, 12), allDay: true }),
+				"Not/A_Zone",
+			),
+		]);
+	} catch (caught) {
+		error = caught;
+	}
+
+	expect(error).toBeUndefined();
+	expect(lines(salida)).toContain("DTSTART;VALUE=DATE:20260612");
+	expect(lines(salida)).toContain("DTEND;VALUE=DATE:20260613");
+});

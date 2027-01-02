@@ -16,6 +16,8 @@ export type ReminderEventDates = {
 	startDate?: Date | null | undefined;
 	endDate?: Date | null | undefined;
 	allDay: boolean;
+	/** The plan's zone: it says which days an all-day plan covers. */
+	timeZone?: string | undefined;
 };
 
 export type ReminderLeads = {
@@ -27,6 +29,18 @@ const MINUTE_MS = 60 * 1000;
 /** Local hour of the final reminder, and where all-day events count from. */
 const REMINDER_HOUR = 9;
 const MIN_GAP_MS = 12 * 60 * MINUTE_MS;
+
+/** The stored zone; a name `Intl` does not know counts as none. */
+function knownZone(timeZone: string | undefined): string | undefined {
+	if (!timeZone || !/^[A-Za-z]/.test(timeZone)) return undefined;
+	try {
+		new Intl.DateTimeFormat("en-US", { timeZone });
+		return timeZone;
+	} catch {
+		// `Intl` throws a RangeError for unknown zones.
+		return undefined;
+	}
+}
 
 /** The wall clock of `instant` in `timeZone`, encoded as if it were UTC. */
 function wallClock(instant: number, timeZone: string): Date {
@@ -54,9 +68,14 @@ function wallClock(instant: number, timeZone: string): Date {
 	);
 }
 
-/** 09:00 in `timeZone`, `daysBefore` days ahead of the local day of `date`. */
-function localNine(date: Date, timeZone: string, daysBefore = 0): Date {
-	const local = wallClock(date.getTime(), timeZone);
+/** 09:00 in `timeZone`, `daysBefore` days ahead of the day of `date` in `dayZone`. */
+function localNine(
+	date: Date,
+	timeZone: string,
+	dayZone: string,
+	daysBefore = 0,
+): Date {
+	const local = wallClock(date.getTime(), dayZone);
 	const target = Date.UTC(
 		local.getUTCFullYear(),
 		local.getUTCMonth(),
@@ -78,9 +97,13 @@ function expiringMilestones(
 	allDay: boolean,
 	leadMin: number,
 	timeZone: string,
+	dayZone: string,
 ): ReminderMilestone[] {
-	const expiring = before(allDay ? localNine(end, timeZone) : end, leadMin);
-	const final = localNine(end, timeZone, 1);
+	const expiring = before(
+		allDay ? localNine(end, timeZone, dayZone) : end,
+		leadMin,
+	);
+	const final = localNine(end, timeZone, dayZone, 1);
 	const tooClose = Math.abs(final.getTime() - expiring.getTime()) < MIN_GAP_MS;
 	const instants = tooClose ? [expiring] : [expiring, final];
 	return instants.map((at) => ({ kind: "expiring", at }));
@@ -96,15 +119,23 @@ export function reminderMilestones(
 	timeZone: string,
 ): ReminderMilestone[] {
 	const { startDate, endDate, allDay } = event;
+	// Whole days are the plan's; timed plans are instants, read where one is.
+	const dayZone = (allDay && knownZone(event.timeZone)) || timeZone;
 	const milestones: ReminderMilestone[] = [];
 	if (startDate) {
-		const start = allDay ? localNine(startDate, timeZone) : startDate;
+		const start = allDay ? localNine(startDate, timeZone, dayZone) : startDate;
 		const at = before(start, leads.startingLeadMin);
 		milestones.push({ kind: "starting", at });
 	}
 	if (endDate) {
 		milestones.push(
-			...expiringMilestones(endDate, allDay, leads.expiringLeadMin, timeZone),
+			...expiringMilestones(
+				endDate,
+				allDay,
+				leads.expiringLeadMin,
+				timeZone,
+				dayZone,
+			),
 		);
 	}
 	return milestones.sort((a, b) => a.at.getTime() - b.at.getTime());
