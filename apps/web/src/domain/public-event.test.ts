@@ -234,6 +234,64 @@ describe("domain/public-event", () => {
 		expect(result["endDate"]).toBe("2027-05-12");
 	});
 
+	test("keeps the planned visit time of an all-day plan with a zone, in the plan's zone", async () => {
+		const mod = await loadPublicEvent();
+		expect(mod.toPublicEvent).toBeTypeOf("function");
+		if (!mod.toPublicEvent) return;
+
+		const result = mod.toPublicEvent(
+			makeEvent({
+				allDay: true,
+				timeZone: "Europe/Madrid",
+				startDate: new Date(2027, 0, 5),
+				endDate: new Date(2027, 0, 8),
+				plannedAt: new Date("2027-01-07T18:00:00.000Z"),
+			}),
+		);
+
+		expect(result["plannedAt"]).toBe("2027-01-07T19:00:00+01:00");
+		expect(result["startDate"]).toBe("2027-01-05");
+		expect(result["endDate"]).toBe("2027-01-08");
+	});
+
+	test("keeps the planned visit time of an all-day plan without a zone", async () => {
+		const mod = await loadPublicEvent();
+		expect(mod.toPublicEvent).toBeTypeOf("function");
+		if (!mod.toPublicEvent) return;
+
+		const result = mod.toPublicEvent(
+			makeEvent({
+				allDay: true,
+				startDate: new Date(2027, 0, 5),
+				endDate: new Date(2027, 0, 8),
+				plannedAt: new Date("2027-01-07T18:00:00.000Z"),
+			}),
+		);
+
+		expect(result["plannedAt"]).toBe("2027-01-07T18:00:00.000Z");
+		expect(result["startDate"]).toBe("2027-01-05");
+		expect(result["endDate"]).toBe("2027-01-08");
+	});
+
+	test("keeps the start and end dates of an all-day plan date only", async () => {
+		const mod = await loadPublicEvent();
+		expect(mod.toPublicEvent).toBeTypeOf("function");
+		if (!mod.toPublicEvent) return;
+
+		const result = mod.toPublicEvent(
+			makeEvent({
+				allDay: true,
+				timeZone: "Europe/Madrid",
+				startDate: new Date(2027, 0, 5),
+				endDate: new Date(2027, 0, 8),
+				plannedAt: new Date("2027-01-07T18:00:00.000Z"),
+			}),
+		);
+
+		expect(result["startDate"]).toBe("2027-01-05");
+		expect(result["endDate"]).toBe("2027-01-08");
+	});
+
 	test("returns shifts and closedDays as YYYY-MM-DD days when present and omits them when absent", async () => {
 		const mod = await loadPublicEvent();
 		expect(mod.toPublicEvent).toBeTypeOf("function");
