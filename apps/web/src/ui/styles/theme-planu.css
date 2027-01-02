@@ -56,7 +56,11 @@
 		--wa-form-control-placeholder-color: #a698b8;
 	}
 
-	.wa-theme-planu {
+	/* `.wa-auto` variant: the landing's generated dark rules repeat the stock
+	   font and scale tokens after this block, and must not win over it. */
+	/* biome-ignore lint/style/noDescendingSpecificity: font and scale tokens only; the rules above set colours. */
+	.wa-theme-planu,
+	.wa-theme-planu.wa-auto {
 		--wa-font-family-heading: "Fredoka", system-ui, sans-serif;
 		--wa-font-family-body: "Nunito", system-ui, sans-serif;
 		/* Fredoka is variable (400-700); headings use 600. */

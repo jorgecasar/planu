@@ -25,6 +25,7 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { render } from "@lit-labs/ssr";
 import { build as esbuild } from "esbuild";
+import { followSystemDark } from "./dark-scheme-lib.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -174,7 +175,8 @@ async function buildLanding() {
 		// dejarlo ahí ensuciaría el paquete para el resto del build.
 		rmSync(waEntry, { force: true });
 	}
-	const webawesomeCss = readFileSync(waOut, "utf-8");
+	// The static pages have no script to set `.wa-dark`: CSS follows the system.
+	const webawesomeCss = followSystemDark(readFileSync(waOut, "utf-8"));
 	rmSync(waOut, { force: true });
 
 	// Con hash en el nombre: `/assets/**` se cachea un año como `immutable`, así
