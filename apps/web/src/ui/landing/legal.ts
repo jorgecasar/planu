@@ -88,10 +88,11 @@ function legalPageShell(
 ): TemplateResult {
 	return html`
 		<!doctype html>
-		<html lang="en" class="wa-theme-planu wa-palette-default wa-light">
+		<html lang="en" class="wa-theme-planu wa-palette-default wa-auto">
 			<head>
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
+				<meta name="color-scheme" content="light dark" />
 				<title><!--TITLE_PLACEHOLDER--></title>
 				<meta name="robots" content="noindex" />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml" />

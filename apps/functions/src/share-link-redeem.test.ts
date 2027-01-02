@@ -6,7 +6,7 @@ import { FUNCTIONS_REGION } from "./region.js";
 
 /**
  * Contract for HU-1106: a verified person redeems a share link and becomes a
- * reader of the event.
+ * viewer of the event.
  *
  * Public interface fixed by these tests (exported from `./index.js`):
  * - `redeemShareLink`: `onCall` with `region: FUNCTIONS_REGION`,
@@ -14,8 +14,8 @@ import { FUNCTIONS_REGION } from "./region.js";
  *   `{ eventId, token }`. Requires a verified session. Reuses the live-link
  *   check (token, expiry, revocation) so unknown, wrong, revoked and expired
  *   links all answer `not-found` "Link not available". A live link lets the
- *   caller join as `reader`: added to `events/{eventId}.memberIds` with
- *   `roles[uid] = "reader"`. An existing member keeps their role. Someone
+ *   caller join as `viewer`: added to `events/{eventId}.memberIds` with
+ *   `roles[uid] = "viewer"`. An existing member keeps their role. Someone
  *   with a `removed` tombstone in `eventInvites/{eventId}_{uid}` is not
  *   re-added.
  */
@@ -252,7 +252,7 @@ function seedRemovedTombstone(
 		status: "removed",
 		eventId,
 		inviteeUid: uid,
-		role: "reader",
+		role: "viewer",
 	});
 }
 
@@ -571,8 +571,8 @@ describe("HU-1106 invalid, revoked and expired links answer identically", () => 
 	});
 });
 
-describe("HU-1106 redeem enters the event as reader", () => {
-	it("adds a verified, non-member caller to memberIds as reader", async () => {
+describe("HU-1106 redeem enters the event as viewer", () => {
+	it("adds a verified, non-member caller to memberIds as viewer", async () => {
 		const { redeemShareLink } = await loadCallables();
 		const fakeDb = hoisted.state.current;
 		expect(redeemShareLink).toBeDefined();
@@ -586,7 +586,7 @@ describe("HU-1106 redeem enters the event as reader", () => {
 		})) as Doc;
 
 		expect(Object.keys(result).sort()).toEqual(["role"]);
-		expect(result["role"]).toBe("reader");
+		expect(result["role"]).toBe("viewer");
 
 		const event = fakeDb.docs.get(`events/${MARKER_EVENT_ID}`);
 		expect(event?.["memberIds"]).toEqual([
@@ -598,12 +598,12 @@ describe("HU-1106 redeem enters the event as reader", () => {
 		expect(event?.["roles"]).toEqual({
 			[MARKER_EDITOR_UID]: "editor",
 			[MARKER_VIEWER_UID]: "viewer",
-			[MARKER_READER_UID]: "reader",
+			[MARKER_READER_UID]: "viewer",
 		});
 		expect(event?.["userId"]).toBe(MARKER_OWNER_UID);
 	});
 
-	it("is idempotent: redeeming twice keeps a single reader entry", async () => {
+	it("is idempotent: redeeming twice keeps a single viewer entry", async () => {
 		const { redeemShareLink } = await loadCallables();
 		const fakeDb = hoisted.state.current;
 		expect(redeemShareLink).toBeDefined();
@@ -615,13 +615,13 @@ describe("HU-1106 redeem enters the event as reader", () => {
 			auth: readerAuth,
 			data: { eventId: MARKER_EVENT_ID, token },
 		})) as Doc;
-		expect(first["role"]).toBe("reader");
+		expect(first["role"]).toBe("viewer");
 
 		const second = (await redeemShareLink.handler({
 			auth: readerAuth,
 			data: { eventId: MARKER_EVENT_ID, token },
 		})) as Doc;
-		expect(second["role"]).toBe("reader");
+		expect(second["role"]).toBe("viewer");
 
 		const event = fakeDb.docs.get(`events/${MARKER_EVENT_ID}`);
 		const memberIds = event?.["memberIds"] as string[] | undefined;
@@ -703,7 +703,7 @@ describe("HU-1106 an existing member keeps their role", () => {
 			data: { eventId: MARKER_FOREIGN_EVENT_ID, token },
 		})) as Doc;
 
-		expect(result["role"]).toBe("reader");
+		expect(result["role"]).toBe("viewer");
 
 		const foreign = fakeDb.docs.get(`events/${MARKER_FOREIGN_EVENT_ID}`);
 		const foreignMemberIds = foreign?.["memberIds"] as string[] | undefined;
@@ -714,7 +714,7 @@ describe("HU-1106 an existing member keeps their role", () => {
 			MARKER_OTHER_OWNER_UID,
 			MARKER_READER_UID,
 		]);
-		expect(foreignRoles?.[MARKER_READER_UID]).toBe("reader");
+		expect(foreignRoles?.[MARKER_READER_UID]).toBe("viewer");
 	});
 });
 
@@ -764,6 +764,6 @@ describe("HU-1106 someone removed or left does not come back", () => {
 			auth: readerAuth,
 			data: { eventId: MARKER_EVENT_ID, token },
 		})) as Doc;
-		expect(eligible["role"]).toBe("reader");
+		expect(eligible["role"]).toBe("viewer");
 	});
 });

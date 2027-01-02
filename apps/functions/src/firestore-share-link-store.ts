@@ -58,14 +58,28 @@ function joinDecision(
 	return "join";
 }
 
+/**
+ * With `now`, a counter expired by then counts as empty: TTL deletion lags
+ * behind. Keys that carry their own window do not need it.
+ */
+function usedCount(
+	data: Record<string, unknown> | undefined,
+	now: Date | undefined,
+): number {
+	const expiresAt = data?.["expiresAt"] as Timestamp | undefined;
+	if (now && expiresAt && expiresAt.toMillis() <= now.getTime()) return 0;
+	return (data?.["count"] as number | undefined) ?? 0;
+}
+
 /** Counts one use of the quota; false, writing nothing, when it is spent. */
 async function spend(
 	transaction: Transaction,
 	ref: DocumentReference,
 	{ cap, expiresAt }: Omit<Quota, "key">,
+	now?: Date,
 ): Promise<boolean> {
 	const snapshot = await transaction.get(ref);
-	const count = (snapshot.data()?.["count"] as number | undefined) ?? 0;
+	const count = usedCount(snapshot.data(), now);
 	if (count >= cap) return false;
 	transaction.set(ref, {
 		count: count + 1,
@@ -89,10 +103,10 @@ export function createFirestoreShareLinkStore(
 		async getEventSummary(eventId) {
 			return toSummary((await events.doc(eventId).get()).data() ?? {});
 		},
-		reserve(key, cap, expiresAt) {
+		reserve(key, cap, expiresAt, now) {
 			const ref = limits.doc(key);
 			return firestore.runTransaction((transaction) =>
-				spend(transaction, ref, { cap, expiresAt }),
+				spend(transaction, ref, { cap, expiresAt }, now),
 			);
 		},
 		async save(record) {

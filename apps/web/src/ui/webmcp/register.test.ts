@@ -498,4 +498,111 @@ describe("con document.modelContext", () => {
 
 		restablecerModelContext();
 	});
+
+	test("search_events and get_event descriptions explain undated plans and date filter behaviour", async () => {
+		const modulo = await loadRegister();
+		expect(modulo.registerWebMcp).toBeDefined();
+		if (!modulo.registerWebMcp) return;
+
+		const modelo = fakeModelContext();
+		instalarModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const { signIn } = modulo.registerWebMcp({ eventRepository: repositorio });
+		signIn();
+
+		const searchTool = modelo.registradas.get("search_events")?.tool;
+		const getTool = modelo.registradas.get("get_event")?.tool;
+		expect(searchTool).toBeDefined();
+		expect(getTool).toBeDefined();
+		if (!searchTool || !getTool) return;
+
+		const undatedPattern =
+			/without\s+(?:a\s+)?dates?|no\s+dates?|undated|may\s+(?:not\s+have|have\s+no|lack)\s+(?:a\s+)?dates?/i;
+		const notExcludedPattern =
+			/not\s+exclud|never\s+exclud|still\s+(?:includ|return|match)|includ(?:ed|es)|kept|remain/i;
+
+		expect(searchTool.description).toMatch(undatedPattern);
+		expect(searchTool.description).toMatch(notExcludedPattern);
+		expect(getTool.description).toMatch(undatedPattern);
+
+		restablecerModelContext();
+	});
+
+	test("search_events and get_event return timeZone, zoned timestamps, shifts and closedDays", async () => {
+		const modulo = await loadRegister();
+		expect(modulo.registerWebMcp).toBeDefined();
+		if (!modulo.registerWebMcp) return;
+
+		const modelo = fakeModelContext();
+		instalarModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const stored = {
+			id: MARKER_ID_EVENTO,
+			title: "Exhibition",
+			allDay: false,
+			timeZone: "Europe/Madrid",
+			startDate: new Date("2027-01-02T17:00:00.000Z"),
+			endDate: new Date("2027-01-02T19:00:00.000Z"),
+			shifts: [
+				{
+					startDate: new Date(2027, 0, 2),
+					endDate: new Date(2027, 0, 31),
+					weekdays: [1, 2, 3, 4, 5],
+					opens: "10:00",
+					closes: "18:00",
+				},
+			],
+			closedDays: [new Date(2027, 0, 6)],
+			userId: MARKER_UID,
+			updatedBy: MARKER_UID,
+			memberIds: [MARKER_UID, MARKER_UID_MIEMBRO],
+			roles: { [MARKER_UID_MIEMBRO]: "viewer" },
+			imageUrl: "https://example.com/MARKER_COVER_HU1468.jpg",
+			tags: [],
+			isPublic: false,
+		};
+		repositorio.setSearchResult([stored]);
+		repositorio.setGetResult(stored);
+
+		const { signIn } = modulo.registerWebMcp({ eventRepository: repositorio });
+		signIn();
+
+		const searchTool = modelo.registradas.get("search_events")?.tool;
+		const getTool = modelo.registradas.get("get_event")?.tool;
+		expect(searchTool).toBeDefined();
+		expect(getTool).toBeDefined();
+		if (!searchTool || !getTool) return;
+
+		const expected = {
+			timeZone: "Europe/Madrid",
+			startDate: "2027-01-02T18:00:00+01:00",
+			endDate: "2027-01-02T20:00:00+01:00",
+			shifts: [
+				{
+					startDate: "2027-01-02",
+					endDate: "2027-01-31",
+					weekdays: [1, 2, 3, 4, 5],
+					opens: "10:00",
+					closes: "18:00",
+				},
+			],
+			closedDays: ["2027-01-06"],
+		};
+
+		const searchResult = (await searchTool.call({})) as Array<
+			Record<string, unknown>
+		>;
+		expect(searchResult[0]).toMatchObject(expected);
+		expect(searchResult[0]?.["roles"]).toBeUndefined();
+		expect(searchResult[0]?.["imageUrl"]).toBeUndefined();
+
+		const getResult = (await getTool.call({
+			id: MARKER_ID_EVENTO,
+		})) as Record<string, unknown>;
+		expect(getResult).toMatchObject(expected);
+		expect(getResult["roles"]).toBeUndefined();
+		expect(getResult["imageUrl"]).toBeUndefined();
+
+		restablecerModelContext();
+	});
 });

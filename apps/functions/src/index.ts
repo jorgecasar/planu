@@ -1,6 +1,12 @@
+import { createHash } from "node:crypto";
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { type Firestore, getFirestore } from "firebase-admin/firestore";
+import {
+	type DocumentReference,
+	type Firestore,
+	GrpcStatus,
+	getFirestore,
+} from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { getRemoteConfig } from "firebase-admin/remote-config";
 import { getStorage } from "firebase-admin/storage";
@@ -64,6 +70,7 @@ import {
 	handleSettingsWritten,
 } from "./schedule-sends.js";
 import { handleSendAlerts } from "./send-alerts.js";
+import { handleSenderName } from "./sender-name.js";
 import {
 	handleCreateShareLink,
 	handleGetShareLinkStatus,
@@ -148,6 +155,26 @@ const noticeDeps = (firestore: Firestore) => ({
 	...pushDeps(firestore),
 });
 
+const NOTICES_PER_WINDOW = 3;
+const NOTICE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Notice limit per sender and invitee, in the server-only `rateLimits`. Each
+ * notice renews the expiry, so no 24 h window ever holds more than the cap.
+ */
+const noticeReserve =
+	(firestore: Firestore) => (invitedBy: string, inviteeUid: string) => {
+		// Hashing the JSON pair keeps distinct pairs apart and uids out of ids.
+		const pair = JSON.stringify([invitedBy, inviteeUid]);
+		const now = new Date();
+		return createFirestoreShareLinkStore(firestore).reserve(
+			`inviteNotice_${createHash("sha256").update(pair).digest("hex")}`,
+			NOTICES_PER_WINDOW,
+			new Date(now.getTime() + NOTICE_WINDOW_MS),
+			now,
+		);
+	};
+
 /**
  * Sends a generic push to the invitee when an invitation is created (HU-895),
  * only if they opted in and have a registered device. Email-only offers
@@ -161,7 +188,10 @@ export const onInvitationCreated = onDocumentCreated(
 	},
 	async (event) => {
 		const firestore = getFirestore(app, "planu");
-		const deps: NotifyInvitationDeps = noticeDeps(firestore);
+		const deps: NotifyInvitationDeps = {
+			...noticeDeps(firestore),
+			reserveNotice: noticeReserve(firestore),
+		};
 		const outcome = await handleInvitationCreated(
 			event.data?.data(),
 			deps,
@@ -169,6 +199,40 @@ export const onInvitationCreated = onDocumentCreated(
 		);
 		logger.info("Invitation notice", { outcome });
 	},
+);
+
+/** A document deleted meanwhile is left deleted: `update` never creates. */
+const updateSenderName = async (
+	ref: DocumentReference,
+	invitedByName: string,
+): Promise<void> => {
+	try {
+		await ref.update({ invitedByName });
+	} catch (error) {
+		if ((error as { code?: unknown }).code !== GrpcStatus.NOT_FOUND) {
+			throw error;
+		}
+	}
+};
+
+/** Aligns the sender name of a written invitation or offer (HU-1498). */
+const senderNameTrigger = (document: string) =>
+	onDocumentWritten(
+		{ region: FUNCTIONS_REGION, database: "planu", document },
+		async (event) => {
+			const after = event.data?.after;
+			if (!after) return;
+			await handleSenderName(after.data(), {
+				getDisplayName: async (uid) =>
+					(await getAuth(app).getUser(uid)).displayName,
+				setSenderName: (name) => updateSenderName(after.ref, name),
+			});
+		},
+	);
+
+export const onInvitationSenderName = senderNameTrigger("eventInvites/{id}");
+export const onEmailInvitationSenderName = senderNameTrigger(
+	"eventInvitesByEmail/{id}",
 );
 
 /**

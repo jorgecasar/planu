@@ -57,6 +57,7 @@ describe(ID, () => {
 		expect(migrations.map(({ id }) => id)).toEqual([
 			"0001-complete-event-end",
 			ID,
+			"0003-link-member-role",
 		]);
 	});
 

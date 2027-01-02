@@ -43,9 +43,12 @@ una decisión pendiente: TODO(owner).
   actualización del service worker; el almacenamiento bloqueado o lleno, la
   falta de soporte y las descargas fallidas no se envían) mediante el puerto
   `ErrorReporter`. Cada uno lleva sólo una
-  etiqueta fija (`context`, p. ej. `ai-cover-upload`), el nombre del error y un
-  mensaje fijo: ni usuario, ni texto, ni mensaje original. Sin consentimiento,
-  sin DSN o en desarrollo no se envía nada.
+  etiqueta fija (`context`, p. ej. `ai-cover-upload`) y el nombre del error:
+  ni usuario, ni texto, ni mensaje. Antes de enviar cualquier informe
+  (`clean-report.ts`) se descartan los mensajes de error, el contenido del
+  rastro técnico y las direcciones: se diagnostica con el tipo, la traza, la
+  versión y las etiquetas. Sin consentimiento, sin DSN o en desarrollo no se
+  envía nada.
   Las reglas de alerta se crean a mano en Sentry (no viven en el repositorio):
   ver `ops/alerts/README.md`. TODO(owner): crearlas y indicar el destinatario.
 - **Cloud Error Reporting**: las funciones (`apps/functions`) registran sus

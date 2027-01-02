@@ -58,6 +58,36 @@ for (const { path, lang, heading, title } of LOCALES) {
 	});
 }
 
+// HU-1451: landing and legal pages follow the system theme.
+const THEMED_PATHS = [
+	"/en/",
+	"/es/",
+	"/en/privacy.html",
+	"/es/privacy.html",
+	"/en/terms.html",
+	"/es/terms.html",
+];
+
+for (const path of THEMED_PATHS) {
+	test(`${path} en oscuro es oscura y sin violaciones de axe`, async ({
+		page,
+	}) => {
+		// The body paints no background of its own: its text colour tells the theme.
+		const textColour = () =>
+			page.evaluate(() => getComputedStyle(document.body).color);
+		expect((await page.goto(path))?.status()).toBe(200);
+		const light = await textColour();
+
+		await page.emulateMedia({ colorScheme: "dark" });
+
+		expect(await textColour()).not.toBe(light);
+		await atEachViewport(page, async (name) => {
+			const results = await axeBuilder(page).analyze();
+			expect(results.violations, `${path} ${name}`).toEqual([]);
+		});
+	});
+}
+
 test("la raíz es la landing, no la aplicación", async ({ page }) => {
 	// La redirección de `/` a `/app` se quitó de `firebase.json`. Si volviera,
 	// este test es lo que lo dice: la landing dejaría de ser la portada.

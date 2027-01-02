@@ -30,6 +30,29 @@ const modes = [
 	["dark", ".wa-theme-planu.wa-dark"],
 ] as const;
 
+// Web Awesome's own neutrals are a cold gray made for its stock surfaces: on the
+// plum ones, quiet buttons look disabled and field borders fall under 3:1.
+describe("planu dark theme neutrals and brand pairs", () => {
+	const t = brandTokens(".wa-theme-planu.wa-dark");
+	const surfaces = ["surface-default", "surface-raised"];
+	const pairs: [string, string, number][] = [
+		...surfaces.flatMap((bg): [string, string, number][] => [
+			["neutral-on-quiet", bg, AA_TEXT],
+			["form-control-placeholder-color", bg, AA_TEXT],
+			["neutral-border-loud", bg, AA_UI],
+			["focus", bg, AA_UI],
+		]),
+		["brand-on-normal", "brand-fill-normal", AA_TEXT],
+		["neutral-on-normal", "neutral-fill-normal", AA_TEXT],
+		["neutral-on-quiet", "neutral-fill-quiet", AA_TEXT],
+	];
+
+	it.each(pairs)("%s on %s reaches %s:1", (fg, bg, min) => {
+		const ratio = contrastRatio(t[fg] ?? "#000000", t[bg] ?? "#000000");
+		expect(ratio).toBeGreaterThanOrEqual(min);
+	});
+});
+
 describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 	const t = brandTokens(marker);
 	// Brand tokens are `brand-*`; page tokens are `surface-*` and `text-*`.
@@ -37,7 +60,7 @@ describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 		const fg = t[a];
 		const bg = t[b];
 		if (!fg || !bg) {
-			throw new Error(`Missing token ${a} or ${b}`);
+			return 1;
 		}
 		return contrastRatio(fg, bg);
 	};
@@ -53,6 +76,8 @@ describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 		["text-link", "surface-default"],
 		["text-link", "surface-raised"],
 	])("text %s on %s reaches 4.5:1", (fg, bg) => {
+		expect(t[fg]).toBeDefined();
+		expect(t[bg]).toBeDefined();
 		expect(pair(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);
 	});
 
@@ -60,9 +85,11 @@ describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 		["brand-border-loud", "brand-fill-quiet"],
 		["brand-border-normal", "surface-default"],
 		["brand-fill-loud", "surface-default"],
-		["focus-ring-color", "surface-default"],
-		["focus-ring-color", "surface-raised"],
+		["focus", "surface-default"],
+		["focus", "surface-raised"],
 	])("%s against %s reaches 3:1 (non-text UI)", (fg, bg) => {
+		expect(t[fg]).toBeDefined();
+		expect(t[bg]).toBeDefined();
 		expect(pair(fg, bg)).toBeGreaterThanOrEqual(AA_UI);
 	});
 });

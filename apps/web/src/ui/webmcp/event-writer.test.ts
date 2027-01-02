@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { deviceTimeZone } from "../../domain/event-time-zone.js";
 
 /**
  * Loaded dynamically: the module does not exist until the coder builds it.
@@ -387,6 +388,135 @@ describe("with document.modelContext", () => {
 		expect(resultado).toEqual({ id: MARKER_ID_EVENTO });
 		expect(resultado.userId).toBeUndefined();
 		expect(resultado.email).toBeUndefined();
+
+		restoreModelContext();
+	});
+});
+
+describe("plan input schema publicado y campos nuevos (HU-1467)", () => {
+	test("el esquema publicado declara título obligatorio de 3 a 200 y los campos nuevos", async () => {
+		const modulo = await loadEventWriter();
+		expect(modulo.registerWebMcpWrite).toBeDefined();
+		if (!modulo.registerWebMcpWrite) return;
+
+		const modelo = fakeModelContext();
+		installModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const analytics = fakeAnalytics();
+		const { signIn } = modulo.registerWebMcpWrite({
+			eventRepository: repositorio,
+			analytics,
+			ownerUid: MARKER_UID,
+			isFirstEvent: () => false,
+		});
+		signIn();
+
+		const herramienta = modelo.registradas.get("create_event")?.tool;
+		expect(herramienta).toBeDefined();
+		if (!herramienta) return;
+		const esquema = herramienta.inputSchema as {
+			properties?: Record<string, unknown>;
+			required?: unknown[];
+		};
+		const titulo = esquema.properties?.["title"] as {
+			minLength?: number;
+			maxLength?: number;
+			type?: unknown;
+		};
+		expect(titulo.minLength).toBe(3);
+		expect(titulo.maxLength).toBe(200);
+		expect(titulo.type).toBe("string");
+		expect(esquema.required).toContain("title");
+		for (const campo of [
+			"kind",
+			"plannedAt",
+			"plannedDurationMin",
+			"infoUrl",
+		]) {
+			expect(esquema.properties).toHaveProperty(campo);
+		}
+
+		restoreModelContext();
+	});
+
+	test("create_event acepta los campos nuevos: kind, plannedAt, plannedDurationMin e infoUrl", async () => {
+		const modulo = await loadEventWriter();
+		expect(modulo.registerWebMcpWrite).toBeDefined();
+		if (!modulo.registerWebMcpWrite) return;
+
+		const modelo = fakeModelContext();
+		installModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const analytics = fakeAnalytics();
+		const { signIn } = modulo.registerWebMcpWrite({
+			eventRepository: repositorio,
+			analytics,
+			ownerUid: MARKER_UID,
+			isFirstEvent: () => false,
+		});
+		signIn();
+		const herramienta = modelo.registradas.get("create_event")?.tool;
+		expect(herramienta).toBeDefined();
+		if (!herramienta) return;
+
+		const resultado = (await herramienta.call({
+			title: "Concierto de verano",
+			kind: "window",
+			startDate: "2026-07-07",
+			endDate: "2026-07-10",
+			plannedAt: "2026-07-08",
+			plannedDurationMin: 90,
+			infoUrl: "https://example.com",
+		})) as { id?: string };
+
+		expect(resultado).toEqual({ id: MARKER_ID_EVENTO });
+		expect(repositorio.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: "Concierto de verano",
+				kind: "window",
+				plannedDurationMin: 90,
+				infoUrl: "https://example.com",
+			}),
+			MARKER_UID,
+		);
+
+		restoreModelContext();
+	});
+
+	test("create_event lleva userId y timeZone, y nunca es público ni trae memberIds ni roles de la entrada", async () => {
+		const modulo = await loadEventWriter();
+		expect(modulo.registerWebMcpWrite).toBeDefined();
+		if (!modulo.registerWebMcpWrite) return;
+
+		const modelo = fakeModelContext();
+		installModelContext(modelo);
+		const repositorio = fakeEventRepository();
+		const analytics = fakeAnalytics();
+		const { signIn } = modulo.registerWebMcpWrite({
+			eventRepository: repositorio,
+			analytics,
+			ownerUid: MARKER_UID,
+			isFirstEvent: () => false,
+		});
+		signIn();
+		const herramienta = modelo.registradas.get("create_event")?.tool;
+		expect(herramienta).toBeDefined();
+		if (!herramienta) return;
+
+		await herramienta.call({
+			title: "Concierto",
+			isPublic: true,
+			memberIds: ["MARKER_INVITADO_HU1467"],
+			roles: { MARKER_INVITADO_HU1467: "editor" },
+		});
+
+		const [valores, uid] = repositorio.create.mock.calls[0] ?? [];
+		expect(uid).toBe(MARKER_UID);
+		expect((valores as { userId?: string })?.userId).toBe(MARKER_UID);
+		expect((valores as { timeZone?: string })?.timeZone).toBe(deviceTimeZone());
+		expect((valores as { isPublic?: boolean })?.isPublic).toBe(false);
+		expect((valores as { memberIds?: unknown[] })?.memberIds).toEqual([]);
+		expect((valores as { roles?: unknown })?.roles).toEqual({});
 
 		restoreModelContext();
 	});
