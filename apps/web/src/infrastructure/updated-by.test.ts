@@ -157,6 +157,13 @@ const { FirebaseEventRepository } = await import(
 	"./firebase/event-repository.js"
 );
 await import("./firebase/firebase-provider.js");
+// The provider loads these on sign-in. Fetching them is not what is under test,
+// and on a loaded machine it outlasts the `vi.waitFor` window of the first test.
+await Promise.all([
+	import("./firebase/image-store.js"),
+	import("./firebase/account-data-adapter.js"),
+	import("./firebase/sharing-adapter.js"),
+]);
 
 class AdaptersProbe extends LitElement {
 	readonly eventRepository = new ContextConsumer(this, {

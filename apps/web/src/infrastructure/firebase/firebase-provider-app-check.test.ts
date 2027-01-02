@@ -87,6 +87,21 @@ vi.mock("../notifications/browser-permission.js", () => bp);
 vi.mock("../../application/push-registration.js", () => pr);
 
 await import("./firebase-provider.js");
+// The provider loads these on the first sign-in. Fetching them is not what is
+// under test, and on a loaded machine it outlasts the `vi.waitFor` window.
+await Promise.all([
+	import("firebase/firestore"),
+	import("firebase/storage"),
+	import("../local-cache.js"),
+	import("./event-repository.js"),
+	import("./image-store.js"),
+	import("./account-data-adapter.js"),
+	import("./account-export-adapter.js"),
+	import("./sharing-adapter.js"),
+	import("./events-controller.js"),
+	import("../notifications/browser-permission.js"),
+	import("../../domain/notification-settings.js"),
+]);
 
 test("App Check is started before the first Auth call, and not twice", async () => {
 	const provider = document.createElement("planu-firebase-provider");

@@ -24,6 +24,9 @@ const {
 	performanceToggle,
 	startObservability,
 } = await import("./observability.js");
+// The toggle imports this on `enable()`. Its first load is a round trip to the
+// test server, which on a loaded machine outlasts `flush`.
+await import("firebase/performance");
 
 const FAKE_APP = {} as FirebaseApp;
 
