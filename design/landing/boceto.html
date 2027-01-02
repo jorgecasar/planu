@@ -1,0 +1,135 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>p</title><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet"><style>@font-face{font-family:Fredoka;font-weight:400 700;src:url(file:///home/user/planu/apps/web/public/fonts/fredoka-latin.woff2)}@font-face{font-family:Nunito;font-weight:400 900;src:url(file:///home/user/planu/apps/web/public/fonts/nunito-latin.woff2)}
+body{margin:0}
+.lp{--paper:#fff9f2;--card:#fff;--ink:#2b1f3a;--quiet:#5b4f6c;--coral:#c8402b;--link:#a93221;--soft:#ffe6df;--on:#fff;--line:#e4dbe8;--yolk:#ffb020;--sky:#6ec1ee;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;overflow-wrap:break-word}
+@media (prefers-color-scheme:dark){.lp{--paper:#1a1220;--card:#261c30;--ink:#fbf1e8;--quiet:#c5b8d3;--coral:#ff8a70;--link:#ff8a70;--soft:#4a1e17;--on:#2a0d07;--line:#463657}}
+.lp *{box-sizing:border-box}
+.lp a{color:var(--link)}.lp a:hover{text-decoration-thickness:2px}
+.lp a:focus-visible,.lp button:focus-visible,.lp summary:focus-visible{outline:3px solid #7a5bbd;outline-offset:3px}
+.lp h1,.lp h2,.lp h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
+.lp p{margin:0}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
+.top{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;padding-top:.75rem;padding-bottom:.75rem}
+.brand{display:flex;gap:.5rem;align-items:center;font:600 1.5rem Fredoka,sans-serif}
+.logo{width:2.75rem;height:2.75rem}.logo .t{fill:var(--coral)}.logo .d{fill:none;stroke:var(--paper);stroke-width:3;stroke-linecap:round}
+.top .btn{padding:.5rem 1rem !important}
+.nav{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.lp a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:2.875rem;padding:.5rem 1.25rem;border-radius:999px;font-weight:800;text-decoration:none;background:var(--coral);color:var(--on);border:2px solid var(--coral);transition:transform .15s}
+.lp a.btn:hover{transform:translateY(-2px)}.lp a.btn:active{transform:translateY(1px)}
+.lp a.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.lp a.btn.big{min-height:3.5rem;padding:.75rem 1.75rem;font-size:1.125rem}
+.hero{display:flex;flex-wrap:wrap;gap:2.5rem;align-items:center;padding-top:1.5rem;padding-bottom:3.5rem}
+.hero>div{flex:1 1 20rem;min-width:0}
+.lp h1{font-size:clamp(2.5rem,1.3rem + 5.6vw,4.75rem);letter-spacing:-.015em;line-height:1.02}
+.lp h1 em{font-style:normal;color:var(--coral)}
+.lead{font-size:clamp(1.125rem,1rem + .6vw,1.375rem);color:var(--quiet);margin-top:1.25rem !important;max-width:32rem}
+.cta{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.75rem}
+.fine{font-size:.9375rem;color:var(--quiet);margin-top:1rem !important}
+.stage{position:relative;max-width:24rem;margin:0 auto;padding:0 .25rem}
+.phone{background:var(--card);border:1px solid var(--line);border-radius:2rem;padding:1rem;display:flex;flex-direction:column;gap:.625rem;box-shadow:0 24px 60px -30px rgba(43,31,58,.45);transform:rotate(1.5deg)}
+.phone h3{font-size:1.375rem;padding:.25rem .25rem 0}
+.lab{font-size:.8125rem;font-weight:800;color:var(--quiet);letter-spacing:.06em;text-transform:uppercase;padding:.25rem .25rem 0}
+.pl{border:1px solid var(--line);border-radius:1.125rem;overflow:hidden;background:var(--card);min-width:0}
+.pl>div{padding:.625rem .875rem}
+.pl b{display:block;font:600 1.125rem/1.25 Fredoka,sans-serif}
+.pl span{display:block;font-size:.875rem;color:var(--quiet)}
+.pl span.due{color:var(--link);font-weight:800}
+.pl.hot{border:2px solid var(--coral)}
+.planu-art{display:block;width:100%;height:auto;aspect-ratio:390/150}
+.planu-art .b{fill:var(--soft)}.planu-art .lb{fill:none;stroke:var(--soft);stroke-linecap:round;stroke-linejoin:round}.planu-art .c{fill:var(--coral)}.planu-art .lc{fill:none;stroke:var(--coral);stroke-linecap:round;stroke-linejoin:round}.planu-art .i{fill:var(--ink)}.planu-art .li{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}.planu-art .p{fill:#fffdf9}.planu-art .lp{fill:none;stroke:#fffdf9;stroke-linecap:round;stroke-linejoin:round}.planu-art .y{fill:var(--yolk)}.planu-art .ly{fill:none;stroke:var(--yolk);stroke-linecap:round;stroke-linejoin:round}.planu-art .s{fill:var(--sky)}.planu-art .ls{fill:none;stroke:var(--sky);stroke-linecap:round;stroke-linejoin:round}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin:0 0 1rem;padding:0;list-style:none}
+.chips li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.375rem .875rem;font-size:.9375rem;font-weight:700;animation:drop .7s cubic-bezier(.2,1.4,.4,1) backwards}
+.chips li:nth-child(2){animation-delay:.15s;transform:rotate(-3deg)}.chips li:nth-child(3){animation-delay:.3s;transform:rotate(2deg)}
+@keyframes drop{from{opacity:0;transform:translateY(-1.5rem) rotate(8deg)}}
+.phone{animation:rise .8s .35s cubic-bezier(.2,.9,.3,1) backwards}
+@keyframes rise{from{opacity:0;transform:translateY(2rem) rotate(0)}}
+.ping{animation:ping 1.1s 1.3s ease-out 2}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(200,64,43,.55)}100%{box-shadow:0 0 0 14px rgba(200,64,43,0)}}
+.band{padding:3.5rem 0}.band.alt{background:var(--soft)}
+.lp h2{font-size:clamp(1.875rem,1.3rem + 2.4vw,3rem)}
+.sub{color:var(--quiet);margin-top:.75rem !important;max-width:38rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem;margin-top:2rem}
+.box{background:var(--card);border:1px solid var(--line);border-radius:1.25rem;padding:1.25rem;min-width:0;display:flex;flex-direction:column;gap:.625rem}
+.box h3{font-size:1.375rem}.box p{color:var(--quiet)}.box p.quote{color:var(--ink)}
+@media (prefers-color-scheme:dark){.lp .band.alt{background:#22172b}}
+.quote{font:600 1.5rem/1.25 Fredoka,sans-serif;text-wrap:balance}
+.seg{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.75rem}
+.seg button{min-height:2.875rem;padding:.375rem 1.125rem;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:800 1rem Nunito,sans-serif;cursor:pointer}
+.seg button[aria-pressed="true"]{border-color:var(--coral);background:var(--coral);color:var(--on)}
+.demo{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;margin-top:1.5rem}
+.demo>*{flex:1 1 18rem;min-width:0}
+.demo .pl{max-width:26rem;animation:pop .45s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pop{from{opacity:.2;transform:scale(.94) rotate(-2deg)}}
+.demo h3{font-size:1.75rem;margin-bottom:.5rem}
+.num{display:inline-grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--coral);color:var(--on);font:600 1.375rem Fredoka,sans-serif}
+.tag{align-self:flex-start;font-size:.875rem;font-weight:800;border:1px solid var(--line);border-radius:999px;padding:.25rem .75rem;color:var(--quiet)}
+.lp details{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:0 1.25rem;margin-top:.75rem}
+.lp summary{min-height:3.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:800;cursor:pointer;padding:.75rem 0;list-style:none}
+.lp summary::after{content:"+";font:600 1.5rem Fredoka,sans-serif;color:var(--coral)}
+.lp details[open] summary::after{content:"–"}
+.lp details p{padding:0 0 1rem;color:var(--quiet)}
+.end{text-align:center;padding:4rem 0}.end .cta{justify-content:center}.end .sub{margin-left:auto !important;margin-right:auto !important}
+.foot{border-top:1px solid var(--line);padding:2rem 0;font-size:.875rem;color:var(--quiet);text-align:center}
+.foot nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.25rem;margin-bottom:1rem}.foot nav a{min-height:2.75rem;display:inline-flex;align-items:center}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){.reveal{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 45%}}}
+@keyframes up{from{opacity:.25;transform:translateY(2rem)}}
+@media (prefers-reduced-motion:reduce){.lp *{animation:none !important;transition:none !important}}
+</style></head><body><div class="lp">
+<header class="wrap top"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true" class="logo">
+	
+	
+	
+	<g transform="rotate(-8 32 32)">
+		<path class="t" d="M20 12H44A12 12 0 0 1 56 24V26A6 6 0 0 0 56 38V40A12 12 0 0 1 44 52H20A12 12 0 0 1 8 40V38A6 6 0 0 0 8 26V24A12 12 0 0 1 20 12Z"/>
+		<path class="d" d="M19 32H45" stroke-dasharray=".1 6.2"/>
+		<path class="d" d="M23 40Q32 47.5 41 40" stroke-width="3.4"/>
+	</g>
+	<circle cx="56.5" cy="8.5" r="5" fill="#ffb020"/>
+	<circle cx="6" cy="55" r="3.6" fill="#6ec1ee"/>
+	<circle cx="59" cy="49" r="2.6" fill="#5b3e96"/>
+</svg>
+<span>planu</span></div><nav class="nav" aria-label="Cuenta"><a class="btn ghost" href="#empezar">Entrar</a><a class="btn" href="#empezar">Crear cuenta</a></nav></header>
+<main>
+<section class="wrap hero">
+<div><h1>Que no se te pase <em>ningún plan</em></h1>
+<p class="lead">Conciertos, exposiciones, cenas, escapadas. Apunta lo que quieres hacer en cuanto te enteres y planu te enseña qué viene antes y qué se está acabando.</p>
+<div class="cta"><a class="btn big" href="#empezar">Crear mi cuenta</a><a class="btn big ghost" href="#como">Ver cómo funciona</a></div>
+<p class="fine">Funciona en el navegador del móvil y del ordenador. Entra con tu correo o con Google.</p></div>
+<div><div class="stage">
+<ul class="chips" aria-label="De dónde salen los planes"><li>Un cartel en la calle</li><li>Un mensaje del grupo</li><li>Un enlace guardado</li></ul>
+<div class="phone"><h3>Planes</h3><p class="lab">Lo próximo</p>
+<div class="pl hot ping"><svg xmlns="http://www.w3.org/2000/svg" class="planu-art" viewBox="0 0 390 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect class="b" x="-900" y="-200" width="2200" height="600"/><path class="c" transform="translate(152 80) rotate(15) scale(1)" d="M-46-10C-30-52 38-52 50-6S26 52-12 42S-58 20-46-10Z"/><path class="y" transform="translate(252 100) rotate(-30) scale(0.8)" d="M-46-10C-30-52 38-52 50-6S26 52-12 42S-58 20-46-10Z"/><path class="li" stroke-width="3.5" d="M-900 150H112V54Q150 38 188 54V100C188 122 172 136 150 136S112 122 112 100M188 150H206V68Q244 52 282 68V112C282 134 266 148 244 148S206 134 206 112M112 150H1300"/><path class="li" stroke-width="3.5" d="M128 76q8-7 16 0M158 76q8-7 16 0M130 104q20 20 40 0M222 90q8-7 16 0M252 90q8-7 16 0M224 124q20-18 40 0"/></svg>
+<div><span class="due">Quedan 8 días</span><b>Exposición «Luz de invierno»</b><span>Hasta el domingo 10 de enero</span></div></div>
+<div class="pl"><div><span class="due">Viernes 8 · 21:00</span><b>Cena en casa de Nora</b><span>Lavapiés</span></div></div>
+<p class="lab">Puedes ir cuando quieras</p>
+<div class="pl"><div><b>Ruta de las cascadas</b><span>Idea sin fecha</span></div></div>
+</div></div></div>
+</section>
+<section class="band alt"><div class="wrap"><h2>¿Te suena?</h2><div class="grid">
+<div class="box reveal"><p class="quote">«La exposición cerró el domingo y me enteré el lunes.»</p><p>planu cuenta los días que quedan.</p></div>
+<div class="box reveal"><p class="quote">«Hice foto al cartel. Estará por ahí, entre las demás.»</p><p>El plan se guarda con su fecha, su sitio y su imagen.</p></div>
+<div class="box reveal"><p class="quote">«Lo de quedar lleva tres semanas en el chat.»</p><p>Compartes el plan y cada persona dice si va.</p></div>
+</div></div></section>
+<section class="band" id="como"><div class="wrap"><h2>Cada plan, como es de verdad</h2><p class="sub">No todo es una cita a las seis. Pulsa y mira cómo se ve cada tipo.</p>
+<div class="seg" role="group" aria-label="Tipo de plan"><button type="button" aria-pressed="false" >Un día</button><button type="button" aria-pressed="true" >Abierto un tiempo</button><button type="button" aria-pressed="false" >Varios días</button><button type="button" aria-pressed="false" >Sin fecha</button></div><div class="demo"><div><div class="pl hot"><svg xmlns="http://www.w3.org/2000/svg" class="planu-art" viewBox="0 0 390 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect class="b" x="-900" y="-200" width="2200" height="600"/><path class="c" transform="translate(152 80) rotate(15) scale(1)" d="M-46-10C-30-52 38-52 50-6S26 52-12 42S-58 20-46-10Z"/><path class="y" transform="translate(252 100) rotate(-30) scale(0.8)" d="M-46-10C-30-52 38-52 50-6S26 52-12 42S-58 20-46-10Z"/><path class="li" stroke-width="3.5" d="M-900 150H112V54Q150 38 188 54V100C188 122 172 136 150 136S112 122 112 100M188 150H206V68Q244 52 282 68V112C282 134 266 148 244 148S206 134 206 112M112 150H1300"/><path class="li" stroke-width="3.5" d="M128 76q8-7 16 0M158 76q8-7 16 0M130 104q20 20 40 0M222 90q8-7 16 0M252 90q8-7 16 0M224 124q20-18 40 0"/></svg>
+<div><span class="due">Quedan 8 días · hasta el 10 de enero</span><b>Exposición «Luz de invierno»</b><span>Centro cultural del barrio</span></div></div></div><div><h3>Abierto un tiempo</h3><p class="lead" style="margin-top:0 !important">Dura semanas y vas un día. planu te dice cuántos quedan y tú eliges cuándo ir. También admite horarios y días de cierre.</p><p class="fine">Exposición, mercadillo, temporada</p></div></div></div></section>
+<section class="band alt"><div class="wrap"><h2>Del «tengo que ir» al «fuimos»</h2><div class="grid">
+<div class="box reveal"><span class="num">1</span><h3>Apúntalo</h3><p>Escríbelo en un momento: basta con el título. Añade fecha, lugar, etiquetas e imagen cuando quieras.</p><p>Con la IA de tu navegador, planu lo rellena a partir de un cartel, un texto o un enlace, y tú lo revisas.</p><span class="tag">La IA pide un navegador compatible, como Chrome en ordenador</span></div>
+<div class="box reveal"><span class="num">2</span><h3>No lo pierdas de vista</h3><p>Lo próximo va arriba. Busca por texto, filtra por fechas o etiquetas, o míralo en calendario.</p><p>Activa las notificaciones y te avisa antes de que empiece o se acabe.</p></div>
+<div class="box reveal"><span class="num">3</span><h3>Ve</h3><p>Abre «Cómo llegar», pásalo a Google Calendar o descarga un fichero .ics para tu calendario.</p></div>
+</div></div></section>
+<section class="band"><div class="wrap"><h2>Mejor acompañado</h2><p class="sub">Comparte un plan sin montar otro grupo.</p><div class="grid">
+<div class="box reveal"><h3>Manda un enlace</h3><p>Sin cuenta se ve el nombre del plan, las fechas y quién lo manda. Para ver el resto y apuntarse, se entra.</p></div>
+<div class="box reveal"><h3>Invita a quien quieras</h3><p>Como lector, solo mira. Como editor, cambia el contenido. Borrar e invitar es cosa tuya.</p></div>
+<div class="box reveal"><h3>Mira quién va</h3><p>Cada persona invitada responde sí o no, y cuántos acompañantes lleva.</p></div>
+</div></div></section>
+<section class="band alt"><div class="wrap"><h2>Tus planes son tuyos</h2><p class="sub">Nadie ve un plan si no lo compartes. Y cuando cambias de idea, anulas el enlace o quitas el acceso.</p>
+<div style="margin-top:1.5rem;max-width:44rem">
+<details><summary>¿Tengo que instalar algo?</summary><p>No. Es una web. Si quieres, puedes instalarla como una aplicación desde el navegador.</p></details>
+<details><summary>¿Quién ve mis planes?</summary><p>Tú. Y las personas a las que invites o que entren con un enlace tuyo.</p></details>
+<details><summary>¿La otra persona necesita cuenta?</summary><p>Para ver el nombre y las fechas desde un enlace, no. Para ver el plan entero y responder, sí.</p></details>
+<details><summary>¿Puedo irme?</summary><p>Sí. Puedes descargar tus datos y borrar tu cuenta cuando quieras.</p></details>
+</div></div></section>
+<section class="end wrap" id="empezar"><h2>¿Qué plan no quieres perderte?</h2><p class="sub">Apúntalo hoy. Es el primero de la lista.</p><div class="cta"><a class="btn big" href="#empezar">Crear mi cuenta</a></div><p class="fine">¿Ya tienes cuenta? <a href="#empezar">Iniciar sesión</a></p></section>
+</main>
+<footer class="foot"><div class="wrap"><nav aria-label="Pie"><a href="#empezar">Privacidad</a><a href="#empezar">Términos</a><a href="#empezar">Accesibilidad</a><a href="#empezar">Contacto</a><a href="#empezar" lang="en">English</a></nav><p>© 2027 planu. Construido con Lit, Web Awesome y Firebase.</p><p class="fine">La aplicación guarda en tu navegador tu sesión, tu elección de privacidad y lo necesario para funcionar sin conexión. Google reCAPTCHA puede guardar sus cookies para frenar abusos. Sólo si aceptas, Firebase Analytics guarda además un identificador para reconocer visitas repetidas.</p></div></footer>
+</div></body></html>
