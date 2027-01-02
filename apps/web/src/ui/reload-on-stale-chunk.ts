@@ -6,8 +6,10 @@
  *
  * It reloads at most once per window: if the chunk is missing for another
  * reason (offline, a real outage), reloading in a loop would be worse than
- * the original failure.
+ * the original failure. Nor while something is half done.
  */
+import { busyGuard } from "../domain/busy-guard.js";
+
 export const RELOAD_FLAG = "planu:stale-chunk-reload";
 export const RELOAD_WINDOW_MS = 10_000;
 
@@ -27,6 +29,7 @@ const defaultDeps = (): ReloadDeps => ({
 export function reloadOnceOnStaleChunk(
 	deps: ReloadDeps = defaultDeps(),
 ): boolean {
+	if (busyGuard.isBusy()) return false;
 	try {
 		const last = Number(deps.storage.getItem(RELOAD_FLAG));
 		if (last && deps.now() - last < RELOAD_WINDOW_MS) return false;

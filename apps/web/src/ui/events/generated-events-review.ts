@@ -27,6 +27,7 @@ import {
 import { formatEventDates } from "../../domain/format-dates.js";
 import type { GeneratedEvent } from "../../domain/generated-event.js";
 import { HOME_PATH } from "../auth/guard.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import type { NavigateRequest } from "../navigation.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
@@ -70,6 +71,13 @@ export class PlanuGeneratedEventsReview extends LitElement {
 
 	get #chosen(): GeneratedEvent[] {
 		return this.events.filter((_, index) => !this.leftOut.has(index));
+	}
+
+	#busyHold = new BusyHoldController(this);
+
+	/** What an analysis found is lost on reload until it is created. */
+	protected override updated(): void {
+		this.#busyHold.set(this.saving || (!this.result && this.events.length > 0));
 	}
 
 	override render() {

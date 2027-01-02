@@ -29,6 +29,7 @@ import {
 	eventAttendanceInputSchema,
 	MAX_GUESTS,
 } from "../../domain/event-attendance.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { roleFor } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
@@ -87,7 +88,10 @@ export class PlanuEventAttendance extends LitElement {
 	@state() private error: "save" | "guests" | undefined;
 	/** Companions chosen before saying yes. */
 	@state() private guests = 0;
+	/** The chosen companions are not stored yet. */
+	@state() private unsavedGuests = false;
 
+	#busyHold = new BusyHoldController(this);
 	#network = new ConnectivityController(this, () => this.connectivity);
 	#unsubscribe: (() => void) | undefined;
 	/** Plan and account being observed. */
@@ -116,6 +120,9 @@ export class PlanuEventAttendance extends LitElement {
 	}
 
 	protected override updated(): void {
+		this.#busyHold.set(
+			this.saving !== undefined || (this.unsavedGuests && this.#shown),
+		);
 		if (!this.#shown) {
 			this.#stopObserving();
 			return;
@@ -171,12 +178,15 @@ export class PlanuEventAttendance extends LitElement {
 		this.error = undefined;
 		this.saving = undefined;
 		this.guests = 0;
+		this.unsavedGuests = false;
 	}
 
 	#receive(answers: EventAttendance[]): void {
 		this.answers = answers;
 		const mine = answers.find((row) => row.userId === this.user?.uid);
-		if (mine?.answer === "yes") this.guests = mine.guests;
+		if (mine?.answer !== "yes") return;
+		this.guests = mine.guests;
+		this.unsavedGuests = false;
 	}
 
 	async #loadNames(): Promise<void> {
@@ -318,7 +328,10 @@ export class PlanuEventAttendance extends LitElement {
 		this.error = undefined;
 		const guests = parsed.data.guests ?? 0;
 		if (mine === "yes") void this.#write("yes", "yes", guests);
-		else this.guests = guests;
+		else {
+			this.guests = guests;
+			this.unsavedGuests = guests > 0;
+		}
 	}
 
 	/** No answer removes the stored one. The lists only show what is stored. */
@@ -346,6 +359,7 @@ export class PlanuEventAttendance extends LitElement {
 			} else {
 				await port.delete(event.id, user.uid);
 			}
+			if (observed === this.#observed) this.unsavedGuests = false;
 		} catch {
 			// The person is told; the lists keep showing what is stored.
 			if (observed === this.#observed) this.error = "save";

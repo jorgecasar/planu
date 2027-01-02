@@ -18,6 +18,7 @@ import {
 } from "../../application/ports/admin-api.js";
 import { looksLikeEmail } from "../../domain/email-shape.js";
 import { getLocale } from "../../i18n/localization.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
 
 const DEFAULT_DAYS = 30;
@@ -144,6 +145,13 @@ export class PlanuAdminView extends LitElement {
 	@state() private usageError: string | undefined;
 
 	#loadedFor: AdminApiPort | undefined;
+	#busyHold = new BusyHoldController(this);
+
+	protected override updated(): void {
+		this.#busyHold.set(
+			this.email !== "" || this.pending !== undefined || this.working,
+		);
+	}
 
 	override willUpdate(): void {
 		// The port arrives through context, possibly after the first render.

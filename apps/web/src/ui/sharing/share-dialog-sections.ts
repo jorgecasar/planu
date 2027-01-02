@@ -23,7 +23,7 @@ export function renderInviteForm({
 	disabled: boolean;
 	loading: boolean;
 	onSubmit: (domEvent: SubmitEvent) => void;
-	onInput: () => void;
+	onInput: (domEvent: Event) => void;
 }) {
 	return html`<form @submit=${onSubmit}>
 		<wa-input

@@ -29,6 +29,7 @@ import {
 import type { EventRole, StoredEvent } from "../../domain/event.js";
 import { buildInvitationMessage } from "../../domain/invitation-message.js";
 import { parseInvitee } from "../../domain/invitee.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import "../notifications/push-ask-card.js";
 import { AccessList, type Person } from "./access-list.js";
@@ -112,6 +113,8 @@ export class PlanuShareDialog extends LitElement {
 	/** Why the last invite was refused; shown next to its field. */
 	@state() private fieldError = "";
 	@state() private notice = "";
+	@state() private inviteTyped = false;
+	#busyHold = new BusyHoldController(this);
 
 	/**
 	 * What the owner can send to the person just invited. planu mails nobody
@@ -171,6 +174,8 @@ export class PlanuShareDialog extends LitElement {
 	}
 
 	override updated(changed: Map<string, unknown>): void {
+		const unsent = this.open && this.inviteTyped;
+		this.#busyHold.set(this.busy || this.#actions.busy || unsent);
 		if (changed.has("fieldError")) void this.#markInnerInput();
 	}
 
@@ -215,6 +220,7 @@ export class PlanuShareDialog extends LitElement {
 	#onAfterHide(domEvent: Event): void {
 		if (!isOwnEvent(domEvent)) return;
 		this.mounted = false;
+		this.inviteTyped = false;
 	}
 
 	#renderBody(user: SessionUser) {
@@ -250,7 +256,7 @@ export class PlanuShareDialog extends LitElement {
 				disabled: this.#actions.busy || !online,
 				loading: this.busy,
 				onSubmit: this.#onInvite,
-				onInput: this.#clearFieldError,
+				onInput: this.#onInviteInput,
 			})}
 			${renderHandoff(this.handoff, this.copy, this.#shareLink, this.#copyLink)}
 		`;
@@ -348,6 +354,11 @@ export class PlanuShareDialog extends LitElement {
 
 	readonly #clearFieldError = (): void => {
 		this.fieldError = "";
+	};
+
+	readonly #onInviteInput = (domEvent: Event): void => {
+		this.inviteTyped = Boolean((domEvent.target as HTMLInputElement).value);
+		this.#clearFieldError();
 	};
 
 	readonly #onInvite = async (domEvent: SubmitEvent): Promise<void> => {
@@ -462,6 +473,7 @@ export class PlanuShareDialog extends LitElement {
 		const input =
 			form.querySelector<HTMLElementTagNameMap["wa-input"]>(INVITE_FIELD);
 		if (input) input.value = "";
+		this.inviteTyped = false;
 	}
 
 	#close(domEvent: Event): void {

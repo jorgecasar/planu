@@ -2,7 +2,7 @@ import type { ErrorReporterPort } from "../../application/ports/error-reporter.j
 
 /**
  * Page side of the service worker (ADR 0030): registers it, notices when a new
- * version is waiting and lets the person apply it. No `navigator` in here:
+ * version is waiting and hands over how to apply it. No `navigator` in here:
  * `registerServiceWorker` receives the container, so tests hand it a fake.
  */
 
@@ -56,13 +56,18 @@ export async function registerServiceWorker(
 
 	function announce(worker: WorkerLike): void {
 		options.onUpdateReady(() => {
+			// Another tab already applied it: this one only has to reload.
+			if (worker.state === "activating" || worker.state === "activated") {
+				options.reload();
+				return;
+			}
 			applying = true;
 			worker.postMessage({ type: "SKIP_WAITING" });
 		});
 	}
 
 	// The first visit is claimed by the worker too, and that is no reason to
-	// reload: only an update the person asked for is.
+	// reload: only an update this tab asked for is.
 	container.addEventListener("controllerchange", () => {
 		if (!applying) return;
 		applying = false;

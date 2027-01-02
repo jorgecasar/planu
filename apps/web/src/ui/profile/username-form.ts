@@ -10,6 +10,7 @@ import {
 	usernameContext,
 } from "../../application/ports/username.js";
 import { validateUsername } from "../../domain/username.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import {
 	refusalMessage,
 	rejectionMessage,
@@ -30,6 +31,13 @@ export class PlanuUsernameForm extends LitElement {
 	@state() private saving = false;
 	@state() private saved = false;
 	@state() private error = "";
+
+	#busyHold = new BusyHoldController(this);
+
+	protected override updated(): void {
+		const edited = this.draft !== undefined && this.draft !== this.current;
+		this.#busyHold.set(this.saving || edited);
+	}
 
 	protected override createRenderRoot(): HTMLElement {
 		return this;

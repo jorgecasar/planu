@@ -3,7 +3,6 @@ import { afterEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import "../connectivity-toast.js";
 import "../install/install-toast.js";
-import "../update-notice.js";
 import "./event-editor.js";
 
 const root = document.documentElement;
@@ -64,21 +63,20 @@ test("a save that fails far from its error brings it above the bar, every time",
 	}
 });
 
-// All three are fixed to the bottom edge, where the bar is.
-test.each([
-	"planu-connectivity-toast",
-	"planu-install-toast",
-	"planu-update-notice",
-])("%s sits above the bar", async (tag) => {
-	root.style.setProperty("--wa-space-l", "24px");
-	const el = document.createElement(tag) as LitElement;
-	document.body.append(el);
-	await el.updateComplete;
-	const bottom = () => Number.parseFloat(getComputedStyle(el).bottom);
-	const alone = bottom();
-	// NaN ("auto") would equal NaN + 60 below.
-	expect(Number.isFinite(alone)).toBe(true);
+// Both are fixed to the bottom edge, where the bar is.
+test.each(["planu-connectivity-toast", "planu-install-toast"])(
+	"%s sits above the bar",
+	async (tag) => {
+		root.style.setProperty("--wa-space-l", "24px");
+		const el = document.createElement(tag) as LitElement;
+		document.body.append(el);
+		await el.updateComplete;
+		const bottom = () => Number.parseFloat(getComputedStyle(el).bottom);
+		const alone = bottom();
+		// NaN ("auto") would equal NaN + 60 below.
+		expect(Number.isFinite(alone)).toBe(true);
 
-	root.style.setProperty("--planu-bottom-bar", "60px");
-	expect(bottom()).toBe(alone + 60);
-});
+		root.style.setProperty("--planu-bottom-bar", "60px");
+		expect(bottom()).toBe(alone + 60);
+	},
+);

@@ -4,6 +4,7 @@ import type {
 	SessionUser,
 } from "../../application/ports/session.js";
 import type { SharingPort } from "../../application/ports/sharing.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import "./display-name-form.js";
 
 const USER = {
@@ -71,4 +72,37 @@ test("an empty name shows the validation message and calls nothing", async () =>
 		).not.toBe(""),
 	);
 	expect(updateDisplayName).not.toHaveBeenCalled();
+});
+
+test("holds busyGuard while the display name has unsaved input and releases on save or disconnect", async () => {
+	const renamed = { ...USER, displayName: "Ana Maria" };
+	const el = await mount(
+		{ updateDisplayName: vi.fn().mockResolvedValue(renamed) },
+		{
+			publishDirectoryEntry: vi.fn().mockResolvedValue(undefined),
+		} as Partial<SharingPort>,
+	);
+	try {
+		expect(busyGuard.isBusy()).toBe(false);
+
+		const input = el.querySelector<HTMLInputElement>("wa-input");
+		if (!input) throw new Error("No display name field");
+		input.value = "Ana Maria";
+		input.dispatchEvent(new Event("input"));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		el.querySelector("form")?.requestSubmit();
+		await vi.waitFor(() => expect(busyGuard.isBusy()).toBe(false));
+
+		input.value = "Ana Beatriz";
+		input.dispatchEvent(new Event("input"));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		el.remove();
+		expect(busyGuard.isBusy()).toBe(false);
+	} finally {
+		el.remove();
+	}
 });

@@ -501,3 +501,43 @@ test("the navigation passes axe on both mobile and desktop", async () => {
 		}
 	}
 });
+
+test("dispatches planu-navigated on user-initiated navigation and back/forward, not on startup redirects", async () => {
+	const paths: string[] = [];
+	const onNavigated = () => {
+		paths.push(window.location.pathname);
+	};
+	window.addEventListener("planu-navigated", onNavigated);
+	try {
+		// Automatic redirect at start (/app -> /app/login when signed out): no event.
+		const anon = await mountApp("/app", null);
+		await vi.waitFor(() => expect(window.location.pathname).toBe("/app/login"));
+		await anon.updateComplete;
+		expect(paths).toEqual([]);
+		anon.parentElement?.remove();
+
+		// Signed-in app starts on /app: no startup event.
+		const el = await mountApp("/app", plainUser);
+		await vi.waitFor(() =>
+			expect(el.shadowRoot?.querySelector("planu-events-view")).not.toBeNull(),
+		);
+		expect(paths).toEqual([]);
+
+		// User-initiated navigation via planu-navigate dispatches once destination is set.
+		el.shadowRoot?.querySelector("main")?.dispatchEvent(
+			new CustomEvent("planu-navigate", {
+				detail: { path: "/app/profile" },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+		await vi.waitFor(() => expect(paths).toEqual(["/app/profile"]));
+		expect(el.shadowRoot?.querySelector("planu-profile-view")).not.toBeNull();
+
+		// Browser back navigation dispatches once back at /app.
+		window.history.back();
+		await vi.waitFor(() => expect(paths).toEqual(["/app/profile", "/app"]));
+	} finally {
+		window.removeEventListener("planu-navigated", onNavigated);
+	}
+});

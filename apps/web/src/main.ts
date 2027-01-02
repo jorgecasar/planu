@@ -92,11 +92,9 @@ try {
 			await import("./infrastructure/service-worker/start.js")
 		).startServiceWorker({
 			container: navigator.serviceWorker,
-			host: document.body,
-			loadNotice: async () => document.createElement("planu-update-notice"),
 			reload: () => location.reload(),
-			// Out of sight and nothing half done: the update costs nothing now,
-			// and the next opening is already the new version.
+			// Applied silently once out of sight or on the next navigation, with
+			// nothing half done.
 			onReady(apply) {
 				void import("./infrastructure/service-worker/apply-when-safe.js").then(
 					(module) => module.applyWhenSafe(apply),

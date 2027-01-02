@@ -7,6 +7,7 @@ import type {
 	SessionPort,
 	SessionUser,
 } from "../../application/ports/session.js";
+import { BusyHoldController, type BusyHost } from "../busy-hold-controller.js";
 
 /**
  * The "prove it again" step of the delete dialog: its markup, the password
@@ -18,14 +19,22 @@ export class ReauthStep {
 	password = "";
 	busy = false;
 
+	/** Held while a password is typed or being checked. */
+	readonly #hold: BusyHoldController;
 	readonly #host: Pick<ReactiveControllerHost, "requestUpdate">;
 
-	constructor(host: Pick<ReactiveControllerHost, "requestUpdate">) {
+	constructor(host: Pick<ReactiveControllerHost, "requestUpdate"> & BusyHost) {
 		this.#host = host;
+		this.#hold = new BusyHoldController(host);
 	}
 
 	reset(): void {
 		this.password = "";
+		this.#changed();
+	}
+
+	#changed(): void {
+		this.#hold.set(this.busy || this.password !== "");
 		this.#host.requestUpdate();
 	}
 
@@ -41,7 +50,7 @@ export class ReauthStep {
 		onFailed: () => void,
 	): Promise<void> {
 		this.busy = true;
-		this.#host.requestUpdate();
+		this.#changed();
 		try {
 			await session.reauthenticate(
 				user.provider === "password" ? this.password : undefined,
@@ -53,7 +62,7 @@ export class ReauthStep {
 			onFailed();
 		} finally {
 			this.busy = false;
-			this.#host.requestUpdate();
+			this.#changed();
 		}
 	}
 
@@ -119,6 +128,6 @@ export class ReauthStep {
 	// An arrow, not a method: Lit calls listeners with the host as `this`.
 	#onPasswordInput = (event: Event): void => {
 		this.password = (event.target as HTMLInputElement).value;
-		this.#host.requestUpdate();
+		this.#changed();
 	};
 }

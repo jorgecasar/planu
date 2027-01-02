@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { busyGuard } from "../../domain/busy-guard.js";
 
 type UsernameClaim =
 	| { kind: "ok"; username: string }
@@ -201,4 +202,32 @@ test("una reclamación rechazada muestra un error genérico y nunca se queda ocu
 	expect(usernameInput(el).value).toBe("Ana");
 	expect(saveButton(el)?.hasAttribute("disabled")).toBe(false);
 	expect(port.claimUsername).toHaveBeenCalledTimes(1);
+});
+
+test("holds busyGuard while the username has unsaved input and releases on save or disconnect", async () => {
+	const port = fakePort({
+		claimUsername: vi.fn().mockResolvedValue({ kind: "ok", username: "anita" }),
+	});
+	const el = await mount(port);
+	try {
+		expect(busyGuard.isBusy()).toBe(false);
+
+		usernameInput(el).value = "anita";
+		usernameInput(el).dispatchEvent(new Event("input"));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		formOf(el).requestSubmit();
+		await vi.waitFor(() => expect(busyGuard.isBusy()).toBe(false));
+
+		usernameInput(el).value = "otra_ana";
+		usernameInput(el).dispatchEvent(new Event("input"));
+		await el.updateComplete;
+		expect(busyGuard.isBusy()).toBe(true);
+
+		el.remove();
+		expect(busyGuard.isBusy()).toBe(false);
+	} finally {
+		el.remove();
+	}
 });

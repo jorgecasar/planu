@@ -43,6 +43,7 @@ import {
 	appConnectivity,
 	type Connectivity,
 } from "../../domain/connectivity.js";
+import { BusyHoldController } from "../busy-hold-controller.js";
 import { ConnectivityController } from "../connectivity-controller.js";
 import { ReauthStep } from "./reauth-step.js";
 import { reportProblemLink } from "./report-problem-link.js";
@@ -174,6 +175,13 @@ export class PlanuProfileView extends LitElement {
 	consent: ConsentStore = appConsent();
 
 	readonly #reports = new ReportsConsentRow(this, () => this.consent);
+	/** The delete dialog: its typed email and a deletion under way. */
+	#busyHold = new BusyHoldController(this);
+
+	protected override updated(): void {
+		const typed = this.confirmingDelete && this.confirmEmail !== "";
+		this.#busyHold.set(typed || this.deleteStep !== undefined);
+	}
 
 	override render() {
 		const user = this.user ?? this.#deletingUser;

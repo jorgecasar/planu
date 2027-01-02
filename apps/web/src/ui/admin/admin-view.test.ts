@@ -5,6 +5,7 @@ import {
 	type AdminApiPort,
 	type PremiumAccount,
 } from "../../application/ports/admin-api.js";
+import { busyGuard } from "../../domain/busy-guard.js";
 import type { PlanuAdminView } from "./admin-view.js";
 import "./admin-view.js";
 
@@ -405,4 +406,25 @@ test("the premium section announces its states in a live region", async () => {
 	await vi.waitFor(() => expect(rowsOf(el)).toHaveLength(2));
 
 	expect(q(el, ".premium-section [aria-live]")).not.toBeNull();
+});
+
+test("holds busyGuard while the admin email field has unsaved input and releases on clear or disconnect", async () => {
+	const el = await mount(api());
+	try {
+		expect(busyGuard.isBusy()).toBe(false);
+
+		await typeEmail(el, "user@example.com");
+		expect(busyGuard.isBusy()).toBe(true);
+
+		await typeEmail(el, "");
+		expect(busyGuard.isBusy()).toBe(false);
+
+		await typeEmail(el, "user@example.com");
+		expect(busyGuard.isBusy()).toBe(true);
+
+		el.remove();
+		expect(busyGuard.isBusy()).toBe(false);
+	} finally {
+		el.remove();
+	}
 });
