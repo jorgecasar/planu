@@ -18,9 +18,15 @@ import { getLocale } from "../../i18n/localization.js";
 import { eventPath } from "../auth/guard.js";
 import { roleFor } from "../sharing/permissions.js";
 import { webAwesomeStyles } from "../styles/web-awesome.js";
-import { renderDescription } from "./description.js";
 import dateBlockStyles from "./event-card-date-block.css?inline";
 import layoutStyles from "./event-card-layout.css?inline";
+import nextStyles from "./event-card-next.css?inline";
+import {
+	renderDisplayDate,
+	renderRange,
+	renderRelativeLine,
+	renderWhere,
+} from "./next-plan.js";
 import { renderCardPeriod, renderPlanLine } from "./plan-line.js";
 import { tagChipStyles } from "./tag-styles.js";
 
@@ -99,12 +105,12 @@ export class PlanuEventCard extends LitElement {
 		`,
 		// Last, so its rules win over the narrow layout above.
 		unsafeCSS(layoutStyles),
+		unsafeCSS(nextStyles),
 	];
 
 	@property({ attribute: false }) event!: StoredEvent;
 
-	/** Every card but «Next up»: no description and no «More information»,
-	 * which wait on the event's page. */
+	/** Every card but «Next up», which drops the box and leads with the date. */
 	@property({ type: Boolean, reflect: true }) compact = false;
 
 	/** The date is already shown around the card, so its date block is omitted. */
@@ -210,20 +216,22 @@ export class PlanuEventCard extends LitElement {
 		</ul>`;
 	}
 
+	/** A compact card hands its cover to the `wa-card` media slot. */
 	#renderCover() {
 		const { imageUrl } = this.event;
 		if (!imageUrl) return nothing;
+		const slot = this.compact ? "media" : "";
 		// Offline with no kept copy the image fails: a neutral block, not the
 		// browser's broken-image icon.
 		if (imageUrl === this.failedCover) {
 			return html`<div
-				slot="media"
+				slot=${slot}
 				class="cover-placeholder"
 				aria-hidden="true"
 			></div>`;
 		}
 		return html`<img
-			slot="media"
+			slot=${slot}
 			src=${imageUrl}
 			style=${styleMap({ objectPosition: focusPosition(this.event.coverFocus) })}
 			alt=""
@@ -235,62 +243,62 @@ export class PlanuEventCard extends LitElement {
 		/>`;
 	}
 
-	#renderInfoLink() {
-		const { event, compact } = this;
-		if (!event.infoUrl || compact) return nothing;
-
-		return html`<wa-button
-			data-info-url
-			appearance="plain"
-			href=${event.infoUrl}
-			target="_blank"
-			rel="noopener noreferrer"
-		>
-			${msg("More information")}
-			<span class="wa-visually-hidden">${event.title}</span>
-		</wa-button>`;
+	#renderTitle() {
+		const { id, title } = this.event;
+		return html`<h3><a class="open" href=${eventPath(id)} @click=${this.#onOpen}>${title}</a></h3>`;
 	}
 
-	/** Emphasis for «Next up» only. Hidden from assistive technology: the
-	 * section heading already announces it. */
-	#renderFeaturedMark() {
-		if (this.compact) return nothing;
-		return html`<span class="featured-mark" aria-hidden="true">
-			${msg("Next up")}
-		</span>`;
+	#renderNote() {
+		return this.note ? html`<span class="note">${this.note}</span>` : nothing;
+	}
+
+	#renderExtras() {
+		return html`<div class="extras wa-cluster wa-gap-xs">
+			${this.#renderRoleBadge()}
+		</div>`;
+	}
+
+	#renderCompact() {
+		const { event } = this;
+		return html`<wa-card class=${event.imageUrl ? "has-cover" : ""}>
+			${this.#renderCover()}
+
+			<div class="heading">
+				${this.datedOutside ? nothing : this.#renderDateBlock()}
+				<div class="title-block">${this.#renderTitle()}</div>
+			</div>
+
+			<div class="meta">
+				${renderCardPeriod(event)}
+				${renderPlanLine(event)}
+				${event.location ? html`<span class="location">${event.location}</span>` : nothing}
+				${this.#renderNote()}
+			</div>
+			${this.#renderTags()} ${this.#renderExtras()}
+		</wa-card>`;
+	}
+
+	/** «Next up»: no card box, the date leads (HU-1456). */
+	#renderNext() {
+		const { event } = this;
+		const now = new Date();
+		return html`<div class="next-plan">
+			${this.#renderCover()}
+			${renderRelativeLine(event, now)}
+			${renderDisplayDate(event)}
+			${this.#renderTitle()}
+			${renderWhere(event, now)}
+			<div class="meta">
+				${renderRange(event)}
+				${renderPlanLine(event)}
+				${this.#renderNote()}
+			</div>
+			${this.#renderExtras()}
+		</div>`;
 	}
 
 	override render() {
-		const { event, compact } = this;
-		return html`
-			<wa-card class=${event.imageUrl ? "has-cover" : ""}>
-				${this.#renderCover()}
-
-				<div class="heading">
-					${this.datedOutside ? nothing : this.#renderDateBlock()}
-					<div class="title-block">
-						${this.#renderFeaturedMark()}
-						<h3><a class="open" href=${eventPath(event.id)} @click=${this.#onOpen}>${event.title}</a></h3>
-					</div>
-				</div>
-
-				<div class="meta">
-					${renderCardPeriod(event)}
-					${renderPlanLine(event)}
-					${event.location ? html`<span class="location">${event.location}</span>` : nothing}
-					${this.note ? html`<span class="note">${this.note}</span>` : nothing}
-				</div>
-				${
-					!compact && event.description
-						? renderDescription(event.description)
-						: nothing
-				}
-				${this.#renderTags()}
-				<div class="extras wa-cluster wa-gap-xs">
-					${this.#renderRoleBadge()} ${this.#renderInfoLink()}
-				</div>
-			</wa-card>
-		`;
+		return this.compact ? this.#renderCompact() : this.#renderNext();
 	}
 
 	/**

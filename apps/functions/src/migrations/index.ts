@@ -1,5 +1,6 @@
 import completeEventEnd from "./0001-complete-event-end.js";
 import notificationTimeZone from "./0002-notification-time-zone.js";
+import linkMemberRole from "./0003-link-member-role.js";
 import type { Migration } from "./types.js";
 
 /**
@@ -9,4 +10,5 @@ import type { Migration } from "./types.js";
 export const migrations: readonly Migration[] = [
 	completeEventEnd,
 	notificationTimeZone,
+	linkMemberRole,
 ];

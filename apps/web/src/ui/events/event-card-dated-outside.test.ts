@@ -39,7 +39,7 @@ async function mountCard(
 		datedOutside?: boolean;
 	} = {},
 ): Promise<DatedOutsideCard> {
-	const { uid = "u1", compact = false, datedOutside } = options;
+	const { uid = "u1", compact = true, datedOutside } = options;
 	const el = document.createElement("planu-event-card") as DatedOutsideCard;
 	el.event = stored;
 	el.compact = compact;
@@ -175,12 +175,21 @@ test("con datedOutside en true, no pinta el bloque de fecha en ninguna variante 
 				tag,
 			).toBe("Concierto de verano");
 			expect(
-				normalizedText(card.shadowRoot?.querySelector(".meta")),
+				card.shadowRoot?.textContent?.replace(/\s+/g, " ").trim() ?? "",
 				tag,
 			).toContain("MARKER_LOC_HU1149");
 			card.remove();
 		}
 	}
+});
+
+test("la tarjeta no compacta nunca pinta .date-block aunque datedOutside sea false", async () => {
+	const card = await mountCard(makeEvent(), {
+		compact: false,
+		datedOutside: false,
+	});
+	expect(card.shadowRoot?.querySelector(".date-block")).toBeNull();
+	expect(card.shadowRoot?.querySelector(".display-date")).not.toBeNull();
 });
 
 test("cambiar datedOutside entre false y true actualiza el bloque de fecha de forma reactiva", async () => {

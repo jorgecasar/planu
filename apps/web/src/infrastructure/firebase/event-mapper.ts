@@ -1,5 +1,6 @@
 import { type DocumentData, Timestamp } from "firebase/firestore";
 import { eventSchema, type StoredEvent } from "../../domain/event.js";
+import { readableEventFields } from "../../domain/readable-event.js";
 
 const asDate = (value: unknown) =>
 	value instanceof Timestamp ? value.toDate() : null;
@@ -38,13 +39,14 @@ const asRoles = (value: unknown) =>
  * `.toLowerCase()` inside a card's `render()`, and Lit doesn't catch that: it
  * broke the whole listing, not a single card.
  *
- * Returns `null` for whatever doesn't fit, which gets discarded by the
- * caller.
+ * An optional field that doesn't fit is ignored and the rest of the plan is
+ * read. Returns `null` when a required one doesn't, and the caller discards
+ * the document.
  */
 export function toStoredEvent(
 	document: DocumentData & { id: string },
 ): StoredEvent | null {
-	const parsed = eventSchema().safeParse({
+	const { fields, ignored } = readableEventFields({
 		title: document["title"],
 		description: document["description"],
 		location: document["location"],
@@ -74,10 +76,14 @@ export function toStoredEvent(
 		shifts: mapList(document["shifts"], asShift),
 		closedDays: mapList(document["closedDays"], asDate),
 	});
+	const parsed = eventSchema().safeParse(fields);
 
 	if (!parsed.success) {
 		console.warn("Evento descartado por no validar:", document["id"]);
 		return null;
+	}
+	if (ignored.length > 0) {
+		console.warn("Campos ignorados por no validar:", document["id"], ignored);
 	}
 
 	return { ...parsed.data, id: document["id"] };

@@ -41,6 +41,68 @@ function unrevisedDate(): string {
 	return msg("Last updated: 26 December 2026");
 }
 
+/** Usernames and their quarantine (HU-1128, HU-1130). */
+function usernameSection(): TemplateResult {
+	return html`
+		<h2>${msg("Username")}</h2>
+		<p>
+			${msg(
+				"You can choose a username so that people can invite you without knowing your email. Whoever knows it can invite you with it. If you change it or delete your account, it stays blocked for 90 days so that nobody impersonates you; after that, someone else can take it.",
+			)}
+		</p>
+	`;
+}
+
+/** Share links (ADR 0038, ADR 0046). */
+function shareLinkSection(): TemplateResult {
+	return html`
+		<h2>${msg("Sharing with a link")}</h2>
+		<p>
+			${msg(
+				"Whoever created a plan can generate a link to share it. Anyone who has the link, even without an account, sees the title, the dates and the name of its creator, as they were when the link was generated. They do not see the location, the description or the image. With a verified account they can join the plan as a viewer; from then on they see all of it and the other members see their name. The link expires after 30 days. You can revoke it or generate another whenever you like; whoever already joined keeps access until you remove them from the plan. We keep only a fingerprint of the link and count how many are created and used to curb abuse. If you open a link without being signed in, your browser remembers it for one hour at most.",
+			)}
+		</p>
+	`;
+}
+
+/** Browser assistants through WebMCP (ADR 0039, ADR 0040). */
+function assistantSection(): TemplateResult {
+	return html`
+		<h2>${msg("Assistants in the browser")}</h2>
+		<p>
+			${msg(
+				"If your browser has a WebMCP-compatible assistant, while you are signed in it can search and read your plans and create new plans when you ask it to. What that assistant does with what it reads depends on whoever provides it to you. The plans it creates are private.",
+			)}
+		</p>
+	`;
+}
+
+/** Abuse protection, the local copy and administration (ADR 0025, ADR 0030). */
+function operationSections(): TemplateResult {
+	return html`
+		<h2>${msg("Protection against abuse and technical logs")}</h2>
+		<p>
+			${msg(
+				"Opening the app loads Google reCAPTCHA. It is needed to check that requests come from planu and not from a program trying to abuse the service, which is why it loads without asking you. Google receives browser data and your IP address, and may store its own cookies. Google Cloud logs the calls to our server, with the IP address, and keeps those logs for 30 days.",
+			)}
+		</p>
+
+		<h2>${msg("What is stored on your device")}</h2>
+		<p>
+			${msg(
+				"To work offline, the app keeps in your browser a copy of the plans you have opened and of their covers. It is deleted when you sign out, when you delete your account or when someone else signs in.",
+			)}
+		</p>
+
+		<h2>${msg("Who administers planu")}</h2>
+		<p>
+			${msg(
+				"The person responsible can see the email, the name and the last sign-in of accounts with cloud AI, and how much each account uses AI without its name.",
+			)}
+		</p>
+	`;
+}
+
 function legalHeader(title: string, lastUpdated: string): TemplateResult {
 	// Built outside the template, not `href="${LOCALE_PREFIX}/"`: lit-analyzer's
 	// `no-unintended-mixed-binding` flags a binding directly followed by a
@@ -88,10 +150,11 @@ function legalPageShell(
 ): TemplateResult {
 	return html`
 		<!doctype html>
-		<html lang="en" class="wa-theme-planu wa-palette-default wa-light">
+		<html lang="en" class="wa-theme-planu wa-palette-default wa-auto">
 			<head>
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
+				<meta name="color-scheme" content="light dark" />
 				<title><!--TITLE_PLACEHOLDER--></title>
 				<meta name="robots" content="noindex" />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -126,7 +189,7 @@ function legalPageShell(
 export function privacyPage(): TemplateResult {
 	return legalPageShell(
 		msg("Privacy Policy"),
-		msg("Last updated: 31 December 2026"),
+		msg("Last updated: 2 January 2027"),
 		html`
 			<p>
 				${msg(
@@ -141,6 +204,8 @@ export function privacyPage(): TemplateResult {
 				)}
 			</p>
 			<p>${minimumAgeNotice()}</p>
+
+			${usernameSection()}
 
 			<h2>${msg("Your events")}</h2>
 			<p>
@@ -167,6 +232,8 @@ export function privacyPage(): TemplateResult {
 				)}
 			</p>
 
+			${shareLinkSection()}
+
 			<h2>${msg("Event cover images")}</h2>
 			<p>
 				${msg(
@@ -180,6 +247,14 @@ export function privacyPage(): TemplateResult {
 					"Creating an event from a photo or pasted text uses AI on your own device by default (Chrome's built-in model), and then the photo or text never leaves it. Cloud AI is only used when your device cannot do it, and only for accounts that have cloud access enabled. In that case, and only then, the photo or text is sent to Google Vertex AI, in Google's European Union multi-region, to generate the event; planu does not store it. For each cloud generation planu keeps a usage record tied to your account — the model, the token counts, the duration and the date — and never the photo or the text. When you delete your account, these records are anonymised, as explained below.",
 				)}
 			</p>
+
+			<p>
+				${msg(
+					"If you paste the address of a page, our server downloads it to read it, so that website receives the visit from our server and not from your device. We count how many pages each account reads to curb abuse. In plans marked as public with an information page, accounts with cloud AI can ask for suggested links: that page is sent to Vertex AI and the result, with no personal data, is shared by the plans with the same page.",
+				)}
+			</p>
+
+			${assistantSection()}
 
 			<h2>${msg("Push notifications")}</h2>
 			<p>
@@ -208,6 +283,8 @@ export function privacyPage(): TemplateResult {
 					"Firestore and Storage security rules enforce every promise above at the database level, not just in what the interface shows you — tested against real attacks, not assumed. Two things they do not cover: the cover image's address is guessable-resistant, not access-controlled, as noted above; and the type of an uploaded file is declared by your browser and not checked against its actual content.",
 				)}
 			</p>
+
+			${operationSections()}
 
 			<h2>${msg("Deleting your data")}</h2>
 			<p>
@@ -412,9 +489,8 @@ export function cookiesNotice(): TemplateResult {
 		<section class="wa-stack wa-gap-xs cookie-notice">
 			<p class="wa-font-size-xs wa-color-text-quiet">
 				${msg(
-					"The planu app keeps your sign-in session and your privacy choice in your browser. Only if you accept, Firebase Analytics (Google Analytics) also stores a small identifier there to recognise repeat visits; until then it stores none. It never contains anything you typed — see our ",
+					"The app keeps in your browser your session, your privacy choice and what it needs to work offline. Google reCAPTCHA may store its cookies to curb abuse. Only if you accept, Firebase Analytics also stores an identifier to recognise repeat visits.",
 				)}
-				<a href="${LOCALE_PREFIX}/privacy.html">${msg("privacy policy")}</a>.
 			</p>
 		</section>
 	`;

@@ -68,12 +68,13 @@ test("en el móvil, lo próximo, varias tarjetas y «Nuevo evento» se ven sin h
 	await page.reload();
 
 	// #777: the next plan first, under its own heading; the rest compact.
-	await expect(page.getByRole("heading", { name: "Next up" })).toBeVisible();
-	// #801: each group says what it holds, visibly and to screen readers.
-	await expect(
-		page.getByRole("heading", { name: "Next up" }),
-	).toHaveAccessibleDescription("The soonest plan from today on.");
-	await expect(page.getByText("The soonest plan from today on.")).toBeVisible();
+	// HU-1456: that heading is for screen readers only.
+	await expect(page.getByRole("heading", { name: "Next up" })).toHaveClass(
+		/wa-visually-hidden/,
+	);
+	await expect(page.getByText("The soonest plan from today on.")).toHaveCount(
+		0,
+	);
 	const first = page.locator("planu-event-card").first();
 	await expect(first.getByRole("heading")).toHaveText("Concierto de verano");
 	expect(await inViewport(page, first.getByRole("heading"))).toBe(true);

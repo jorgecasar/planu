@@ -414,9 +414,9 @@ test("between 768px and 1279px the listing is one column of cards at most 600px 
 		const endingHeading = getHeadingByText(groups, "June 2026");
 		const nextCard = getCardById(groups, "next-1");
 		expect(nextHeading).not.toBeNull();
+		expect(nextHeading?.classList.contains("wa-visually-hidden")).toBe(true);
 		expect(endingHeading).not.toBeNull();
 		expect(nextCard).not.toBeNull();
-		const nextHeadingRect = nextHeading?.getBoundingClientRect() as DOMRect;
 		const endingHeadingRect = endingHeading?.getBoundingClientRect() as DOMRect;
 		const nextCardRect = nextCard?.getBoundingClientRect() as DOMRect;
 		expect(
@@ -424,14 +424,8 @@ test("between 768px and 1279px the listing is one column of cards at most 600px 
 			`${width}px ending below next`,
 		).toBeGreaterThanOrEqual(nextCardRect.bottom - 1);
 		expect(
-			Math.abs(endingHeadingRect.left - nextHeadingRect.left),
+			Math.abs(endingHeadingRect.left - nextCardRect.left),
 			`${width}px ending aligned with next`,
-		).toBeLessThanOrEqual(4);
-
-		// "Next up" starts at the same left margin as its section title (#1345).
-		expect(
-			Math.abs(nextCardRect.left - nextHeadingRect.left),
-			`${width}px next-1 aligned with Next up heading`,
 		).toBeLessThanOrEqual(4);
 
 		// Dated cards keep one shared column left edge.

@@ -17,17 +17,23 @@ const INVITATION_NOTICE = {
 export interface NotifyInvitationDeps extends SendPushDeps {
 	getSettings(uid: string): Promise<Record<string, unknown> | undefined>;
 	listPushTokens(uid: string): Promise<readonly string[]>;
+	/** Counts one notice of the pair; false when its notice limit is reached. */
+	reserveNotice(invitedBy: string, inviteeUid: string): Promise<boolean>;
 }
 
-export type NotifyOutcome = "sent" | "not-pending" | "no-consent" | "no-tokens";
+export type NotifyOutcome =
+	"sent" | "not-pending" | "no-consent" | "no-tokens" | "limited";
 
-/** The invitee's uid, only for a well-formed pending invitation. */
-const pendingInviteeUid = (
+const isUid = (value: unknown): value is string =>
+	typeof value === "string" && value.trim() !== "";
+
+/** Both uids, only for a well-formed pending invitation. */
+const pendingPair = (
 	invite: Record<string, unknown> | undefined,
-): string | undefined => {
+): { invitedBy: string; uid: string } | undefined => {
 	if (invite?.["status"] !== "pending") return undefined;
-	const uid = invite["inviteeUid"];
-	return typeof uid === "string" && uid.trim() !== "" ? uid : undefined;
+	const { invitedBy, inviteeUid: uid } = invite;
+	return isUid(invitedBy) && isUid(uid) ? { invitedBy, uid } : undefined;
 };
 
 /** Opted in to invitation notices, with consent recorded. */
@@ -47,8 +53,9 @@ export async function handleInvitationCreated(
 	deps: NotifyInvitationDeps,
 	inviteId?: string,
 ): Promise<NotifyOutcome> {
-	const uid = pendingInviteeUid(invite);
-	if (!uid) return "not-pending";
+	const pair = pendingPair(invite);
+	if (!pair) return "not-pending";
+	const { invitedBy, uid } = pair;
 	const settings = await deps.getSettings(uid);
 	requireTimeZone(settings, uid);
 	if (!allowsInvitationNotices(settings)) return "no-consent";
@@ -56,6 +63,7 @@ export async function handleInvitationCreated(
 		(token) => token.trim() !== "",
 	);
 	if (tokens.length === 0) return "no-tokens";
+	if (!(await deps.reserveNotice(invitedBy, uid))) return "limited";
 	await sendPushWithCleanup(
 		{
 			tokens,

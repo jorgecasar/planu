@@ -30,7 +30,9 @@ async function mount(
 	stored: StoredEvent,
 	uid: string | null = "u1",
 	el = document.createElement("planu-event-card") as PlanuEventCard,
+	compact = false,
 ): Promise<PlanuEventCard> {
+	el.compact = compact;
 	el.event = stored;
 	(el as unknown as { user: unknown }).user = uid ? { uid } : null;
 	document.body.append(el);
@@ -46,8 +48,13 @@ const dateBlock = (el: PlanuEventCard): string =>
 
 // ── Date block (GH-188) ──────────────────────────────────────────────────────
 
-test("la tarjeta empieza por el día y el mes", async () => {
-	const el = await mount(event({ startDate: new Date(2026, 5, 12) }));
+test("la tarjeta compacta empieza por el día y el mes", async () => {
+	const el = await mount(
+		event({ startDate: new Date(2026, 5, 12) }),
+		"u1",
+		undefined,
+		true,
+	);
 
 	expect(dateBlock(el)).toBe("12 Jun");
 	// Before the title in the DOM, not just painted on its left.
@@ -56,32 +63,33 @@ test("la tarjeta empieza por el día y el mes", async () => {
 	el.remove();
 });
 
-test("sin fecha, el bloque lo dice en vez de quedarse vacío", async () => {
-	const el = await mount(event());
+test("sin fecha, el bloque de la tarjeta compacta lo dice en vez de quedarse vacío", async () => {
+	const el = await mount(event(), "u1", undefined, true);
 	expect(dateBlock(el)).toBe("No date");
 	el.remove();
 });
 
-test("la descripción se corta a dos líneas", async () => {
-	// Measured against a one-line description in the same card, not against
-	// `line-height`: the test page loads no theme, so the token behind it
-	// resolves to `normal`, which has no number to compare with.
-	const height = async (description: string) => {
-		const el = await mount(event({ description }));
-		el.style.inlineSize = "20rem";
-		await el.updateComplete;
-		const box = el.shadowRoot
-			?.querySelector(".description")
-			?.getBoundingClientRect();
-		el.remove();
-		return box?.height ?? 0;
-	};
+test("la tarjeta no muestra descripción ni en modo destacado ni en compacto", async () => {
+	const featured = await mount(
+		event({
+			startDate: new Date(2026, 5, 12),
+			description: "MARKER_DESC_HIDDEN",
+		}),
+	);
+	const compact = await mount(
+		event({
+			startDate: new Date(2026, 5, 12),
+			description: "MARKER_DESC_HIDDEN",
+		}),
+		"u1",
+		undefined,
+		true,
+	);
 
-	const line = await height("Corta.");
-	const long = await height("Una descripción larga. ".repeat(40));
-	expect(line).toBeGreaterThan(0);
-	expect(long).toBeGreaterThan(line);
-	expect(long).toBeLessThanOrEqual(2 * line + 1);
+	expect(featured.shadowRoot?.querySelector(".description")).toBeNull();
+	expect(compact.shadowRoot?.querySelector(".description")).toBeNull();
+	featured.remove();
+	compact.remove();
 });
 
 // ── Clickable card (GH-188) ──────────────────────────────────────────────────
@@ -99,15 +107,17 @@ function hitAt(el: PlanuEventCard, target: Element | null | undefined) {
 }
 
 test("pulsar en cualquier parte de la tarjeta abre la página del evento", async () => {
-	const el = await mount(event({ description: "Al aire libre." }));
+	const el = await mount(
+		event({ startDate: new Date(2026, 5, 12), location: "Plaza Mayor" }),
+	);
 	const navigations: unknown[] = [];
 	el.addEventListener("planu-navigate", (e) =>
 		navigations.push((e as CustomEvent).detail),
 	);
 
-	// The description is not a control: what lies under it is the title's
+	// The location line is not a control: what lies under it is the title's
 	// stretched layer, so the click lands on the one link.
-	const hit = hitAt(el, el.shadowRoot?.querySelector(".description"));
+	const hit = hitAt(el, el.shadowRoot?.querySelector(".where"));
 	expect(hit?.matches("a.open")).toBe(true);
 	(hit as HTMLElement).click();
 
@@ -143,11 +153,14 @@ test("al volver de su página, el foco vuelve al enlace de esa tarjeta", async (
 	back.remove();
 });
 
-test("el enlace de más información sigue recibiendo su clic y no hay menú de acciones", async () => {
-	const el = await mount(event({ infoUrl: "https://feria.example/info" }));
-	const info = el.shadowRoot?.querySelector("[data-info-url]");
-	expect(info).not.toBeNull();
-	expect(hitAt(el, info)?.closest("wa-button")).toBe(info);
+test("la tarjeta no ofrece botón de más información ni menú de acciones", async () => {
+	const el = await mount(
+		event({
+			startDate: new Date(2026, 5, 12),
+			infoUrl: "https://feria.example/info",
+		}),
+	);
+	expect(el.shadowRoot?.querySelector("[data-info-url]")).toBeNull();
 	expect(el.shadowRoot?.querySelector("wa-dropdown")).toBeNull();
 	expect(el.shadowRoot?.querySelector(".actions")).toBeNull();
 	el.remove();
@@ -169,7 +182,9 @@ test("quien sólo puede leer también abre la página del evento", async () => {
 test("una portada que no carga se cambia por un hueco neutro, sin icono de imagen rota", async () => {
 	const url =
 		"https://firebasestorage.googleapis.com.invalid/v0/b/b/o/events%2Fu1%2Fa.jpg";
-	const el = await mount(event({ imageUrl: url }));
+	const el = await mount(
+		event({ startDate: new Date(2026, 5, 12), imageUrl: url }),
+	);
 	const img = el.shadowRoot?.querySelector("img") as HTMLImageElement;
 	img.dispatchEvent(new globalThis.Event("error"));
 	await el.updateComplete;
@@ -177,7 +192,6 @@ test("una portada que no carga se cambia por un hueco neutro, sin icono de image
 	const placeholder = el.shadowRoot?.querySelector(
 		".cover-placeholder",
 	) as HTMLElement;
-	expect(placeholder.getAttribute("slot")).toBe("media");
 	expect(placeholder.getAttribute("aria-hidden")).toBe("true");
 	expect(getComputedStyle(placeholder).aspectRatio).toBe("16 / 9");
 	el.remove();
@@ -261,12 +275,16 @@ test("la tarjeta compacta muestra la portada y las etiquetas y deja la descripci
 	}
 });
 
-test("la nota de la tarjeta se lee junto a sus fechas", async () => {
+test("la nota de la tarjeta se lee junto a sus metadatos", async () => {
 	const el = document.createElement("planu-event-card") as PlanuEventCard;
 	el.note = "3 days left";
-	const card = await mount(event(), "u1", el);
+	const card = await mount(
+		event({ startDate: new Date(2026, 5, 12) }),
+		"u1",
+		el,
+	);
 
-	expect(card.shadowRoot?.querySelector(".meta .note")?.textContent).toBe(
+	expect(card.shadowRoot?.querySelector(".note")?.textContent).toBe(
 		"3 days left",
 	);
 	card.remove();
@@ -274,54 +292,12 @@ test("la nota de la tarjeta se lee junto a sus fechas", async () => {
 
 test("la tarjeta compacta no ofrece «Más información»: la fila sigue en una línea", async () => {
 	const el = document.createElement("planu-event-card") as PlanuEventCard;
-	el.compact = true;
 	const compact = await mount(
 		event({ infoUrl: "https://feria.example/info" }),
 		"u1",
 		el,
+		true,
 	);
 	expect(compact.shadowRoot?.querySelector("[data-info-url]")).toBeNull();
 	compact.remove();
-});
-
-// ── «More information» and links in the description (GH-785) ────────────────
-
-test("con enlace de más información, la tarjeta lo ofrece en otra pestaña", async () => {
-	const el = await mount(event({ infoUrl: "https://feria.example/info" }));
-
-	const link = el.shadowRoot?.querySelector<HTMLElement>("[data-info-url]");
-	expect(link?.getAttribute("href")).toBe("https://feria.example/info");
-	expect(link?.getAttribute("target")).toBe("_blank");
-	expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
-	expect(link?.textContent).toContain("More information");
-	el.remove();
-});
-
-test("sin enlace de más información no hay botón", async () => {
-	const el = await mount(event());
-	expect(el.shadowRoot?.querySelector("[data-info-url]")).toBeNull();
-	el.remove();
-});
-
-test("las URL de la descripción son enlaces; el resto, texto", async () => {
-	const el = await mount(
-		event({
-			description:
-				"Entradas en https://tickets.example/a. <b>No</b> javascript:alert(1)",
-		}),
-	);
-
-	const description = el.shadowRoot?.querySelector(".description");
-	const links = [...(description?.querySelectorAll("a") ?? [])];
-	expect(links.map((a) => a.getAttribute("href"))).toEqual([
-		"https://tickets.example/a",
-	]);
-	expect(links[0]?.getAttribute("target")).toBe("_blank");
-	expect(links[0]?.getAttribute("rel")).toBe("noopener noreferrer");
-	// The markup stays text: nothing in the description is parsed as HTML.
-	expect(description?.querySelector("b")).toBeNull();
-	expect(description?.textContent).toBe(
-		"Entradas en https://tickets.example/a. <b>No</b> javascript:alert(1)",
-	);
-	el.remove();
 });

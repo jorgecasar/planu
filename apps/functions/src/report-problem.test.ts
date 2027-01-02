@@ -7,11 +7,20 @@ interface RateLimitStore {
 	reserve: (key: string, cap: number, expiresAt: Date) => Promise<boolean>;
 }
 
+interface FakeFirestore {
+	collection: (name: string) => {
+		doc: (id: string) => {
+			set: (data: Record<string, unknown>) => Promise<void>;
+		};
+	};
+}
+
 interface ReportProblemDeps {
 	store: RateLimitStore;
 	token: string;
 	fetch: typeof globalThis.fetch;
 	now: Date;
+	firestore: FakeFirestore;
 }
 
 interface Module {
@@ -21,40 +30,60 @@ interface Module {
 	) => Promise<{ ok: true }>;
 }
 
-// Typed as `string`, so typecheck does not depend on the module existing yet.
 const MODULE_PATH: string = "./report-problem.js";
 const REPO_ISSUES_URL =
 	"https://api.github.com/repos/jorgecasar/planu-reports/issues";
 
-const CALLER_UID = "MARKER_CALLER_UID_HU1352";
+const CALLER_UID = "MARKER_CALLER_UID_HU1501";
 const CALLER_EMAIL = "marker.reporter@example.com";
 const CALLER_NAME = "MARKER_REPORTER_NAME";
-const CREDENTIAL = "MARKER_GH_CREDENTIAL_HU1352";
+const CREDENTIAL = "MARKER_GH_CREDENTIAL_HU1501";
 const NOW = new Date("2026-12-26T10:00:00.000Z");
 const NEXT_DAY = new Date("2026-12-27T00:00:01.000Z");
 
+const SCREENS = [
+	"Lista de planes",
+	"Calendario",
+	"Un plan",
+	"Crear o editar un plan",
+	"Compartir e invitaciones",
+	"Avisos",
+	"Mi cuenta",
+	"Entrar o registrarme",
+	"La web",
+	"Otra",
+] as const;
+
+const PROBLEM_TYPES = [
+	"No se guarda",
+	"No carga o se queda en blanco",
+	"Se ve mal",
+	"Un botón no hace nada",
+	"Sale un error",
+	"Va muy lento",
+	"Hace algo que no esperaba",
+	"Otra cosa",
+] as const;
+
+const BROWSERS = ["Chrome", "Firefox", "Safari", "Edge", "Other"] as const;
+const DEVICES = ["mobile", "tablet", "desktop", "other"] as const;
+
 const VALID_PROBLEM_DATA = {
-	type: "problem",
-	answers: {
-		action: "MARKER_ACTION_SAVING_PLAN",
-		actual: "MARKER_ACTUAL_NOTHING_SAVED",
-		expected: "MARKER_EXPECTED_PLAN_SAVED",
-	},
-	browser: "Mozilla/5.0 MarkerBrowser/1.0",
-	screenSize: "390 x 844",
-	language: "es-ES",
+	kind: "problem",
+	screen: "Lista de planes",
+	problemType: "No se guarda",
+	browser: "Chrome",
+	device: "mobile",
+	appVersion: "1.2.3",
 };
 
 const VALID_IDEA_DATA = {
-	type: "idea",
-	answers: {
-		goal: "MARKER_GOAL_DUPLICATE_PLAN",
-		reason: "MARKER_REASON_SAVE_TIME",
-		done: "MARKER_DONE_COPY_BUTTON",
-	},
-	browser: "Mozilla/5.0 MarkerBrowser/1.0",
-	screenSize: "1440 x 900",
-	language: "en-US",
+	kind: "idea",
+	screen: "Calendario",
+	browser: "Safari",
+	device: "desktop",
+	appVersion: "1.2.3",
+	comment: "MARKER_IDEA_COMMENT_HU1501",
 };
 
 const authedCall = (
@@ -134,49 +163,17 @@ function parseGithubCall(
 	};
 }
 
-/**
- * Parses CommonMark fenced code blocks (backtick or tilde) line by line and
- * returns which target snippets appear outside any fenced block, plus whether
- * all opened fences are closed.
- */
-function inspectFencing(
-	markdown: string,
-	snippets: string[],
-): { outsideFence: string[]; unclosedFence: boolean } {
-	const lines = markdown.split(/\r?\n/);
-	let fenceChar: "`" | "~" | null = null;
-	let fenceLen = 0;
-	const outsideFence: string[] = [];
-
-	for (const line of lines) {
-		if (fenceChar === null) {
-			const backtickOpen = /^[ ]{0,3}(`{3,})[^`]*$/.exec(line);
-			const tildeOpen = /^[ ]{0,3}(~{3,}).*$/.exec(line);
-			if (backtickOpen?.[1]) {
-				fenceChar = "`";
-				fenceLen = backtickOpen[1].length;
-				continue;
-			}
-			if (tildeOpen?.[1]) {
-				fenceChar = "~";
-				fenceLen = tildeOpen[1].length;
-				continue;
-			}
-			for (const snippet of snippets) {
-				if (line.includes(snippet)) outsideFence.push(snippet);
-			}
-		} else {
-			const closePattern = new RegExp(
-				`^[ ]{0,3}${fenceChar}{${fenceLen},}[ ]*$`,
-			);
-			if (closePattern.test(line)) {
-				fenceChar = null;
-				fenceLen = 0;
-			}
-		}
-	}
-
-	return { outsideFence, unclosedFence: fenceChar !== null };
+function createFakeFirestore(): FakeFirestore {
+	const docs = new Map<string, Record<string, unknown>>();
+	return {
+		collection: (name: string) => ({
+			doc: (id: string) => ({
+				async set(data: Record<string, unknown>) {
+					docs.set(`${name}/${id}`, { ...data });
+				},
+			}),
+		}),
+	};
 }
 
 function createRateLimitStore() {
@@ -202,6 +199,27 @@ function createFetchMock() {
 				headers: { "content-type": "application/json" },
 			}),
 	);
+}
+
+function makeDeps(
+	overrides: Partial<ReportProblemDeps> = {},
+): ReportProblemDeps & {
+	store: ReturnType<typeof createRateLimitStore>;
+	fetch: ReturnType<typeof createFetchMock>;
+} {
+	const store = createRateLimitStore();
+	const fetch = createFetchMock();
+	return {
+		store,
+		token: CREDENTIAL,
+		fetch,
+		now: NOW,
+		firestore: createFakeFirestore(),
+		...overrides,
+	} as ReportProblemDeps & {
+		store: ReturnType<typeof createRateLimitStore>;
+		fetch: ReturnType<typeof createFetchMock>;
+	};
 }
 
 const authMocks = vi.hoisted(() => ({
@@ -246,15 +264,13 @@ beforeEach(() => {
 	loggerMocks.log.mockReset();
 });
 
-describe("HU-1352 reportProblem", () => {
+describe("HU-1501 reportProblem", () => {
 	it("rejects calls without a signed-in account or without a verified email without calling GitHub", async () => {
 		await expect(
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
-		const deps = { store, token: CREDENTIAL, fetch: fetchMock, now: NOW };
+		const deps = makeDeps();
 
 		const unauthedErr = await captureError(
 			mod.handleReportProblem({ data: VALID_PROBLEM_DATA }, deps),
@@ -268,65 +284,128 @@ describe("HU-1352 reportProblem", () => {
 
 		expect(unauthedErr?.code).toBe("unauthenticated");
 		expect(unverifiedErr?.code).toBe("permission-denied");
-		expect(store.reserve).not.toHaveBeenCalled();
-		expect(fetchMock).not.toHaveBeenCalled();
+		expect(deps.store.reserve).not.toHaveBeenCalled();
+		expect(deps.fetch).not.toHaveBeenCalled();
 	});
 
-	it("rejects invalid type, missing required answers, or answers over 2000 characters without calling GitHub", async () => {
+	it("accepts every screen, problem type, browser family, device type and valid app version", async () => {
 		await expect(
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
-		const deps = { store, token: CREDENTIAL, fetch: fetchMock, now: NOW };
+
+		for (const screen of SCREENS) {
+			const deps = makeDeps();
+			await expect(
+				mod.handleReportProblem(
+					authedCall({ ...VALID_PROBLEM_DATA, screen }),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+		}
+
+		for (const problemType of PROBLEM_TYPES) {
+			const deps = makeDeps();
+			await expect(
+				mod.handleReportProblem(
+					authedCall({ ...VALID_PROBLEM_DATA, problemType }),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+		}
+
+		for (const browser of BROWSERS) {
+			const deps = makeDeps();
+			await expect(
+				mod.handleReportProblem(
+					authedCall({ ...VALID_PROBLEM_DATA, browser }),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+		}
+
+		for (const device of DEVICES) {
+			const deps = makeDeps();
+			await expect(
+				mod.handleReportProblem(
+					authedCall({ ...VALID_PROBLEM_DATA, device }),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+		}
+
+		for (const appVersion of ["0.0.0", "1.2.3"]) {
+			const deps = makeDeps();
+			await expect(
+				mod.handleReportProblem(
+					authedCall({ ...VALID_PROBLEM_DATA, appVersion }),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+		}
+	});
+
+	it("rejects values outside the closed lists, invalid app versions, missing required fields and any unknown fields without calling GitHub", async () => {
+		await expect(
+			import(/* @vite-ignore */ MODULE_PATH),
+		).resolves.toHaveProperty("handleReportProblem");
+		const mod = await loadModule();
+		const deps = makeDeps();
+
+		const { problemType: _omitProblemType, ...problemWithoutType } =
+			VALID_PROBLEM_DATA;
+		const { screen: _omitScreen, ...problemWithoutScreen } = VALID_PROBLEM_DATA;
+		const { browser: _omitBrowser, ...problemWithoutBrowser } =
+			VALID_PROBLEM_DATA;
+		const { device: _omitDevice, ...problemWithoutDevice } = VALID_PROBLEM_DATA;
+		const { appVersion: _omitVersion, ...problemWithoutVersion } =
+			VALID_PROBLEM_DATA;
 
 		const invalidPayloads: unknown[] = [
 			null,
 			{},
-			{ ...VALID_PROBLEM_DATA, type: "bug" },
-			{ ...VALID_PROBLEM_DATA, type: "" },
-			{ ...VALID_PROBLEM_DATA, answers: null },
+			{ ...VALID_PROBLEM_DATA, kind: "bug" },
+			{ ...VALID_PROBLEM_DATA, kind: "" },
+			{ ...VALID_PROBLEM_DATA, kind: 123 },
+			problemWithoutScreen,
+			{ ...VALID_PROBLEM_DATA, screen: "Inicio" },
+			{ ...VALID_PROBLEM_DATA, screen: "Otra pantalla" },
+			problemWithoutType,
+			{ ...VALID_PROBLEM_DATA, problemType: "No funciona" },
+			{ ...VALID_PROBLEM_DATA, problemType: "" },
+			{ ...VALID_IDEA_DATA, problemType: "No se guarda" },
+			problemWithoutBrowser,
+			{ ...VALID_PROBLEM_DATA, browser: "Mozilla/5.0 MarkerBrowser/1.0" },
+			{ ...VALID_PROBLEM_DATA, browser: "Chrome 124.0.6367.91" },
+			{ ...VALID_PROBLEM_DATA, browser: "Brave" },
+			problemWithoutDevice,
+			{ ...VALID_PROBLEM_DATA, device: "iPhone 15 Pro" },
+			{ ...VALID_PROBLEM_DATA, device: "390 x 844" },
+			{ ...VALID_PROBLEM_DATA, device: "phone" },
+			problemWithoutVersion,
+			{ ...VALID_PROBLEM_DATA, appVersion: "" },
+			{ ...VALID_PROBLEM_DATA, appVersion: "v1.2.3" },
+			{ ...VALID_PROBLEM_DATA, appVersion: "1.2" },
+			{ ...VALID_PROBLEM_DATA, appVersion: "latest" },
+			{ ...VALID_PROBLEM_DATA, appVersion: "1.2.3 https://evil.example" },
+			{ ...VALID_PROBLEM_DATA, appVersion: "1.2.3\n@jorgecasar" },
+			{ ...VALID_PROBLEM_DATA, appVersion: "MARKER_FREE_TEXT_VERSION" },
+			{ ...VALID_PROBLEM_DATA, appVersion: 123 },
+			{ ...VALID_PROBLEM_DATA, comment: 123 },
+			{ ...VALID_PROBLEM_DATA, comment: { text: "MARKER_OBJECT_COMMENT" } },
+			{ ...VALID_PROBLEM_DATA, type: "problem" },
 			{
 				...VALID_PROBLEM_DATA,
-				answers: { actual: "x", expected: "y" },
+				answers: { action: "x", actual: "y", expected: "z" },
 			},
-			{
-				...VALID_PROBLEM_DATA,
-				answers: { action: "   ", actual: "x", expected: "y" },
-			},
-			{
-				...VALID_PROBLEM_DATA,
-				answers: { action: "x", expected: "y" },
-			},
-			{
-				...VALID_PROBLEM_DATA,
-				answers: { action: "x", actual: "y" },
-			},
-			{
-				...VALID_IDEA_DATA,
-				answers: { reason: "y" },
-			},
-			{
-				...VALID_IDEA_DATA,
-				answers: { goal: "x", reason: "   " },
-			},
-			{
-				...VALID_PROBLEM_DATA,
-				answers: {
-					action: "a".repeat(1000),
-					actual: "b".repeat(1000),
-					expected: "c",
-				},
-			},
-			{
-				...VALID_IDEA_DATA,
-				answers: {
-					goal: "a".repeat(1000),
-					reason: "b".repeat(1000),
-					done: "c",
-				},
-			},
+			{ ...VALID_PROBLEM_DATA, screenSize: "390 x 844" },
+			{ ...VALID_PROBLEM_DATA, language: "es-ES" },
+			{ ...VALID_PROBLEM_DATA, url: "https://planu.app/events/123" },
+			{ ...VALID_PROBLEM_DATA, uid: CALLER_UID },
+			{ ...VALID_PROBLEM_DATA, email: CALLER_EMAIL },
+			{ ...VALID_PROBLEM_DATA, planTitle: "MARKER_PLAN_TITLE" },
+			{ ...VALID_PROBLEM_DATA, eventId: "MARKER_EVENT_ID" },
+			{ ...VALID_PROBLEM_DATA, extraField: "MARKER_UNKNOWN_FIELD" },
 		];
 
 		for (const payload of invalidPayloads) {
@@ -335,122 +414,112 @@ describe("HU-1352 reportProblem", () => {
 			);
 			expect(err?.code).toBe("invalid-argument");
 		}
-		expect(store.reserve).not.toHaveBeenCalled();
-		expect(fetchMock).not.toHaveBeenCalled();
-
-		const boundaryResult = await mod.handleReportProblem(
-			authedCall({
-				...VALID_PROBLEM_DATA,
-				answers: {
-					action: "a".repeat(1000),
-					actual: "b".repeat(999),
-					expected: "c",
-				},
-			}),
-			deps,
-		);
-		expect(boundaryResult).toEqual({ ok: true });
-		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(deps.store.reserve).not.toHaveBeenCalled();
+		expect(deps.fetch).not.toHaveBeenCalled();
 	});
 
-	it("enforces at most 10 reports per account per day and sends nothing over the limit", async () => {
+	it("allows an optional comment up to 2000 characters for problems and requires a non-empty comment up to 2000 characters for ideas", async () => {
 		await expect(
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
-		const deps = { store, token: CREDENTIAL, fetch: fetchMock, now: NOW };
+		const deps = makeDeps();
 
-		for (let i = 0; i < 10; i++) {
-			const res = await mod.handleReportProblem(
-				authedCall(VALID_PROBLEM_DATA, CALLER_UID),
-				deps,
+		const { comment: _omitComment, ...ideaWithoutComment } = VALID_IDEA_DATA;
+		const invalidComments: unknown[] = [
+			{ ...VALID_PROBLEM_DATA, comment: "a".repeat(2001) },
+			ideaWithoutComment,
+			{ ...VALID_IDEA_DATA, comment: "" },
+			{ ...VALID_IDEA_DATA, comment: "   \n\t  " },
+			{ ...VALID_IDEA_DATA, comment: "b".repeat(2001) },
+		];
+
+		for (const payload of invalidComments) {
+			const err = await captureError(
+				mod.handleReportProblem(authedCall(payload), deps),
 			);
-			expect(res).toEqual({ ok: true });
+			expect(err?.code).toBe("invalid-argument");
 		}
+		expect(deps.fetch).not.toHaveBeenCalled();
 
-		const overLimitErr = await captureError(
-			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA, CALLER_UID), deps),
-		);
-		expect(overLimitErr?.code).toBe("resource-exhausted");
-		expect(fetchMock).toHaveBeenCalledTimes(10);
-	});
-
-	it("enforces at most 30 reports per day across all accounts and resets the next UTC day", async () => {
 		await expect(
-			import(/* @vite-ignore */ MODULE_PATH),
-		).resolves.toHaveProperty("handleReportProblem");
-		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
-		const deps = { store, token: CREDENTIAL, fetch: fetchMock, now: NOW };
-
-		for (const uid of ["MARKER_UID_A", "MARKER_UID_B", "MARKER_UID_C"]) {
-			for (let i = 0; i < 10; i++) {
-				const res = await mod.handleReportProblem(
-					authedCall(VALID_PROBLEM_DATA, uid),
-					deps,
-				);
-				expect(res).toEqual({ ok: true });
-			}
-		}
-
-		const globalLimitErr = await captureError(
+			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), deps),
+		).resolves.toEqual({ ok: true });
+		await expect(
 			mod.handleReportProblem(
-				authedCall(VALID_PROBLEM_DATA, "MARKER_UID_D"),
+				authedCall({ ...VALID_PROBLEM_DATA, comment: "a".repeat(2000) }),
 				deps,
 			),
-		);
-		expect(globalLimitErr?.code).toBe("resource-exhausted");
-		expect(fetchMock).toHaveBeenCalledTimes(30);
-
-		const nextDayRes = await mod.handleReportProblem(
-			authedCall(VALID_PROBLEM_DATA, "MARKER_UID_D"),
-			{ store, token: CREDENTIAL, fetch: fetchMock, now: NEXT_DAY },
-		);
-		expect(nextDayRes).toEqual({ ok: true });
-		expect(fetchMock).toHaveBeenCalledTimes(31);
+		).resolves.toEqual({ ok: true });
+		await expect(
+			mod.handleReportProblem(
+				authedCall({ ...VALID_IDEA_DATA, comment: "b".repeat(2000) }),
+				deps,
+			),
+		).resolves.toEqual({ ok: true });
+		expect(deps.fetch).toHaveBeenCalledTimes(3);
 	});
 
-	it("creates the issue in jorgecasar/planu-reports with por-revisar and bug or enhancement labels and only answers plus device metadata", async () => {
+	it("sends to GitHub only the closed-list values, version, browser, device and whether there is a comment, with no account comment", async () => {
 		await expect(
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
-		const deps = { store, token: CREDENTIAL, fetch: fetchMock, now: NOW };
+		const deps = makeDeps();
 
-		const problemRes = await mod.handleReportProblem(
-			authedCall(VALID_PROBLEM_DATA),
-			deps,
-		);
-		const ideaRes = await mod.handleReportProblem(
-			authedCall(VALID_IDEA_DATA),
-			deps,
-		);
+		await expect(
+			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), deps),
+		).resolves.toEqual({ ok: true });
+		await expect(
+			mod.handleReportProblem(
+				authedCall({
+					...VALID_PROBLEM_DATA,
+					comment: "MARKER_PROBLEM_COMMENT_ONE_HU1501",
+				}),
+				deps,
+			),
+		).resolves.toEqual({ ok: true });
+		await expect(
+			mod.handleReportProblem(
+				authedCall({
+					...VALID_PROBLEM_DATA,
+					comment: "MARKER_PROBLEM_COMMENT_TWO_HU1501",
+				}),
+				deps,
+			),
+		).resolves.toEqual({ ok: true });
+		await expect(
+			mod.handleReportProblem(authedCall(VALID_IDEA_DATA), deps),
+		).resolves.toEqual({ ok: true });
+		expect(deps.fetch).toHaveBeenCalledTimes(4);
 
-		expect(problemRes).toEqual({ ok: true });
-		expect(ideaRes).toEqual({ ok: true });
-
-		const problemCall = parseGithubCall(fetchMock, 0);
-		expect(problemCall.url).toBe(REPO_ISSUES_URL);
-		expect(problemCall.method).toBe("POST");
-		expect(problemCall.authorization).toContain(CREDENTIAL);
-		expect(problemCall.title.trim().length).toBeGreaterThan(0);
-		expect(problemCall.labels).toHaveLength(2);
-		expect(problemCall.labels).toEqual(
+		const problemNoComment = parseGithubCall(deps.fetch, 0);
+		expect(problemNoComment.url).toBe(REPO_ISSUES_URL);
+		expect(problemNoComment.method).toBe("POST");
+		expect(problemNoComment.authorization).toContain(CREDENTIAL);
+		expect(problemNoComment.title.trim().length).toBeGreaterThan(0);
+		expect(problemNoComment.labels).toHaveLength(2);
+		expect(problemNoComment.labels).toEqual(
 			expect.arrayContaining(["por-revisar", "bug"]),
 		);
-		expect(problemCall.body).toContain(VALID_PROBLEM_DATA.answers.action);
-		expect(problemCall.body).toContain(VALID_PROBLEM_DATA.answers.actual);
-		expect(problemCall.body).toContain(VALID_PROBLEM_DATA.answers.expected);
-		expect(problemCall.body).toContain(VALID_PROBLEM_DATA.browser);
-		expect(problemCall.body).toContain(VALID_PROBLEM_DATA.screenSize);
-		expect(problemCall.body).toContain(VALID_PROBLEM_DATA.language);
+		expect(problemNoComment.body).toContain(VALID_PROBLEM_DATA.screen);
+		expect(problemNoComment.body).toContain(VALID_PROBLEM_DATA.problemType);
+		expect(problemNoComment.body).toContain(VALID_PROBLEM_DATA.browser);
+		expect(problemNoComment.body).toContain(VALID_PROBLEM_DATA.device);
+		expect(problemNoComment.body).toContain(VALID_PROBLEM_DATA.appVersion);
 
-		const ideaCall = parseGithubCall(fetchMock, 1);
+		const problemCommentOne = parseGithubCall(deps.fetch, 1);
+		const problemCommentTwo = parseGithubCall(deps.fetch, 2);
+		expect(problemCommentOne.rawBody).not.toContain(
+			"MARKER_PROBLEM_COMMENT_ONE_HU1501",
+		);
+		expect(problemCommentTwo.rawBody).not.toContain(
+			"MARKER_PROBLEM_COMMENT_TWO_HU1501",
+		);
+		expect(problemCommentOne.body).not.toBe(problemNoComment.body);
+		expect(problemCommentOne.body).toBe(problemCommentTwo.body);
+
+		const ideaCall = parseGithubCall(deps.fetch, 3);
 		expect(ideaCall.url).toBe(REPO_ISSUES_URL);
 		expect(ideaCall.method).toBe("POST");
 		expect(ideaCall.title.trim().length).toBeGreaterThan(0);
@@ -458,21 +527,30 @@ describe("HU-1352 reportProblem", () => {
 		expect(ideaCall.labels).toEqual(
 			expect.arrayContaining(["por-revisar", "enhancement"]),
 		);
-		expect(ideaCall.body).toContain(VALID_IDEA_DATA.answers.goal);
-		expect(ideaCall.body).toContain(VALID_IDEA_DATA.answers.reason);
-		expect(ideaCall.body).toContain(VALID_IDEA_DATA.answers.done);
+		expect(ideaCall.body).toContain(VALID_IDEA_DATA.screen);
 		expect(ideaCall.body).toContain(VALID_IDEA_DATA.browser);
-		expect(ideaCall.body).toContain(VALID_IDEA_DATA.screenSize);
-		expect(ideaCall.body).toContain(VALID_IDEA_DATA.language);
+		expect(ideaCall.body).toContain(VALID_IDEA_DATA.device);
+		expect(ideaCall.body).toContain(VALID_IDEA_DATA.appVersion);
+		expect(ideaCall.rawBody).not.toContain(VALID_IDEA_DATA.comment);
 	});
 
-	it("stores no email, name, uid or plan data in the issue and logs no uid, email or report text", async () => {
+	it("blocks hostile values in every field so no free text, account id, plan data, URL, language or screen size reaches GitHub or logs", async () => {
 		await expect(
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
+		const deps = makeDeps();
+		const hostileComment = [
+			"```",
+			"@jorgecasar #42",
+			"https://planu.app/events/MARKER_HOSTILE_EVENT_ID",
+			"MARKER_HOSTILE_PLAN_TITLE",
+			"MARKER_HOSTILE_FREE_TEXT",
+			"es-ES 390 x 844",
+			CALLER_UID,
+			CALLER_EMAIL,
+		].join("\n");
+
 		const consoleSpies = [
 			vi.spyOn(console, "log").mockImplementation(() => {}),
 			vi.spyOn(console, "info").mockImplementation(() => {}),
@@ -481,26 +559,63 @@ describe("HU-1352 reportProblem", () => {
 		];
 
 		try {
-			await mod.handleReportProblem(
-				authedCall({
+			const hostilePayloads: unknown[] = [
+				{ ...VALID_PROBLEM_DATA, kind: "problem @jorgecasar" },
+				{
 					...VALID_PROBLEM_DATA,
-					email: "marker.extra@example.com",
-					name: "MARKER_EXTRA_NAME",
-					uid: CALLER_UID,
-					planTitle: "MARKER_PLAN_TITLE_PRIVATE",
-					eventId: "MARKER_EVENT_ID_999",
-				}),
-				{ store, token: CREDENTIAL, fetch: fetchMock, now: NOW },
-			);
+					screen: "Lista de planes https://evil.example",
+				},
+				{ ...VALID_PROBLEM_DATA, problemType: "No se guarda #42" },
+				{ ...VALID_PROBLEM_DATA, browser: "Chrome (MARKER_HOSTILE_UA)" },
+				{ ...VALID_PROBLEM_DATA, device: "mobile 390x844" },
+				{ ...VALID_PROBLEM_DATA, appVersion: "1.2.3-MARKER_HOSTILE_VER" },
+				{ ...VALID_PROBLEM_DATA, url: "https://planu.app/events/MARKER_URL" },
+				{ ...VALID_PROBLEM_DATA, language: "es-ES" },
+				{ ...VALID_PROBLEM_DATA, screenSize: "390 x 844" },
+				{ ...VALID_PROBLEM_DATA, planTitle: "MARKER_HOSTILE_PLAN_TITLE" },
+				{ ...VALID_PROBLEM_DATA, eventId: "MARKER_HOSTILE_EVENT_ID" },
+				{ ...VALID_PROBLEM_DATA, uid: CALLER_UID },
+				{ ...VALID_PROBLEM_DATA, email: CALLER_EMAIL },
+			];
 
-			const sent = parseGithubCall(fetchMock, 0).rawBody;
-			expect(sent).not.toContain(CALLER_UID);
-			expect(sent).not.toContain(CALLER_EMAIL);
-			expect(sent).not.toContain(CALLER_NAME);
-			expect(sent).not.toContain("marker.extra@example.com");
-			expect(sent).not.toContain("MARKER_EXTRA_NAME");
-			expect(sent).not.toContain("MARKER_PLAN_TITLE_PRIVATE");
-			expect(sent).not.toContain("MARKER_EVENT_ID_999");
+			for (const payload of hostilePayloads) {
+				const err = await captureError(
+					mod.handleReportProblem(authedCall(payload), deps),
+				);
+				expect(err?.code).toBe("invalid-argument");
+			}
+			expect(deps.fetch).not.toHaveBeenCalled();
+
+			await expect(
+				mod.handleReportProblem(
+					authedCall({ ...VALID_PROBLEM_DATA, comment: hostileComment }),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+			await expect(
+				mod.handleReportProblem(
+					authedCall({ ...VALID_IDEA_DATA, comment: hostileComment }),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+			expect(deps.fetch).toHaveBeenCalledTimes(2);
+
+			const sentToGithub = [
+				parseGithubCall(deps.fetch, 0).rawBody,
+				parseGithubCall(deps.fetch, 1).rawBody,
+			].join("\n");
+
+			expect(sentToGithub).not.toContain("MARKER_HOSTILE_FREE_TEXT");
+			expect(sentToGithub).not.toContain("MARKER_HOSTILE_PLAN_TITLE");
+			expect(sentToGithub).not.toContain("MARKER_HOSTILE_EVENT_ID");
+			expect(sentToGithub).not.toContain("@jorgecasar");
+			expect(sentToGithub).not.toContain("https://planu.app");
+			expect(sentToGithub).not.toContain("es-ES");
+			expect(sentToGithub).not.toContain("390 x 844");
+			expect(sentToGithub).not.toContain(CALLER_UID);
+			expect(sentToGithub).not.toContain(CALLER_EMAIL);
+			expect(sentToGithub).not.toContain(CALLER_NAME);
+			expect(sentToGithub).not.toContain(CREDENTIAL);
 
 			const allLogs = JSON.stringify([
 				...loggerMocks.info.mock.calls,
@@ -512,55 +627,67 @@ describe("HU-1352 reportProblem", () => {
 			]);
 			expect(allLogs).not.toContain(CALLER_UID);
 			expect(allLogs).not.toContain(CALLER_EMAIL);
-			expect(allLogs).not.toContain(VALID_PROBLEM_DATA.answers.action);
-			expect(allLogs).not.toContain(VALID_PROBLEM_DATA.answers.actual);
-			expect(allLogs).not.toContain(VALID_PROBLEM_DATA.answers.expected);
+			expect(allLogs).not.toContain("MARKER_HOSTILE_FREE_TEXT");
 			expect(allLogs).not.toContain(CREDENTIAL);
 		} finally {
 			for (const spy of consoleSpies) spy.mockRestore();
 		}
 	});
 
-	it("places user text in a fenced block that the text itself cannot close", async () => {
+	it("enforces at most 10 reports per account per day and sends nothing over the limit", async () => {
 		await expect(
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
+		const deps = makeDeps();
 
-		const breakoutAttempt = [
-			"before",
-			"```",
-			"`````",
-			"~~~",
-			"~~~~~",
-			"@jorgecasar please see #42 [click](https://evil.example) ![x](https://evil.example/p.png)",
-		].join("\n");
+		for (let i = 0; i < 10; i++) {
+			await expect(
+				mod.handleReportProblem(
+					authedCall(VALID_PROBLEM_DATA, CALLER_UID),
+					deps,
+				),
+			).resolves.toEqual({ ok: true });
+		}
 
-		await mod.handleReportProblem(
-			authedCall({
-				...VALID_PROBLEM_DATA,
-				answers: {
-					action: breakoutAttempt,
-					actual: "````\n@someone-else #99",
-					expected: "~~~~\n**bold** [link](https://evil.example/2)",
-				},
-			}),
-			{ store, token: CREDENTIAL, fetch: fetchMock, now: NOW },
+		const overLimitErr = await captureError(
+			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA, CALLER_UID), deps),
 		);
+		expect(overLimitErr?.code).toBe("resource-exhausted");
+		expect(deps.fetch).toHaveBeenCalledTimes(10);
+	});
 
-		const { body } = parseGithubCall(fetchMock, 0);
-		const result = inspectFencing(body, [
-			"@jorgecasar",
-			"#42",
-			"[click](https://evil.example)",
-			"@someone-else",
-			"[link](https://evil.example/2)",
-		]);
-		expect(body).toContain("@jorgecasar");
-		expect(result.outsideFence).toEqual([]);
-		expect(result.unclosedFence).toBe(false);
+	it("enforces at most 30 reports per day across all accounts and resets the next UTC day", async () => {
+		await expect(
+			import(/* @vite-ignore */ MODULE_PATH),
+		).resolves.toHaveProperty("handleReportProblem");
+		const mod = await loadModule();
+		const deps = makeDeps();
+
+		for (const uid of ["MARKER_UID_A", "MARKER_UID_B", "MARKER_UID_C"]) {
+			for (let i = 0; i < 10; i++) {
+				await expect(
+					mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA, uid), deps),
+				).resolves.toEqual({ ok: true });
+			}
+		}
+
+		const globalLimitErr = await captureError(
+			mod.handleReportProblem(
+				authedCall(VALID_PROBLEM_DATA, "MARKER_UID_D"),
+				deps,
+			),
+		);
+		expect(globalLimitErr?.code).toBe("resource-exhausted");
+		expect(deps.fetch).toHaveBeenCalledTimes(30);
+
+		await expect(
+			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA, "MARKER_UID_D"), {
+				...deps,
+				now: NEXT_DAY,
+			}),
+		).resolves.toEqual({ ok: true });
+		expect(deps.fetch).toHaveBeenCalledTimes(31);
 	});
 
 	it("expires limit counters by TTL and denies client read/write access in firestore.rules", async () => {
@@ -568,18 +695,14 @@ describe("HU-1352 reportProblem", () => {
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
-		const fetchMock = createFetchMock();
+		const deps = makeDeps();
 
-		await mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), {
-			store,
-			token: CREDENTIAL,
-			fetch: fetchMock,
-			now: NOW,
-		});
+		await expect(
+			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), deps),
+		).resolves.toEqual({ ok: true });
 
-		expect(store.calls.length).toBeGreaterThanOrEqual(2);
-		for (const call of store.calls) {
+		expect(deps.store.calls.length).toBeGreaterThanOrEqual(2);
+		for (const call of deps.store.calls) {
 			expect(call.expiresAt).toBeInstanceOf(Date);
 			expect(call.expiresAt.getTime()).toBeGreaterThan(NOW.getTime());
 		}
@@ -609,12 +732,12 @@ describe("HU-1352 reportProblem", () => {
 		);
 	});
 
-	it("propagates GitHub HTTP and network failures as HttpsError without leaking the credential or report text", async () => {
+	it("propagates GitHub HTTP and network failures as HttpsError without leaking the credential or comment", async () => {
 		await expect(
 			import(/* @vite-ignore */ MODULE_PATH),
 		).resolves.toHaveProperty("handleReportProblem");
 		const mod = await loadModule();
-		const store = createRateLimitStore();
+		const comment = "MARKER_FAIL_COMMENT_HU1501";
 
 		const httpFailFetch = vi.fn<typeof globalThis.fetch>(
 			async () =>
@@ -623,37 +746,31 @@ describe("HU-1352 reportProblem", () => {
 				}),
 		);
 		const httpErr = await captureError(
-			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), {
-				store,
-				token: CREDENTIAL,
-				fetch: httpFailFetch,
-				now: NOW,
-			}),
+			mod.handleReportProblem(
+				authedCall({ ...VALID_PROBLEM_DATA, comment }),
+				makeDeps({ fetch: httpFailFetch }),
+			),
 		);
 
 		const networkFailFetch = vi.fn<typeof globalThis.fetch>(async () => {
 			throw new Error(`connect failed using ${CREDENTIAL}`);
 		});
 		const networkErr = await captureError(
-			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), {
-				store,
-				token: CREDENTIAL,
-				fetch: networkFailFetch,
-				now: NOW,
-			}),
+			mod.handleReportProblem(
+				authedCall({ ...VALID_PROBLEM_DATA, comment }),
+				makeDeps({ fetch: networkFailFetch }),
+			),
 		);
 
-		expect(httpErr).toBeDefined();
-		expect(httpErr?.code).not.toBe("other");
+		expect(httpFailFetch).toHaveBeenCalledTimes(1);
+		expect(httpErr?.code).toBe("unavailable");
 		expect(httpErr?.message).not.toContain(CREDENTIAL);
-		expect(httpErr?.message).not.toContain(VALID_PROBLEM_DATA.answers.action);
+		expect(httpErr?.message).not.toContain(comment);
 
-		expect(networkErr).toBeDefined();
-		expect(networkErr?.code).not.toBe("other");
+		expect(networkFailFetch).toHaveBeenCalledTimes(1);
+		expect(networkErr?.code).toBe("unavailable");
 		expect(networkErr?.message).not.toContain(CREDENTIAL);
-		expect(networkErr?.message).not.toContain(
-			VALID_PROBLEM_DATA.answers.action,
-		);
+		expect(networkErr?.message).not.toContain(comment);
 
 		const allLogs = JSON.stringify([
 			...loggerMocks.info.mock.calls,
@@ -665,6 +782,6 @@ describe("HU-1352 reportProblem", () => {
 		expect(allLogs).not.toContain(CREDENTIAL);
 		expect(allLogs).not.toContain(CALLER_UID);
 		expect(allLogs).not.toContain(CALLER_EMAIL);
-		expect(allLogs).not.toContain(VALID_PROBLEM_DATA.answers.action);
+		expect(allLogs).not.toContain(comment);
 	});
 });

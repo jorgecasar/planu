@@ -98,24 +98,21 @@ interface Module {
 const MODULE_PATH: string = "./report-problem.js";
 const REPO_ISSUES_URL =
 	"https://api.github.com/repos/jorgecasar/planu-reports/issues";
-const CALLER_UID = "MARKER_CALLER_UID_HU1369";
-const OTHER_UID = "MARKER_OTHER_UID_HU1369";
-const CALLER_EMAIL = "marker.reporter.hu1369@example.com";
-const CALLER_NAME = "MARKER_REPORTER_NAME_HU1369";
-const CREDENTIAL = "MARKER_GH_CREDENTIAL_HU1369";
+const CALLER_UID = "MARKER_CALLER_UID_HU1501";
+const CALLER_EMAIL = "marker.reporter.hu1501@example.com";
+const CALLER_NAME = "MARKER_REPORTER_NAME_HU1501";
+const CREDENTIAL = "MARKER_GH_CREDENTIAL_HU1501";
 const NOW = new Date("2026-12-26T10:00:00.000Z");
 const ISSUE_NUMBER = 77;
 
 const VALID_PROBLEM_DATA = {
-	type: "problem",
-	answers: {
-		action: "MARKER_ACTION_HU1369",
-		actual: "MARKER_ACTUAL_HU1369",
-		expected: "MARKER_EXPECTED_HU1369",
-	},
-	browser: "Mozilla/5.0 MarkerBrowser/1.0",
-	screenSize: "390 x 844",
-	language: "es-ES",
+	kind: "problem",
+	screen: "Lista de planes",
+	problemType: "No se guarda",
+	browser: "Chrome",
+	device: "mobile",
+	appVersion: "1.2.3",
+	comment: "MARKER_COMMENT_HU1501",
 };
 
 const authedCall = (
@@ -229,8 +226,8 @@ async function loadModule(): Promise<Module> {
 	return (await import(/* @vite-ignore */ MODULE_PATH)) as Module;
 }
 
-describe("HU-1369 reportProblem account trail", () => {
-	it("adds a server comment with the session uid on the private issue and never puts the uid in the issue or uses a client uid", async () => {
+describe("HU-1501 reportProblem account trail", () => {
+	it("never writes an account comment on the GitHub issue and never puts any uid in the issue", async () => {
 		const mod = await loadModule();
 		const store = createRateLimitStore();
 		const fetchMock = createFetchMock();
@@ -243,32 +240,21 @@ describe("HU-1369 reportProblem account trail", () => {
 			firestore: db.firestore,
 		} as unknown as ReportProblemDeps;
 
-		const result = await mod.handleReportProblem(
-			authedCall({ ...VALID_PROBLEM_DATA, uid: OTHER_UID }),
-			deps,
-		);
-
-		expect(result).toEqual({ ok: true });
+		await expect(
+			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), deps),
+		).resolves.toEqual({ ok: true });
 		const calls = fetchMock.mock.calls as unknown[][];
+		expect(calls).toHaveLength(1);
 		const issueCall = calls.find(
 			(c) => methodOf(c) === "POST" && urlOf(c) === REPO_ISSUES_URL,
 		);
-		const commentCall = calls.find(
-			(c) =>
-				methodOf(c) === "POST" &&
-				urlOf(c).includes(`/issues/${ISSUE_NUMBER}/comments`),
-		);
+		const commentCalls = calls.filter((c) => urlOf(c).includes("/comments"));
 		expect(issueCall).toBeDefined();
-		expect(commentCall).toBeDefined();
-		const issueBody = bodyOf(issueCall as unknown[]);
-		expect(issueBody).not.toContain(CALLER_UID);
-		expect(issueBody).not.toContain(OTHER_UID);
-		const commentBody = bodyOf(commentCall as unknown[]);
-		expect(commentBody).toContain(CALLER_UID);
-		expect(commentBody).not.toContain(OTHER_UID);
+		expect(commentCalls).toHaveLength(0);
+		expect(bodyOf(issueCall as unknown[])).not.toContain(CALLER_UID);
 	});
 
-	it("stores reports/{issueNumber} with uid, type, date and status open and does not post the comment if storing fails", async () => {
+	it("stores reports/{issueNumber} with uid, type, date and status open and never posts a GitHub comment even if storing succeeds or fails", async () => {
 		const mod = await loadModule();
 		const store = createRateLimitStore();
 		const fetchMock = createFetchMock();
@@ -281,7 +267,9 @@ describe("HU-1369 reportProblem account trail", () => {
 			firestore: db.firestore,
 		} as unknown as ReportProblemDeps;
 
-		await mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), deps);
+		await expect(
+			mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), deps),
+		).resolves.toEqual({ ok: true });
 
 		const record = db.docs.get(`reports/${ISSUE_NUMBER}`);
 		expect(record).toEqual(
@@ -300,6 +288,10 @@ describe("HU-1369 reportProblem account trail", () => {
 					? (date as { toMillis: () => number }).toMillis()
 					: NaN;
 		expect(dateMs).toBe(NOW.getTime());
+		const okCommentCalls = (fetchMock.mock.calls as unknown[][]).filter((c) =>
+			urlOf(c).includes("/comments"),
+		);
+		expect(okCommentCalls).toHaveLength(0);
 
 		const failingStore = createRateLimitStore();
 		const failingFetch = createFetchMock(88);
@@ -308,43 +300,41 @@ describe("HU-1369 reportProblem account trail", () => {
 				collection: () => ({
 					doc: () => ({
 						set: async () => {
-							throw new Error("MARKER_STORE_FAIL_HU1369");
+							throw new Error("MARKER_STORE_FAIL_HU1501");
 						},
 						get: async () => ({ exists: false, data: () => undefined }),
 					}),
 				}),
 				doc: () => ({
 					set: async () => {
-						throw new Error("MARKER_STORE_FAIL_HU1369");
+						throw new Error("MARKER_STORE_FAIL_HU1501");
 					},
 					get: async () => ({ exists: false, data: () => undefined }),
 				}),
 			},
 		};
-		const result = await mod.handleReportProblem(
-			authedCall({
-				...VALID_PROBLEM_DATA,
-				answers: {
-					...VALID_PROBLEM_DATA.answers,
-					action: "MARKER_ACTION_FAIL_HU1369",
-				},
-			}),
-			{
-				store: failingStore,
-				token: CREDENTIAL,
-				fetch: failingFetch,
-				now: NOW,
-				firestore: failingDb.firestore,
-			} as unknown as ReportProblemDeps,
+		await expect(
+			mod.handleReportProblem(
+				authedCall({
+					...VALID_PROBLEM_DATA,
+					comment: "MARKER_COMMENT_FAIL_HU1501",
+				}),
+				{
+					store: failingStore,
+					token: CREDENTIAL,
+					fetch: failingFetch,
+					now: NOW,
+					firestore: failingDb.firestore,
+				} as unknown as ReportProblemDeps,
+			),
+		).resolves.toEqual({ ok: true });
+		const failCommentCalls = (failingFetch.mock.calls as unknown[][]).filter(
+			(c) => urlOf(c).includes("/comments"),
 		);
-		expect(result).toEqual({ ok: true });
-		const commentCalls = (failingFetch.mock.calls as unknown[][]).filter((c) =>
-			urlOf(c).includes("/comments"),
-		);
-		expect(commentCalls).toHaveLength(0);
+		expect(failCommentCalls).toHaveLength(0);
 	});
 
-	it("never leaks the uid to jorgecasar/planu or any log and never logs the token or report text", async () => {
+	it("never leaks the uid to jorgecasar/planu or any log and never logs the token or comment", async () => {
 		const mod = await loadModule();
 		const store = createRateLimitStore();
 		const fetchMock = createFetchMock(99);
@@ -356,26 +346,24 @@ describe("HU-1369 reportProblem account trail", () => {
 			vi.spyOn(console, "error").mockImplementation(() => {}),
 		];
 		try {
-			await mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), {
-				store,
-				token: CREDENTIAL,
-				fetch: fetchMock,
-				now: NOW,
-				firestore: db.firestore,
-			} as unknown as ReportProblemDeps);
+			await expect(
+				mod.handleReportProblem(authedCall(VALID_PROBLEM_DATA), {
+					store,
+					token: CREDENTIAL,
+					fetch: fetchMock,
+					now: NOW,
+					firestore: db.firestore,
+				} as unknown as ReportProblemDeps),
+			).resolves.toEqual({ ok: true });
 
 			const calls = fetchMock.mock.calls as unknown[][];
+			expect(calls).toHaveLength(1);
 			for (const call of calls) {
 				const url = urlOf(call);
 				expect(url).not.toContain("github.com/repos/jorgecasar/planu/issues");
-				if (url.includes("github.com/repos/jorgecasar/planu-reports")) {
-					const body = bodyOf(call);
-					const issueCreate =
-						methodOf(call) === "POST" && url === REPO_ISSUES_URL;
-					if (issueCreate) {
-						expect(body).not.toContain(CALLER_UID);
-					}
-				}
+				expect(url).not.toContain("/comments");
+				expect(bodyOf(call)).not.toContain(CALLER_UID);
+				expect(bodyOf(call)).not.toContain(VALID_PROBLEM_DATA.comment);
 			}
 
 			const allLogs = JSON.stringify([
@@ -387,9 +375,7 @@ describe("HU-1369 reportProblem account trail", () => {
 				...consoleSpies.flatMap((spy) => spy.mock.calls),
 			]);
 			expect(allLogs).not.toContain(CALLER_UID);
-			expect(allLogs).not.toContain(VALID_PROBLEM_DATA.answers.action);
-			expect(allLogs).not.toContain(VALID_PROBLEM_DATA.answers.actual);
-			expect(allLogs).not.toContain(VALID_PROBLEM_DATA.answers.expected);
+			expect(allLogs).not.toContain(VALID_PROBLEM_DATA.comment);
 			expect(allLogs).not.toContain(CREDENTIAL);
 		} finally {
 			for (const spy of consoleSpies) spy.mockRestore();
@@ -397,7 +383,7 @@ describe("HU-1369 reportProblem account trail", () => {
 
 		const failStore = createRateLimitStore();
 		const failFetch = vi.fn<typeof globalThis.fetch>(async () => {
-			throw new Error(`MARKER_NETWORK_HU1369 ${CREDENTIAL}`);
+			throw new Error(`MARKER_NETWORK_HU1501 ${CREDENTIAL}`);
 		});
 		const err = await (async () => {
 			try {
@@ -416,7 +402,7 @@ describe("HU-1369 reportProblem account trail", () => {
 		expect(err).toBeInstanceOf(HttpsError);
 		const errText = JSON.stringify(err);
 		expect(errText).not.toContain(CREDENTIAL);
-		expect(errText).not.toContain(VALID_PROBLEM_DATA.answers.action);
+		expect(errText).not.toContain(VALID_PROBLEM_DATA.comment);
 		const allLogsAfterFail = JSON.stringify([
 			...loggerMocks.info.mock.calls,
 			...loggerMocks.warn.mock.calls,

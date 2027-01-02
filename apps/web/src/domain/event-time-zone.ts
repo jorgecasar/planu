@@ -15,8 +15,8 @@ type Dated = Partial<
 
 const DATE_KEYS = ["startDate", "endDate", "plannedAt"] as const;
 
-/** The wall clock of `date` in `timeZone`, as a local date of this device. */
-function toWall(date: Date, timeZone: string): Date {
+/** What the clock of `timeZone` reads at `date`, as `Date` arguments. */
+function wallParts(date: Date, timeZone: string) {
 	const parts = new Intl.DateTimeFormat("en-US", {
 		timeZone,
 		hourCycle: "h23",
@@ -28,13 +28,32 @@ function toWall(date: Date, timeZone: string): Date {
 	}).formatToParts(date);
 	const get = (type: Intl.DateTimeFormatPartTypes) =>
 		Number(parts.find((part) => part.type === type)?.value);
-	return new Date(
+	return [
 		get("year"),
 		get("month") - 1,
 		get("day"),
 		get("hour"),
 		get("minute"),
-	);
+	] as const;
+}
+
+/** The wall clock of `date` in `timeZone`, as a local date of this device. */
+function toWall(date: Date, timeZone: string): Date {
+	return new Date(...wallParts(date, timeZone));
+}
+
+/**
+ * ISO 8601 with the offset `timeZone` has at that instant. Computed in UTC: a
+ * wall clock this device skips in its own DST change must not move.
+ */
+export function toZonedIso(date: Date, timeZone: string): string {
+	const wall = new Date(Date.UTC(...wallParts(date, timeZone)));
+	wall.setUTCSeconds(date.getUTCSeconds());
+	const offset = Math.round((wall.getTime() - date.getTime()) / 60_000);
+	const pad = (value: number) => String(value).padStart(2, "0");
+	const minutes = Math.abs(offset);
+	const sign = offset < 0 ? "-" : "+";
+	return `${wall.toISOString().slice(0, 19)}${sign}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
 /** The instant at which `timeZone` reads what this device reads in `wall`. */

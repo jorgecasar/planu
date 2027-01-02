@@ -36,6 +36,8 @@ async function mountDateBlock(
 ): Promise<{ card: PlanuEventCard; block: HTMLElement | null }> {
 	const card = document.createElement("planu-event-card") as PlanuEventCard;
 	card.event = stored;
+	// HU-1456: only the compact cards have a date block.
+	card.compact = true;
 	(card as unknown as { user: unknown }).user = { uid: "u1" };
 	document.body.append(card);
 	await card.updateComplete;

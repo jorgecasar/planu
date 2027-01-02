@@ -125,11 +125,10 @@ async function reserveRead(
 
 /** The owner of a live link on a usable account, or nobody. */
 async function findOwner(
-	tokenHash: string,
-	{ links, store, now }: CalendarFeedDeps,
+	link: CalendarLinkRecord,
+	{ store, now }: CalendarFeedDeps,
 ): Promise<string | undefined> {
-	const link = await links.findByTokenHash(tokenHash);
-	if (!link || link.expiresAt <= now()) return undefined;
+	if (link.expiresAt <= now()) return undefined;
 	return (await store.isAccountUsable(link.ownerUid))
 		? link.ownerUid
 		: undefined;
@@ -137,8 +136,8 @@ async function findOwner(
 
 /**
  * Serves the plans behind a secret link (ADR 0052). Every dead link gets the
- * same empty calendar, and the limit applies before the link is looked up, so
- * no answer tells one case from another.
+ * same empty calendar. Only reads of a stored link are counted, and the limit
+ * applies before the link's expiry and account are checked.
  */
 export async function handleCalendarFeed(
 	{ token }: { token: unknown },
@@ -147,9 +146,11 @@ export async function handleCalendarFeed(
 	const empty = () => calendar([], deps.now());
 	if (!isCalendarToken(token)) return empty();
 	const tokenHash = createHash("sha256").update(token).digest("hex");
+	const link = await deps.links.findByTokenHash(tokenHash);
+	if (!link) return empty();
 	const retryAfter = await reserveRead(tokenHash, deps);
 	if (retryAfter !== undefined) return tooManyReads(retryAfter);
-	const ownerUid = await findOwner(tokenHash, deps);
+	const ownerUid = await findOwner(link, deps);
 	if (!ownerUid) return empty();
 	return calendar(await deps.store.listPlans(ownerUid), deps.now());
 }
