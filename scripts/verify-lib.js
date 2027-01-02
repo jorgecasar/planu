@@ -35,7 +35,8 @@ export function changedLines(numstat) {
 		);
 }
 
-function needsEverything(file) {
+/** Whether a change to this file can break tests in any workspace. */
+export function needsEverything(file) {
 	if (SHARED.some((re) => re.test(file))) return true;
 	if (file.startsWith(WEB) || file.startsWith(FUNCTIONS)) return false;
 	return !(file.endsWith(".md") || file.startsWith("docs/"));
