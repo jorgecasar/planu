@@ -38,6 +38,13 @@ import {
 } from "../auth/guard.js";
 import { deepQueryAll } from "../deep-query.js";
 import { captureShareLink, takeShareLink } from "../share-link-fragment.js";
+// The routes these flows cross load on demand. Loaded up front, or a cold run
+// spends a `waitFor` window on the module server instead of on the app.
+import "../events/event-page.js";
+import "../events/event-route.js";
+import "../events/events-view.js";
+import "../profile/profile-view.js";
+import "../shell-deferred.js";
 
 document.documentElement.classList.add("wa-theme-planu", "wa-light");
 
@@ -220,6 +227,19 @@ interface MountedApp {
 	setEvents: (snapshot: EventsSnapshot) => void;
 }
 
+const openTabs: PlanuApp[] = [];
+
+/**
+ * A closed tab runs no more code, but a detached shell still does: a late
+ * update would make its guard rewrite the address that the next one reads.
+ */
+function closeTabs(): void {
+	for (const app of openTabs.splice(0)) {
+		Object.assign(app, { shouldUpdate: () => false });
+	}
+	document.body.replaceChildren();
+}
+
 function mountApp(options: {
 	user: SessionUser | null | undefined;
 	session?: SessionPort;
@@ -284,6 +304,7 @@ function mountApp(options: {
 	const app = document.createElement("planu-app") as PlanuApp;
 	host.append(app);
 	document.body.append(host);
+	openTabs.push(app);
 
 	return {
 		app,
@@ -306,7 +327,7 @@ function clearInMemoryShareSlots(): void {
 
 afterEach(() => {
 	vi.useRealTimers();
-	document.body.replaceChildren();
+	closeTabs();
 	takeShareLink();
 	clearInMemoryShareSlots();
 	localStorage.clear();
@@ -738,10 +759,14 @@ test("redeems a pending share link and opens the event after reloading or verify
 	});
 
 	// Simulate reloading or opening another tab of the same browser after verifying email.
-	document.body.replaceChildren();
+	closeTabs();
 	clearInMemoryShareSlots();
 	sessionStorage.clear();
 	window.history.replaceState({}, "", HOME_PATH);
+	// A late update of the closed tab, as a slow route load would ask for.
+	firstTab.app.requestUpdate();
+	await firstTab.app.updateComplete;
+	expect(window.location.pathname).toBe(HOME_PATH);
 
 	let secondTab!: MountedApp;
 	const redeemShareLink = vi.fn<RedeemFn>(async () => {
@@ -798,7 +823,7 @@ test("drops a pending share link after 1 hour so reloading does not redeem it", 
 		).not.toBeNull();
 	});
 
-	document.body.replaceChildren();
+	closeTabs();
 	clearInMemoryShareSlots();
 	sessionStorage.clear();
 	window.history.replaceState({}, "", HOME_PATH);
@@ -847,7 +872,7 @@ test("clears a pending share link on sign-out so another account signing in late
 	expect(storageContains(sessionStorage, MARKER_LINK_VALUE)).toBe(false);
 
 	// Another verified user signs in after a reload.
-	document.body.replaceChildren();
+	closeTabs();
 	clearInMemoryShareSlots();
 	sessionStorage.clear();
 	window.history.replaceState({}, "", HOME_PATH);
@@ -888,7 +913,7 @@ test("does not retry a failed share link after reloading the page", async () => 
 	});
 	expect(storageContains(localStorage, MARKER_LINK_VALUE)).toBe(false);
 
-	document.body.replaceChildren();
+	closeTabs();
 	clearInMemoryShareSlots();
 	sessionStorage.clear();
 	window.history.replaceState({}, "", HOME_PATH);

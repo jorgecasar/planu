@@ -34,7 +34,7 @@ describe("month helpers", () => {
 	});
 
 	test("addDays moves by calendar days across the time change", () => {
-		// The `test` script pins America/Santiago, where September 6, 2026
+		// The suite runs in America/Santiago, where September 6, 2026
 		// lasts 23 hours: going back 24 hours from the 7th lands on the 5th.
 		expect(ymd(addDays(new Date(2026, 8, 7), -1))).toBe("2026-09-06");
 		expect(ymd(addDays(new Date(2026, 8, 5), 1))).toBe("2026-09-06");

@@ -47,7 +47,7 @@ test("sólo fechas: día completo, a medianoche local", () => {
 });
 
 test("el día del cambio de hora, sin medianoche, sigue siendo ese día", () => {
-	// The test script pins TZ=America/Santiago: on 2026-09-06 clocks jump from
+	// The suite runs in America/Santiago: on 2026-09-06 clocks jump from
 	// 00:00 to 01:00, so local midnight doesn't exist that day.
 	const { startDate, allDay } = fromDateFields({
 		...empty,

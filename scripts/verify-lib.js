@@ -4,6 +4,8 @@
  * process work.
  */
 
+import { SUITE_TIME_ZONE } from "../apps/web/suite-time-zone.ts";
+
 export const MAX_CHANGED_LINES = 1000;
 export const WARN_CHANGED_LINES = 300;
 
@@ -110,7 +112,7 @@ export function planChecks(changedFiles) {
 		npmRun(name),
 	);
 	if (touches(WEB)) {
-		const env = { TZ: "America/Santiago" };
+		const env = { TZ: SUITE_TIME_ZONE };
 		steps.push(workspaceTest("test:web", "@planu/web", everything, env));
 	}
 	if (touches(FUNCTIONS)) {
