@@ -26,7 +26,10 @@ export default defineConfig({
 			provider: "v8",
 			reportsDirectory: "coverage/arch",
 			reporter: ["text", ["lcovonly", { projectRoot: repoRoot }]],
-			include: ["**/scripts/check-coverage-fresh.js"],
+			include: [
+				"**/scripts/check-coverage-fresh.js",
+				"**/scripts/verify-lib.js",
+			],
 			allowExternal: true,
 		},
 	},
