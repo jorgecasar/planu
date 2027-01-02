@@ -20,7 +20,8 @@
 		--wa-color-text-normal: #2b1f3a;
 		--wa-color-text-quiet: #5b4f6c;
 		--wa-color-text-link: #a93221;
-		--wa-focus-ring-color: #5b3e96;
+		/* `--wa-color-focus` is what Web Awesome's focus ring actually reads. */
+		--wa-color-focus: #5b3e96;
 	}
 
 	/* Dark brand values chosen for AA contrast; do not lighten. The loud fill is a
@@ -40,8 +41,6 @@
 		--wa-color-text-normal: #fbf1e8;
 		--wa-color-text-quiet: #c5b8d3;
 		--wa-color-text-link: #ff8a70;
-		--wa-focus-ring-color: #bba5f4;
-		/* `--wa-color-focus` is what Web Awesome's focus ring actually reads. */
 		--wa-color-focus: #bba5f4;
 		--wa-color-brand-on-normal: #2a0d07;
 		--wa-color-brand-border-quiet: #6e2f24;

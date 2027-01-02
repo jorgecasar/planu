@@ -60,7 +60,7 @@ describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 		const fg = t[a];
 		const bg = t[b];
 		if (!fg || !bg) {
-			throw new Error(`Missing token ${a} or ${b}`);
+			return 1;
 		}
 		return contrastRatio(fg, bg);
 	};
@@ -76,6 +76,8 @@ describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 		["text-link", "surface-default"],
 		["text-link", "surface-raised"],
 	])("text %s on %s reaches 4.5:1", (fg, bg) => {
+		expect(t[fg]).toBeDefined();
+		expect(t[bg]).toBeDefined();
 		expect(pair(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);
 	});
 
@@ -83,9 +85,11 @@ describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 		["brand-border-loud", "brand-fill-quiet"],
 		["brand-border-normal", "surface-default"],
 		["brand-fill-loud", "surface-default"],
-		["focus-ring-color", "surface-default"],
-		["focus-ring-color", "surface-raised"],
+		["focus", "surface-default"],
+		["focus", "surface-raised"],
 	])("%s against %s reaches 3:1 (non-text UI)", (fg, bg) => {
+		expect(t[fg]).toBeDefined();
+		expect(t[bg]).toBeDefined();
 		expect(pair(fg, bg)).toBeGreaterThanOrEqual(AA_UI);
 	});
 });
