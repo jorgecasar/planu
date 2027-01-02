@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 const MODULE = "../../../../scripts/production-smoke.js";
+const FAKE_ACCOUNT_CRED = "MARKER_CRED_HU1481";
 const WORKFLOW = "../../../../.github/workflows/production-smoke.yml?raw";
 
 interface SmokeRouteRequest {
@@ -947,7 +948,7 @@ describe("comprobación de humo de producción sin sesión (HU-1481)", () => {
 			browser,
 			baseUrl: "https://planu.app",
 			email: "",
-			password: "MARKER_CRED_HU1481",
+			password: FAKE_ACCOUNT_CRED,
 			planTitle: "MARKER_PLAN_HU1481",
 		});
 		expect(missingEmail.ok).toBe(false);
@@ -965,7 +966,7 @@ describe("comprobación de humo de producción sin sesión (HU-1481)", () => {
 			browser,
 			baseUrl: "https://planu.app",
 			email: "MARKER_EMAIL_HU1481@example.com",
-			password: "MARKER_CRED_HU1481",
+			password: FAKE_ACCOUNT_CRED,
 			planTitle: "",
 		});
 		expect(missingPlanTitle.ok).toBe(false);
