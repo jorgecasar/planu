@@ -1402,10 +1402,6 @@
   <source>No date yet</source>
   <target>Sin fecha todavía</target>
 </trans-unit>
-<trans-unit id="sb8d560a14042e94c">
-  <source>The soonest plan from today on.</source>
-        <target>El plan más cercano a partir de hoy.</target>
-</trans-unit>
 <trans-unit id="s008b9f50e4983291">
   <source>Plans that have no date yet.</source>
         <target>Planes que aún no tienen fecha.</target>
@@ -2749,6 +2745,14 @@
 <trans-unit id="s6662c148026141b4">
   <source>How others will see you</source>
   <target>Cómo te verán los demás</target>
+</trans-unit>
+<trans-unit id="s44ef1526bf1d8106">
+  <source>Tomorrow</source>
+  <target>Mañana</target>
+</trans-unit>
+<trans-unit id="sb5d619d4371f0d57">
+  <source>In <x id="0" equiv-text="${days}"/> days</source>
+  <target>En <x id="0" equiv-text="${days}"/> días</target>
 </trans-unit>
 </body>
 </file>
