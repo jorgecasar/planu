@@ -55,8 +55,13 @@ const inZone = (
  * For the month grid's cell (T49): a full `formatEventDates()` date doesn't
  * fit there, only the hour in front of the title.
  */
-export function formatEventTime(date: Date, locale?: string): string {
-	return new Intl.DateTimeFormat(locale, TIME_FORMAT).format(date);
+export function formatEventTime(
+	date: Date,
+	locale?: string,
+	timeZone?: string,
+): string {
+	const options = inZone(TIME_FORMAT, timeZone);
+	return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
 /**
