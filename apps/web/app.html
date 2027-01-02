@@ -15,8 +15,15 @@
 		/>
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="manifest" href="/manifest.webmanifest" />
+		<!-- The first matching one wins, so the dark color goes first. -->
+		<meta
+			name="theme-color"
+			media="(prefers-color-scheme: dark)"
+			content="#1a1220"
+		/>
 		<meta name="theme-color" content="#c8402b" />
 		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+		<script src="/theme.js"></script>
 		<script type="module" src="/src/main.ts"></script>
 	</head>
 	<body>

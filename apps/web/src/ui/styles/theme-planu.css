@@ -41,6 +41,20 @@
 		--wa-color-text-quiet: #c5b8d3;
 		--wa-color-text-link: #ff8a70;
 		--wa-focus-ring-color: #bba5f4;
+		/* `--wa-color-focus` is what Web Awesome's focus ring actually reads. */
+		--wa-color-focus: #bba5f4;
+		--wa-color-brand-on-normal: #2a0d07;
+		--wa-color-brand-border-quiet: #6e2f24;
+		/* Plum neutrals: the stock cold grays make quiet buttons look disabled. */
+		--wa-color-neutral-fill-quiet: #2c2138;
+		--wa-color-neutral-fill-normal: #3a2d49;
+		--wa-color-neutral-border-normal: #5d4e70;
+		--wa-color-neutral-border-loud: #86759b;
+		--wa-color-neutral-on-quiet: #e8def2;
+		--wa-color-neutral-on-normal: #fbf1e8;
+		--wa-color-surface-border: #463657;
+		--wa-color-surface-lowered: #120c17;
+		--wa-form-control-placeholder-color: #a698b8;
 	}
 
 	.wa-theme-planu {

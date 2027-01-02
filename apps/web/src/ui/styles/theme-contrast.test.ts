@@ -30,6 +30,29 @@ const modes = [
 	["dark", ".wa-theme-planu.wa-dark"],
 ] as const;
 
+// Web Awesome's own neutrals are a cold gray made for its stock surfaces: on the
+// plum ones, quiet buttons look disabled and field borders fall under 3:1.
+describe("planu dark theme neutrals and brand pairs", () => {
+	const t = brandTokens(".wa-theme-planu.wa-dark");
+	const surfaces = ["surface-default", "surface-raised"];
+	const pairs: [string, string, number][] = [
+		...surfaces.flatMap((bg): [string, string, number][] => [
+			["neutral-on-quiet", bg, AA_TEXT],
+			["form-control-placeholder-color", bg, AA_TEXT],
+			["neutral-border-loud", bg, AA_UI],
+			["focus", bg, AA_UI],
+		]),
+		["brand-on-normal", "brand-fill-normal", AA_TEXT],
+		["neutral-on-normal", "neutral-fill-normal", AA_TEXT],
+		["neutral-on-quiet", "neutral-fill-quiet", AA_TEXT],
+	];
+
+	it.each(pairs)("%s on %s reaches %s:1", (fg, bg, min) => {
+		const ratio = contrastRatio(t[fg] ?? "#000000", t[bg] ?? "#000000");
+		expect(ratio).toBeGreaterThanOrEqual(min);
+	});
+});
+
 describe.each(modes)("planu %s theme contrast", (_mode, marker) => {
 	const t = brandTokens(marker);
 	// Brand tokens are `brand-*`; page tokens are `surface-*` and `text-*`.
