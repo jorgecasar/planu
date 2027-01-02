@@ -10,9 +10,11 @@ const spy = {
 		| ((
 				docs: { id: string; data: DocumentData }[],
 				fromCache?: boolean,
+				hasPendingWrites?: boolean,
 		  ) => void)
 		| undefined,
 	fail: undefined as ((error: unknown) => void) | undefined,
+	options: undefined as unknown,
 };
 
 const collectionMock = vi.fn((_db: unknown, name: string) => ({ path: name }));
@@ -47,14 +49,16 @@ vi.mock("firebase/firestore", () => ({
 	Timestamp: FakeTimestamp,
 	onSnapshot: (
 		_query: unknown,
+		options: unknown,
 		onNext: (snapshot: unknown) => void,
 		onError: (error: unknown) => void,
 	) => {
 		spy.subscriptions++;
-		spy.emit = (docs, fromCache = false) => {
+		spy.options = options;
+		spy.emit = (docs, fromCache = false, hasPendingWrites = false) => {
 			onNext({
 				docs: docs.map((d) => ({ id: d.id, data: () => d.data })),
-				metadata: { fromCache },
+				metadata: { fromCache, hasPendingWrites },
 			});
 		};
 		spy.fail = onError;
@@ -462,6 +466,22 @@ describe("orden de llegada", () => {
 });
 
 describe("EventsController listing resilience", () => {
+	test("confirms the list when only the metadata changes", () => {
+		const controller = readyController();
+		const docs = [{ id: "a", data: EVENT_DOCUMENT }];
+
+		expect(spy.options).toEqual({ includeMetadataChanges: true });
+
+		spy.emit?.(docs, true);
+		expect(controller.confirmedByServer).toBe(false);
+
+		spy.emit?.(docs, false, true);
+		expect(controller.confirmedByServer).toBe(false);
+
+		spy.emit?.(docs);
+		expect(controller.confirmedByServer).toBe(true);
+	});
+
 	test("lists plans with unreadable optional fields while still discarding plans with invalid required fields", () => {
 		const controller = readyController();
 		const start = new Date(2027, 0, 15);

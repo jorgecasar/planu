@@ -658,6 +658,7 @@ export class PlanuApp extends LitElement {
 			</nav>
 			${this.user ? this.#renderHeader(this.user) : null}
 			<planu-offline-notice></planu-offline-notice>
+			<planu-rejected-writes></planu-rejected-writes>
 			<planu-connectivity-toast></planu-connectivity-toast>
 			<main tabindex="-1" @planu-navigate=${this.#onNavigateRequest} @display-name-updated=${this.#onUserUpdated} @email-verified=${this.#onUserUpdated} @planu-delete-event=${this.#onDeleteRequest}>
 				${this.#renderBackLink()}

@@ -2810,10 +2810,37 @@
   <source>In <x id="0" equiv-text="${days}"/> days</source>
   <target>En <x id="0" equiv-text="${days}"/> días</target>
 </trans-unit>
+<trans-unit id="s00824c100c61c90a">
+  <source>It still could not be saved.</source>
+  <target>Sigue sin poder guardarse.</target>
+</trans-unit>
+<trans-unit id="sc9cdbe694d83979b">
+  <source>Copied to the clipboard.</source>
+  <target>Copiado al portapapeles.</target>
+</trans-unit>
+<trans-unit id="s8db978dd49ded9df">
+  <source>It could not be copied.</source>
+  <target>No se ha podido copiar.</target>
+</trans-unit>
+<trans-unit id="s3687049d1af562c4">
+  <source>Copy</source>
+  <target>Copiar</target>
+</trans-unit>
+<trans-unit id="sc00a88b90cd60661">
+  <source>Discard</source>
+  <target>Descartar</target>
+</trans-unit>
+<trans-unit id="s4a7da974fd18eefb">
+  <source>Untitled plan</source>
+  <target>Plan sin título</target>
+</trans-unit>
+<trans-unit id="s9767a975746f6867">
+  <source>"<x id="0" equiv-text="${title}"/>" was not saved: the server rejected it. What you wrote is kept here.</source>
+  <target>«<x id="0" equiv-text="${title}"/>» no se ha guardado: el servidor lo ha rechazado. Lo que escribiste se conserva aquí.</target>
+</trans-unit>
 <trans-unit id="s2c25166bb0d84097">
   <source>Some traces outlast the deletion. A log line with a truncated one-way fingerprint of your account id records that the clean-up ran; Google Cloud keeps it for 30 days. Deleted images stay recoverable in Firebase Storage for 7 days before they are gone for good. We only make a copy before a data migration. We delete it after 30 days at most, or earlier if you delete your account.</source>
-        <target>Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. Solo hacemos una copia antes de una migración de datos. La borramos a los 30 días como máximo, o antes si borras tu cuenta.</target>
-</trans-unit>
+        <target>Algunas huellas duran más que el borrado. Una línea de registro con una huella unidireccional truncada del identificador de tu cuenta deja constancia de que la limpieza se hizo; Google Cloud la conserva 30 días. Las imágenes borradas siguen siendo recuperables en Firebase Storage durante 7 días antes de desaparecer del todo. Solo hacemos una copia antes de una migración de datos. La borramos a los 30 días como máximo, o antes si borras tu cuenta.</target></trans-unit>
 </body>
 </file>
 </xliff>

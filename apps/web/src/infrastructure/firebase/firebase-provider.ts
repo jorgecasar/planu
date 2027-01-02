@@ -42,11 +42,13 @@ import {
 	type PushRegistrationPort,
 	pushRegistrationContext,
 } from "../../application/ports/push-registration.js";
+import { rejectedWritesContext } from "../../application/ports/rejected-writes.js";
 import { shareLinkPreviewContext } from "../../application/ports/share-link-preview.js";
 import { sharingContext } from "../../application/ports/sharing.js";
 import { suggestedInfoContext } from "../../application/ports/suggested-info.js";
 import { usernameContext } from "../../application/ports/username.js";
 import { syncPushRegistration } from "../../application/push-registration.js";
+import type { RejectedWritesController } from "../../application/rejected-writes.js";
 import { appConsent } from "../../domain/consent.js";
 import {
 	DATABASE_ID,
@@ -54,6 +56,7 @@ import {
 	firebaseConfig,
 	localBackends,
 } from "../config.js";
+import type { createDeviceRejectedWrites } from "../device-rejected-writes.js";
 import {
 	catchInstallPrompt,
 	loadInstallPort,
@@ -339,10 +342,20 @@ export class PlanuFirebaseProvider extends LitElement {
 
 	#unsubscribe: (() => void) | undefined;
 
+	/** Saves the server refused after the person stopped waiting (HU-1550). */
+	readonly #rejectedWritesValue = new ContextProvider(this, {
+		context: rejectedWritesContext,
+	});
+	/** `undefined` until Firestore loads, like the saves it watches. */
+	#rejectedWrites: RejectedWritesController | undefined;
+	/** Whose queued saves from an earlier visit were already checked. */
+	#reconciledFor: string | undefined;
+	readonly #errorReporter = createSentryErrorReporter();
+
 	constructor() {
 		super();
 		provide(this, aiModelContext, createAiModelAdapter(this.#core.app));
-		const errorReporter = createSentryErrorReporter();
+		const errorReporter = this.#errorReporter;
 		provide(this, errorReporterContext, errorReporter);
 		// Loaded on first use: neither port is needed to start the app.
 		const cloud = () => import("./cloud-ai-adapter.js");
@@ -443,6 +456,7 @@ export class PlanuFirebaseProvider extends LitElement {
 				// The context exposes the domain type: whoever consumes it shouldn't
 				// need to know this comes from Firebase.
 				this.#user.setValue(user ? toSessionUser(user) : null);
+				this.#rejectedWrites?.setOwner(user?.uid);
 				// The uid alone is enough to decide the listing's state (see
 				// `EventsController.snapshot`): with no Firestore yet, it already
 				// distinguishes "loading" from "logged out and nothing to show".
@@ -454,7 +468,11 @@ export class PlanuFirebaseProvider extends LitElement {
 				if (user) void this.#provideDataServices(user);
 				// No session: nothing of anyone's may stay on this device (ADR 0030).
 				// Covers a session that lapsed while the page was closed.
-				else void clearLocalData();
+				else {
+					// In memory too, or the next save would write it back.
+					this.#rejectedWrites?.clear();
+					void clearLocalData();
+				}
 			},
 		);
 	}
@@ -482,6 +500,8 @@ export class PlanuFirebaseProvider extends LitElement {
 			status: this.#uid ? "loading" : "ready",
 			events: NO_EVENTS,
 		};
+		// Before the early return: the server's word may come with the same list.
+		this.#reconcileQueuedWrites(snapshot);
 		const last = this.#lastPublishedEvents;
 		if (
 			last &&
@@ -492,6 +512,36 @@ export class PlanuFirebaseProvider extends LitElement {
 		}
 		this.#lastPublishedEvents = snapshot;
 		this.#events.setValue(snapshot);
+	}
+
+	/**
+	 * Saves queued offline in an earlier visit have no promise left to settle:
+	 * once the server's list arrives, the ones it does not hold were refused.
+	 */
+	#reconcileQueuedWrites(snapshot: EventsSnapshot): void {
+		const uid = this.#uid;
+		if (!uid || this.#reconciledFor === uid) return;
+		const writes = this.#rejectedWrites;
+		if (!writes || !this.#eventsController?.confirmedByServer) return;
+		this.#reconciledFor = uid;
+		writes.reconcileAfterReopen(uid, snapshot.events);
+	}
+
+	/** One store per page, opened only while `uid` is still the session. */
+	#openRejectedWrites(
+		create: typeof createDeviceRejectedWrites,
+		uid: string,
+	): RejectedWritesController | undefined {
+		// Signed out while loading: what is stored is about to be removed.
+		if (this.#rejectedWrites || this.#uid !== uid) return this.#rejectedWrites;
+		const writes = create(
+			this.#errorReporter,
+			() => this.#eventRepository.value,
+		);
+		writes.setOwner(uid);
+		this.#rejectedWrites = writes;
+		this.#rejectedWritesValue.setValue(writes);
+		return writes;
 	}
 
 	override willUpdate(): void {
@@ -520,6 +570,7 @@ export class PlanuFirebaseProvider extends LitElement {
 				exportModule,
 				{ createSharingAdapter, createUsernameAdapter },
 				{ EventsController },
+				{ createDeviceRejectedWrites },
 			] = await Promise.all([
 				loadDataServices(this.#core.app, user.uid),
 				import("./event-repository.js"),
@@ -528,11 +579,18 @@ export class PlanuFirebaseProvider extends LitElement {
 				import("./account-export-adapter.js"),
 				import("./sharing-adapter.js"),
 				import("./events-controller.js"),
+				import("../device-rejected-writes.js"),
 			]);
 			// Read at write time: it is the uid the rules will compare.
 			const writerUid = () => this.#core.auth.currentUser?.uid;
 			this.#eventRepository.setValue(
-				new FirebaseEventRepository(firestore, undefined, undefined, writerUid),
+				new FirebaseEventRepository(
+					firestore,
+					undefined,
+					undefined,
+					writerUid,
+					this.#openRejectedWrites(createDeviceRejectedWrites, user.uid),
+				),
 			);
 			this.#imageStore.setValue(new FirebaseImageStore(storage));
 			this.#accountData.setValue(createAccountDataAdapter(firestore, storage));
