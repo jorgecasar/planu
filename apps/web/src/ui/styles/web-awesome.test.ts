@@ -322,7 +322,8 @@ const INVITE = {
 
 /** One `<ul class="wa-list-plain">` per component that renders a bare list. */
 const LISTS: [string, object, object][] = [
-	["planu-event-card", { event: FRESH, user: USER }, {}],
+	// HU-1456: only the compact card lists its tags.
+	["planu-event-card", { event: FRESH, user: USER, compact: true }, {}],
 	["planu-share-dialog", { ...OWN, open: true }, {}],
 	["planu-invitations-inbox", {}, { invites: [INVITE] }],
 	["planu-month-menu", { events: [DATED] }, { selected: new Date() }],

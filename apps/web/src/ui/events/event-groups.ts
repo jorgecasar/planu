@@ -126,11 +126,7 @@ export class PlanuEventGroups extends LitElement {
 
 	#renderNext(next: StoredEvent) {
 		return html`<section class="next">
-			${this.#renderHeading(
-				"next",
-				msg("Next up"),
-				msg("The soonest plan from today on."),
-			)}
+			<h2 class="wa-visually-hidden">${msg("Next up")}</h2>
 			<div class="grid">
 				<planu-event-card .event=${next}></planu-event-card>
 			</div>

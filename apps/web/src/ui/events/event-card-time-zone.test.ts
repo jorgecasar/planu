@@ -48,8 +48,12 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function mount(stored: StoredEvent): Promise<PlanuEventCard> {
+async function mount(
+	stored: StoredEvent,
+	compact = true,
+): Promise<PlanuEventCard> {
 	const el = document.createElement("planu-event-card") as PlanuEventCard;
+	el.compact = compact;
 	el.event = stored;
 	(el as unknown as { user: unknown }).user = { uid: "u1" };
 	document.body.append(el);
@@ -198,4 +202,27 @@ test("un timeZone inválido se trata como sin zona y no rompe el render de la ta
 	expect(timedInvalid).not.toContain("Mars/Olympus_Mons");
 	expect(allDayInvalid).toBe(allDayWithoutZone);
 	expect(allDayInvalid).not.toContain("Mars/Olympus_Mons");
+});
+
+test("en Lo próximo (no compacto), muestra la hora en la zona del plan en .relative y mantiene el aviso de otra zona", async () => {
+	const plan = makeEvent({
+		startDate: new Date("2026-07-04T17:30:00Z"),
+		endDate: new Date("2026-07-04T19:00:00Z"),
+		allDay: false,
+		timeZone: "America/Los_Angeles",
+	});
+
+	stubViewerTimeZone("Asia/Tokyo");
+	const card = await mount(plan, false);
+	const relativeText =
+		card.shadowRoot
+			?.querySelector(".relative")
+			?.textContent?.replace(/\s+/g, " ")
+			.trim() ?? "";
+	const fullText =
+		card.shadowRoot?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+
+	expect(relativeText).toMatch(/\b10:30\b/);
+	expect(relativeText).not.toMatch(/\b0?2:30\b/);
+	expect(fullText).toContain("Time in another time zone");
 });

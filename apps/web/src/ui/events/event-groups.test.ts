@@ -281,8 +281,9 @@ test("el rótulo del pliegue tiene singular de verdad", async () => {
 	dos.remove();
 });
 
-test("cada grupo explica qué contiene con una línea visible ligada por aria-describedby", async () => {
-	// #801: no icon and no hover; the heading carries its explanation.
+test("cada grupo salvo «Next up» explica qué contiene con una línea visible ligada por aria-describedby; «Next up» oculta su h2 visualmente sin ayuda", async () => {
+	// #801 & HU-1456: "Next up" keeps an accessible visually-hidden h2 with no
+	// help paragraph; every other group keeps its visible heading and help line.
 	const el = await mount((groupsEl) => {
 		groupsEl.sections = groups({
 			next: event("Concierto"),
@@ -294,7 +295,18 @@ test("cada grupo explica qué contiene con una línea visible ligada por aria-de
 	});
 
 	const root = el.shadowRoot as ShadowRoot;
-	const helps = [...root.querySelectorAll("h2")].map((heading) => {
+	const nextSection = root.querySelector("section.next");
+	const nextHeading = nextSection?.querySelector("h2");
+	expect(nextHeading?.textContent?.trim()).toBe("Next up");
+	expect(nextHeading?.classList.contains("wa-visually-hidden")).toBe(true);
+	expect(nextHeading?.getAttribute("aria-hidden")).toBeNull();
+	expect(nextHeading?.getAttribute("aria-describedby")).toBeNull();
+	expect(nextSection?.querySelector(".group-help")).toBeNull();
+
+	const otherHeadings = [...root.querySelectorAll("h2")].filter(
+		(h) => h !== nextHeading,
+	);
+	const helps = otherHeadings.map((heading) => {
 		const id = heading.getAttribute("aria-describedby") ?? "";
 		const help = root.getElementById(id);
 		expect(help, heading.textContent ?? "").not.toBeNull();
@@ -306,7 +318,6 @@ test("cada grupo explica qué contiene con una línea visible ligada por aria-de
 	});
 
 	expect(helps).toEqual([
-		"The soonest plan from today on.",
 		"Plans with a date this month.",
 		"Open for several days, with no day chosen yet.",
 		"Plans that have no date yet.",

@@ -91,6 +91,8 @@ test("en español, la tarjeta traduce el aviso de otra zona horaria sin dejar et
 	const sameSpy = stubViewerTimeZone("America/Los_Angeles");
 	const sameCard = document.createElement("planu-event-card") as PlanuEventCard;
 	sameCard.event = makeEvent();
+	// HU-1456: the period with its hours is on the compact cards.
+	sameCard.compact = true;
 	(sameCard as unknown as { user: unknown }).user = { uid: "u1" };
 	document.body.append(sameCard);
 	await sameCard.updateComplete;
@@ -103,6 +105,7 @@ test("en español, la tarjeta traduce el aviso de otra zona horaria sin dejar et
 		"planu-event-card",
 	) as PlanuEventCard;
 	otherCard.event = makeEvent();
+	otherCard.compact = true;
 	(otherCard as unknown as { user: unknown }).user = { uid: "u1" };
 	document.body.append(otherCard);
 	await otherCard.updateComplete;

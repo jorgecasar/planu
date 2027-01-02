@@ -159,6 +159,12 @@ test("muestra los encabezados en español en el orden de HU-1201", async () => {
 	expect(headings[4]).toMatch(/^Ideas sin fecha(\s*\(\d+\))?$/);
 	expect(headings[5]).toBe("Pasados");
 
+	const nextSection = sectionByHeading(groups, /^Lo próximo$/);
+	const nextHeading = nextSection?.querySelector("h2");
+	expect(nextHeading?.classList.contains("wa-visually-hidden")).toBe(true);
+	expect(nextHeading?.getAttribute("aria-describedby")).toBeNull();
+	expect(nextSection?.querySelector(".group-help")).toBeNull();
+
 	const anytime = sectionByHeading(groups, /^Puedes ir cuando quieras$/);
 	const anytimeCards = [
 		...(anytime?.querySelectorAll<PlanuEventCard>("planu-event-card") ?? []),

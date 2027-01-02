@@ -109,9 +109,11 @@ async function mountCardInContainer(
 	stored: StoredEvent,
 	widthPx: number,
 	uid: string | null = "u1",
+	compact = true,
 ): Promise<{ container: HTMLDivElement; card: PlanuEventCard }> {
 	const container = createContainer(widthPx);
 	const card = document.createElement("planu-event-card") as PlanuEventCard;
+	card.compact = compact;
 	card.event = stored;
 	(card as unknown as { user: unknown }).user = uid ? OWNER : null;
 	container.append(card);
@@ -547,7 +549,7 @@ test("con y sin portada mantienen la misma estructura interna a 340 px, 560 px y
 
 // ── 3. Single card across sections & description ONLY in «Lo próximo» ────────
 
-test("en todas las secciones se usa la misma tarjeta y la descripción sólo se muestra en «Lo próximo»", async () => {
+test("en todas las secciones se usa la misma tarjeta: ninguna muestra descripción y «Lo próximo» omite etiquetas", async () => {
 	const sections: PlanuEventGroups["sections"] = {
 		next: makeEvent({
 			id: "next-1",
@@ -627,7 +629,7 @@ test("en todas las secciones se usa la misma tarjeta y la descripción sólo se 
 	for (const width of [340, 560, 900]) {
 		await resizeContainer(container, width, cards);
 
-		// Unified card: every section keeps cover and tags instead of a stripped compact mode.
+		// Compact cards keep cover and tags; "Next up" keeps cover and drops tags.
 		for (const card of cards) {
 			const img = card.shadowRoot?.querySelector("img");
 			const tagItems = card.shadowRoot?.querySelectorAll("ul li") ?? [];
@@ -635,17 +637,23 @@ test("en todas las secciones se usa la misma tarjeta y la descripción sólo se 
 				isVisibleElement(img),
 				`cover visible in ${card.event.title} at ${width}px`,
 			).toBe(true);
-			expect(
-				tagItems.length,
-				`tags present in ${card.event.title} at ${width}px`,
-			).toBeGreaterThan(0);
+			if (card === nextCard) {
+				expect(tagItems.length, `no tags in Next up at ${width}px`).toBe(0);
+			} else {
+				expect(
+					tagItems.length,
+					`tags present in ${card.event.title} at ${width}px`,
+				).toBeGreaterThan(0);
+			}
 		}
 
-		// Description is shown ONLY on "Next up" at every width (including >= 460 px).
+		// No section shows description on the listing (HU-1456).
 		expect(
-			nextCard ? findVisibleDescription(nextCard, "MARKER_DESC_NEXT") : null,
-			`next description visible at ${width}px`,
-		).not.toBeNull();
+			nextCard
+				? findVisibleDescription(nextCard, "MARKER_DESC_NEXT")
+				: "missing",
+			`next description hidden at ${width}px`,
+		).toBeNull();
 		expect(
 			endingCard
 				? findVisibleDescription(endingCard, "MARKER_DESC_ENDING")
@@ -673,7 +681,7 @@ test("en todas las secciones se usa la misma tarjeta y la descripción sólo se 
 	}
 });
 
-test("en «Lo próximo», la tarjeta mantiene la misma estructura con y sin portada en cualquier ancho", async () => {
+test("en «Lo próximo», la tarjeta se muestra sin caja wa-card y mantiene la estructura de fecha protagonista con y sin portada", async () => {
 	const location = "MARKER_LOC_NEXT_STRUCT";
 	const description = "MARKER_DESC_NEXT_STRUCT";
 	const withCover = await mountGroupsInContainer(
@@ -719,59 +727,55 @@ test("en «Lo próximo», la tarjeta mantiene la misma estructura con y sin port
 		await resizeContainer(withCover.container, width, [cardWith]);
 		await resizeContainer(withoutCover.container, width, [cardWithout]);
 
-		const descWith = findVisibleDescription(cardWith, description);
-		const descWithout = findVisibleDescription(cardWithout, description);
-		expect(descWith, `with cover desc at ${width}px`).not.toBeNull();
-		expect(descWithout, `without cover desc at ${width}px`).not.toBeNull();
+		for (const [label, card] of [
+			["with cover", cardWith],
+			["without cover", cardWithout],
+		] as const) {
+			expect(
+				card.shadowRoot?.querySelector("wa-card"),
+				`${label} no wa-card at ${width}px`,
+			).toBeNull();
+			expect(
+				findVisibleDescription(card, description),
+				`${label} no description at ${width}px`,
+			).toBeNull();
+			expect(
+				card.shadowRoot?.querySelector(".tags"),
+				`${label} no tags at ${width}px`,
+			).toBeNull();
+			expect(
+				isVisibleElement(card.shadowRoot?.querySelector(".relative")),
+				`${label} relative visible at ${width}px`,
+			).toBe(true);
+			expect(
+				isVisibleElement(card.shadowRoot?.querySelector(".display-date")),
+				`${label} display-date visible at ${width}px`,
+			).toBe(true);
+			expect(
+				isVisibleElement(card.shadowRoot?.querySelector("h3")),
+				`${label} h3 visible at ${width}px`,
+			).toBe(true);
+			expect(
+				isVisibleElement(card.shadowRoot?.querySelector(".where")),
+				`${label} where visible at ${width}px`,
+			).toBe(true);
+			expect(
+				card.scrollWidth,
+				`${label} no overflow at ${width}px`,
+			).toBeLessThanOrEqual(card.clientWidth + 1);
+		}
 
-		const titleWith = cardWith.shadowRoot
-			?.querySelector("h3")
+		// With cover, photo stays above the block.
+		const imgRect = cardWith.shadowRoot
+			?.querySelector("img")
 			?.getBoundingClientRect();
-		const titleWithout = cardWithout.shadowRoot
-			?.querySelector("h3")
+		const relRect = cardWith.shadowRoot
+			?.querySelector(".relative")
 			?.getBoundingClientRect();
-		const descWithRect = descWith?.getBoundingClientRect();
-		const descWithoutRect = descWithout?.getBoundingClientRect();
-
 		expect(
-			descWithRect && titleWith && descWithRect.top >= titleWith.bottom - 2,
-			`with cover desc below title at ${width}px`,
+			imgRect && relRect && imgRect.bottom <= relRect.top + 1,
+			`cover above block at ${width}px`,
 		).toBe(true);
-		expect(
-			descWithoutRect &&
-				titleWithout &&
-				descWithoutRect.top >= titleWithout.bottom - 2,
-			`without cover desc below title at ${width}px`,
-		).toBe(true);
-		expect(
-			descWithRect && titleWith && descWithRect.left < titleWith.right,
-			`with cover desc not right column at ${width}px`,
-		).toBe(true);
-		expect(
-			descWithoutRect &&
-				titleWithout &&
-				descWithoutRect.left < titleWithout.right,
-			`without cover desc not right column at ${width}px`,
-		).toBe(true);
-
-		const a = measureBodyStructure(cardWith, location);
-		const b = measureBodyStructure(cardWithout, location);
-		expect(a.complete, `with cover ${width}px`).toBe(true);
-		expect(b.complete, `without cover ${width}px`).toBe(true);
-		expect(a.dateLeftOfTitle, `with cover ${width}px`).toBe(true);
-		expect(b.dateLeftOfTitle, `without cover ${width}px`).toBe(true);
-		expect(a.hasActionsMenu, `with cover ${width}px`).toBe(false);
-		expect(b.hasActionsMenu, `without cover ${width}px`).toBe(false);
-		expect(a.whenBelowTitle, `with cover ${width}px`).toBe(true);
-		expect(b.whenBelowTitle, `without cover ${width}px`).toBe(true);
-		expect(a.whenNotRightColumn, `with cover ${width}px`).toBe(true);
-		expect(b.whenNotRightColumn, `without cover ${width}px`).toBe(true);
-		expect(a.tagsBelowMeta, `with cover ${width}px`).toBe(true);
-		expect(b.tagsBelowMeta, `without cover ${width}px`).toBe(true);
-		expect(a.metaColumn, `${width}px`).not.toBe("other");
-		expect(a.metaColumn, `${width}px`).toBe(b.metaColumn);
-		expect(a.tagsColumn, `${width}px`).not.toBe("other");
-		expect(a.tagsColumn, `${width}px`).toBe(b.tagsColumn);
 	}
 });
 
