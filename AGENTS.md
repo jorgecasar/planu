@@ -229,7 +229,7 @@ Antes de tocar código:
 
 Antes de pedir revisión:
 
-1. Ejecuta los tests afectados, typecheck y lint, y no la pidas en rojo.
+1. Ejecuta `npm run verify` y no la pidas en rojo.
 2. Repasa el diff: nada borrado sin querer, traducciones conservadas tras
    resolver conflictos.
 3. Comprueba estados y errores: cambio de usuario, desmontaje, promesas que

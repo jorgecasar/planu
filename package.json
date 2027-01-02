@@ -30,7 +30,8 @@
 		"localize:extract": "npm run localize:extract --workspace @planu/web",
 		"localize:build": "npm run localize:build --workspace @planu/web",
 		"test:rules": "npm run test:rules --workspace @planu/web",
-		"test:arch": "npm run test:arch --workspace @planu/web"
+		"test:arch": "npm run test:arch --workspace @planu/web",
+		"verify": "node scripts/verify.js"
 	},
 	"engines": {
 		"node": ">=24"
