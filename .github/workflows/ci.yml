@@ -254,7 +254,7 @@ jobs:
       VITE_WEBMCP_ORIGIN_TRIAL_TOKEN: ${{ vars.VITE_WEBMCP_ORIGIN_TRIAL_TOKEN }}
       VITE_RELEASE: ${{ github.sha }}
       SENTRY_UPLOAD: "true"
-      SENTRY_ORG: jorge-del-casar
+      SENTRY_ORG: planapp
       SENTRY_PROJECT: planu
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
