@@ -1,5 +1,6 @@
 import type { PlanuEvent } from "../domain/event.js";
 import { isMultiDaySpan } from "../domain/event-plan.js";
+import { fromPlanZone, inPlanZone } from "../domain/event-time-zone.js";
 import type { AnalyticsPort } from "./ports/analytics.js";
 import type { EventRepositoryPort } from "./ports/event-repository.js";
 
@@ -70,7 +71,9 @@ export async function saveEvent(
 	analytics: AnalyticsPort,
 	request: SaveEventRequest,
 ): Promise<string | undefined> {
-	const normalized = pruneHours(prunePlan(normalize(request.values)));
+	// Days are the ones of the plan's zone, not of the device that saves.
+	const wall = pruneHours(prunePlan(normalize(inPlanZone(request.values))));
+	const normalized = fromPlanZone(wall, request.values);
 
 	// Editing sends content only. Resending the editor's uid would cost an
 	// invited editor their permission, because to the rules that is
