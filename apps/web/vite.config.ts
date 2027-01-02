@@ -7,6 +7,7 @@ import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 import { assertAppCheckKey } from "./app-check-key.js";
 import { assertOriginTrialToken, originTrialMeta } from "./origin-trial.js";
+import { reportSentryUploadError } from "./sentry-upload.js";
 import { serviceWorker } from "./sw-plugin.js";
 
 // Los .env viven en la raíz del monorepo, no en apps/web. Sin esto Vite los
@@ -90,6 +91,10 @@ export default defineConfig(({ mode, command }) => {
 				project,
 				authToken,
 				release: { name: release },
+				// Sentry being down or misconfigured warns and lets the deploy go on.
+				// The plugin still deletes the maps below after a failed upload.
+				errorHandler: (error) =>
+					reportSentryUploadError(error, { token: authToken }),
 				sourcemaps: {
 					// `firebase.json` ya excluye los .map del despliegue, pero
 					// borrarlos aquí quita la dependencia de que ese glob siga siendo
