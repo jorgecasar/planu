@@ -45,6 +45,43 @@ planu-event-filters {
 	.layout {
 		gap: var(--wa-space-xs);
 	}
+
+	/* Search, «Filters» and the month in one row (HU-1457). The space is the
+	   month's margin, so there is none when there is no month. */
+	.layout:not(.first-time) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"search month"
+			"listing listing";
+		align-items: start;
+		column-gap: 0;
+	}
+
+	planu-month-menu {
+		grid-area: month;
+	}
+
+	planu-month-menu:not([open]) {
+		margin-inline-start: var(--wa-space-s);
+	}
+
+	.listing {
+		grid-area: listing;
+	}
+}
+
+/* Phones: tighter gaps, so the search keeps a usable width. */
+@media (max-width: 40rem) {
+	planu-month-menu:not([open]) {
+		margin-inline-start: var(--wa-space-3xs);
+	}
+}
+
+@media (max-width: 23.5rem) {
+	:host {
+		padding-inline: var(--wa-space-s);
+	}
 }
 
 /* Desktop (HU-978): the filters are a rail with the list beside it, and the

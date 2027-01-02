@@ -42,6 +42,9 @@ function readValue(event: globalThis.Event): string {
 	return source?.value ?? "";
 }
 
+/** On phones «Filters» shows an icon, so the header row fits (HU-1457). */
+const COMPACT_QUERY = "(max-width: 40rem)";
+
 /** A preset, or the dates typed by hand («Choose dates»). */
 type When = DateRangePreset | "custom";
 
@@ -70,6 +73,7 @@ export class PlanuEventFilters extends LitElement {
 	static override styles = [webAwesomeStyles, unsafeCSS(styles)];
 
 	readonly #rail = new MediaQueryController(this, RAIL_QUERY);
+	readonly #compact = new MediaQueryController(this, COMPACT_QUERY);
 
 	@state() private drawerOpen = false;
 
@@ -150,7 +154,7 @@ export class PlanuEventFilters extends LitElement {
 		// Clear sits outside the drawer, so a lone search stays clearable, and
 		// outside the search field, so it never covers what is typed (HU-1399).
 		return html`
-			<form role="search" @submit=${this.#onSubmit}>
+			<form class="toolbar" role="search" @submit=${this.#onSubmit}>
 				${this.#renderSearch()}
 
 				<wa-drawer
@@ -162,16 +166,27 @@ export class PlanuEventFilters extends LitElement {
 					${this.#renderResults()}
 				</wa-drawer>
 
-				<wa-button
-					class="filters-toggle"
-					appearance="outlined"
-					@click=${this.#openDrawer}
-				>
-					${count > 0 ? msg(str`Filters (${count})`) : msg("Filters")}
-				</wa-button>
+				${this.#renderToggle(count)}
 				${this.#filtered ? this.#renderClear() : nothing}
 			</form>
 		`;
+	}
+
+	/** Compact: the text stays as the name; an icon and the count are seen. */
+	#renderToggle(count: number) {
+		const label = count > 0 ? msg(str`Filters (${count})`) : msg("Filters");
+		const compact = this.#compact.matches;
+		const icon = html`<svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>`;
+		return html`<wa-button
+			class="filters-toggle"
+			appearance="outlined"
+			aria-label=${ifDefined(compact ? label : undefined)}
+			@click=${this.#openDrawer}
+		>
+			${compact ? icon : nothing}
+			<span class=${compact ? "wa-visually-hidden" : ""}>${label}</span>
+			${compact && count > 0 ? html`<span class="filters-count" aria-hidden="true" data-count=${count}></span>` : nothing}
+		</wa-button>`;
 	}
 
 	get #filtered(): boolean {
@@ -194,12 +209,11 @@ export class PlanuEventFilters extends LitElement {
 			type="search"
 			name="search"
 			autocomplete="off"
-			label=${msg("Search")}
 			placeholder=${msg("Search plans")}
 			enterkeyhint="search"
 			.value=${this.searchTerm}
 			@input=${this.#onSearch}
-		></wa-input>`;
+		><span slot="label" class="wa-visually-hidden">${msg("Search")}</span></wa-input>`;
 	}
 
 	#renderClear() {

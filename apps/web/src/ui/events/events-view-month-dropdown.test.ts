@@ -424,6 +424,8 @@ test("the month button opens the calendar grid over the list and marks days with
 	expect(findVisibleGrid(view)).toBeNull();
 	expect(list?.checkVisibility()).toBe(true);
 
+	const listTopBefore = list?.getBoundingClientRect().top;
+
 	toggle?.click();
 	await view.updateComplete;
 	await flushTree(view.shadowRoot ?? view);
@@ -433,11 +435,29 @@ test("the month button opens the calendar grid over the list and marks days with
 	expect(grid).not.toBeNull();
 	expect(list?.isConnected).toBe(true);
 
+	const panelId = toggle?.getAttribute("aria-controls");
+	const panel =
+		panelId && toggle?.getRootNode() instanceof ShadowRoot
+			? (toggle.getRootNode() as ShadowRoot).getElementById(panelId)
+			: null;
+	const panelRect = panel?.getBoundingClientRect();
+	const toggleRect = toggle?.getBoundingClientRect();
 	const gridRect = grid?.getBoundingClientRect();
 	const listRect = list?.getBoundingClientRect();
-	expect(gridRect && listRect ? gridRect.top <= listRect.top + 4 : false).toBe(
-		true,
-	);
+	expect(
+		listRect && listTopBefore !== undefined
+			? Math.abs(listRect.top - listTopBefore) <= 4
+			: false,
+	).toBe(true);
+	expect(
+		panelRect && listRect ? panelRect.top <= listRect.top + 4 : false,
+	).toBe(true);
+	expect(
+		gridRect && panelRect && toggleRect
+			? gridRect.top >= toggleRect.bottom - 1 &&
+					gridRect.bottom <= panelRect.bottom + 1
+			: false,
+	).toBe(true);
 
 	const busyCell = grid ? findDayCell(grid, busyDate) : null;
 	const emptyCell1 = grid ? findDayCell(grid, emptyDate1) : null;

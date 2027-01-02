@@ -77,6 +77,11 @@ export class PlanuMonthMenu extends LitElement {
 			year: "numeric",
 			month: "long",
 		}).format(this.month);
+		const sameYear = this.month.getFullYear() === this.today.getFullYear();
+		const short = new Intl.DateTimeFormat(locale, {
+			year: sameYear ? undefined : "numeric",
+			month: "short",
+		}).format(this.month);
 
 		return html`
 			<button
@@ -84,9 +89,10 @@ export class PlanuMonthMenu extends LitElement {
 				class="toggle wa-outlined"
 				aria-expanded=${this.open ? "true" : "false"}
 				aria-controls="panel"
+				aria-label=${`${short}, ${title}`}
 				@click=${this.#onToggle}
 			>
-				${title} <span aria-hidden="true">${this.open ? "▴" : "▾"}</span>
+				${short}&nbsp;<span class="arrow" aria-hidden="true"></span>
 			</button>
 			<div id="panel" class=${this.open ? "panel open" : "panel"}>
 				<planu-month-calendar

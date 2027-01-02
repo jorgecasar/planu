@@ -5,6 +5,37 @@
 
 .toggle {
 	inline-size: 100%;
+	white-space: nowrap;
+}
+
+/* A finger needs 44px, like the other controls of the row. */
+@media (max-width: 40rem) {
+	.toggle {
+		min-block-size: 44px;
+		padding-inline: var(--wa-space-2xs);
+	}
+}
+
+/* The narrowest phones: the year goes under the month, never dropped, and the
+   search keeps its room. */
+@media (max-width: 23.5rem) {
+	.toggle {
+		inline-size: min-content;
+		min-inline-size: 44px;
+		padding-block: 0;
+		font-size: var(--wa-font-size-s);
+		line-height: var(--wa-line-height-condensed);
+		white-space: normal;
+	}
+}
+
+/* In CSS so it is not read as part of the label (WCAG 2.5.3). */
+.arrow::after {
+	content: "▾";
+}
+
+.toggle[aria-expanded="true"] .arrow::after {
+	content: "▴";
 }
 
 .panel {

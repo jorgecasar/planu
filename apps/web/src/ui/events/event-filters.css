@@ -1,6 +1,7 @@
 :host {
 	display: block;
 	flex: 1 1 100%;
+	container-type: inline-size;
 }
 
 /* Search stays in sight; everything else waits behind «Filters». */
@@ -11,27 +12,90 @@ form {
 	gap: var(--wa-space-s);
 }
 
-/* Under 15rem (narrower than any phone) search always takes its own row:
-   the basis turns huge there, so «Clear filters» adds no height. */
 wa-input[type="search"] {
-	flex: 1 1 max(6rem, (15rem - 100%) * 999);
 	min-inline-size: 0;
 }
 
-/* Phones, only while filtered: search takes its own row, so «Clear filters»
-   sits beside «Filters» without narrowing it. Unfiltered, both share a row. */
+/* The label is only for assistive tech, so it takes no room above the field. */
+wa-input[type="search"]::part(form-control-label) {
+	margin: 0;
+}
+
+/* Below the rail, search and «Filters» are one row, shared with the month
+   (HU-1457); «Clear filters» goes on a second one. The listing places this
+   form, as its host has no box. */
+form.toolbar {
+	grid-area: search;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	row-gap: var(--wa-space-s);
+	align-items: center;
+	min-inline-size: 0;
+}
+
+.toolbar > wa-input[type="search"] {
+	grid-area: 1 / 1;
+}
+
+.toolbar > wa-button.filters-toggle {
+	grid-area: 1 / 2;
+}
+
+.toolbar > wa-button.clear {
+	grid-area: 1 / 3;
+	margin-inline-start: var(--wa-space-s);
+}
+
+.toolbar > wa-button.filters-toggle {
+	margin-inline-start: var(--wa-space-s);
+}
+
+/* The compact count, drawn here so the button's text stays its label. */
+.filters-count::after {
+	content: attr(data-count);
+}
+
+/* Phones: «Clear filters» on a second row, and the compact «Filters» keeps room
+   for its count, so the search does not change width when filtering.
+   Keep in step with `COMPACT_QUERY`. */
 @media (max-width: 40rem) {
-	wa-input[type="search"]:has(~ wa-button.clear) {
-		flex-basis: 100%;
+	.toolbar > wa-button.clear {
+		grid-area: 2 / 1 / auto / -1;
+		justify-self: start;
+		margin-inline-start: 0;
 	}
 
-	form > wa-button.clear {
-		align-self: center;
-	}
-
-	/* A finger needs 44px, and the two buttons of the row match. */
+	/* A finger needs 44px, and the two buttons match. */
 	form > wa-button::part(base) {
 		min-block-size: 44px;
+		min-inline-size: 44px;
+	}
+
+	.toolbar > wa-button.filters-toggle {
+		margin-inline-start: var(--wa-space-3xs);
+	}
+
+	.toolbar > wa-button.filters-toggle::part(base) {
+		min-inline-size: 3.75rem;
+		padding-inline: var(--wa-space-2xs);
+	}
+}
+
+/* Narrower than any phone, only for a host on its own (the listing's has no
+   box): the search takes its own row, so «Clear filters» adds no height. */
+@container (max-width: 15rem) {
+	.toolbar > wa-input[type="search"] {
+		grid-area: 1 / 1 / auto / -1;
+	}
+
+	.toolbar > wa-button.filters-toggle {
+		grid-area: 2 / 1;
+		justify-self: start;
+		margin-inline-start: 0;
+	}
+
+	.toolbar > wa-button.clear {
+		grid-area: 2 / 2;
 	}
 }
 
